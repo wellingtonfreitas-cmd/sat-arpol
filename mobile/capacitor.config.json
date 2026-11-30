@@ -1,0 +1,9 @@
+{
+  "appId": "br.com.arpol.sat",
+  "appName": "S.A.T",
+  "webDir": "www",
+  "backgroundColor": "#030a12",
+  "android": {
+    "allowMixedContent": false
+  }
+}

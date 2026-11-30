@@ -1,0 +1,497 @@
+/* S.A.T — Sistema Arpol Tecnológico | app (mesmo código no Windows, Android e navegador) */
+(() => {
+  const CFG = window.SAT_CONFIG;
+  const $ = s => document.querySelector(s);
+  const cap = window.Capacitor;
+  const NATIVO = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+  const ELECTRON = /Electron/i.test(navigator.userAgent);
+  const VERSAO = window.SAT_VERSAO || '1';
+  const historico = [];
+  let modoConversa = false, ocupado = false, iniciado = false;
+
+  // ---------- sessão (login) ----------
+  const guardar = {
+    ler: k => { try { return localStorage.getItem(k); } catch { return null; } },
+    salvar: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
+  };
+  let token = guardar.ler('sat_token');
+  // Endereço do servidor: o que o usuário configurou na tela de login, ou o padrão do config.js
+  let API = (guardar.ler('sat_servidor') || CFG.servidor || '').trim().replace(/\/$/, '');
+
+  // ---------- comunicação com o servidor ----------
+  async function api(caminho, opcoes = {}) {
+    const r = await fetch(API + caminho, {
+      ...opcoes,
+      headers: { ...(opcoes.headers || {}), ...(token ? { authorization: 'Bearer ' + token } : {}) },
+    });
+    const dados = await r.json().catch(() => ({}));
+    if (r.status === 401 && dados.login) { sair(dados.erro); throw new Error(dados.erro); }
+    if (!r.ok) throw new Error(dados.erro || `Falha de conexão (${r.status})`);
+    return dados;
+  }
+
+  async function verificarServidor() {
+    const st = $('#status');
+    try { await api('/api/status'); st.className = 'status on'; st.title = 'Online'; }
+    catch { st.className = 'status off'; st.title = 'Sem conexão com o servidor'; }
+  }
+
+  function mostrarLogin(msg = '') {
+    $('#tela-login').classList.remove('oculto');
+    $('#login-servidor').value = API;
+    if (!API && location.protocol.startsWith('http')) API = location.origin; // aberto pelo navegador no próprio servidor
+    if (!API) $('#campo-servidor').classList.remove('oculto');
+    $('#login-erro').textContent = msg;
+    setTimeout(() => $('#login-usuario').focus(), 100);
+  }
+
+  function sair(msg) {
+    alternarConversa(false);
+    token = null; guardar.salvar('sat_token', null);
+    $('#modal-sobre').classList.add('oculto');
+    mostrarLogin(msg || '');
+  }
+
+  async function entrar(e) {
+    e.preventDefault();
+    const botao = e.submitter || $('#form-login button'); botao.disabled = true;
+    $('#login-erro').textContent = '';
+    const end = $('#login-servidor').value.trim().replace(/\/$/, '');
+    if (end) { API = /^https?:\/\//i.test(end) ? end : 'https://' + end; guardar.salvar('sat_servidor', API); }
+    try {
+      const r = await fetch(API + '/api/login', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ usuario: $('#login-usuario').value, senha: $('#login-senha').value }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.erro || 'Não foi possível entrar.');
+      token = d.token; guardar.salvar('sat_token', token);
+      $('#login-senha').value = '';
+      $('#tela-login').classList.add('oculto');
+      iniciar(d);
+    } catch (err) {
+      $('#login-erro').textContent = err.message.includes('fetch') ? 'Sem conexão com o servidor.' : err.message;
+    } finally { botao.disabled = false; }
+  }
+
+  // ---------- mensagens ----------
+  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function formatar(texto) {
+    // Markdown simples: negrito, listas e parágrafos
+    const linhas = esc(texto).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').split('\n');
+    let html = '', lista = null;
+    for (const l of linhas) {
+      const num = l.match(/^\s*\d+[.)]\s+(.*)/), bul = l.match(/^\s*[-•*]\s+(.*)/);
+      const tipo = num ? 'ol' : bul ? 'ul' : null;
+      if (tipo !== lista) { if (lista) html += `</${lista}>`; if (tipo) html += `<${tipo}>`; lista = tipo; }
+      if (tipo) html += `<li>${(num || bul)[1]}</li>`;
+      else if (l.trim()) html += `<p>${l}</p>`;
+    }
+    return html + (lista ? `</${lista}>` : '');
+  }
+
+  function cardVideo(v) {
+    const a = document.createElement('a');
+    a.className = 'card-video';
+    a.href = '#';
+    const interno = v.tipo === 'interno';
+    a.innerHTML = `<div class="play" ${v.miniatura ? `style="background-image:url('${esc(v.miniatura)}')"` : ''}>
+        <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></div>
+      <div><div class="t">${esc(v.titulo || 'Vídeo')}</div>
+      <div class="d">${esc([v.marca, v.modelo, v.categoria].filter(Boolean).join(' · '))}</div>
+      ${interno ? '<div class="cadeado">🔒 Exclusivo S.A.T.</div>' : ''}</div>`;
+    a.addEventListener('click', e => { e.preventDefault(); interno ? abrirVideo(v) : abrirLink(v.url); });
+    return a;
+  }
+
+  async function abrirVideo(v) {
+    try {
+      pararFala();
+      const { player } = await api('/api/videos/' + encodeURIComponent(v.id) + '/assistir');
+      $('#video-titulo').textContent = v.titulo || 'Vídeo';
+      $('#video-frame').src = API + player;
+      $('#modal-video').classList.remove('oculto');
+    } catch (e) { adicionar('sat', 'Não consegui abrir o vídeo: ' + e.message, { erro: true }); }
+  }
+  function fecharVideo() { $('#video-frame').src = 'about:blank'; $('#modal-video').classList.add('oculto'); }
+
+  function abrirLink(url) {
+    if (NATIVO && cap.Plugins.Browser) cap.Plugins.Browser.open({ url });
+    else window.open(url, '_blank');
+  }
+
+  function adicionar(quem, texto, extras = {}) {
+    const div = document.createElement('div');
+    div.className = `msg ${quem}${extras.erro ? ' erro' : ''}`;
+    div.innerHTML = quem === 'usuario' ? esc(texto) : formatar(texto);
+    if (extras.fontes?.length) {
+      const f = document.createElement('div'); f.className = 'fontes';
+      f.innerHTML = extras.fontes.map(x => `<span class="fonte">📄 ${esc(x.arquivo.replace(/\.(md|txt)$/i, ''))}${x.pagina ? ' · p.' + x.pagina : ''}</span>`).join('');
+      div.appendChild(f);
+    }
+    if (extras.videos?.length) {
+      const v = document.createElement('div'); v.className = 'videos-msg';
+      extras.videos.forEach(x => v.appendChild(cardVideo(x)));
+      div.appendChild(v);
+    }
+    $('#mensagens').appendChild(div);
+    div.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    return div;
+  }
+
+  async function perguntar(texto) {
+    texto = texto.trim();
+    if (!texto || ocupado) return;
+    ocupado = true;
+    pararFala();
+    adicionar('usuario', texto);
+    const aguarde = adicionar('sat', '');
+    aguarde.innerHTML = '<span class="digitando"><span></span><span></span><span></span></span>';
+    try {
+      const r = await api('/api/chat', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ mensagem: texto, historico }),
+      });
+      aguarde.remove();
+      adicionar('sat', r.resposta, r);
+      historico.push({ role: 'user', content: texto }, { role: 'assistant', content: r.resposta });
+      if (falarAtivo()) await falar(r.resposta + (r.videos?.length ? ' Separei vídeos que podem ajudar.' : ''));
+    } catch (e) {
+      aguarde.remove();
+      adicionar('sat', 'Não consegui responder agora: ' + e.message, { erro: true });
+    } finally {
+      ocupado = false;
+    }
+    if (modoConversa) cicloConversa();
+  }
+
+  // ---------- voz: falar (texto → voz) ----------
+  const falarAtivo = () => $('#chk-falar').checked || modoConversa;
+
+  function textoParaFala(t) {
+    return t.replace(/\(Fonte:[^)]*\)/gi, '').replace(/[*#_`>|]/g, '').replace(/\n+/g, '. ').replace(/\s+/g, ' ').trim();
+  }
+
+  async function falar(texto) {
+    const t = textoParaFala(texto);
+    if (!t) return;
+    if (NATIVO && cap.Plugins.TextToSpeech) {
+      try { await cap.Plugins.TextToSpeech.speak({ text: t, lang: CFG.idioma, rate: CFG.velocidadeFala, pitch: 1, volume: 1 }); } catch {}
+      return;
+    }
+    if (!('speechSynthesis' in window)) return;
+    const vozes = speechSynthesis.getVoices();
+    const voz = vozes.find(v => v.lang === CFG.idioma && /natural|online|francisca|antonio|thalita/i.test(v.name))
+      || vozes.find(v => v.lang === CFG.idioma) || vozes.find(v => v.lang.startsWith('pt'));
+    // Frases curtas: alguns motores cortam falas longas
+    const frases = t.match(/[^.!?]+[.!?]*/g) || [t];
+    for (const frase of frases) {
+      await new Promise(ok => {
+        const u = new SpeechSynthesisUtterance(frase.trim());
+        u.lang = CFG.idioma; u.rate = CFG.velocidadeFala; if (voz) u.voice = voz;
+        u.onend = u.onerror = ok;
+        speechSynthesis.speak(u);
+      });
+      if (falaInterrompida) break;
+    }
+    falaInterrompida = false;
+  }
+  let falaInterrompida = false;
+  function pararFala() {
+    if (NATIVO && cap.Plugins.TextToSpeech) cap.Plugins.TextToSpeech.stop().catch(() => {});
+    else if ('speechSynthesis' in window && speechSynthesis.speaking) { falaInterrompida = true; speechSynthesis.cancel(); }
+  }
+  if ('speechSynthesis' in window) speechSynthesis.getVoices(); // pré-carrega as vozes
+
+  // ---------- voz: ouvir (voz → texto) ----------
+  function mostrarOuvindo(sim, msg = 'Ouvindo…') {
+    $('#ouvindo').classList.toggle('oculto', !sim);
+    $('#ouvindo-texto').textContent = msg;
+    $('#btn-mic').classList.toggle('ativo', sim);
+  }
+
+  async function ouvirAndroid() {
+    const SR = cap.Plugins.SpeechRecognition;
+    const perm = await SR.requestPermissions();
+    if (perm.speechRecognition !== 'granted') throw new Error('Permissão do microfone negada');
+    const r = await SR.start({ language: CFG.idioma, maxResults: 1, partialResults: false, popup: false });
+    return r?.matches?.[0] || '';
+  }
+
+  function ouvirNavegador() {
+    return new Promise((ok, erro) => {
+      const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const rec = new R();
+      rec.lang = CFG.idioma; rec.interimResults = false; rec.maxAlternatives = 1;
+      let texto = '';
+      rec.onresult = e => { texto = e.results[0][0].transcript; };
+      rec.onerror = e => (e.error === 'no-speech' ? ok('') : erro(new Error('Microfone: ' + e.error)));
+      rec.onend = () => ok(texto);
+      rec.start();
+    });
+  }
+
+  // Windows (Electron): grava até detectar silêncio e envia para o servidor transcrever
+  async function ouvirGravando() {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const ctx = new AudioContext();
+    const analisador = ctx.createAnalyser(); analisador.fftSize = 1024;
+    ctx.createMediaStreamSource(stream).connect(analisador);
+    const buf = new Uint8Array(analisador.fftSize);
+    const gravador = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+    const partes = [];
+    gravador.ondataavailable = e => e.data.size && partes.push(e.data);
+    gravador.start(250);
+
+    await new Promise(ok => {
+      const inicio = Date.now(); let ultimaVoz = Date.now(), falou = false;
+      const t = setInterval(() => {
+        analisador.getByteTimeDomainData(buf);
+        let soma = 0; for (const v of buf) soma += (v - 128) ** 2;
+        const volume = Math.sqrt(soma / buf.length);
+        if (volume > 6) { ultimaVoz = Date.now(); falou = true; }
+        const agora = Date.now();
+        if ((falou && agora - ultimaVoz > 1400) || (!falou && agora - inicio > 7000) || agora - inicio > 30000 || pararEscuta) {
+          clearInterval(t); ok();
+        }
+      }, 100);
+    });
+    await new Promise(ok => { gravador.onstop = ok; gravador.stop(); });
+    stream.getTracks().forEach(t => t.stop()); ctx.close();
+    if (pararEscuta) return '';
+    const audio = new Blob(partes, { type: 'audio/webm' });
+    if (audio.size < 3000) return '';
+    mostrarOuvindo(true, 'Entendendo…');
+    const r = await api('/api/voz', { method: 'POST', headers: { 'content-type': 'audio/webm' }, body: audio });
+    return r.texto || '';
+  }
+  let pararEscuta = false;
+
+  async function ouvir() {
+    pararFala();
+    pararEscuta = false;
+    mostrarOuvindo(true);
+    try {
+      if (NATIVO) return await ouvirAndroid();
+      if (!ELECTRON && (window.SpeechRecognition || window.webkitSpeechRecognition)) return await ouvirNavegador();
+      return await ouvirGravando();
+    } finally {
+      mostrarOuvindo(false);
+    }
+  }
+
+  async function cicloConversa() {
+    if (!modoConversa || ocupado) return;
+    try {
+      const texto = await ouvir();
+      if (!modoConversa) return;
+      if (/^(encerrar|parar|tchau|obrigad[oa],? (é|e) só isso)\b/i.test(texto.trim())) {
+        alternarConversa(false);
+        await falar('Certo, encerrando o modo conversa. Até logo!');
+        return;
+      }
+      if (texto.trim()) return perguntar(texto);
+      setTimeout(cicloConversa, 300); // não ouviu nada: continua escutando
+    } catch (e) {
+      alternarConversa(false);
+      adicionar('sat', e.message, { erro: true });
+    }
+  }
+
+  function alternarConversa(ligar = !modoConversa) {
+    modoConversa = ligar;
+    $('#btn-conversa').classList.toggle('ativo', ligar);
+    if (ligar) cicloConversa();
+    else { pararEscuta = true; pararFala(); if (NATIVO) cap.Plugins.SpeechRecognition?.stop().catch(() => {}); }
+  }
+
+  // ---------- vídeos ----------
+  let tempoBusca;
+  async function carregarVideos(q = '') {
+    const lista = $('#lista-videos');
+    try {
+      const { videos } = await api('/api/videos' + (q ? '?q=' + encodeURIComponent(q) : ''));
+      lista.innerHTML = videos.length ? '' : '<div class="vazio">Nenhum vídeo encontrado.</div>';
+      videos.forEach(v => lista.appendChild(cardVideo(v)));
+    } catch (e) {
+      lista.innerHTML = `<div class="vazio">${esc(e.message)}</div>`;
+    }
+  }
+
+  // ---------- eventos ----------
+  $('#form').addEventListener('submit', e => {
+    e.preventDefault();
+    const t = $('#texto').value; $('#texto').value = '';
+    perguntar(t);
+  });
+  $('#btn-mic').addEventListener('click', async () => {
+    if ($('#btn-mic').classList.contains('ativo')) { pararEscuta = true; return; }
+    try { const t = await ouvir(); if (t) perguntar(t); }
+    catch (e) { adicionar('sat', e.message, { erro: true }); }
+  });
+  $('#btn-conversa').addEventListener('click', () => alternarConversa());
+  document.querySelectorAll('.aba').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.aba').forEach(x => x.classList.toggle('ativa', x === b));
+    document.querySelectorAll('.painel').forEach(p => p.classList.toggle('ativo', p.id === 'aba-' + b.dataset.aba));
+    if (b.dataset.aba === 'videos') carregarVideos($('#busca-videos').value);
+  }));
+  $('#busca-videos').addEventListener('input', e => {
+    clearTimeout(tempoBusca);
+    tempoBusca = setTimeout(() => carregarVideos(e.target.value), 350);
+  });
+
+  // ---------- atualizações ----------
+  const rotulo = v => `SAT V.${v}`;
+  const maior = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+    for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+  let novaVersao = null;
+
+  function plataforma() { return NATIVO ? 'android' : window.satDesktop ? 'windows' : 'web'; }
+
+  async function verificarAtualizacao(manual = false) {
+    const msg = $('#atualizacao-msg');
+    if (manual) { msg.textContent = 'Procurando atualizações…'; $('#btn-verificar').disabled = true; }
+    try {
+      const info = await api('/api/versao');
+      const p = plataforma();
+      const temArquivo = p === 'web' || info[p];
+      if (maior(info.versao, VERSAO) && temArquivo) {
+        novaVersao = info;
+        $('#selo-atualizacao').classList.remove('oculto');
+        msg.innerHTML = `Nova versão disponível: <b>${esc(info.rotulo)}</b>`;
+        $('#atualizacao-notas').textContent = info.notas || '';
+        $('#atualizacao-notas').classList.toggle('oculto', !info.notas);
+        $('#btn-atualizar').classList.remove('oculto');
+        $('#btn-verificar').classList.add('oculto');
+      } else if (manual) {
+        msg.textContent = `Você já está na versão mais recente (${rotulo(VERSAO)}).`;
+      }
+    } catch (e) {
+      if (manual) msg.textContent = 'Não foi possível verificar: ' + e.message;
+    } finally { $('#btn-verificar').disabled = false; }
+  }
+
+  function progresso(pct) {
+    $('#barra').classList.remove('oculto');
+    $('#barra i').style.width = (pct < 0 ? 50 : pct) + '%';
+    $('#atualizacao-msg').textContent = pct < 0 ? 'Baixando atualização…' : `Baixando atualização… ${pct}%`;
+  }
+
+  async function atualizar() {
+    if (!novaVersao) return;
+    const botao = $('#btn-atualizar'); botao.disabled = true;
+    const p = plataforma();
+    try {
+      if (p === 'windows') {
+        window.satDesktop.aoProgredir(({ pct }) => progresso(pct));
+        progresso(0);
+        await window.satDesktop.atualizar(API + novaVersao.windows, token);
+        $('#atualizacao-msg').textContent = 'Instalando… o S.A.T vai fechar e abrir de novo sozinho.';
+      } else if (p === 'android') {
+        const A = cap.Plugins.AtualizadorApk;
+        const ouvinte = await A.addListener('progresso', d => progresso(d.pct));
+        progresso(0);
+        try {
+          await A.baixarEInstalar({ url: API + novaVersao.android, token });
+          $('#atualizacao-msg').textContent = 'Toque em "Instalar" na tela do Android para concluir.';
+        } finally { ouvinte.remove(); }
+      } else {
+        location.reload();
+      }
+    } catch (e) {
+      const m = String(e.message || e);
+      $('#barra').classList.add('oculto');
+      $('#atualizacao-msg').textContent = m.includes('PERMISSAO_INSTALAR')
+        ? 'Permita "Instalar apps desconhecidos" para o S.A.T na tela que abriu, volte e toque em Atualizar novamente.'
+        : 'Falha na atualização: ' + m;
+    } finally { botao.disabled = false; }
+  }
+
+  // ---------- painel do moderador ----------
+  let souAdmin = false, meuUsuario = '';
+  function msgMod(t, erro = false) { const m = $('#mod-msg'); m.textContent = t; m.classList.toggle('erro', erro); }
+
+  function desenharUsuarios(lista) {
+    const box = $('#lista-usuarios'); box.innerHTML = '';
+    for (const u of lista) {
+      const l = document.createElement('div');
+      l.className = 'linha-usuario' + (u.ativo ? '' : ' inativo');
+      l.innerHTML = `<div class="info"><b>${esc(u.nome || u.usuario)}</b>
+        <span class="papel ${u.papel}">${esc(u.usuario)} · ${u.papel === 'admin' ? 'Moderador' : 'Técnico'}${u.ativo ? '' : ' · desativado'}</span></div>
+        <button data-a="senha">Senha</button>
+        ${u.usuario === meuUsuario ? '' : `<button data-a="${u.ativo ? 'desativar' : 'ativar'}">${u.ativo ? 'Desativar' : 'Ativar'}</button>`}`;
+      l.querySelectorAll('button').forEach(b => b.addEventListener('click', async () => {
+        const acao = b.dataset.a;
+        if (acao !== 'senha') return acaoUsuario({ acao, usuario: u.usuario }, 'Usuário atualizado.');
+        // Troca de senha inline (o Windows/Electron não tem janela "prompt")
+        const campo = document.createElement('input');
+        campo.placeholder = 'Nova senha'; campo.style.cssText = 'width:110px;padding:6px;border-radius:8px;border:1px solid #12324a;background:#020818;color:#dceef8';
+        const ok = document.createElement('button'); ok.textContent = 'OK';
+        b.replaceWith(campo); campo.after(ok); campo.focus();
+        const enviarSenha = () => acaoUsuario({ acao: 'senha', usuario: u.usuario, senha: campo.value }, `Senha de ${u.usuario} alterada.`);
+        ok.addEventListener('click', enviarSenha);
+        campo.addEventListener('keydown', ev => { if (ev.key === 'Enter') enviarSenha(); });
+      }));
+      box.appendChild(l);
+    }
+  }
+
+  async function acaoUsuario(dados, ok) {
+    try {
+      const r = await api('/api/moderador/usuarios', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(dados) });
+      desenharUsuarios(r.usuarios); msgMod(ok); return true;
+    } catch (e) { msgMod(e.message, true); return false; }
+  }
+
+  async function abrirModerador() {
+    $('#modal-sobre').classList.add('oculto');
+    $('#modal-moderador').classList.remove('oculto');
+    msgMod('Carregando…');
+    try { desenharUsuarios((await api('/api/moderador/usuarios')).usuarios); msgMod(''); }
+    catch (e) { msgMod(e.message, true); }
+  }
+
+  $('#btn-moderador').addEventListener('click', abrirModerador);
+  $('#form-novo-usuario').addEventListener('submit', async e => {
+    e.preventDefault();
+    const feito = await acaoUsuario({ acao: 'adicionar', usuario: $('#nu-usuario').value.trim(), nome: $('#nu-nome').value.trim(),
+      senha: $('#nu-senha').value, papel: $('#nu-papel').value }, 'Usuário adicionado.');
+    if (feito) e.target.reset();
+  });
+  $('#btn-recarregar').addEventListener('click', async () => {
+    try { const r = await api('/api/moderador/recarregar', { method: 'POST' });
+      msgMod(`Base recarregada: ${r.base.documentos} manuais, ${r.base.videos} vídeos.`); }
+    catch (e) { msgMod(e.message, true); }
+  });
+
+  // ---------- eventos extras ----------
+  $('#form-login').addEventListener('submit', entrar);
+  $('#link-servidor').addEventListener('click', e => { e.preventDefault(); $('#campo-servidor').classList.toggle('oculto'); });
+  $('#btn-menu').addEventListener('click', () => { $('#modal-sobre').classList.remove('oculto'); if (!novaVersao) verificarAtualizacao(true); });
+  $('#btn-verificar').addEventListener('click', () => verificarAtualizacao(true));
+  $('#btn-atualizar').addEventListener('click', atualizar);
+  $('#btn-sair').addEventListener('click', () => sair());
+  document.querySelectorAll('[data-fechar]').forEach(b => b.addEventListener('click', () => {
+    if (b.closest('#modal-video')) fecharVideo(); else b.closest('.modal').classList.add('oculto');
+  }));
+  document.querySelectorAll('[data-versao]').forEach(el => { el.textContent = rotulo(VERSAO); });
+
+  // ---------- início ----------
+  function iniciar(u) {
+    souAdmin = u.papel === 'admin'; meuUsuario = u.usuario;
+    $('#usuario-logado').textContent = `Conectado como ${u.nome || u.usuario}${souAdmin ? ' · Moderador' : ''}`;
+    $('#btn-moderador').classList.toggle('oculto', !souAdmin);
+    if (iniciado) return;
+    iniciado = true;
+    adicionar('sat', CFG.boasVindas);
+    verificarServidor();
+    setInterval(verificarServidor, 60000);
+    verificarAtualizacao(false);
+  }
+
+  if (!API && location.protocol.startsWith('http')) API = location.origin;
+  if (!token || !API) mostrarLogin();
+  else api('/api/eu').then(iniciar).catch(e => { if (token) mostrarLogin(e.message.includes('fetch') ? 'Sem conexão com o servidor.' : ''); });
+})();

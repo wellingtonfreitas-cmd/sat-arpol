@@ -1,0 +1,22 @@
+{
+  "name": "sat-mobile",
+  "version": "1.0.0",
+  "description": "S.A.T - Sistema Arpol Tecnológico (Android)",
+  "private": true,
+  "scripts": {
+    "copiar-web": "node -e \"require('fs').rmSync('www',{recursive:true,force:true});require('fs').cpSync('../web','www',{recursive:true})\"",
+    "preparar": "npm run copiar-web && npx cap add android && npx capacitor-assets generate --android && node ajustar-android.js && npx cap sync android",
+    "atualizar": "npm run copiar-web && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/browser": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor-community/speech-recognition": "^7.0.1",
+    "@capacitor-community/text-to-speech": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^7.0.0"
+  }
+}

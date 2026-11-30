@@ -1,0 +1,10 @@
+node_modules/
+.env
+desktop/web/
+desktop/dist/
+mobile/www/
+mobile/android/
+*.apk
+*.keystore
+ANDROID_KEYSTORE_BASE64.txt
+server/data/usuarios.json.bak

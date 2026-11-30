@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#030a12">
+  <title>S.A.T — Sistema Arpol Tecnológico</title>
+  <link rel="icon" href="assets/avatar.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topo">
+    <img class="avatar" src="assets/avatar.png" alt="">
+    <div class="marca">
+      <div class="nome"><span class="az">S</span><span class="pt">.</span><span class="lj">A</span><span class="pt">.</span><span class="az">T</span><span class="pt">.</span></div>
+      <div class="sub">Sistema Arpol Tecnológico</div>
+    </div>
+    <span id="status" class="status" title="Conectando…"></span>
+    <button id="btn-menu" class="btn-menu" title="Conta e atualizações">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      <span id="selo-atualizacao" class="selo oculto"></span>
+    </button>
+  </header>
+
+  <nav class="abas">
+    <button class="aba ativa" data-aba="chat">Atendimento</button>
+    <button class="aba" data-aba="videos">Vídeos</button>
+  </nav>
+
+  <main>
+    <section id="aba-chat" class="painel ativo">
+      <div id="mensagens" class="mensagens" aria-live="polite"></div>
+
+      <div id="ouvindo" class="ouvindo oculto">
+        <div class="ondas"><i></i><i></i><i></i><i></i><i></i></div>
+        <span id="ouvindo-texto">Ouvindo…</span>
+      </div>
+
+      <form id="form" class="entrada" autocomplete="off">
+        <button type="button" id="btn-conversa" class="btn-icone" title="Modo conversa por voz">
+          <svg viewBox="0 0 24 24"><path d="M4 12h2M8 8v8M12 5v14M16 8v8M20 12h-2"/></svg>
+        </button>
+        <input id="texto" placeholder="Digite ou toque no microfone…" enterkeyhint="send">
+        <button type="button" id="btn-mic" class="btn-icone" title="Falar">
+          <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+        <button type="submit" class="btn-enviar" title="Enviar">
+          <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-7-8-1z"/></svg>
+        </button>
+      </form>
+      <div class="opcoes">
+        <label><input type="checkbox" id="chk-falar" checked> Responder em voz alta</label>
+      </div>
+    </section>
+
+    <section id="aba-videos" class="painel">
+      <input id="busca-videos" class="busca" placeholder="Buscar vídeo por modelo, erro, procedimento…">
+      <div id="lista-videos" class="lista-videos"></div>
+    </section>
+  </main>
+
+  <script src="versao.js"></script>
+  <!-- Tela de login -->
+  <div id="tela-login" class="tela-login oculto">
+    <form id="form-login" class="cartao-login" autocomplete="on">
+      <img src="assets/capa.jpg" alt="S.A.T. — Sistema Arpol Tecnológico" class="capa-login">
+      <input id="login-usuario" placeholder="Usuário" autocomplete="username" autocapitalize="none" required>
+      <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password" required>
+      <div id="campo-servidor" class="oculto" style="width:100%"><input id="login-servidor" placeholder="Endereço do servidor (ex.: https://sat-arpol.onrender.com)" autocapitalize="none" inputmode="url"></div>
+      <button type="submit" class="btn-primario">Entrar</button>
+      <div id="login-erro" class="erro-login"></div>
+      <div class="versao-rodape"><span data-versao></span> · <a href="#" id="link-servidor" class="link-servidor">Servidor</a></div>
+    </form>
+  </div>
+
+  <!-- Conta e atualizações -->
+  <div id="modal-sobre" class="modal oculto">
+    <div class="caixa">
+      <button class="fechar" data-fechar>&times;</button>
+      <img src="assets/avatar.png" alt="" class="logo-login pequeno">
+      <div class="versao-grande" data-versao></div>
+      <div class="usuario-logado" id="usuario-logado"></div>
+      <div id="area-atualizacao" class="area-atualizacao">
+        <div id="atualizacao-msg">Toque em verificar para procurar novas versões.</div>
+        <div id="atualizacao-notas" class="notas oculto"></div>
+        <div id="barra" class="barra oculto"><i></i></div>
+      </div>
+      <button id="btn-verificar" class="btn-primario">Verificar atualizações</button>
+      <button id="btn-atualizar" class="btn-primario laranja oculto">Atualizar agora</button>
+      <button id="btn-moderador" class="btn-sec destaque oculto">🛡️ Painel do moderador</button>
+      <button id="btn-sair" class="btn-sec">Sair da conta</button>
+    </div>
+  </div>
+
+  <!-- Painel do moderador -->
+  <div id="modal-moderador" class="modal oculto">
+    <div class="caixa larga">
+      <button class="fechar" data-fechar>&times;</button>
+      <h3 class="titulo-mod">🛡️ Painel do moderador</h3>
+      <div id="lista-usuarios" class="lista-usuarios"></div>
+      <form id="form-novo-usuario" class="form-mod" autocomplete="off">
+        <div class="rotulo-mod">Adicionar usuário</div>
+        <input id="nu-usuario" placeholder="Usuário (login)" required>
+        <input id="nu-nome" placeholder="Nome completo">
+        <input id="nu-senha" placeholder="Senha (mín. 6)" required>
+        <select id="nu-papel"><option value="tecnico">Técnico</option><option value="admin">Moderador</option></select>
+        <button class="btn-primario" type="submit">Adicionar</button>
+      </form>
+      <div id="mod-msg" class="mod-msg"></div>
+      <button id="btn-recarregar" class="btn-sec">Recarregar manuais e vídeos</button>
+    </div>
+  </div>
+
+  <!-- Player de vídeo interno -->
+  <div id="modal-video" class="modal oculto">
+    <div class="caixa-video">
+      <div class="titulo-video"><span id="video-titulo"></span><button class="fechar" data-fechar>&times;</button></div>
+      <div class="tela-video"><iframe id="video-frame" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe></div>
+    </div>
+  </div>
+
+  <script src="versao.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "_comentario": "Usado só se GITHUB_REPO não estiver configurado. Coloque links diretos para os instaladores.",
+  "versao": "1",
+  "notas": "Primeira versão.",
+  "windows": "",
+  "android": ""
+}

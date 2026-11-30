@@ -1,0 +1,11 @@
+{
+  "name": "sat-servidor",
+  "version": "1.0.0",
+  "description": "S.A.T - Sistema Arpol Tecnológico (servidor central)",
+  "main": "server.js",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js"
+  }
+}

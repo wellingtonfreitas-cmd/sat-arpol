@@ -1,0 +1,20 @@
+[
+  {
+    "id": "vrv-erro-u4",
+    "youtube": "COLE-AQUI-O-LINK-DO-YOUTUBE",
+    "titulo": "EXEMPLO – Diagnóstico de erro de comunicação em VRV",
+    "descricao": "Vídeo do canal dedicado (não listado). Substitua o link.",
+    "marca": "Daikin",
+    "modelo": "VRV II",
+    "categoria": "Diagnóstico",
+    "tags": ["erro", "comunicação", "U4", "alarme"]
+  },
+  {
+    "id": "catalogo-arpol",
+    "url": "COLE-AQUI-UM-LINK-EXTERNO",
+    "titulo": "EXEMPLO – Link externo (abre no navegador)",
+    "descricao": "Use \"url\" para links comuns e \"youtube\" para vídeos protegidos do canal.",
+    "categoria": "Produtos",
+    "tags": ["catálogo", "produtos"]
+  }
+]
