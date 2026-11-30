@@ -70,6 +70,19 @@ const codigo = a * 10000 + b * 100 + c;
 const arqGradle = `${APP}/build.gradle`;
 let g = fs.readFileSync(arqGradle, 'utf8');
 g = g.replace(/versionCode\s+\d+/, `versionCode ${codigo}`).replace(/versionName\s+"[^"]*"/, `versionName "SAT V.${versao}"`);
+// 5) Assinatura fixa: sempre a mesma chave (sem isso o Android recusa as atualizações)
+if (!g.includes('SAT_ASSINATURA')) {
+  g = g.replace(/android\s*\{/, `android {
+    // SAT_ASSINATURA
+    signingConfigs {
+        debug {
+            storeFile file(System.getenv("SAT_KEYSTORE") ?: "../../assinatura/sat.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
+    }`);
+}
 fs.writeFileSync(arqGradle, g);
 
 console.log(`Android ajustado: SAT V.${versao} (código ${codigo}), voz, atualização e permissões.`);
