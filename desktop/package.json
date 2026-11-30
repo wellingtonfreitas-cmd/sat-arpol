@@ -1,7 +1,7 @@
 {
   "name": "sat-desktop",
   "productName": "S.A.T",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "S.A.T - Sistema Arpol Tecnológico",
   "author": "Arpol",
   "main": "main.js",

@@ -15,6 +15,7 @@
     salvar: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
   };
   let token = guardar.ler('sat_token');
+  if (!token || token === 'undefined' || token === 'null' || !token.includes('.')) token = null;
   // Endereço do servidor: o que o usuário configurou na tela de login, ou o padrão do config.js
   let API = (guardar.ler('sat_servidor') || CFG.servidor || '').trim().replace(/\/$/, '');
 
@@ -24,6 +25,8 @@
       ...opcoes,
       headers: { ...(opcoes.headers || {}), ...(token ? { authorization: 'Bearer ' + token } : {}) },
     });
+    const ehJson = (r.headers.get('content-type') || '').includes('application/json');
+    if (!ehJson) throw new Error('O endereço do servidor está incorreto. Toque em ⚙ > Sair da conta e corrija em "Servidor".');
     const dados = await r.json().catch(() => ({}));
     if (r.status === 401 && dados.login) { sair(dados.erro); throw new Error(dados.erro); }
     if (!r.ok) throw new Error(dados.erro || `Falha de conexão (${r.status})`);
@@ -32,7 +35,11 @@
 
   async function verificarServidor() {
     const st = $('#status');
-    try { await api('/api/status'); st.className = 'status on'; st.title = 'Online'; }
+    try {
+      const d = await api('/api/status');
+      if (d.nome !== 'S.A.T') throw new Error();
+      st.className = 'status on'; st.title = 'Online';
+    }
     catch { st.className = 'status off'; st.title = 'Sem conexão com o servidor'; }
   }
 
@@ -63,14 +70,18 @@
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ usuario: $('#login-usuario').value, senha: $('#login-senha').value }),
       });
+      if (!(r.headers.get('content-type') || '').includes('application/json'))
+        throw new Error('Esse endereço não é um servidor do S.A.T. Confira o campo "Servidor".');
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.erro || 'Não foi possível entrar.');
+      if (!d.token) throw new Error('Resposta inválida do servidor. Confira o campo "Servidor".');
       token = d.token; guardar.salvar('sat_token', token);
       $('#login-senha').value = '';
       $('#tela-login').classList.add('oculto');
       iniciar(d);
     } catch (err) {
-      $('#login-erro').textContent = err.message.includes('fetch') ? 'Sem conexão com o servidor.' : err.message;
+      $('#login-erro').textContent = /fetch|network/i.test(err.message) ? 'Sem conexão com o servidor. Confira o endereço em "Servidor".' : err.message;
+      $('#campo-servidor').classList.remove('oculto');
     } finally { botao.disabled = false; }
   }
 
@@ -124,6 +135,7 @@
   function adicionar(quem, texto, extras = {}) {
     const div = document.createElement('div');
     div.className = `msg ${quem}${extras.erro ? ' erro' : ''}`;
+    texto = String(texto ?? '');
     div.innerHTML = quem === 'usuario' ? esc(texto) : formatar(texto);
     if (extras.fontes?.length) {
       const f = document.createElement('div'); f.className = 'fontes';
@@ -155,6 +167,7 @@
         body: JSON.stringify({ mensagem: texto, historico }),
       });
       aguarde.remove();
+      if (typeof r.resposta !== 'string') throw new Error('o servidor não enviou resposta.');
       adicionar('sat', r.resposta, r);
       historico.push({ role: 'user', content: texto }, { role: 'assistant', content: r.resposta });
       if (falarAtivo()) await falar(r.resposta + (r.videos?.length ? ' Separei vídeos que podem ajudar.' : ''));
@@ -165,6 +178,13 @@
       ocupado = false;
     }
     if (modoConversa) cicloConversa();
+  }
+
+  function mostrarAviso(t) {
+    mostrarOuvindo(true, t);
+    $('#ouvindo .ondas').style.display = 'none';
+    setTimeout(() => { $('#ouvindo .ondas').style.display = ''; if (!$('#btn-mic').classList.contains('ativo')) mostrarOuvindo(false); }, 2500);
+    $('#btn-mic').classList.remove('ativo');
   }
 
   // ---------- voz: falar (texto → voz) ----------
@@ -216,8 +236,14 @@
     const SR = cap.Plugins.SpeechRecognition;
     const perm = await SR.requestPermissions();
     if (perm.speechRecognition !== 'granted') throw new Error('Permissão do microfone negada');
-    const r = await SR.start({ language: CFG.idioma, maxResults: 1, partialResults: false, popup: false });
-    return r?.matches?.[0] || '';
+    try {
+      const r = await SR.start({ language: CFG.idioma, maxResults: 1, partialResults: false, popup: false });
+      return r?.matches?.[0] || '';
+    } catch (e) {
+      // Fala não reconhecida ou silêncio: não é erro, apenas não ouviu nada
+      if (/no match|no speech|didn.t understand|timeout|client side|busy/i.test(String(e?.message || e))) return '';
+      throw e;
+    }
   }
 
   function ouvirNavegador() {
@@ -328,8 +354,11 @@
   });
   $('#btn-mic').addEventListener('click', async () => {
     if ($('#btn-mic').classList.contains('ativo')) { pararEscuta = true; return; }
-    try { const t = await ouvir(); if (t) perguntar(t); }
-    catch (e) { adicionar('sat', e.message, { erro: true }); }
+    try {
+      const t = await ouvir();
+      if (t) perguntar(t);
+      else mostrarAviso('Não entendi. Toque no microfone e fale novamente.');
+    } catch (e) { adicionar('sat', 'Microfone: ' + e.message, { erro: true }); }
   });
   $('#btn-conversa').addEventListener('click', () => alternarConversa());
   document.querySelectorAll('.aba').forEach(b => b.addEventListener('click', () => {
