@@ -1,6 +1,4 @@
-SAT V.2
+SAT V.3
 
-Correções:
-- O app avisa quando o endereço do servidor está errado (antes aparecia 'Cannot read properties of undefined').
-- O microfone não mostra mais 'No match' quando não entende a fala; basta falar de novo.
-- O login confere se o endereço digitado é mesmo o servidor do S.A.T.
+- O endereço do servidor já vem preenchido (https://sat-arpol.onrender.com).
+- Corrigido: no celular o campo Servidor aparecia como https://localhost.

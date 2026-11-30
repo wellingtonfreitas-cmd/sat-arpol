@@ -2,7 +2,7 @@
 window.SAT_CONFIG = {
   // Endereço do servidor online (depois de publicar, troque pelo endereço real, ex.: https://sat-arpol.onrender.com)
   // Deixe vazio ('') quando o S.A.T for aberto direto pelo navegador no endereço do servidor.
-  servidor: '',
+  servidor: 'https://sat-arpol.onrender.com',
 
   boasVindas: 'Olá! Eu sou o S.A.T. (Sistema Arpol Tecnológico). Estou aqui para agilizar seu atendimento técnico, consultas de produtos e solicitações. Como posso ajudar hoje?',
 

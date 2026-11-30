@@ -18,6 +18,7 @@
   if (!token || token === 'undefined' || token === 'null' || !token.includes('.')) token = null;
   // Endereço do servidor: o que o usuário configurou na tela de login, ou o padrão do config.js
   let API = (guardar.ler('sat_servidor') || CFG.servidor || '').trim().replace(/\/$/, '');
+  if (/^https?:\/\/localhost$/i.test(API) && CFG.servidor) { API = CFG.servidor; guardar.salvar('sat_servidor', API); }
 
   // ---------- comunicação com o servidor ----------
   async function api(caminho, opcoes = {}) {
@@ -46,7 +47,7 @@
   function mostrarLogin(msg = '') {
     $('#tela-login').classList.remove('oculto');
     $('#login-servidor').value = API;
-    if (!API && location.protocol.startsWith('http')) API = location.origin; // aberto pelo navegador no próprio servidor
+    if (!API && !NATIVO && location.protocol.startsWith('http')) API = location.origin; // aberto pelo navegador no próprio servidor
     if (!API) $('#campo-servidor').classList.remove('oculto');
     $('#login-erro').textContent = msg;
     setTimeout(() => $('#login-usuario').focus(), 100);
@@ -520,7 +521,7 @@
     verificarAtualizacao(false);
   }
 
-  if (!API && location.protocol.startsWith('http')) API = location.origin;
+  if (!API && !NATIVO && location.protocol.startsWith('http')) API = location.origin;
   if (!token || !API) mostrarLogin();
   else api('/api/eu').then(iniciar).catch(e => { if (token) mostrarLogin(e.message.includes('fetch') ? 'Sem conexão com o servidor.' : ''); });
 })();
