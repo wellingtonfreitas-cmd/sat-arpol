@@ -9,6 +9,12 @@ async function transcrever(audio, tipo = 'audio/webm') {
   form.append('file', new Blob([audio], { type: tipo }), 'fala.webm');
   form.append('model', process.env.STT_MODEL || 'whisper-1');
   form.append('language', 'pt');
+  // Vocabulário técnico: ajuda a transcrever siglas e marcas corretamente (ex.: VRV e não "BRV")
+  form.append('prompt', process.env.STT_VOCABULARIO ||
+    'Climatização e refrigeração: VRV, VRF, Daikin, Midea, LG, Samsung, Gree, Carrier, Trane, Hitachi, Fujitsu, ' +
+    'condensadora, evaporadora, compressor inverter, split, cassete, piso-teto, chiller, fan coil, self contained, ' +
+    'fluido refrigerante R-410A, R-32, R-22, R-134a, vácuo, mícrons, manifold, pressostato, válvula de expansão, ' +
+    'placa eletrônica, código de erro, U4, E3, A1, superaquecimento, sub-resfriamento, PMOC, BTU, TR.');
   const r = await fetch('https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST',
     headers: { authorization: `Bearer ${chave}` },
