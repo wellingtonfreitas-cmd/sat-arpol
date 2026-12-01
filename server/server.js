@@ -74,8 +74,9 @@ const servidor = http.createServer(async (req, res) => {
       return fs.createReadStream(path.join(WEB, 'baixar.html')).pipe(res);
     }
     if (rota === '/baixar/versao') {
-      const v = await atualizacao.infoPublica().catch(() => ({}));
-      return enviar(res, 200, { rotulo: v.rotulo || null });
+      const v = await atualizacao.infoPublica().catch(e => ({ erro: e.message }));
+      return enviar(res, 200, { rotulo: v.rotulo || null, ...(v.erro ? { erro: v.erro } : {}),
+        configurado: { repo: !!process.env.GITHUB_REPO, token: !!process.env.GITHUB_TOKEN } });
     }
     const baixar = rota.match(/^\/baixar\/(android|windows)$/);
     if (baixar) {

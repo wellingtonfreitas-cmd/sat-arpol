@@ -21,7 +21,7 @@ async function ultimaVersao() {
   let dados;
   if (REPO) {
     const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: cabecalhos({ accept: 'application/vnd.github+json' }) });
-    if (!r.ok) throw new Error(`Não consegui consultar as atualizações (${r.status})`);
+    if (!r.ok) throw new Error(`Não consegui consultar as atualizações no GitHub (${r.status}${r.status === 401 ? ': token inválido ou vencido' : r.status === 404 ? ': repositório não encontrado, sem acesso do token ou sem versões publicadas' : ''})`);
     const rel = await r.json();
     const achar = ext => rel.assets.find(a => a.name.toLowerCase().endsWith(ext));
     dados = {
