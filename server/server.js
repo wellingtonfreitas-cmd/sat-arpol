@@ -144,22 +144,22 @@ const servidor = http.createServer(async (req, res) => {
       }
 
       if (rota === '/api/chat' && req.method === 'POST') {
-        const { mensagem, historico = [] } = await lerJson(req);
+        const { mensagem, historico = [], voz } = await lerJson(req);
         if (!mensagem || !String(mensagem).trim()) return enviar(res, 400, { erro: 'Mensagem vazia' });
         // Usa também a pergunta anterior para dar contexto a perguntas curtas ("e no VRV III?")
         const anterior = [...historico].reverse().find(m => m.role === 'user')?.content || '';
         const consulta = `${mensagem} ${anterior}`;
         const trechos = base.buscarTrechos(consulta, 6);
         const candidatos = base.buscarVideos(consulta, 6);
-        const { texto, idsVideos } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos });
+        const { texto, idsVideos } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos, voz });
         const videos = idsVideos.map(id => candidatos.find(v => String(v.id) === id)).filter(Boolean).map(yt.publico);
         const fontes = [...new Map(trechos.map(t => [t.fonte + t.pagina, { arquivo: t.fonte, pagina: t.pagina }])).values()];
         return enviar(res, 200, { resposta: texto, videos, fontes });
       }
 
       if (rota === '/api/conversa/sessao' && req.method === 'POST') {
-        const { ambiente } = await lerJson(req, 2000);
-        return enviar(res, 200, await tempoReal.criarSessao(usuario, { ambiente }));
+        const { ambiente, voz } = await lerJson(req, 2000);
+        return enviar(res, 200, await tempoReal.criarSessao(usuario, { ambiente, voz }));
       }
       if (rota === '/api/conversa/ferramenta' && req.method === 'POST') {
         const { nome, args } = await lerJson(req, 20_000);
@@ -167,9 +167,9 @@ const servidor = http.createServer(async (req, res) => {
       }
 
       if (rota === '/api/fala' && req.method === 'POST') {
-        const { texto } = await lerJson(req, 20_000);
+        const { texto, voz } = await lerJson(req, 20_000);
         if (!texto || !String(texto).trim()) return enviar(res, 400, { erro: 'Texto vazio' });
-        const mp3 = await sintetizar(texto);
+        const mp3 = await sintetizar(texto, voz);
         res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': mp3.length, ...CORS });
         return res.end(mp3);
       }

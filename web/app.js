@@ -17,6 +17,7 @@
     salvar: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
   };
   let token = guardar.ler('sat_token');
+  let VOZ = guardar.ler('sat_voz') === 'f' ? 'f' : 'm';   // m = masculina (padrão), f = feminina
   if (!token || token === 'undefined' || token === 'null' || !token.includes('.')) token = null;
   // Endereço do servidor: o que o usuário configurou na tela de login, ou o padrão do config.js
   let API = (guardar.ler('sat_servidor') || CFG.servidor || '').trim().replace(/\/$/, '');
@@ -168,7 +169,7 @@
       const r = await api('/api/chat', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ mensagem: texto, historico }),
+        body: JSON.stringify({ mensagem: texto, historico, voz: VOZ }),
       });
       aguarde.remove();
       if (typeof r.resposta !== 'string') throw new Error('o servidor não enviou resposta.');
@@ -201,18 +202,21 @@
   async function falar(texto) {
     const t = textoParaFala(texto);
     if (!t) return;
-    if (NATIVO && cap.Plugins.TextToSpeech) {
-      try { await cap.Plugins.TextToSpeech.speak({ text: t, lang: CFG.idioma, rate: CFG.velocidadeFala, pitch: 1, volume: 1 }); } catch {}
-      return;
-    }
-    // Windows (app instalado): voz natural gerada pelo servidor; se falhar, usa a voz do sistema
-    if (ELECTRON) {
+    // Apps instalados (Windows e Android): voz natural masculina/feminina gerada pelo servidor
+    if (ELECTRON || NATIVO) {
       try { await tocarFalaServidor(t); return; }
       catch (e) { console.warn('Voz do servidor indisponível:', e.message); }
     }
+    // Reserva no celular: voz do próprio Android (tom mais grave/agudo conforme a escolha)
+    if (NATIVO && cap.Plugins.TextToSpeech) {
+      try { await cap.Plugins.TextToSpeech.speak({ text: t, lang: CFG.idioma, rate: CFG.velocidadeFala, pitch: VOZ === 'f' ? 1.15 : 0.85, volume: 1 }); } catch {}
+      return;
+    }
     if (!('speechSynthesis' in window)) return;
     const vozes = speechSynthesis.getVoices();
-    const voz = vozes.find(v => v.lang === CFG.idioma && /natural|online|francisca|antonio|thalita/i.test(v.name))
+    const nomes = VOZ === 'f' ? /francisca|thalita|maria|luciana|female|feminin/i : /antonio|daniel|ricardo|male|masculin/i;
+    const voz = vozes.find(v => v.lang.startsWith('pt') && nomes.test(v.name))
+      || vozes.find(v => v.lang === CFG.idioma && /natural|online/i.test(v.name))
       || vozes.find(v => v.lang === CFG.idioma) || vozes.find(v => v.lang.startsWith('pt'));
     // Frases curtas: alguns motores cortam falas longas
     const frases = t.match(/[^.!?]+[.!?]*/g) || [t];
@@ -240,7 +244,7 @@
     const gerar = b => fetch(API + '/api/fala', {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
-      body: JSON.stringify({ texto: b }),
+      body: JSON.stringify({ texto: b, voz: VOZ }),
     }).then(async r => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'falha na voz'); return r.blob(); });
     falaInterrompida = false;
     let proximo = gerar(blocos[0]);
@@ -406,7 +410,7 @@
       // 2) Chave temporária gerada pelo servidor
       const { chave } = await api('/api/conversa/sessao', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ambiente: NATIVO ? 'near_field' : 'far_field' }),
+        body: JSON.stringify({ ambiente: NATIVO ? 'near_field' : 'far_field', voz: VOZ }),
       });
       if (!RT.ativo) return encerrarTempoReal();
       // 3) Conexão WebRTC direta com a OpenAI
@@ -700,6 +704,20 @@
       msgMod(`Base recarregada: ${r.base.documentos} manuais, ${r.base.videos} vídeos.`); }
     catch (e) { msgMod(e.message, true); }
   });
+
+  // ---------- voz masculina / feminina (troca também as imagens) ----------
+  function aplicarVoz(v, avisar = false) {
+    VOZ = v === 'f' ? 'f' : 'm';
+    guardar.salvar('sat_voz', VOZ);
+    document.querySelectorAll('[data-avatar]').forEach(img => { img.src = VOZ === 'f' ? 'assets/avatar-f.png' : 'assets/avatar.png'; });
+    document.querySelectorAll('[data-capa]').forEach(img => { img.src = VOZ === 'f' ? 'assets/capa-f.jpg' : 'assets/capa.jpg'; });
+    const icone = document.querySelector('link[rel=icon]'); if (icone) icone.href = VOZ === 'f' ? 'assets/avatar-f.png' : 'assets/avatar.png';
+    document.body.classList.toggle('tema-f', VOZ === 'f');
+    document.querySelectorAll('.opcao-voz').forEach(b => b.classList.toggle('ativa', b.dataset.voz === VOZ));
+    if (avisar) falar(VOZ === 'f' ? 'Olá! Agora eu falo com voz feminina.' : 'Olá! Agora eu falo com voz masculina.');
+  }
+  document.querySelectorAll('.opcao-voz').forEach(b => b.addEventListener('click', () => { pararFala(); aplicarVoz(b.dataset.voz, true); }));
+  aplicarVoz(VOZ);
 
   // ---------- eventos extras ----------
   $('#form-login').addEventListener('submit', entrar);

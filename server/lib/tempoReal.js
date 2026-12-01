@@ -6,7 +6,8 @@ const yt = require('./youtube');
 
 const MODELO = process.env.REALTIME_MODEL || 'gpt-realtime-2.1-mini';
 const MODELO_RESERVA = 'gpt-realtime-mini';
-const VOZ = process.env.REALTIME_VOZ || 'marin';
+const VOZ_F = process.env.REALTIME_VOZ_F || 'marin';
+const VOZ_M = process.env.REALTIME_VOZ_M || 'cedar';
 
 const INSTRUCOES = `Você é o S.A.T. (Sistema Arpol Tecnológico), assistente técnico da Arpol para climatização,
 ventilação, aquecimento e refrigeração. Esta é uma CONVERSA POR VOZ em tempo real, com técnicos em campo.
@@ -50,7 +51,12 @@ const FERRAMENTAS = [
   },
 ];
 
-async function criarSessao(usuario, { ambiente } = {}) {
+async function criarSessao(usuario, { ambiente, voz } = {}) {
+  const feminina = voz === 'f';
+  const VOZ = feminina ? VOZ_F : VOZ_M;
+  const identidade = feminina
+    ? 'Sua voz e sua imagem são femininas: refira-se a si mesma no feminino ("obrigada", "estou pronta").'
+    : 'Sua voz e sua imagem são masculinas: refira-se a si mesmo no masculino ("obrigado", "estou pronto").';
   const chave = process.env.OPENAI_API_KEY;
   if (!chave) throw new Error('a conversa em tempo real precisa da OPENAI_API_KEY no servidor.');
   if (process.env.REALTIME_ATIVO === 'nao') throw new Error('a conversa em tempo real está desativada pelo administrador.');
@@ -58,7 +64,7 @@ async function criarSessao(usuario, { ambiente } = {}) {
   const sessaoCompleta = modelo => ({
     type: 'realtime',
     model: modelo,
-    instructions: `${INSTRUCOES}\n\nO usuário desta conversa se chama ${usuario.nome || usuario.usuario}.`,
+    instructions: `${INSTRUCOES}\n\n${identidade}\nO usuário desta conversa se chama ${usuario.nome || usuario.usuario}.`,
     audio: {
       input: {
         // near_field = celular perto da boca; far_field = notebook/microfone distante

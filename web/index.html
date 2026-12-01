@@ -10,7 +10,7 @@
 </head>
 <body>
   <header class="topo">
-    <img class="avatar" src="assets/avatar.png" alt="">
+    <img class="avatar" src="assets/avatar.png" data-avatar alt="">
     <div class="marca">
       <div class="nome"><span class="az">S</span><span class="pt">.</span><span class="lj">A</span><span class="pt">.</span><span class="az">T</span><span class="pt">.</span></div>
       <div class="sub">Sistema Arpol Tecnológico</div>
@@ -62,7 +62,7 @@
   <!-- Tela de login -->
   <div id="tela-login" class="tela-login oculto">
     <form id="form-login" class="cartao-login" autocomplete="on">
-      <img src="assets/capa.jpg" alt="S.A.T. — Sistema Arpol Tecnológico" class="capa-login">
+      <img src="assets/capa.jpg" data-capa alt="S.A.T. — Sistema Arpol Tecnológico" class="capa-login">
       <input id="login-usuario" placeholder="Usuário" autocomplete="username" autocapitalize="none" required>
       <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password" required>
       <div id="campo-servidor" class="oculto" style="width:100%"><input id="login-servidor" placeholder="Endereço do servidor (ex.: https://sat-arpol.onrender.com)" autocapitalize="none" inputmode="url"></div>
@@ -76,9 +76,16 @@
   <div id="modal-sobre" class="modal oculto">
     <div class="caixa">
       <button class="fechar" data-fechar>&times;</button>
-      <img src="assets/avatar.png" alt="" class="logo-login pequeno">
+      <img src="assets/avatar.png" data-avatar alt="" class="logo-login pequeno">
       <div class="versao-grande" data-versao></div>
       <div class="usuario-logado" id="usuario-logado"></div>
+      <div class="escolha-voz">
+        <div class="rotulo-voz">Voz do S.A.T.</div>
+        <div class="opcoes-voz">
+          <button type="button" class="opcao-voz" data-voz="m">👨 Masculina</button>
+          <button type="button" class="opcao-voz" data-voz="f">👩 Feminina</button>
+        </div>
+      </div>
       <div id="area-atualizacao" class="area-atualizacao">
         <div id="atualizacao-msg">Toque em verificar para procurar novas versões.</div>
         <div id="atualizacao-notas" class="notas oculto"></div>
@@ -116,7 +123,7 @@
       <span class="conversa-titulo">Conversa com o S.A.T.</span>
       <span id="conversa-tempo" class="conversa-tempo">00:00</span>
     </div>
-    <div id="orbe" class="orbe"><img src="assets/avatar.png" alt=""></div>
+    <div id="orbe" class="orbe"><img src="assets/avatar.png" data-avatar alt=""></div>
     <div id="conversa-estado" class="conversa-estado">Conectando…</div>
     <div id="conversa-legenda" class="conversa-legenda"></div>
     <div id="conversa-videos" class="videos-msg"></div>

@@ -169,3 +169,10 @@ main { flex: 1; min-height: 0; display: flex; }
 .btn-redondo.mudo { background: #5a1a14; color: #ffb4a8; }
 .btn-redondo.vermelho { background: #d23a2c; color: #fff; }
 .conversa-dica { font-size: 12px; color: var(--suave); text-align: center; max-width: 420px; }
+
+/* ---------- Escolha de voz ---------- */
+.escolha-voz { width: 100%; }
+.rotulo-voz { font-size: 12px; color: var(--suave); text-align: center; margin-bottom: 6px; letter-spacing: 1px; text-transform: uppercase; }
+.opcoes-voz { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.opcao-voz { padding: 10px; border-radius: 12px; border: 1px solid var(--borda); background: #0b1c2a; color: var(--texto); font-size: 14px; cursor: pointer; }
+.opcao-voz.ativa { border-color: var(--azul); background: #0f3a55; box-shadow: 0 0 12px rgba(90,225,255,.35); }

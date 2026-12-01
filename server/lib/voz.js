@@ -32,7 +32,8 @@ async function transcrever(audio, tipo = 'audio/webm') {
 }
 
 // Fala (texto → voz): gera um MP3 com voz natural em português (usado no app de Windows)
-async function sintetizar(texto) {
+async function sintetizar(texto, voz = 'm') {
+  const feminina = voz === 'f';
   const chave = process.env.OPENAI_API_KEY;
   if (!chave) throw new Error('a voz no computador ainda não está ativada no servidor (OPENAI_API_KEY).');
   const pedir = corpo => fetch('https://api.openai.com/v1/audio/speech', {
@@ -42,12 +43,12 @@ async function sintetizar(texto) {
   });
   const entrada = String(texto).slice(0, 4000);
   let r = await pedir({
-    model: process.env.TTS_MODEL || 'gpt-4o-mini-tts', voice: process.env.TTS_VOZ || 'nova', input: entrada,
+    model: process.env.TTS_MODEL || 'gpt-4o-mini-tts', voice: feminina ? (process.env.TTS_VOZ_F || 'marin') : (process.env.TTS_VOZ_M || 'cedar'), input: entrada,
     response_format: 'mp3',
-    instructions: 'Fale em português do Brasil, com sotaque brasileiro, tom profissional, claro e cordial, ritmo natural.',
+    instructions: `Fale em português do Brasil, com sotaque brasileiro, voz ${feminina ? 'feminina' : 'masculina'}, tom profissional, claro e cordial, ritmo natural.`,
   });
   if (!r.ok && r.status !== 401 && r.status !== 429) {
-    r = await pedir({ model: 'tts-1', voice: process.env.TTS_VOZ || 'nova', input: entrada, response_format: 'mp3' });
+    r = await pedir({ model: 'tts-1', voice: feminina ? 'nova' : 'onyx', input: entrada, response_format: 'mp3' });
   }
   if (!r.ok) {
     const corpo = (await r.text()).slice(0, 300);

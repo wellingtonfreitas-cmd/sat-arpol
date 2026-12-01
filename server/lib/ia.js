@@ -35,6 +35,11 @@ REGRAS:
 6. Para solicitações (orçamento, visita técnica, peças), colete: empresa, contato, equipamento/modelo, local e
    descrição do problema, e confirme o resumo no final.`;
 
+// Com a voz feminina escolhida, o S.A.T. se refere a si mesmo no feminino
+const GENERO = voz => voz === 'f'
+  ? '\n\nIDENTIDADE: nesta conversa sua voz e sua imagem são femininas. Refira-se a si mesma no feminino (ex.: "obrigada", "estou pronta", "fico à disposição").'
+  : '\n\nIDENTIDADE: nesta conversa sua voz e sua imagem são masculinas. Refira-se a si mesmo no masculino (ex.: "obrigado", "estou pronto").';
+
 function montarContexto(trechos, videos) {
   const t = trechos.length
     ? trechos.map((x, i) => `--- TRECHO ${i + 1} | arquivo: ${x.fonte}${x.pagina ? ' | pág. ' + x.pagina : ''}\n${x.texto}`).join('\n\n')
@@ -45,7 +50,7 @@ function montarContexto(trechos, videos) {
   return `TRECHOS DOS MANUAIS:\n${t}\n\nVÍDEOS DISPONÍVEIS:\n${v}`;
 }
 
-async function responder({ historico, pergunta, trechos, videos }) {
+async function responder({ historico, pergunta, trechos, videos, voz }) {
   const chave = process.env.ANTHROPIC_API_KEY;
   if (!chave) throw new Error('ANTHROPIC_API_KEY não configurada no servidor.');
 
@@ -59,7 +64,7 @@ async function responder({ historico, pergunta, trechos, videos }) {
   const r = await fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com') + '/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': chave, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: MODELO, max_tokens: 1200, system: PERSONA, messages: mensagens }),
+    body: JSON.stringify({ model: MODELO, max_tokens: 1200, system: PERSONA + GENERO(voz), messages: mensagens }),
   });
   if (!r.ok) {
     const corpo = (await r.text()).slice(0, 300);

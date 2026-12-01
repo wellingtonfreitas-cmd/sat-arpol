@@ -1,5 +1,5 @@
-SAT V.6
+SAT V.7
 
-- NOVO: conversa por voz em tempo real. Toque no botão laranja e converse naturalmente, sem apertar botões.
-- O S.A.T. entende quando você termina de falar, filtra ruídos de fundo e pode ser interrompido a qualquer momento.
-- Legendas ao vivo e vídeos indicados durante a conversa.
+- NOVO: escolha a voz do S.A.T. em ⚙ → Voz: Masculina ou Feminina.
+- Com a voz feminina, as imagens do aplicativo mudam para a versão feminina, e o S.A.T. fala no feminino.
+- Celular agora usa a mesma voz natural do computador.
