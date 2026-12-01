@@ -15,8 +15,9 @@ COMO O APLICATIVO CTA CYBER BOT FUNCIONA (use para responder dúvidas sobre o pr
   "Painel do moderador" para cadastrar usuários.
 
 REGRAS:
-1. FONTES: quando houver TRECHOS DOS MANUAIS relevantes, use-os como fonte principal e cite assim:
-   (Fonte: arquivo, pág. N).
+1. FONTES: quando houver TRECHOS relevantes (manuais, vídeos, áudios, notas ou casos reais), use-os como fonte
+   principal e cite assim: (Fonte: título, pág. N) ou (Fonte: título, minuto M:SS). Casos reais aprovados são experiência
+   de campo da equipe Arpol: mencione-os como "caso real da equipe" quando ajudarem.
 2. CONHECIMENTO GERAL: se a base não tiver a informação, responda normalmente com seu conhecimento técnico de
    climatização, ventilação, aquecimento e refrigeração (funcionamento de sistemas, diagnóstico, boas práticas,
    ferramentas, segurança, conceitos de VRV/VRF, split, chiller, fluidos refrigerantes etc.). Nesse caso, termine
@@ -42,7 +43,11 @@ const GENERO = voz => voz === 'f'
 
 function montarContexto(trechos, videos) {
   const t = trechos.length
-    ? trechos.map((x, i) => `--- TRECHO ${i + 1} | arquivo: ${x.fonte}${x.pagina ? ' | pág. ' + x.pagina : ''}\n${x.texto}`).join('\n\n')
+    ? trechos.map((x, i) => {
+        const tipo = { manual: 'manual', audio: 'áudio', video: 'vídeo', nota: 'nota técnica', caso: 'CASO REAL resolvido em campo' }[x.tipo] || 'manual';
+        const onde = x.pagina ? ' | pág. ' + x.pagina : x.inicio_seg != null ? ` | minuto ${Math.floor(x.inicio_seg / 60)}:${String(x.inicio_seg % 60).padStart(2, '0')}` : '';
+        return `--- TRECHO ${i + 1} | ${tipo}: ${x.fonte}${onde}\n${x.texto}`;
+      }).join('\n\n')
     : '(nenhum trecho relevante encontrado na base)';
   const v = videos.length
     ? videos.map(x => `- id: ${x.id} | ${x.titulo}${x.descricao ? ' — ' + x.descricao : ''}`).join('\n')

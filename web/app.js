@@ -157,7 +157,9 @@
     return div;
   }
 
-  async function perguntar(texto) {
+  let veioDaVoz = false;
+  async function perguntar(texto, daVoz = false) {
+    veioDaVoz = daVoz;
     texto = texto.trim();
     if (!texto || ocupado) return;
     ocupado = true;
@@ -169,11 +171,12 @@
       const r = await api('/api/chat', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ mensagem: texto, historico, voz: VOZ }),
+        body: JSON.stringify({ mensagem: texto, historico, voz: VOZ, canal: veioDaVoz ? 'voz' : 'texto', plataforma: plataforma() }),
       });
       aguarde.remove();
       if (typeof r.resposta !== 'string') throw new Error('o servidor não enviou resposta.');
-      adicionar('sat', r.resposta, r);
+      const bolha = adicionar('sat', r.resposta, r);
+      if (r.idMensagem) adicionarAvaliacao(bolha, r.idMensagem);
       historico.push({ role: 'user', content: texto }, { role: 'assistant', content: r.resposta });
       if (falarAtivo()) await falar(r.resposta + (r.videos?.length ? ' Separei vídeos que podem ajudar.' : ''));
     } catch (e) {
@@ -191,6 +194,39 @@
     setTimeout(() => { $('#ouvindo .ondas').style.display = ''; if (!$('#btn-mic').classList.contains('ativo')) mostrarOuvindo(false); }, 2500);
     $('#btn-mic').classList.remove('ativo');
   }
+
+  // ---------- avaliação das respostas e casos resolvidos ----------
+  function adicionarAvaliacao(bolha, id) {
+    const div = document.createElement('div');
+    div.className = 'avaliar';
+    div.innerHTML = '<button data-v="1">👍 Ajudou</button><button data-v="-1">👎 Não ajudou</button><button data-caso>✅ Resolvi um problema</button>';
+    div.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', async () => {
+      div.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('marcado', x === b));
+      let comentario = '';
+      if (b.dataset.v === '-1') comentario = (window.prompt ? (() => { try { return prompt('O que faltou ou estava errado? (opcional)') || ''; } catch { return ''; } })() : '');
+      api('/api/avaliar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, avaliacao: Number(b.dataset.v), comentario }) }).catch(() => {});
+    }));
+    div.querySelector('[data-caso]').addEventListener('click', () => abrirCaso(id));
+    bolha.appendChild(div);
+  }
+
+  let casoMensagemId = null;
+  function abrirCaso(id) {
+    casoMensagemId = id || null;
+    $('#form-caso').reset(); $('#caso-msg').textContent = '';
+    $('#modal-caso').classList.remove('oculto');
+  }
+  $('#form-caso').addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = id => $(id).value.trim();
+    try {
+      await api('/api/casos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+        mensagem_id: casoMensagemId, marca: v('#cs-marca'), modelo: v('#cs-modelo'), equipamento: v('#cs-equipamento'),
+        problema: v('#cs-problema'), causa: v('#cs-causa'), solucao: v('#cs-solucao') }) });
+      $('#caso-msg').textContent = 'Obrigado! O caso foi enviado para aprovação do moderador.';
+      setTimeout(() => $('#modal-caso').classList.add('oculto'), 1800);
+    } catch (err) { $('#caso-msg').textContent = err.message; }
+  });
 
   // ---------- voz: falar (texto → voz) ----------
   const falarAtivo = () => $('#chk-falar').checked || modoConversa;
@@ -361,7 +397,7 @@
         await falar('Certo, encerrando o modo conversa. Até logo!');
         return;
       }
-      if (texto.trim()) return perguntar(texto);
+      if (texto.trim()) return perguntar(texto, true);
       setTimeout(cicloConversa, 300); // não ouviu nada: continua escutando
     } catch (e) {
       alternarConversa(false);
@@ -462,7 +498,7 @@
         estadoConversa('Pensando…', 'pensando'); break;
       case 'conversation.item.input_audio_transcription.completed': {
         const t = (ev.transcript || '').trim();
-        if (t) { legenda('usuario', t); adicionar('usuario', t); historico.push({ role: 'user', content: t }); }
+        if (t) { legenda('usuario', t); adicionar('usuario', t); historico.push({ role: 'user', content: t }); registrarFala('user', t); }
         break;
       }
       case 'output_audio_buffer.started':
@@ -481,7 +517,7 @@
         const t = (ev.transcript || RT.legendaSat?.textContent || '').trim();
         if (RT.legendaSat) RT.legendaSat.textContent = t; else legenda('sat', t);
         RT.legendaSat = null;
-        if (t) { adicionar('sat', t); historico.push({ role: 'assistant', content: t }); }
+        if (t) { adicionar('sat', t); historico.push({ role: 'assistant', content: t }); registrarFala('assistant', t); }
         break;
       }
       case 'response.function_call_arguments.done': {
@@ -510,6 +546,11 @@
         if (ev.error?.code !== 'response_cancel_not_active') legenda('sat', 'Aviso: ' + (ev.error?.message || 'erro no serviço de voz'));
         break;
     }
+  }
+
+  function registrarFala(papel, texto) {
+    api('/api/conversa/registrar', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ papel, texto, plataforma: plataforma() }) }).catch(() => {});
   }
 
   function encerrarTempoReal() {
@@ -554,7 +595,7 @@
     if ($('#btn-mic').classList.contains('ativo')) { pararEscuta = true; return; }
     try {
       const t = await ouvir();
-      if (t) perguntar(t);
+      if (t) perguntar(t, true);
       else mostrarAviso('Não entendi. Toque no microfone e fale novamente.');
     } catch (e) { adicionar('sat', 'Microfone: ' + e.message, { erro: true }); }
   });
@@ -693,6 +734,103 @@
   }
 
   $('#btn-moderador').addEventListener('click', abrirModerador);
+
+  document.querySelectorAll('.aba-mod').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.aba-mod').forEach(x => x.classList.toggle('ativa', x === b));
+    document.querySelectorAll('.painel-mod').forEach(p => p.classList.toggle('ativo', p.id === 'mod-' + b.dataset.mod));
+    msgMod('');
+    if (b.dataset.mod === 'conteudos') carregarConteudos();
+    if (b.dataset.mod === 'casos') carregarCasos();
+    if (b.dataset.mod === 'resumo') carregarResumo();
+  }));
+
+  const ICONE = { manual: '📄', video: '🎬', audio: '🎙️', nota: '📝', caso: '✅' };
+  const STATUS = { pronto: 'pronto', processando: 'processando…', erro: 'erro' };
+  async function carregarConteudos() {
+    const box = $('#lista-conteudos'); box.innerHTML = '<div class="vazio">Carregando…</div>';
+    try {
+      const { conteudos } = await api('/api/moderador/conteudos');
+      box.innerHTML = conteudos.length ? '' : '<div class="vazio">Nenhum conteúdo ainda. Envie o primeiro manual!</div>';
+      for (const c of conteudos) {
+        const l = document.createElement('div'); l.className = 'linha-usuario';
+        const det = [c.marca, c.modelo, c.paginas ? c.paginas + ' pág.' : '', c.duracao_seg ? Math.round(c.duracao_seg / 60) + ' min' : ''].filter(Boolean).join(' · ');
+        l.innerHTML = `<div class="info"><b>${ICONE[c.tipo] || ''} ${esc(c.titulo)}</b><span class="papel">${esc(det)}${c.erro ? ' · ⚠ ' + esc(c.erro) : ''}</span></div>
+          <span class="status-ct ${c.status}">${STATUS[c.status] || c.status}</span><button data-apagar>Apagar</button>`;
+        l.querySelector('[data-apagar]').addEventListener('click', async () => {
+          if (!confirmarAcao(`Apagar "${c.titulo}" da base?`)) return;
+          try { await api('/api/moderador/conteudo/apagar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: c.id }) }); carregarConteudos(); }
+          catch (e) { msgMod(e.message, true); }
+        });
+        box.appendChild(l);
+      }
+      if (conteudos.some(c => c.status === 'processando')) setTimeout(() => { if (!$('#mod-conteudos').classList.contains('ativo')) return; carregarConteudos(); }, 8000);
+    } catch (e) { box.innerHTML = ''; msgMod(e.message, true); }
+  }
+  function confirmarAcao(texto) { try { return window.confirm(texto); } catch { return true; } }
+  $('#btn-atualizar-base').addEventListener('click', carregarConteudos);
+
+  $('#form-conteudo').addEventListener('submit', e => {
+    e.preventDefault();
+    const arq = $('#ct-arquivo').files[0];
+    const meta = { tipo: $('#ct-tipo').value, titulo: $('#ct-titulo').value.trim(), marca: $('#ct-marca').value.trim(),
+      modelo: $('#ct-modelo').value.trim(), equipamento: $('#ct-equipamento').value.trim(), assunto: $('#ct-assunto').value.trim(),
+      link: $('#ct-link').value.trim(), texto: $('#ct-texto').value.trim(), arquivo: arq?.name };
+    if (!arq && !meta.texto) return msgMod('Escolha um arquivo ou escreva o texto.', true);
+    if (arq && arq.size > 50 * 1024 * 1024) return msgMod('Arquivo maior que 50 MB. Divida em partes ou comprima.', true);
+    const botao = e.submitter || $('#form-conteudo button[type=submit]'); botao.disabled = true;
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', API + '/api/moderador/conteudo');
+    xhr.setRequestHeader('authorization', 'Bearer ' + token);
+    xhr.setRequestHeader('x-meta', btoa(unescape(encodeURIComponent(JSON.stringify(meta)))));
+    if (arq) xhr.setRequestHeader('content-type', arq.type || 'application/octet-stream');
+    $('#ct-barra').classList.remove('oculto');
+    xhr.upload.onprogress = ev => { if (ev.lengthComputable) $('#ct-barra i').style.width = Math.round(ev.loaded / ev.total * 100) + '%'; };
+    xhr.onload = () => {
+      botao.disabled = false; $('#ct-barra').classList.add('oculto'); $('#ct-barra i').style.width = '0';
+      let d = {}; try { d = JSON.parse(xhr.responseText); } catch {}
+      if (xhr.status === 200) {
+        msgMod('Enviado! O CTA está lendo o conteúdo. Arquivos grandes podem levar alguns minutos.');
+        e.target.reset(); carregarConteudos();
+      } else msgMod(d.erro || 'Falha no envio (' + xhr.status + ').', true);
+    };
+    xhr.onerror = () => { botao.disabled = false; $('#ct-barra').classList.add('oculto'); msgMod('Falha de conexão no envio.', true); };
+    xhr.send(arq || null);
+  });
+
+  async function carregarCasos() {
+    const box = $('#lista-casos'); box.innerHTML = '<div class="vazio">Carregando…</div>';
+    try {
+      const { casos } = await api('/api/moderador/casos');
+      $('#selo-casos').textContent = casos.length; $('#selo-casos').classList.toggle('oculto', !casos.length);
+      box.innerHTML = casos.length ? '' : '<div class="vazio">Nenhum caso aguardando aprovação.</div>';
+      for (const c of casos) {
+        const d = document.createElement('div'); d.className = 'caso-card';
+        d.innerHTML = `<div><b>${esc([c.marca, c.modelo, c.equipamento].filter(Boolean).join(' · ') || 'Equipamento não informado')}</b> — por ${esc(c.usuario || '')}</div>
+          <div><b>Problema:</b> ${esc(c.problema)}</div><div><b>Causa:</b> ${esc(c.causa || '—')}</div><div><b>Solução:</b> ${esc(c.solucao)}</div>
+          <div class="acoes"><button class="btn-mini" data-a="aprovar">✅ Aprovar</button><button class="btn-mini" data-a="rejeitar">✖ Rejeitar</button></div>`;
+        d.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', async () => {
+          b.disabled = true;
+          try { await api('/api/moderador/casos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: c.id, acao: b.dataset.a }) });
+            msgMod(b.dataset.a === 'aprovar' ? 'Caso aprovado: já faz parte da base.' : 'Caso rejeitado.'); carregarCasos(); }
+          catch (e) { b.disabled = false; msgMod(e.message, true); }
+        }));
+        box.appendChild(d);
+      }
+    } catch (e) { box.innerHTML = ''; msgMod(e.message, true); }
+  }
+
+  async function carregarResumo() {
+    try {
+      const r = await api('/api/moderador/resumo');
+      if (!r.banco) { $('#resumo-numeros').innerHTML = '<div style="grid-column:1/-1">Banco de dados ainda não configurado no servidor.</div>'; return; }
+      const n = r.resumo || {};
+      const itens = [['Conteúdos', n.conteudos], ['Manuais', n.manuais], ['Áudios/vídeos', n.midias], ['Casos aprovados', n.casos_aprovados],
+        ['Casos pendentes', n.casos_pendentes], ['Perguntas', n.perguntas], ['👍', n.avaliacoes_positivas], ['👎', n.avaliacoes_negativas], ['Sem resposta', n.perguntas_sem_resposta]];
+      $('#resumo-numeros').innerHTML = itens.map(([t, v]) => `<div><b>${v ?? 0}</b>${t}</div>`).join('');
+      $('#resumo-lacunas').innerHTML = (r.lacunas || []).map(l => `<div>${esc(l.pergunta)}</div>`).join('') || '<div>Nenhuma ainda.</div>';
+      $('#resumo-negativas').innerHTML = (r.negativas || []).map(l => `<div>${esc(l.texto.slice(0, 160))}…${l.comentario ? '<br><i>' + esc(l.comentario) + '</i>' : ''}</div>`).join('') || '<div>Nenhuma ainda.</div>';
+    } catch (e) { msgMod(e.message, true); }
+  }
   $('#form-novo-usuario').addEventListener('submit', async e => {
     e.preventDefault();
     const feito = await acaoUsuario({ acao: 'adicionar', usuario: $('#nu-usuario').value.trim(), nome: $('#nu-nome').value.trim(),
@@ -721,6 +859,7 @@
 
   // ---------- eventos extras ----------
   $('#form-login').addEventListener('submit', entrar);
+  $('#link-privacidade').addEventListener('click', e => { e.preventDefault(); abrirLink((API || location.origin) + '/privacidade.html'); });
   $('#link-servidor').addEventListener('click', e => { e.preventDefault(); $('#campo-servidor').classList.toggle('oculto'); });
   $('#btn-menu').addEventListener('click', () => { $('#modal-sobre').classList.remove('oculto'); if (!novaVersao) verificarAtualizacao(true); });
   $('#btn-verificar').addEventListener('click', () => verificarAtualizacao(true));

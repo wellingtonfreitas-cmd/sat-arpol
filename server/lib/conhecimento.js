@@ -44,12 +44,21 @@ async function carregar() {
 
   videos = fs.existsSync(ARQ_VIDEOS) ? JSON.parse(fs.readFileSync(ARQ_VIDEOS, 'utf8')) : [];
   videos = videos.filter(v => (v.url || v.youtube) && !/COLE-AQUI/.test(String(v.url || '') + String(v.youtube || '')));
+  // Vídeos do YouTube cadastrados pelo Painel do moderador (banco de dados)
+  const db = require('./db');
+  if (db.ativo) {
+    try {
+      const docs = await db.selecionar('documentos', 'select=id,titulo,marca,modelo,equipamento,assunto,origem&tipo=eq.video&status=eq.pronto&origem=ilike.*youtu*');
+      for (const d of docs) videos.push({ id: 'db-' + d.id, titulo: d.titulo, marca: d.marca, modelo: d.modelo, categoria: d.assunto,
+        tags: [d.equipamento, d.assunto].filter(Boolean), youtube: d.origem });
+    } catch (e) { console.error('[CTA] vídeos do banco indisponíveis:', e.message); }
+  }
   await yt.completarDados(videos);
   indiceVideos = new IndiceBM25(videos, v =>
     [v.titulo, v.descricao, v.marca, v.modelo, v.categoria, ...(v.tags || [])].filter(Boolean).join(' '));
 
   resumo = { documentos: arquivos.length, trechos: trechos.length, videos: videos.length };
-  console.log('[S.A.T] base carregada:', resumo);
+  console.log('[CTA] base carregada:', resumo);
   return resumo;
 }
 

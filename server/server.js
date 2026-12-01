@@ -19,6 +19,8 @@ const atualizacao = require('./lib/atualizacao');
 const { responder } = require('./lib/ia');
 const { transcrever, sintetizar } = require('./lib/voz');
 const tempoReal = require('./lib/tempoReal');
+const baseDados = require('./lib/baseDados');
+const db = require('./lib/db');
 
 const PORTA = Number(process.env.PORT || 8787);
 const ADMIN_KEY = process.env.SAT_ADMIN_KEY || '';
@@ -33,7 +35,7 @@ const excedeu = (mapa, chave, max) => { const n = (mapa.get(chave) || 0) + 1; ma
 
 const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'content-type, authorization, x-admin-key',
+  'access-control-allow-headers': 'content-type, authorization, x-admin-key, x-meta',
   'access-control-allow-methods': 'GET, POST, OPTIONS',
 };
 
@@ -93,7 +95,7 @@ const servidor = http.createServer(async (req, res) => {
       if (rota === '/api/login' && req.method === 'POST') {
         if (excedeu(tentativas, ip, 8)) return enviar(res, 429, { erro: 'Muitas tentativas. Aguarde 10 minutos.' });
         const { usuario, senha } = await lerJson(req, 5000);
-        const r = auth.login(usuario, senha);
+        const r = await auth.login(usuario, senha);
         return r ? enviar(res, 200, r) : enviar(res, 401, { erro: 'Usuário ou senha incorretos.' });
       }
 
@@ -103,7 +105,7 @@ const servidor = http.createServer(async (req, res) => {
       }
 
       // ----- Daqui para baixo, só usuários logados -----
-      const usuario = auth.usuarioDaRequisicao(req);
+      const usuario = await auth.usuarioDaRequisicao(req);
       if (!usuario) return enviar(res, 401, { erro: 'Sessão expirada. Faça login novamente.', login: true });
       if (excedeu(contagem, usuario.usuario, 40)) return enviar(res, 429, { erro: 'Muitas solicitações. Aguarde um minuto.' });
 
@@ -112,15 +114,62 @@ const servidor = http.createServer(async (req, res) => {
       // ----- Moderador (papel admin) -----
       if (rota.startsWith('/api/moderador/')) {
         if (usuario.papel !== 'admin') return enviar(res, 403, { erro: 'Somente o moderador pode fazer isso.' });
-        if (rota === '/api/moderador/usuarios' && req.method === 'GET') return enviar(res, 200, { usuarios: auth.listarPublico() });
+        if (rota === '/api/moderador/usuarios' && req.method === 'GET') return enviar(res, 200, { usuarios: await auth.listarPublico() });
         if (rota === '/api/moderador/usuarios' && req.method === 'POST') {
           try {
-            const lista = auth.gerenciar(await lerJson(req, 5000), usuario.usuario);
+            const lista = await auth.gerenciar(await lerJson(req, 5000), usuario.usuario);
             console.log(`[S.A.T] moderador ${usuario.usuario} alterou usuários`);
             return enviar(res, 200, { usuarios: lista });
           } catch (e) { return enviar(res, 400, { erro: e.message }); }
         }
         if (rota === '/api/moderador/recarregar' && req.method === 'POST') return enviar(res, 200, { base: await base.carregar() });
+
+        // ----- Base de conhecimento (banco) -----
+        const semBanco = () => enviar(res, 400, { erro: 'Configure SUPABASE_URL e SUPABASE_KEY no Render para usar a base de conhecimento.' });
+        if (rota === '/api/moderador/resumo') {
+          if (!db.ativo) return enviar(res, 200, { banco: false });
+          const [resumo] = await db.selecionar('painel_resumo', 'select=*');
+          const lacunas = await db.selecionar('lacunas', 'select=pergunta,usuario,criado_em&order=criado_em.desc&limit=20');
+          const negativas = await db.selecionar('mensagens', 'select=id,texto,comentario,usuario,criado_em&avaliacao=eq.-1&order=criado_em.desc&limit=10');
+          return enviar(res, 200, { banco: true, resumo, lacunas, negativas });
+        }
+        if (rota === '/api/moderador/conteudos' && req.method === 'GET') {
+          if (!db.ativo) return semBanco();
+          return enviar(res, 200, { conteudos: await db.selecionar('documentos',
+            'select=id,tipo,titulo,marca,modelo,equipamento,status,erro,paginas,duracao_seg,criado_por,criado_em&tipo=neq.caso&order=criado_em.desc&limit=300') });
+        }
+        if (rota === '/api/moderador/conteudo' && req.method === 'POST') {
+          if (!db.ativo) return semBanco();
+          if (!process.env.OPENAI_API_KEY) return enviar(res, 400, { erro: 'A base precisa da OPENAI_API_KEY (busca inteligente e transcrição).' });
+          const meta = JSON.parse(Buffer.from(String(req.headers['x-meta'] || ''), 'base64').toString('utf8') || '{}');
+          if (!meta.titulo || !['manual', 'audio', 'video', 'nota'].includes(meta.tipo)) return enviar(res, 400, { erro: 'Informe o tipo e o título.' });
+          const buffer = Number(req.headers['content-length'] || 0) > 0 ? await lerCorpo(req, 50 * 1024 * 1024) : null;
+          if (!buffer?.length && !meta.texto) return enviar(res, 400, { erro: 'Envie um arquivo ou escreva o texto.' });
+          const doc = await baseDados.cadastrar(meta, buffer?.length ? { buffer, nomeArquivo: meta.arquivo || 'arquivo', tipoArquivo: req.headers['content-type'] } : {}, usuario.usuario);
+          console.log(`[CTA] conteúdo enviado por ${usuario.usuario}: ${meta.tipo} "${meta.titulo}"`);
+          return enviar(res, 200, { ok: true, id: doc.id });
+        }
+        if (rota === '/api/moderador/conteudo/apagar' && req.method === 'POST') {
+          if (!db.ativo) return semBanco();
+          const { id } = await lerJson(req, 2000);
+          const [d] = await db.selecionar('documentos', `select=arquivo&id=eq.${db.q(id)}`);
+          if (d?.arquivo) await db.apagarArquivo(d.arquivo);
+          await db.apagar('documentos', `id=eq.${db.q(id)}`);
+          return enviar(res, 200, { ok: true });
+        }
+        if (rota === '/api/moderador/casos' && req.method === 'GET') {
+          if (!db.ativo) return semBanco();
+          return enviar(res, 200, { casos: await db.selecionar('casos', 'select=*&status=eq.pendente&order=criado_em.asc&limit=100') });
+        }
+        if (rota === '/api/moderador/casos' && req.method === 'POST') {
+          if (!db.ativo) return semBanco();
+          const { id, acao } = await lerJson(req, 2000);
+          const [caso] = await db.selecionar('casos', `select=*&id=eq.${db.q(id)}`);
+          if (!caso) return enviar(res, 404, { erro: 'Caso não encontrado.' });
+          if (acao === 'aprovar') await baseDados.aprovarCaso(caso, usuario.usuario);
+          else await db.atualizar('casos', `id=eq.${db.q(id)}`, { status: 'rejeitado', revisado_por: usuario.usuario, revisado_em: new Date().toISOString() });
+          return enviar(res, 200, { ok: true });
+        }
         return enviar(res, 404, { erro: 'Rota não encontrada' });
       }
 
@@ -144,17 +193,24 @@ const servidor = http.createServer(async (req, res) => {
       }
 
       if (rota === '/api/chat' && req.method === 'POST') {
-        const { mensagem, historico = [], voz } = await lerJson(req);
+        const { mensagem, historico = [], voz, canal, plataforma } = await lerJson(req);
         if (!mensagem || !String(mensagem).trim()) return enviar(res, 400, { erro: 'Mensagem vazia' });
         // Usa também a pergunta anterior para dar contexto a perguntas curtas ("e no VRV III?")
         const anterior = [...historico].reverse().find(m => m.role === 'user')?.content || '';
         const consulta = `${mensagem} ${anterior}`;
-        const trechos = base.buscarTrechos(consulta, 6);
+        const doBanco = await baseDados.buscar(consulta, 6);
+        const trechos = [...doBanco, ...base.buscarTrechos(consulta, doBanco.length ? 3 : 6)].slice(0, 8);
         const candidatos = base.buscarVideos(consulta, 6);
         const { texto, idsVideos } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos, voz });
         const videos = idsVideos.map(id => candidatos.find(v => String(v.id) === id)).filter(Boolean).map(yt.publico);
-        const fontes = [...new Map(trechos.map(t => [t.fonte + t.pagina, { arquivo: t.fonte, pagina: t.pagina }])).values()];
-        return enviar(res, 200, { resposta: texto, videos, fontes });
+        const fontes = [...new Map(trechos.map(t => [t.fonte + (t.pagina || '') + (t.inicio_seg ?? ''),
+          { arquivo: t.fonte, pagina: t.pagina, tipo: t.tipo, inicio_seg: t.inicio_seg }])).values()];
+        if (!trechos.length) baseDados.registrarLacuna(usuario.usuario, mensagem);
+        const reg = await baseDados.registrarMensagens([
+          { usuario: usuario.usuario, papel: 'user', texto: mensagem, canal: canal === 'voz' ? 'voz' : 'texto', plataforma },
+          { usuario: usuario.usuario, papel: 'assistant', texto, canal: canal === 'voz' ? 'voz' : 'texto', plataforma, fontes },
+        ]);
+        return enviar(res, 200, { resposta: texto, videos, fontes, idMensagem: reg?.[1]?.id || null });
       }
 
       if (rota === '/api/conversa/sessao' && req.method === 'POST') {
@@ -163,7 +219,31 @@ const servidor = http.createServer(async (req, res) => {
       }
       if (rota === '/api/conversa/ferramenta' && req.method === 'POST') {
         const { nome, args } = await lerJson(req, 20_000);
-        return enviar(res, 200, tempoReal.executarFerramenta(nome, args));
+        return enviar(res, 200, await tempoReal.executarFerramenta(nome, args));
+      }
+
+      // ----- Memória dos atendimentos -----
+      if (rota === '/api/conversa/registrar' && req.method === 'POST') {
+        const { papel, texto, plataforma } = await lerJson(req, 20_000);
+        if (texto && ['user', 'assistant'].includes(papel)) {
+          await baseDados.registrarMensagens([{ usuario: usuario.usuario, papel, texto: String(texto).slice(0, 8000), canal: 'tempo_real', plataforma }]);
+        }
+        return enviar(res, 200, { ok: true });
+      }
+      if (rota === '/api/avaliar' && req.method === 'POST') {
+        const { id, avaliacao, comentario } = await lerJson(req, 5000);
+        if (!db.ativo || !id) return enviar(res, 200, { ok: false });
+        await db.atualizar('mensagens', `id=eq.${Number(id)}`, { avaliacao: avaliacao > 0 ? 1 : -1, comentario: comentario ? String(comentario).slice(0, 1000) : null });
+        return enviar(res, 200, { ok: true });
+      }
+      if (rota === '/api/casos' && req.method === 'POST') {
+        if (!db.ativo) return enviar(res, 400, { erro: 'O banco de dados ainda não está configurado no servidor.' });
+        const c = await lerJson(req, 20_000);
+        if (!c.problema || !c.solucao) return enviar(res, 400, { erro: 'Informe o problema e a solução.' });
+        const campo = v => (v ? String(v).slice(0, 2000) : null);
+        await db.inserir('casos', [{ usuario: usuario.usuario, mensagem_id: c.mensagem_id || null, marca: campo(c.marca), modelo: campo(c.modelo),
+          equipamento: campo(c.equipamento), problema: campo(c.problema), causa: campo(c.causa), solucao: campo(c.solucao) }], { retornar: false });
+        return enviar(res, 200, { ok: true });
       }
 
       if (rota === '/api/fala' && req.method === 'POST') {
@@ -195,7 +275,8 @@ const servidor = http.createServer(async (req, res) => {
   }
 });
 
-base.carregar().then(() => {
+base.carregar().then(async () => {
   auth.criarToken({}, 1); // confere se SAT_SEGREDO está configurado antes de abrir
+  await auth.migrarParaBanco().catch(e => console.error('[CTA] migração de usuários falhou:', e.message));
   servidor.listen(PORTA, () => console.log(`[S.A.T] servidor no ar: http://localhost:${PORTA}`));
 }).catch(e => { console.error('[S.A.T] não iniciou:', e.message); process.exit(1); });

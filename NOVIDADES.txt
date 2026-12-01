@@ -1,4 +1,7 @@
-CTA V.9
+CTA V.10
 
-- Novo nome: CTA CYBER BOT.
-- Novo ícone e novas imagens (masculina e feminina).
+- NOVO: Base de conhecimento HVAC-R com banco de dados.
+- Moderador: envie manuais (PDF), vídeos, áudios e notas pelo Painel do moderador > Base.
+- Avalie as respostas com 👍/👎 e registre problemas resolvidos (com aprovação do moderador).
+- Painel com resumo da base e perguntas que ainda não têm resposta.
+- Subtítulo: Centro Técnico Arpol.

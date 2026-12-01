@@ -1,4 +1,4 @@
-// Contas de usuário do S.A.T (criadas pelo administrador) e tokens de acesso assinados.
+// Contas de usuário do CTA CYBER BOT (criadas pelo administrador) e tokens de acesso assinados.
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -44,47 +44,84 @@ function lerToken(token) {
   return dados.exp > Date.now() / 1000 ? dados : null;
 }
 
-function login(usuario, senha) {
-  const u = lerUsuarios().find(x => x.usuario.toLowerCase() === String(usuario || '').trim().toLowerCase());
+// ---------------- usuários: banco (Supabase) ou arquivo local ----------------
+const db = require('./db');
+let cache = { quando: 0, lista: null };
+
+async function usuarios() {
+  if (!db.ativo) return lerUsuarios();
+  if (cache.lista && Date.now() - cache.quando < 30_000) return cache.lista;
+  const lista = await db.selecionar('usuarios', 'select=*');
+  cache = { quando: Date.now(), lista };
+  return lista;
+}
+
+async function salvarUsuario(u) {
+  if (db.ativo) {
+    await db.inserir('usuarios', [{ usuario: u.usuario, nome: u.nome, senha: u.senha, papel: u.papel || 'tecnico', ativo: !!u.ativo }], { upsert: true, retornar: false });
+    cache = { quando: 0, lista: null };
+  } else {
+    const lista = lerUsuarios();
+    const i = lista.findIndex(x => x.usuario === u.usuario);
+    if (i >= 0) lista[i] = u; else lista.push(u);
+    salvarUsuarios(lista);
+  }
+}
+
+// Na primeira vez com banco: copia os usuários do arquivo para o banco (mantém as senhas)
+async function migrarParaBanco() {
+  if (!db.ativo) return;
+  const noBanco = new Set((await db.selecionar('usuarios', 'select=usuario')).map(x => x.usuario.toLowerCase()));
+  const novos = lerUsuarios().filter(u => !noBanco.has(u.usuario.toLowerCase()));
+  for (const u of novos) await salvarUsuario(u);
+  if (novos.length) console.log(`[CTA] ${novos.length} usuário(s) copiado(s) para o banco de dados.`);
+}
+
+const acharUsuario = (lista, nome) => lista.find(x => x.usuario.toLowerCase() === String(nome || '').trim().toLowerCase());
+
+async function login(usuario, senha) {
+  const u = acharUsuario(await usuarios(), usuario);
   if (!u || !u.ativo || !senhaConfere(String(senha || ''), u.senha)) return null;
   return { token: criarToken({ u: u.usuario, t: 'login' }, DIAS_TOKEN * 86400), usuario: u.usuario, nome: u.nome, papel: u.papel || 'tecnico' };
 }
 
-// Confere o token da requisição e se o usuário continua ativo (desativar bloqueia na hora)
-function usuarioDaRequisicao(req) {
+// Confere o token da requisição e se o usuário continua ativo (desativar bloqueia em até 30 s)
+async function usuarioDaRequisicao(req) {
   const tok = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   const d = lerToken(tok);
   if (!d || d.t !== 'login') return null;
-  const u = lerUsuarios().find(x => x.usuario === d.u);
+  const u = (await usuarios()).find(x => x.usuario === d.u);
   return u && u.ativo ? { usuario: u.usuario, nome: u.nome, papel: u.papel || 'tecnico' } : null;
 }
 
 // Ações do moderador sobre as contas
-function gerenciar({ acao, usuario, senha, nome, papel }, quem) {
-  const lista = lerUsuarios();
-  const alvo = lista.find(x => x.usuario.toLowerCase() === String(usuario || '').trim().toLowerCase());
-  const exigir = c => { if (!c) throw new Error('Usuário não encontrado.'); return c; };
+async function gerenciar({ acao, usuario, senha, nome, papel }, quem) {
+  const alvo = acharUsuario(await usuarios(), usuario);
+  const exigir = c => { if (!c) throw new Error('Usuário não encontrado.'); return { ...c }; };
   const validarSenha = s => { if (!s || String(s).length < 6) throw new Error('A senha precisa ter pelo menos 6 caracteres.'); };
+  let u;
   switch (acao) {
     case 'adicionar':
       if (!usuario || !/^[\w.@-]{3,40}$/.test(usuario)) throw new Error('Usuário inválido (use letras, números, ponto ou traço).');
       if (alvo) throw new Error('Esse usuário já existe.');
       validarSenha(senha);
-      lista.push({ usuario: usuario.trim(), nome: nome || usuario, senha: hashSenha(String(senha)), papel: papel === 'admin' ? 'admin' : 'tecnico', ativo: true, criado: new Date().toISOString() });
+      u = { usuario: usuario.trim(), nome: nome || usuario, senha: hashSenha(String(senha)), papel: papel === 'admin' ? 'admin' : 'tecnico', ativo: true };
       break;
-    case 'senha': validarSenha(senha); exigir(alvo).senha = hashSenha(String(senha)); break;
+    case 'senha': validarSenha(senha); u = exigir(alvo); u.senha = hashSenha(String(senha)); break;
     case 'desativar':
-      if (exigir(alvo).usuario === quem) throw new Error('Você não pode desativar a sua própria conta.');
-      alvo.ativo = false; break;
-    case 'ativar': exigir(alvo).ativo = true; break;
+      u = exigir(alvo);
+      if (u.usuario === quem) throw new Error('Você não pode desativar a sua própria conta.');
+      u.ativo = false; break;
+    case 'ativar': u = exigir(alvo); u.ativo = true; break;
     case 'papel':
-      if (exigir(alvo).usuario === quem) throw new Error('Você não pode mudar o seu próprio papel.');
-      alvo.papel = papel === 'admin' ? 'admin' : 'tecnico'; break;
+      u = exigir(alvo);
+      if (u.usuario === quem) throw new Error('Você não pode mudar o seu próprio papel.');
+      u.papel = papel === 'admin' ? 'admin' : 'tecnico'; break;
     default: throw new Error('Ação desconhecida.');
   }
-  salvarUsuarios(lista);
+  await salvarUsuario(u);
   return listarPublico();
 }
-const listarPublico = () => lerUsuarios().map(({ senha, ...u }) => ({ ...u, papel: u.papel || 'tecnico' }));
+const listarPublico = async () => (await usuarios()).map(({ senha, ...u }) => ({ ...u, papel: u.papel || 'tecnico' }));
 
-module.exports = { gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao };
+module.exports = { gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };

@@ -2,6 +2,7 @@
 // O servidor gera uma chave temporária (vale poucos minutos) com a configuração da sessão;
 // o app conecta direto na OpenAI com ela. A chave principal nunca sai do servidor.
 const base = require('./conhecimento');
+const baseDados = require('./baseDados');
 const yt = require('./youtube');
 
 const MODELO = process.env.REALTIME_MODEL || 'gpt-realtime-2.1-mini';
@@ -111,12 +112,16 @@ async function criarSessao(usuario, { ambiente, voz } = {}) {
 }
 
 // Ferramentas chamadas pela IA durante a conversa (o app repassa para cá)
-function executarFerramenta(nome, args = {}) {
+async function executarFerramenta(nome, args = {}) {
   if (nome === 'consultar_manuais') {
-    const trechos = base.buscarTrechos(String(args.pergunta || ''), 5);
+    const pergunta = String(args.pergunta || '');
+    const doBanco = await baseDados.buscar(pergunta, 5);
+    const trechos = [...doBanco, ...base.buscarTrechos(pergunta, doBanco.length ? 2 : 5)].slice(0, 6);
     if (!trechos.length) return { resultado: 'Nenhum trecho encontrado nos manuais cadastrados. Responda com conhecimento geral e avise.' };
     return {
-      resultado: trechos.map(t => ({ manual: t.fonte.replace(/\.(md|txt)$/i, ''), pagina: t.pagina, texto: t.texto.slice(0, 1200) })),
+      resultado: trechos.map(t => ({ fonte: t.fonte.replace(/\.(md|txt)$/i, ''), tipo: t.tipo || 'manual', pagina: t.pagina,
+        minuto: t.inicio_seg != null ? `${Math.floor(t.inicio_seg / 60)}:${String(t.inicio_seg % 60).padStart(2, '0')}` : undefined,
+        texto: t.texto.slice(0, 1200) })),
     };
   }
   if (nome === 'buscar_videos') {
