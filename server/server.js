@@ -31,6 +31,7 @@ const { transcrever, sintetizar } = require('./lib/voz');
 const tempoReal = require('./lib/tempoReal');
 const baseDados = require('./lib/baseDados');
 const db = require('./lib/db');
+const nuvem = require('./lib/nuvem');
 
 const PORTA = Number(process.env.PORT || 8787);
 const ADMIN_KEY = process.env.SAT_ADMIN_KEY || '';
@@ -99,6 +100,20 @@ const servidor = http.createServer(async (req, res) => {
       return atualizacao.enviarArquivo(baixar[1], res);
     }
 
+    if (rota === '/conectar/dropbox/retorno') {
+      const estado = auth.lerToken(url.searchParams.get('state'));
+      const pagina = (titulo, texto) => `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        <body style="background:#020818;color:#dceef8;font-family:sans-serif;display:grid;place-items:center;height:100vh;text-align:center;padding:20px">
+        <div><h2 style="color:#5ae1ff">${titulo}</h2><p>${texto}</p></div></body>`;
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      if (!estado || estado.t !== 'dropbox') return res.end(pagina('Link expirado', 'Volte ao CTA CYBER BOT e toque em "Conectar Dropbox" de novo.'));
+      if (url.searchParams.get('error')) return res.end(pagina('Conexão cancelada', 'O Dropbox não foi conectado.'));
+      try {
+        await nuvem.concluirDropbox(`${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host}`, url.searchParams.get('code'), estado.u);
+        return res.end(pagina('✅ Dropbox conectado!', 'Pode fechar esta página e voltar ao CTA CYBER BOT.'));
+      } catch (e) { return res.end(pagina('Não foi possível conectar', ocultarSegredos(e.message))); }
+    }
+
     if (rota.startsWith('/api/')) {
       // ----- Rotas abertas -----
       if (rota === '/api/status') return enviar(res, 200, { ok: true, nome: 'S.A.T', base: base.resumo() });
@@ -144,6 +159,17 @@ const servidor = http.createServer(async (req, res) => {
           const negativas = await db.selecionar('mensagens', 'select=id,texto,comentario,usuario,criado_em&avaliacao=eq.-1&order=criado_em.desc&limit=10');
           return enviar(res, 200, { banco: true, resumo, lacunas, negativas });
         }
+        if (rota === '/api/moderador/nuvens') {
+          const st = nuvem.status();
+          st.dropbox.conectado = await nuvem.dropboxConectado().catch(() => false);
+          return enviar(res, 200, st);
+        }
+        if (rota === '/api/moderador/conectar/dropbox' && req.method === 'POST') {
+          if (!nuvem.status().dropbox.configurado) return enviar(res, 400, { erro: 'Configure DROPBOX_APP_KEY e DROPBOX_APP_SECRET no Render primeiro (veja o guia).' });
+          if (!db.ativo) return semBanco();
+          const base = `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host}`;
+          return enviar(res, 200, { url: nuvem.urlConectarDropbox(base, auth.criarToken({ t: 'dropbox', u: usuario.usuario }, 900)) });
+        }
         if (rota === '/api/moderador/conteudos' && req.method === 'GET') {
           if (!db.ativo) return semBanco();
           return enviar(res, 200, { conteudos: await db.selecionar('documentos',
@@ -153,9 +179,27 @@ const servidor = http.createServer(async (req, res) => {
           if (!db.ativo) return semBanco();
           if (!process.env.OPENAI_API_KEY) return enviar(res, 400, { erro: 'A base precisa da OPENAI_API_KEY (busca inteligente e transcrição).' });
           const meta = JSON.parse(Buffer.from(String(req.headers['x-meta'] || ''), 'base64').toString('utf8') || '{}');
-          if (!meta.titulo || !['manual', 'audio', 'video', 'nota'].includes(meta.tipo)) return enviar(res, 400, { erro: 'Informe o tipo e o título.' });
+          if ((!meta.titulo && meta.tipo !== 'pasta') || !['manual', 'audio', 'video', 'nota', 'pasta'].includes(meta.tipo)) return enviar(res, 400, { erro: 'Informe o tipo e o título.' });
           const buffer = Number(req.headers['content-length'] || 0) > 0 ? await lerCorpo(req, 50 * 1024 * 1024) : null;
-          if (!buffer?.length && !meta.texto) return enviar(res, 400, { erro: 'Envie um arquivo ou escreva o texto.' });
+          // Link de nuvem (Google Drive, OneDrive/SharePoint, Dropbox ou link direto)
+          if (!buffer?.length && meta.link && nuvem.identificar(meta.link).provedor !== 'youtube') {
+            const info = nuvem.identificar(meta.link);
+            const tipoPorNome = (nome, padrao) => /\.(pdf|txt|md)$/i.test(nome) ? (padrao === 'nota' ? 'nota' : 'manual')
+              : /\.(mp3|m4a|wav|ogg|opus|aac|flac)$/i.test(nome) ? 'audio' : 'video';
+            if (meta.tipo === 'pasta' || info.pasta) {
+              const arquivos = await nuvem.listarPasta(meta.link);
+              if (!arquivos.length) return enviar(res, 400, { erro: 'Nenhum arquivo compatível (PDF, áudio ou vídeo) encontrado na pasta.' });
+              for (const a of arquivos) {
+                await baseDados.cadastrar({ ...meta, tipo: tipoPorNome(a.nome, meta.tipo), titulo: meta.titulo ? `${meta.titulo} — ${a.nome}` : a.nome, link: a.link, texto: '' },
+                  { obter: a.baixar }, usuario.usuario);
+              }
+              console.log(`[CTA] pasta da nuvem importada por ${usuario.usuario}: ${arquivos.length} arquivo(s)`);
+              return enviar(res, 200, { ok: true, quantidade: arquivos.length });
+            }
+            const doc = await baseDados.cadastrar({ ...meta, tipo: meta.tipo === 'pasta' ? 'manual' : meta.tipo }, { obter: () => nuvem.baixar(meta.link) }, usuario.usuario);
+            return enviar(res, 200, { ok: true, id: doc.id });
+          }
+          if (!buffer?.length && !meta.texto) return enviar(res, 400, { erro: 'Envie um arquivo, um link ou escreva o texto.' });
           const doc = await baseDados.cadastrar(meta, buffer?.length ? { buffer, nomeArquivo: meta.arquivo || 'arquivo', tipoArquivo: req.headers['content-type'] } : {}, usuario.usuario);
           console.log(`[CTA] conteúdo enviado por ${usuario.usuario}: ${meta.tipo} "${meta.titulo}"`);
           return enviar(res, 200, { ok: true, id: doc.id });
@@ -215,7 +259,8 @@ const servidor = http.createServer(async (req, res) => {
         const { texto, idsVideos } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos, voz });
         const videos = idsVideos.map(id => candidatos.find(v => String(v.id) === id)).filter(Boolean).map(yt.publico);
         const fontes = [...new Map(trechos.map(t => [t.fonte + (t.pagina || '') + (t.inicio_seg ?? ''),
-          { arquivo: t.fonte, pagina: t.pagina, tipo: t.tipo, inicio_seg: t.inicio_seg }])).values()];
+          { arquivo: t.fonte, pagina: t.pagina, tipo: t.tipo, inicio_seg: t.inicio_seg,
+            link: /^https?:\/\//.test(t.origem || '') && !/youtu/.test(t.origem) ? t.origem : undefined }])).values()];
         if (!trechos.length) baseDados.registrarLacuna(usuario.usuario, mensagem);
         const reg = await baseDados.registrarMensagens([
           { usuario: usuario.usuario, papel: 'user', texto: mensagem, canal: canal === 'voz' ? 'voz' : 'texto', plataforma },

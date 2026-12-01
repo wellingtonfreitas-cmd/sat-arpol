@@ -119,3 +119,19 @@ Manuais, vídeos e usuários **não precisam de atualização do app**: ficam no
 
 ## Uso da voz
 🎤 microfone (uma pergunta) · 〰️ modo conversa (contínuo; diga "encerrar" para sair) · caixa "Responder em voz alta".
+
+## Links de nuvem (Google Drive, OneDrive/SharePoint, Dropbox)
+
+No Painel do moderador → **Base**, cole o link de um **arquivo** ou escolha **📁 Pasta da nuvem** e cole o link da pasta
+(importa até 40 arquivos por vez: PDF, TXT, áudios e vídeos; Google Docs vira PDF). As respostas ganham o botão **Abrir ↗**.
+
+- **Links públicos** ("qualquer pessoa com o link"): funcionam sem configuração.
+- **Arquivos e pastas restritos** — conexões autorizadas (nunca senhas):
+
+| Nuvem | Configuração (uma vez) | Variáveis no Render |
+|---|---|---|
+| Google Drive (Workspace) | Crie uma *conta de serviço* no Google Cloud (API do Google Drive ativada), baixe a chave JSON e **compartilhe as pastas** com o e-mail da conta de serviço como *Leitor* | `GOOGLE_SERVICE_ACCOUNT_JSON` (conteúdo do JSON) |
+| OneDrive / SharePoint (Microsoft 365) | O administrador de TI registra um aplicativo no **Microsoft Entra ID** com permissão de aplicativo **Files.Read.All** (+ **Sites.Read.All**) e concede consentimento de administrador | `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET` |
+| Dropbox (Business) | Crie um app em dropbox.com/developers (permissões `files.content.read`, `sharing.read`), cadastre o redirect `https://sat-arpol.onrender.com/conectar/dropbox/retorno` e toque em **Conectar Dropbox** no painel | `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET` |
+
+Rode também a parte **7) Conexões** do `server/db/schema.sql` no SQL Editor do Supabase (cria a tabela `conexoes`).

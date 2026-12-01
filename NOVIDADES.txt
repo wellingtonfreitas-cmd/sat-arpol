@@ -1,4 +1,5 @@
-CTA V.11
+CTA V.12
 
-- Corrigido: depois de encerrar a conversa em tempo real (X), o celular voltava sem som. Agora o áudio volta ao normal.
-- Durante a conversa em tempo real, a voz sai pelo alto-falante.
+- NOVO: links de nuvem na Base de conhecimento: Google Drive, OneDrive, SharePoint, Dropbox e links diretos.
+- Importe uma pasta inteira da nuvem de uma vez (PDFs, áudios e vídeos).
+- Nas respostas, as fontes que vieram da nuvem têm o botão Abrir.

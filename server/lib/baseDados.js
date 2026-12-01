@@ -106,7 +106,7 @@ async function gravarTrechos(doc, trechos) {
 }
 
 // ---------------- cadastro de conteúdo ----------------
-async function cadastrar(meta, { buffer, nomeArquivo, tipoArquivo } = {}, usuario) {
+async function cadastrar(meta, { buffer, nomeArquivo, tipoArquivo, obter } = {}, usuario) {
   const tipo = meta.tipo;
   const [doc] = await db.inserir('documentos', [{
     tipo, titulo: meta.titulo, marca: meta.marca || null, modelo: meta.modelo || null,
@@ -119,7 +119,11 @@ async function cadastrar(meta, { buffer, nomeArquivo, tipoArquivo } = {}, usuari
     await db.atualizar('documentos', `id=eq.${doc.id}`, { arquivo: caminho });
   }
   // Processa em segundo plano (pode levar alguns minutos em arquivos grandes)
-  processar(doc, meta, buffer, nomeArquivo).catch(async e => {
+  (async () => {
+    // Link de nuvem: baixa em segundo plano (não guarda cópia; o link original fica como "Abrir")
+    if (obter) { const arq = await obter(); buffer = arq.buffer; nomeArquivo = arq.nome; }
+    await processar(doc, meta, buffer, nomeArquivo);
+  })().catch(async e => {
     console.error('[CTA] erro ao processar', doc.titulo, e.message);
     await db.atualizar('documentos', `id=eq.${doc.id}`, { status: 'erro', erro: e.message.slice(0, 500) }).catch(() => {});
   });

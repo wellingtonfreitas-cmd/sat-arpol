@@ -178,3 +178,14 @@ values ('arquivos', 'arquivos', false, 52428800)   -- até 50 MB por arquivo
 on conflict (id) do nothing;
 
 select 'Base do CTA CYBER BOT criada com sucesso!' as resultado;
+
+-- ---------------------------------------------------------------------
+-- 7) Conexões com nuvens (autorizações; nunca senhas)  — adicionado na CTA V.12
+-- ---------------------------------------------------------------------
+create table if not exists conexoes (
+  provedor        text primary key,          -- dropbox (Google e Microsoft usam variáveis no Render)
+  dados           jsonb not null,
+  atualizado_por  text,
+  atualizado_em   timestamptz not null default now()
+);
+alter table conexoes enable row level security;

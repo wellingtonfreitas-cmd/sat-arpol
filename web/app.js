@@ -144,7 +144,13 @@
     div.innerHTML = quem === 'usuario' ? esc(texto) : formatar(texto);
     if (extras.fontes?.length) {
       const f = document.createElement('div'); f.className = 'fontes';
-      f.innerHTML = extras.fontes.map(x => `<span class="fonte">📄 ${esc(x.arquivo.replace(/\.(md|txt)$/i, ''))}${x.pagina ? ' · p.' + x.pagina : ''}</span>`).join('');
+      const icone = { video: '🎬', audio: '🎙️', nota: '📝', caso: '✅' };
+      f.innerHTML = extras.fontes.map((x, i) => {
+        const onde = x.pagina ? ' · p.' + x.pagina : x.inicio_seg != null ? ` · ${Math.floor(x.inicio_seg / 60)}:${String(x.inicio_seg % 60).padStart(2, '0')}` : '';
+        const rotulo = `${icone[x.tipo] || '📄'} ${esc(String(x.arquivo).replace(/\.(md|txt)$/i, ''))}${onde}`;
+        return x.link ? `<span class="fonte link" data-i="${i}">${rotulo} · Abrir ↗</span>` : `<span class="fonte">${rotulo}</span>`;
+      }).join('');
+      f.querySelectorAll('.fonte.link').forEach(el => el.addEventListener('click', () => abrirLink(extras.fontes[el.dataset.i].link)));
       div.appendChild(f);
     }
     if (extras.videos?.length) {
@@ -744,7 +750,7 @@
     document.querySelectorAll('.aba-mod').forEach(x => x.classList.toggle('ativa', x === b));
     document.querySelectorAll('.painel-mod').forEach(p => p.classList.toggle('ativo', p.id === 'mod-' + b.dataset.mod));
     msgMod('');
-    if (b.dataset.mod === 'conteudos') carregarConteudos();
+    if (b.dataset.mod === 'conteudos') { carregarConteudos(); carregarNuvens(); }
     if (b.dataset.mod === 'casos') carregarCasos();
     if (b.dataset.mod === 'resumo') carregarResumo();
   }));
@@ -771,8 +777,26 @@
       if (conteudos.some(c => c.status === 'processando')) setTimeout(() => { if (!$('#mod-conteudos').classList.contains('ativo')) return; carregarConteudos(); }, 8000);
     } catch (e) { box.innerHTML = ''; msgMod(e.message, true); }
   }
+  async function carregarNuvens() {
+    const box = $('#status-nuvens');
+    try {
+      const st = await api('/api/moderador/nuvens');
+      const chip = (ok, texto) => `<span class="chip ${ok ? 'ok' : ''}">${ok ? '✅' : '⚪'} ${texto}</span>`;
+      box.innerHTML = 'Pastas e arquivos restritos: ' +
+        chip(st.google.configurado, 'Google Drive') + chip(st.microsoft.configurado, 'OneDrive/SharePoint') +
+        chip(st.dropbox.conectado, 'Dropbox') +
+        (st.dropbox.configurado && !st.dropbox.conectado ? ' <button id="btn-conectar-dropbox" class="btn-mini">Conectar Dropbox</button>' : '') +
+        (st.google.email ? `<div style="width:100%">Google: compartilhe as pastas com <b>${esc(st.google.email)}</b> (leitor).</div>` : '');
+      $('#btn-conectar-dropbox')?.addEventListener('click', async () => {
+        try { const { url } = await api('/api/moderador/conectar/dropbox', { method: 'POST' }); abrirLink(url);
+          msgMod('Autorize no Dropbox e depois volte aqui e toque em ↻ Atualizar.'); }
+        catch (e) { msgMod(e.message, true); }
+      });
+    } catch { box.innerHTML = ''; }
+  }
+
   function confirmarAcao(texto) { try { return window.confirm(texto); } catch { return true; } }
-  $('#btn-atualizar-base').addEventListener('click', carregarConteudos);
+  $('#btn-atualizar-base').addEventListener('click', () => { carregarConteudos(); carregarNuvens(); });
 
   $('#form-conteudo').addEventListener('submit', e => {
     e.preventDefault();
@@ -780,7 +804,9 @@
     const meta = { tipo: $('#ct-tipo').value, titulo: $('#ct-titulo').value.trim(), marca: $('#ct-marca').value.trim(),
       modelo: $('#ct-modelo').value.trim(), equipamento: $('#ct-equipamento').value.trim(), assunto: $('#ct-assunto').value.trim(),
       link: $('#ct-link').value.trim(), texto: $('#ct-texto').value.trim(), arquivo: arq?.name };
-    if (!arq && !meta.texto) return msgMod('Escolha um arquivo ou escreva o texto.', true);
+    if (meta.tipo === 'pasta' && !meta.link) return msgMod('Cole o link da pasta da nuvem.', true);
+    if (meta.tipo !== 'pasta' && !meta.titulo) return msgMod('Informe o título.', true);
+    if (!arq && !meta.texto && !meta.link) return msgMod('Escolha um arquivo, cole um link ou escreva o texto.', true);
     if (arq && arq.size > 50 * 1024 * 1024) return msgMod('Arquivo maior que 50 MB. Divida em partes ou comprima.', true);
     const botao = e.submitter || $('#form-conteudo button[type=submit]'); botao.disabled = true;
     const xhr = new XMLHttpRequest();
@@ -794,7 +820,7 @@
       botao.disabled = false; $('#ct-barra').classList.add('oculto'); $('#ct-barra i').style.width = '0';
       let d = {}; try { d = JSON.parse(xhr.responseText); } catch {}
       if (xhr.status === 200) {
-        msgMod('Enviado! O CTA está lendo o conteúdo. Arquivos grandes podem levar alguns minutos.');
+        msgMod(d.quantidade ? `Pasta importada: ${d.quantidade} arquivo(s) sendo lidos. Pode levar alguns minutos.` : 'Enviado! O CTA está lendo o conteúdo. Arquivos grandes podem levar alguns minutos.');
         e.target.reset(); carregarConteudos();
       } else msgMod(d.erro || 'Falha no envio (' + xhr.status + ').', true);
     };
