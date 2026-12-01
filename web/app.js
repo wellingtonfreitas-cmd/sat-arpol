@@ -204,6 +204,11 @@
       try { await cap.Plugins.TextToSpeech.speak({ text: t, lang: CFG.idioma, rate: CFG.velocidadeFala, pitch: 1, volume: 1 }); } catch {}
       return;
     }
+    // Windows (app instalado): voz natural gerada pelo servidor; se falhar, usa a voz do sistema
+    if (ELECTRON) {
+      try { await tocarFalaServidor(t); return; }
+      catch (e) { console.warn('Voz do servidor indisponível:', e.message); }
+    }
     if (!('speechSynthesis' in window)) return;
     const vozes = speechSynthesis.getVoices();
     const voz = vozes.find(v => v.lang === CFG.idioma && /natural|online|francisca|antonio|thalita/i.test(v.name))
@@ -221,8 +226,38 @@
     }
     falaInterrompida = false;
   }
-  let falaInterrompida = false;
+  let falaInterrompida = false, audioAtual = null;
+
+  async function tocarFalaServidor(texto) {
+    // Divide em blocos para começar a falar mais rápido em respostas longas
+    const blocos = []; let atual = '';
+    for (const frase of texto.match(/[^.!?]+[.!?]*/g) || [texto]) {
+      if ((atual + frase).length > 600 && atual) { blocos.push(atual); atual = ''; }
+      atual += frase;
+    }
+    if (atual.trim()) blocos.push(atual);
+    const gerar = b => fetch(API + '/api/fala', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
+      body: JSON.stringify({ texto: b }),
+    }).then(async r => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'falha na voz'); return r.blob(); });
+    falaInterrompida = false;
+    let proximo = gerar(blocos[0]);
+    for (let i = 0; i < blocos.length; i++) {
+      const mp3 = await proximo;
+      if (i + 1 < blocos.length) proximo = gerar(blocos[i + 1]); // já prepara o próximo enquanto toca
+      if (falaInterrompida) break;
+      const url = URL.createObjectURL(mp3);
+      audioAtual = new Audio(url);
+      await new Promise(ok => { audioAtual.onended = audioAtual.onerror = ok; audioAtual.play().catch(ok); });
+      URL.revokeObjectURL(url);
+      if (falaInterrompida) break;
+    }
+    audioAtual = null; falaInterrompida = false;
+  }
+
   function pararFala() {
+    if (audioAtual) { falaInterrompida = true; audioAtual.pause(); audioAtual = null; }
     if (NATIVO && cap.Plugins.TextToSpeech) cap.Plugins.TextToSpeech.stop().catch(() => {});
     else if ('speechSynthesis' in window && speechSynthesis.speaking) { falaInterrompida = true; speechSynthesis.cancel(); }
   }

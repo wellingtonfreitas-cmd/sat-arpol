@@ -31,4 +31,31 @@ async function transcrever(audio, tipo = 'audio/webm') {
   return (await r.json()).text || '';
 }
 
-module.exports = { transcrever };
+// Fala (texto → voz): gera um MP3 com voz natural em português (usado no app de Windows)
+async function sintetizar(texto) {
+  const chave = process.env.OPENAI_API_KEY;
+  if (!chave) throw new Error('a voz no computador ainda não está ativada no servidor (OPENAI_API_KEY).');
+  const pedir = corpo => fetch('https://api.openai.com/v1/audio/speech', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${chave}`, 'content-type': 'application/json' },
+    body: JSON.stringify(corpo),
+  });
+  const entrada = String(texto).slice(0, 4000);
+  let r = await pedir({
+    model: process.env.TTS_MODEL || 'gpt-4o-mini-tts', voice: process.env.TTS_VOZ || 'nova', input: entrada,
+    response_format: 'mp3',
+    instructions: 'Fale em português do Brasil, com sotaque brasileiro, tom profissional, claro e cordial, ritmo natural.',
+  });
+  if (!r.ok && r.status !== 401 && r.status !== 429) {
+    r = await pedir({ model: 'tts-1', voice: process.env.TTS_VOZ || 'nova', input: entrada, response_format: 'mp3' });
+  }
+  if (!r.ok) {
+    const corpo = (await r.text()).slice(0, 300);
+    console.error('[S.A.T] síntese de voz respondeu', r.status, corpo);
+    if (/insufficient_quota|credits|billing/i.test(corpo)) throw new Error('a conta de voz (OpenAI) está sem créditos.');
+    throw new Error(`falha ao gerar a voz (${r.status}).`);
+  }
+  return Buffer.from(await r.arrayBuffer());
+}
+
+module.exports = { transcrever, sintetizar };

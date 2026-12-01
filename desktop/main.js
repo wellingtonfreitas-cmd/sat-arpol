@@ -17,7 +17,7 @@ function criarJanela() {
     icon: path.join(__dirname, 'build', 'icon.ico'),
     backgroundColor: '#030a12',
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, 'preload.js') },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required', preload: path.join(__dirname, 'preload.js') },
   });
 
   // Libera o microfone para a conversa por voz

@@ -1,5 +1,5 @@
-SAT V.4
+SAT V.5
 
-- Preparação para a Google Play Store (versão da loja sem atualizador próprio).
-- Página de download: https://sat-arpol.onrender.com/baixar
-- Política de Privacidade publicada.
+- Voz natural em português no Windows (as respostas agora são faladas no PC).
+- A voz entende melhor siglas técnicas (VRV, VRF, R-410A...).
+- Mensagens de erro mais claras.

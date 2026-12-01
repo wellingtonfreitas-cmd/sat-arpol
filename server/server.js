@@ -17,7 +17,7 @@ const auth = require('./lib/auth');
 const yt = require('./lib/youtube');
 const atualizacao = require('./lib/atualizacao');
 const { responder } = require('./lib/ia');
-const { transcrever } = require('./lib/voz');
+const { transcrever, sintetizar } = require('./lib/voz');
 
 const PORTA = Number(process.env.PORT || 8787);
 const ADMIN_KEY = process.env.SAT_ADMIN_KEY || '';
@@ -154,6 +154,14 @@ const servidor = http.createServer(async (req, res) => {
         const videos = idsVideos.map(id => candidatos.find(v => String(v.id) === id)).filter(Boolean).map(yt.publico);
         const fontes = [...new Map(trechos.map(t => [t.fonte + t.pagina, { arquivo: t.fonte, pagina: t.pagina }])).values()];
         return enviar(res, 200, { resposta: texto, videos, fontes });
+      }
+
+      if (rota === '/api/fala' && req.method === 'POST') {
+        const { texto } = await lerJson(req, 20_000);
+        if (!texto || !String(texto).trim()) return enviar(res, 400, { erro: 'Texto vazio' });
+        const mp3 = await sintetizar(texto);
+        res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': mp3.length, ...CORS });
+        return res.end(mp3);
       }
 
       if (rota === '/api/voz' && req.method === 'POST') {
