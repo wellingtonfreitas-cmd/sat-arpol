@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#020818">
+  <title>Baixar o S.A.T. — Sistema Arpol Tecnológico</title>
+  <meta property="og:title" content="S.A.T. — Sistema Arpol Tecnológico">
+  <meta property="og:description" content="Baixe o assistente técnico da Arpol para celular Android ou computador Windows.">
+  <meta property="og:image" content="/assets/capa.jpg">
+  <link rel="icon" href="/assets/avatar.png">
+  <style>
+    :root { --fundo:#020818; --painel:#08141f; --borda:#12324a; --azul:#5ae1ff; --azul-esc:#1b8fc4; --laranja:#ff8c28; --texto:#dceef8; --suave:#8fb0c4; }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; font-family:"Segoe UI",Roboto,system-ui,sans-serif; color:var(--texto);
+      background:radial-gradient(ellipse at top,#0a2436 0%,var(--fundo) 65%) fixed; display:flex; justify-content:center; padding:24px 16px 40px; }
+    main { width:100%; max-width:440px; display:flex; flex-direction:column; gap:16px; }
+    .capa { width:100%; border-radius:18px; box-shadow:0 0 40px rgba(40,120,255,.35); }
+    h1 { margin:4px 0 0; font-size:22px; text-align:center; }
+    .sub { margin:0; text-align:center; color:var(--suave); font-size:14px; }
+    .versao { text-align:center; font-size:13px; color:var(--azul); letter-spacing:1px; min-height:18px; }
+    .botao { display:flex; align-items:center; gap:14px; padding:16px 18px; border-radius:14px; text-decoration:none; color:#fff;
+      background:var(--azul-esc); font-weight:600; font-size:17px; border:2px solid transparent; }
+    .botao.sec { background:var(--painel); border-color:var(--borda); color:var(--texto); font-weight:500; font-size:15px; }
+    .botao.destaque { box-shadow:0 0 22px rgba(27,143,196,.55); }
+    .botao svg { width:30px; height:30px; flex:none; fill:currentColor; }
+    .botao small { display:block; font-weight:400; font-size:12px; opacity:.8; margin-top:2px; }
+    details { background:var(--painel); border:1px solid var(--borda); border-radius:14px; padding:12px 16px; }
+    summary { cursor:pointer; font-weight:600; color:var(--azul); }
+    ol { margin:10px 0 4px; padding-left:20px; line-height:1.55; font-size:14px; }
+    .aviso { font-size:12px; color:var(--suave); text-align:center; line-height:1.5; }
+  </style>
+</head>
+<body>
+<main>
+  <img class="capa" src="/assets/capa.jpg" alt="S.A.T. — Sistema Arpol Tecnológico">
+  <h1>Instale o S.A.T.</h1>
+  <p class="sub">Assistente técnico da Arpol: atendimento, manuais e vídeos com conversa por voz.</p>
+  <div class="versao" id="versao"></div>
+
+  <a class="botao" id="btn-android" href="/baixar/android">
+    <svg viewBox="0 0 24 24"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22a11.4 11.4 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+    <span>Baixar para Android<small>Celular ou tablet</small></span>
+  </a>
+  <a class="botao" id="btn-windows" href="/baixar/windows">
+    <svg viewBox="0 0 24 24"><path d="M3 5.5l7.5-1v7H3v-6zm8.5-1.15L21 3v8.5h-9.5V4.35zM3 12.5h7.5v7L3 18.5v-6zm8.5 0H21V21l-9.5-1.35V12.5z"/></svg>
+    <span>Baixar para Windows<small>Computador / notebook</small></span>
+  </a>
+
+  <details id="ajuda-android">
+    <summary>Como instalar no celular</summary>
+    <ol>
+      <li>Toque em <b>Baixar para Android</b> e aguarde o download.</li>
+      <li>Abra o arquivo <b>SAT-Android.apk</b> (na notificação ou em Downloads).</li>
+      <li>Se o Android pedir, permita <b>“Instalar apps desconhecidos”</b> para o navegador e volte.</li>
+      <li>Toque em <b>Instalar</b> e depois em <b>Abrir</b>.</li>
+      <li>Entre com o usuário e a senha que você recebeu.</li>
+    </ol>
+  </details>
+  <details id="ajuda-windows">
+    <summary>Como instalar no computador</summary>
+    <ol>
+      <li>Clique em <b>Baixar para Windows</b> e aguarde o download.</li>
+      <li>Abra o arquivo <b>SAT-Instalador.exe</b>.</li>
+      <li>Se aparecer “O Windows protegeu o computador”, clique em <b>Mais informações → Executar assim mesmo</b>.</li>
+      <li>Siga o instalador. O atalho <b>S.A.T</b> aparece na área de trabalho.</li>
+      <li>Entre com o usuário e a senha que você recebeu.</li>
+    </ol>
+  </details>
+
+  <p class="aviso">O acesso ao S.A.T. é exclusivo para usuários cadastrados pela Arpol.<br>
+    Precisa de acesso? Fale com o administrador do sistema.<br>
+    <a href="/privacidade.html" style="color:var(--suave)">Política de Privacidade</a></p>
+</main>
+<script>
+  // Mostra primeiro o botão do aparelho de quem abriu o link
+  const ua = navigator.userAgent;
+  const android = /Android/i.test(ua), windows = /Windows/i.test(ua);
+  const a = document.getElementById('btn-android'), w = document.getElementById('btn-windows');
+  if (android) { a.classList.add('destaque'); w.classList.add('sec'); document.getElementById('ajuda-android').open = true; }
+  else if (windows) { w.classList.add('destaque'); a.classList.add('sec'); a.parentNode.insertBefore(w, a); document.getElementById('ajuda-windows').open = true; }
+  else if (/iPhone|iPad|Mac/i.test(ua)) {
+    document.getElementById('versao').textContent = 'Por enquanto o S.A.T. está disponível só para Android e Windows.';
+  }
+  fetch('/baixar/versao').then(r => r.json()).then(d => {
+    if (d.rotulo && !/iPhone|iPad|Mac/i.test(ua)) document.getElementById('versao').textContent = 'Versão atual: ' + d.rotulo;
+  }).catch(() => {});
+</script>
+</body>
+</html>

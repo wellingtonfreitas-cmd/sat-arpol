@@ -24,7 +24,8 @@ const ADMIN_KEY = process.env.SAT_ADMIN_KEY || '';
 const WEB = path.join(__dirname, '..', 'web');
 
 // Limite simples de requisições por IP (40 por minuto) e de tentativas de login (8 por 10 min)
-const contagem = new Map(), tentativas = new Map();
+const contagem = new Map(), tentativas = new Map(), downloads = new Map();
+setInterval(() => downloads.clear(), 60_000).unref();
 setInterval(() => contagem.clear(), 60_000).unref();
 setInterval(() => tentativas.clear(), 600_000).unref();
 const excedeu = (mapa, chave, max) => { const n = (mapa.get(chave) || 0) + 1; mapa.set(chave, n); return n > max; };
@@ -65,6 +66,22 @@ const servidor = http.createServer(async (req, res) => {
       const html = yt.paginaPlayer(url.searchParams.get('passe'));
       res.writeHead(html ? 200 : 403, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
       return res.end(html || '<body style="background:#000;color:#ccc;font-family:sans-serif;display:grid;place-items:center;height:100vh">Acesso expirado. Abra o vídeo novamente pelo S.A.T.</body>');
+    }
+
+    // ----- Página pública de download (link para enviar a qualquer pessoa) -----
+    if (rota === '/baixar' || rota === '/baixar/') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
+      return fs.createReadStream(path.join(WEB, 'baixar.html')).pipe(res);
+    }
+    if (rota === '/baixar/versao') {
+      const v = await atualizacao.infoPublica().catch(() => ({}));
+      return enviar(res, 200, { rotulo: v.rotulo || null });
+    }
+    const baixar = rota.match(/^\/baixar\/(android|windows)$/);
+    if (baixar) {
+      if (excedeu(downloads, ip, 6)) { res.writeHead(429); return res.end('Muitos downloads seguidos. Aguarde um minuto.'); }
+      console.log(`[S.A.T] download ${baixar[1]} (${ip})`);
+      return atualizacao.enviarArquivo(baixar[1], res);
     }
 
     if (rota.startsWith('/api/')) {
