@@ -4,7 +4,7 @@
 
 async function transcrever(audio, tipo = 'audio/webm') {
   const chave = process.env.OPENAI_API_KEY;
-  if (!chave) throw new Error('Transcrição de voz não configurada (defina OPENAI_API_KEY no servidor).');
+  if (!chave) throw new Error('a voz no computador ainda não está ativada no servidor (OPENAI_API_KEY).');
   const form = new FormData();
   form.append('file', new Blob([audio], { type: tipo }), 'fala.webm');
   form.append('model', process.env.STT_MODEL || 'whisper-1');
@@ -14,7 +14,14 @@ async function transcrever(audio, tipo = 'audio/webm') {
     headers: { authorization: `Bearer ${chave}` },
     body: form,
   });
-  if (!r.ok) throw new Error(`Erro na transcrição (${r.status}): ${(await r.text()).slice(0, 200)}`);
+  if (!r.ok) {
+    const corpo = (await r.text()).slice(0, 300);
+    console.error('[S.A.T] transcrição respondeu', r.status, corpo);
+    if (r.status === 401) throw new Error('a chave de voz no servidor é inválida (confira OPENAI_API_KEY no Render).');
+    if (/insufficient_quota|credits|billing/i.test(corpo)) throw new Error('a conta de voz (OpenAI) está sem créditos. Adicione em platform.openai.com → Billing.');
+    if (r.status === 429) throw new Error('muitas transcrições ao mesmo tempo. Aguarde alguns segundos.');
+    throw new Error(`falha na transcrição de voz (${r.status}).`);
+  }
   return (await r.json()).text || '';
 }
 

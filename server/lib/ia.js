@@ -52,7 +52,15 @@ async function responder({ historico, pergunta, trechos, videos }) {
     headers: { 'content-type': 'application/json', 'x-api-key': chave, 'anthropic-version': '2023-06-01' },
     body: JSON.stringify({ model: MODELO, max_tokens: 1200, system: PERSONA, messages: mensagens }),
   });
-  if (!r.ok) throw new Error(`Erro da IA (${r.status}): ${(await r.text()).slice(0, 300)}`);
+  if (!r.ok) {
+    const corpo = (await r.text()).slice(0, 300);
+    console.error('[S.A.T] IA respondeu', r.status, corpo);
+    if (r.status === 401) throw new Error('a chave da IA no servidor é inválida (confira ANTHROPIC_API_KEY no Render).');
+    if (/credit|billing|balance/i.test(corpo)) throw new Error('a conta da IA está sem créditos (adicione em console.anthropic.com → Billing).');
+    if (r.status === 429) throw new Error('muitas perguntas ao mesmo tempo. Aguarde alguns segundos e tente de novo.');
+    if (r.status >= 500 || r.status === 529) throw new Error('o serviço de IA está instável agora. Tente de novo em instantes.');
+    throw new Error(`erro da IA (${r.status}).`);
+  }
   const dados = await r.json();
   const texto = dados.content.filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
 

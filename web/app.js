@@ -325,7 +325,7 @@
       setTimeout(cicloConversa, 300); // não ouviu nada: continua escutando
     } catch (e) {
       alternarConversa(false);
-      adicionar('sat', e.message, { erro: true });
+      adicionar('sat', 'Voz: ' + e.message, { erro: true });
     }
   }
 
