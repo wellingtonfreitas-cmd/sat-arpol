@@ -1,4 +1,3 @@
-CTA V.15
+CTA V.16
 
-- Os assistentes ganharam nome: On (masculino) e Ona (feminina) — 'ele' e 'ela' em russo.
-- Escolha em ⚙ → Voz: On ou Ona.
+- Nomes dos assistentes escritos em russo: Он (On, masculino) e Она (Ona, feminina).

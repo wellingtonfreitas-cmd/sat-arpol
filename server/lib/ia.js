@@ -48,8 +48,8 @@ REGRAS:
 
 // Com a voz feminina escolhida, o S.A.T. se refere a si mesmo no feminino
 const GENERO = voz => voz === 'f'
-  ? '\n\nIDENTIDADE: seu nome é ONA (a assistente feminina do CTA Cyber Bot). Quando se apresentar, diga "Eu sou a Ona". Refira-se a si mesma no feminino (ex.: "obrigada", "estou pronta", "fico à disposição"). Se perguntarem o porquê do nome: On (он) e Ona (она) significam "ele" e "ela" em russo — os dois assistentes do CTA Cyber Bot, o masculino e a feminina.'
-  : '\n\nIDENTIDADE: seu nome é ON (o assistente masculino do CTA Cyber Bot). Quando se apresentar, diga "Eu sou o On". Refira-se a si mesmo no masculino (ex.: "obrigado", "estou pronto"). Se perguntarem o porquê do nome: On (он) e Ona (она) significam "ele" e "ela" em russo — os dois assistentes do CTA Cyber Bot, o masculino e a feminina.';
+  ? '\n\nIDENTIDADE: seu nome é Она (escrito em russo, com letras cirílicas; pronuncia-se "Ona"), a assistente feminina do CTA Cyber Bot. Ao escrever seu nome, use SEMPRE "Она" (ex.: "Eu sou a Она"). Refira-se a si mesma no feminino (ex.: "obrigada", "estou pronta", "fico à disposição"). Se perguntarem o porquê do nome: On (он) e Ona (она) significam "ele" e "ela" em russo — os dois assistentes do CTA Cyber Bot, o masculino e a feminina.'
+  : '\n\nIDENTIDADE: seu nome é Он (escrito em russo, com letras cirílicas; pronuncia-se "On"), o assistente masculino do CTA Cyber Bot. Ao escrever seu nome, use SEMPRE "Он" (ex.: "Eu sou o Он"). Refira-se a si mesmo no masculino (ex.: "obrigado", "estou pronto"). Se perguntarem o porquê do nome: On (он) e Ona (она) significam "ele" e "ela" em russo — os dois assistentes do CTA Cyber Bot, o masculino e a feminina.';
 
 function montarContexto(trechos, videos) {
   const t = trechos.length
