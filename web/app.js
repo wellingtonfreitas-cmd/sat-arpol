@@ -542,7 +542,7 @@
       case 'response.output_audio_transcript.done':
       case 'response.audio_transcript.done': {
         // Na tela, o nome do assistente aparece escrito em russo
-        const t = (ev.transcript || RT.legendaSat?.textContent || '').trim().replace(/\bOna\b/g, 'Она').replace(/\bOn\b/g, 'Он');
+        const t = (ev.transcript || RT.legendaSat?.textContent || '').trim();
         if (RT.legendaSat) RT.legendaSat.textContent = t; else legenda('sat', t);
         RT.legendaSat = null;
         if (t) { adicionar('sat', t); historico.push({ role: 'assistant', content: t }); registrarFala('assistant', t); }
@@ -974,7 +974,7 @@
     const icone = document.querySelector('link[rel=icon]'); if (icone) icone.href = VOZ === 'f' ? 'assets/avatar-f.png' : 'assets/avatar.png';
     document.body.classList.toggle('tema-f', VOZ === 'f');
     document.querySelectorAll('.opcao-voz').forEach(b => b.classList.toggle('ativa', b.dataset.voz === VOZ));
-    document.querySelectorAll('.conversa-titulo').forEach(el => { el.textContent = VOZ === 'f' ? 'Conversa com a Она' : 'Conversa com o Он'; });
+    document.querySelectorAll('.conversa-titulo').forEach(el => { el.textContent = VOZ === 'f' ? 'Conversa com a Ona' : 'Conversa com o On'; });
     if (avisar) falar(VOZ === 'f' ? 'Olá! Eu sou a Ona. A partir de agora eu te acompanho.' : 'Olá! Eu sou o On. A partir de agora eu te acompanho.');
   }
   document.querySelectorAll('.opcao-voz').forEach(b => b.addEventListener('click', () => { pararFala(); aplicarVoz(b.dataset.voz, true); }));
@@ -1004,7 +1004,7 @@
     $('#btn-moderador').classList.toggle('oculto', !souAdmin);
     if (iniciado) return;
     iniciado = true;
-    const assistente = VOZ === 'f' ? 'a Она' : 'o Он';
+    const assistente = VOZ === 'f' ? 'a Ona' : 'o On';
     const msg = CFG.boasVindas.replace('{ASSISTENTE}', assistente).replace(/Eu sou o CTA Cyber Bot\./, `Eu sou ${assistente}, do CTA Cyber Bot.`);
     adicionar('sat', NOME ? msg.replace(/^Olá!/, `Olá, ${NOME}!`) : msg);
     verificarServidor();
