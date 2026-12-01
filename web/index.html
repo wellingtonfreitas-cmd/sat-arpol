@@ -95,6 +95,8 @@
       <button id="btn-verificar" class="btn-primario">Verificar atualizações</button>
       <button id="btn-atualizar" class="btn-primario laranja oculto">Atualizar agora</button>
       <button id="btn-moderador" class="btn-sec destaque oculto">🛡️ Painel do moderador</button>
+      <button id="btn-meu-nome" class="btn-sec">✏️ Como quero ser chamado</button>
+      <button id="btn-trocar-senha" class="btn-sec">🔑 Trocar minha senha</button>
       <button id="btn-sair" class="btn-sec">Sair da conta</button>
     </div>
   </div>
@@ -167,6 +169,38 @@
     </div>
   </div>
 
+  <!-- Nova senha (primeiro acesso ou troca) -->
+  <div id="modal-senha" class="modal oculto">
+    <div class="caixa">
+      <button class="fechar" id="fechar-senha" data-fechar>&times;</button>
+      <img src="assets/avatar.png" data-avatar alt="" class="logo-login pequeno">
+      <h3 class="titulo-mod" id="senha-titulo">Crie sua senha</h3>
+      <p class="texto-ajuda" id="senha-texto">Este é o seu primeiro acesso. Para sua segurança, crie uma senha pessoal.</p>
+      <form id="form-senha" class="form-senha" autocomplete="off">
+        <input id="senha-atual" type="password" placeholder="Senha atual" autocomplete="current-password">
+        <input id="senha-nova" type="password" placeholder="Nova senha (mín. 6 caracteres)" autocomplete="new-password" required>
+        <input id="senha-confirma" type="password" placeholder="Repita a nova senha" autocomplete="new-password" required>
+        <button class="btn-primario" type="submit">Salvar senha</button>
+      </form>
+      <div id="senha-msg" class="mod-msg"></div>
+    </div>
+  </div>
+
+  <!-- Nome de quem usa (moderador no primeiro acesso, ou pelo ⚙) -->
+  <div id="modal-nome" class="modal oculto">
+    <div class="caixa">
+      <button class="fechar" id="fechar-nome" data-fechar>&times;</button>
+      <img src="assets/avatar.png" data-avatar alt="" class="logo-login pequeno">
+      <h3 class="titulo-mod">Como você gostaria de ser chamado?</h3>
+      <p class="texto-ajuda">O Cyber Bot vai usar esse nome nas conversas.</p>
+      <form id="form-nome" class="form-senha" autocomplete="off">
+        <input id="nome-novo" placeholder="Seu nome (ex.: Wellington)" maxlength="60" required>
+        <button class="btn-primario" type="submit">Salvar</button>
+      </form>
+      <div id="nome-msg" class="mod-msg"></div>
+    </div>
+  </div>
+
   <!-- Registrar caso resolvido -->
   <div id="modal-caso" class="modal oculto">
     <div class="caixa larga">
@@ -189,22 +223,21 @@
   <!-- Conversa em tempo real -->
   <div id="painel-conversa" class="painel-conversa oculto">
     <div class="conversa-topo">
-      <span class="conversa-titulo">Conversa com o CTA Cyber Bot</span>
       <span id="conversa-tempo" class="conversa-tempo">00:00</span>
+      <button id="btn-voltar-conversa" class="btn-voltar" title="Voltar ao atendimento">← Voltar</button>
     </div>
-    <div id="orbe" class="orbe"><img src="assets/avatar.png" data-avatar alt=""></div>
-    <div id="conversa-estado" class="conversa-estado">Conectando…</div>
+    <div class="conversa-centro">
+      <div id="orbe" class="orbe"><img src="assets/avatar.png" data-avatar alt=""></div>
+      <div id="conversa-estado" class="conversa-estado">Conectando…</div>
+    </div>
     <div id="conversa-legenda" class="conversa-legenda"></div>
     <div id="conversa-videos" class="videos-msg"></div>
-    <div class="conversa-botoes">
-      <button id="btn-mudo" class="btn-redondo" title="Silenciar meu microfone">
-        <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-      </button>
-      <button id="btn-encerrar" class="btn-redondo vermelho" title="Encerrar conversa">
-        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
-    </div>
-    <div class="conversa-dica">Fale normalmente: o Cyber Bot entende quando você termina. Pode interromper a qualquer momento.</div>
+    <button id="btn-pausar" class="btn-pausar" title="Pausar a conversa">
+      <svg viewBox="0 0 24 24" class="ic-pausa"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+      <svg viewBox="0 0 24 24" class="ic-continuar"><path d="M7 5v14l12-7z"/></svg>
+      <span>Pausar</span>
+    </button>
+    <div class="conversa-dica">Fale normalmente: o Cyber Bot entende quando você termina e pode ser interrompido a qualquer momento.</div>
   </div>
 
   <!-- Player de vídeo interno -->

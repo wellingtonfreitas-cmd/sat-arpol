@@ -189,3 +189,8 @@ create table if not exists conexoes (
   atualizado_em   timestamptz not null default now()
 );
 alter table conexoes enable row level security;
+
+-- ---------------------------------------------------------------------
+-- 8) Troca de senha obrigatória no primeiro acesso — adicionado na CTA V.14
+-- ---------------------------------------------------------------------
+alter table usuarios add column if not exists trocar_senha boolean not null default false;

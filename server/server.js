@@ -136,6 +136,20 @@ const servidor = http.createServer(async (req, res) => {
       if (excedeu(contagem, usuario.usuario, 40)) return enviar(res, 429, { erro: 'Muitas solicitações. Aguarde um minuto.' });
 
       if (rota === '/api/eu') return enviar(res, 200, usuario);
+      if (rota === '/api/minha-senha' && req.method === 'POST') {
+        const { nova, atual } = await lerJson(req, 2000);
+        try { await auth.trocarPropriaSenha(usuario.usuario, nova, atual); return enviar(res, 200, { ok: true }); }
+        catch (e) { return enviar(res, 400, { erro: e.message }); }
+      }
+      if (rota === '/api/meu-nome' && req.method === 'POST') {
+        const { nome } = await lerJson(req, 2000);
+        try { return enviar(res, 200, { ok: true, nome: await auth.definirNome(usuario.usuario, nome) }); }
+        catch (e) { return enviar(res, 400, { erro: e.message }); }
+      }
+      // Primeiro acesso (ou senha redefinida pelo moderador): precisa trocar a senha antes de usar o CTA
+      if (usuario.trocarSenha && rota !== '/api/versao' && !rota.startsWith('/api/atualizacao/')) {
+        return enviar(res, 403, { erro: 'Crie sua nova senha para continuar.', trocarSenha: true });
+      }
 
       // ----- Moderador (papel admin) -----
       if (rota.startsWith('/api/moderador/')) {
@@ -253,14 +267,16 @@ const servidor = http.createServer(async (req, res) => {
         // Usa também a pergunta anterior para dar contexto a perguntas curtas ("e no VRV III?")
         const anterior = [...historico].reverse().find(m => m.role === 'user')?.content || '';
         const consulta = `${mensagem} ${anterior}`;
-        const doBanco = await baseDados.buscar(consulta, 6);
-        const trechos = [...doBanco, ...base.buscarTrechos(consulta, doBanco.length ? 3 : 6)].slice(0, 8);
+        // Busca ampla em todos os manuais/conteúdos (mais trechos = respostas mais precisas)
+        const doBanco = await baseDados.buscar(consulta, 10);
+        const trechos = [...doBanco, ...base.buscarTrechos(consulta, doBanco.length ? 3 : 6)].slice(0, 12);
         const candidatos = base.buscarVideos(consulta, 6);
-        const { texto, idsVideos } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos, voz });
+        const { texto, idsVideos, web } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos, voz, nome: usuario.nome });
         const videos = idsVideos.map(id => candidatos.find(v => String(v.id) === id)).filter(Boolean).map(yt.publico);
         const fontes = [...new Map(trechos.map(t => [t.fonte + (t.pagina || '') + (t.inicio_seg ?? ''),
           { arquivo: t.fonte, pagina: t.pagina, tipo: t.tipo, inicio_seg: t.inicio_seg,
             link: /^https?:\/\//.test(t.origem || '') && !/youtu/.test(t.origem) ? t.origem : undefined }])).values()];
+        fontes.push(...(web || []));
         if (!trechos.length) baseDados.registrarLacuna(usuario.usuario, mensagem);
         const reg = await baseDados.registrarMensagens([
           { usuario: usuario.usuario, papel: 'user', texto: mensagem, canal: canal === 'voz' ? 'voz' : 'texto', plataforma },

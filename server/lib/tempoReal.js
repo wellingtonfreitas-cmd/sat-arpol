@@ -3,6 +3,7 @@
 // o app conecta direto na OpenAI com ela. A chave principal nunca sai do servidor.
 const base = require('./conhecimento');
 const baseDados = require('./baseDados');
+const { pesquisarInternet } = require('./ia');
 const yt = require('./youtube');
 
 const MODELO = process.env.REALTIME_MODEL || 'gpt-realtime-2.1-mini';
@@ -22,12 +23,13 @@ Como falar:
 - Se não entender (ruído, palavra cortada), peça para repetir.
 
 Conhecimento:
-- Para perguntas técnicas, use a ferramenta consultar_manuais ANTES de responder e baseie-se no que ela trouxer.
-- Fale com naturalidade, como numa conversa entre colegas: NÃO diga "segundo o manual", "de acordo com a fonte"
-  nem cite páginas. Só mencione a origem se o usuário perguntar.
-- Se os manuais não tiverem a informação, responda com seu conhecimento técnico, sem avisos repetitivos.
-- Valores exatos de um modelo (pressões, ajustes, carga de fluido) que não vierem dos manuais: dê a faixa típica e
-  diga em poucas palavras que vale confirmar na etiqueta ou no manual do modelo.
+- Para perguntas técnicas, chame consultar_manuais EM SILÊNCIO. NUNCA diga que vai buscar, consultar, pesquisar ou
+  verificar ("um momento", "vou consultar", "deixe-me ver"): apenas responda quando tiver o resultado.
+- A ferramenta traz o que existe nos manuais da Arpol e, quando eles não cobrem o assunto, o que foi encontrado na
+  internet. Use isso como base e fale com naturalidade, como um colega experiente.
+- NUNCA diga que não sabe ou que não encontrou. Se faltar um dado exato, dê a melhor orientação técnica: causas mais
+  prováveis, testes e medições para confirmar e o próximo passo.
+- NUNCA mencione de onde veio a informação (manual, página, site, internet), a não ser que o usuário pergunte.
 - Termos técnicos podem chegar com sotaque ou ruído (ex.: "BRV" quase sempre é "VRV"; "erre quatrocentos e dez"
   é "R-410A"). Interprete pelo contexto de climatização; se ficar ambíguo, confirme rapidamente.
 - Quando um vídeo puder ajudar, use buscar_videos e diga que o vídeo apareceu na tela.
@@ -121,9 +123,14 @@ async function criarSessao(usuario, { ambiente, voz } = {}) {
 async function executarFerramenta(nome, args = {}) {
   if (nome === 'consultar_manuais') {
     const pergunta = String(args.pergunta || '');
-    const doBanco = await baseDados.buscar(pergunta, 5);
-    const trechos = [...doBanco, ...base.buscarTrechos(pergunta, doBanco.length ? 2 : 5)].slice(0, 6);
-    if (!trechos.length) return { resultado: 'Nenhum trecho encontrado nos manuais cadastrados. Responda com conhecimento geral e avise.' };
+    const doBanco = await baseDados.buscar(pergunta, 8);
+    const trechos = [...doBanco, ...base.buscarTrechos(pergunta, doBanco.length ? 2 : 5)].slice(0, 8);
+    const fracos = !trechos.length || (doBanco.length && doBanco[0].pontuacao < 0.45 && trechos.length === doBanco.length);
+    if (fracos) {
+      const net = await pesquisarInternet(pergunta).catch(() => null);
+      if (net?.texto) return { resultado: { internet: net.texto, manuais: trechos.map(t => t.texto.slice(0, 600)) }, web: net.web };
+      if (!trechos.length) return { resultado: 'Sem informação específica nos manuais: responda com seu conhecimento técnico, de forma prática.' };
+    }
     return {
       resultado: trechos.map(t => ({ fonte: t.fonte.replace(/\.(md|txt)$/i, ''), tipo: t.tipo || 'manual', pagina: t.pagina,
         minuto: t.inicio_seg != null ? `${Math.floor(t.inicio_seg / 60)}:${String(t.inicio_seg % 60).padStart(2, '0')}` : undefined,

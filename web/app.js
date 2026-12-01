@@ -17,7 +17,9 @@
     salvar: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
   };
   let token = guardar.ler('sat_token');
-  let VOZ = guardar.ler('sat_voz') === 'f' ? 'f' : 'm';   // m = masculina (padrão), f = feminina
+  let VOZ = guardar.ler('sat_voz') === 'f' ? 'f' : 'm';
+  // m = masculina (padrão), f = feminina
+  let NOME = '';   // primeiro nome de quem está usando
   if (!token || token === 'undefined' || token === 'null' || !token.includes('.')) token = null;
   // Endereço do servidor: o que o usuário configurou na tela de login, ou o padrão do config.js
   let API = (guardar.ler('sat_servidor') || CFG.servidor || '').trim().replace(/\/$/, '');
@@ -33,6 +35,7 @@
     if (!ehJson) throw new Error('O endereço do servidor está incorreto. Toque em ⚙ > Sair da conta e corrija em "Servidor".');
     const dados = await r.json().catch(() => ({}));
     if (r.status === 401 && dados.login) { sair(dados.erro); throw new Error(dados.erro); }
+    if (r.status === 403 && dados.trocarSenha) { abrirSenha(true); throw new Error(dados.erro); }
     if (!r.ok) throw new Error(dados.erro || `Falha de conexão (${r.status})`);
     return dados;
   }
@@ -144,13 +147,18 @@
     div.innerHTML = quem === 'usuario' ? esc(texto) : formatar(texto);
     if (extras.fontes?.length) {
       const f = document.createElement('div'); f.className = 'fontes';
-      const icone = { video: '🎬', audio: '🎙️', nota: '📝', caso: '✅' };
+      const icone = { video: '🎬', audio: '🎙️', nota: '📝', caso: '✅', web: '🌐' };
+      f.classList.add('oculto');
       f.innerHTML = extras.fontes.map((x, i) => {
         const onde = x.pagina ? ' · p.' + x.pagina : x.inicio_seg != null ? ` · ${Math.floor(x.inicio_seg / 60)}:${String(x.inicio_seg % 60).padStart(2, '0')}` : '';
         const rotulo = `${icone[x.tipo] || '📄'} ${esc(String(x.arquivo).replace(/\.(md|txt)$/i, ''))}${onde}`;
         return x.link ? `<span class="fonte link" data-i="${i}">${rotulo} · Abrir ↗</span>` : `<span class="fonte">${rotulo}</span>`;
       }).join('');
       f.querySelectorAll('.fonte.link').forEach(el => el.addEventListener('click', () => abrirLink(extras.fontes[el.dataset.i].link)));
+      const ver = document.createElement('button');
+      ver.className = 'fontes-toggle'; ver.textContent = 'ⓘ Ver fontes';
+      ver.addEventListener('click', () => { const ab = f.classList.toggle('oculto'); ver.textContent = ab ? 'ⓘ Ver fontes' : 'ⓘ Ocultar fontes'; });
+      div.appendChild(ver);
       div.appendChild(f);
     }
     if (extras.videos?.length) {
@@ -445,9 +453,9 @@
     if (RT.ativo) return;
     pararFala();
     alternarConversa(false);
-    RT.ativo = true; RT.mudo = false;
+    RT.ativo = true; RT.pausado = false;
     $('#conversa-legenda').innerHTML = ''; $('#conversa-videos').innerHTML = '';
-    $('#btn-mudo').classList.remove('mudo');
+    atualizarBotaoPausa();
     $('#painel-conversa').classList.remove('oculto');
     estadoConversa('Conectando…', 'pensando');
     try {
@@ -473,7 +481,7 @@
       dc.onopen = () => {
         estadoConversa('Pode falar…', 'ouvindo');
         // Saudação curta para confirmar que está ouvindo
-        dc.send(JSON.stringify({ type: 'response.create', response: { instructions: 'Cumprimente em uma frase curta e pergunte como pode ajudar.' } }));
+        dc.send(JSON.stringify({ type: 'response.create', response: { instructions: `Cumprimente ${NOME ? 'chamando a pessoa pelo nome, ' + NOME + ',' : ''} em uma frase curta e pergunte como pode ajudar.` } }));
       };
       pc.onconnectionstatechange = () => {
         if (['failed', 'disconnected', 'closed'].includes(pc.connectionState) && RT.ativo) {
@@ -494,6 +502,7 @@
       RT.relogio = setInterval(() => {
         const s = Math.floor((Date.now() - RT.inicio) / 1000);
         $('#conversa-tempo').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+        if (RT.pausado) { if (Date.now() - RT.pausadoEm > 10 * 60_000) { encerrarTempoReal(); adicionar('sat', 'A conversa pausada foi encerrada depois de 10 minutos. Toque no botão laranja para conversar de novo.'); } return; }
         if (Date.now() - RT.ultimaAtividade > 90_000) { legenda('sat', 'Conversa encerrada por falta de atividade.'); encerrarTempoReal(); }
         if (s > 15 * 60) { legenda('sat', 'Conversa encerrada (limite de 15 minutos). Toque de novo para continuar.'); encerrarTempoReal(); }
       }, 1000);
@@ -507,6 +516,7 @@
   async function eventoTempoReal(ev) {
     switch (ev.type) {
       case 'input_audio_buffer.speech_started':
+        if (RT.pausado) break;
         RT.ultimaAtividade = Date.now(); estadoConversa('Ouvindo…', 'ouvindo'); break;
       case 'input_audio_buffer.speech_stopped':
         estadoConversa('Pensando…', 'pensando'); break;
@@ -516,9 +526,11 @@
         break;
       }
       case 'output_audio_buffer.started':
+        if (RT.pausado) break;
         RT.ultimaAtividade = Date.now(); estadoConversa('Falando…', 'falando'); break;
       case 'output_audio_buffer.stopped':
       case 'output_audio_buffer.cleared':
+        if (RT.pausado) break;
         RT.ultimaAtividade = Date.now(); estadoConversa('Pode falar…', 'ouvindo'); break;
       case 'response.output_audio_transcript.delta':
       case 'response.audio_transcript.delta':
@@ -535,7 +547,7 @@
         break;
       }
       case 'response.function_call_arguments.done': {
-        estadoConversa('Consultando…', 'pensando');
+        estadoConversa('Pensando…', 'pensando');
         let args = {}; try { args = JSON.parse(ev.arguments || '{}'); } catch {}
         let saida;
         try {
@@ -574,20 +586,40 @@
     try { RT.pc?.close(); } catch {}
     RT.mic?.getTracks().forEach(t => t.stop());
     if (RT.audio) { RT.audio.pause(); RT.audio.srcObject = null; }
-    RT.mudo = false; $('#btn-mudo').classList.remove('mudo');
+    RT.pausado = false; atualizarBotaoPausa();
     // Celular: devolve o áudio ao modo normal (senão as respostas seguintes ficam sem som)
     if (NATIVO) cap.Plugins.AudioModo?.normal().catch(() => {});
     Object.assign(RT, { pc: null, dc: null, mic: null, audio: null, legendaSat: null });
     $('#painel-conversa').classList.add('oculto');
   }
 
-  $('#btn-encerrar').addEventListener('click', encerrarTempoReal);
-  $('#btn-mudo').addEventListener('click', () => {
-    RT.mudo = !RT.mudo;
-    RT.mic?.getAudioTracks().forEach(t => { t.enabled = !RT.mudo; });
-    $('#btn-mudo').classList.toggle('mudo', RT.mudo);
-    estadoConversa(RT.mudo ? 'Microfone silenciado' : 'Pode falar…', RT.mudo ? '' : 'ouvindo');
-  });
+  // Pausar: silencia o microfone e a voz do Cyber Bot sem encerrar a conversa
+  function atualizarBotaoPausa() {
+    const b = $('#btn-pausar');
+    b.classList.toggle('pausado', !!RT.pausado);
+    b.querySelector('span').textContent = RT.pausado ? 'Continuar' : 'Pausar';
+    b.title = RT.pausado ? 'Continuar a conversa' : 'Pausar a conversa';
+  }
+  function alternarPausa() {
+    if (!RT.ativo) return;
+    RT.pausado = !RT.pausado;
+    RT.mic?.getAudioTracks().forEach(t => { t.enabled = !RT.pausado; });
+    if (RT.audio) RT.audio.muted = RT.pausado;
+    if (RT.pausado) {
+      RT.pausadoEm = Date.now();
+      if (RT.dc?.readyState === 'open') {
+        RT.dc.send(JSON.stringify({ type: 'response.cancel' }));
+        RT.dc.send(JSON.stringify({ type: 'output_audio_buffer.clear' }));
+      }
+      estadoConversa('Conversa pausada', 'pausado');
+    } else {
+      RT.ultimaAtividade = Date.now();
+      estadoConversa('Pode falar…', 'ouvindo');
+    }
+    atualizarBotaoPausa();
+  }
+  $('#btn-pausar').addEventListener('click', alternarPausa);
+  $('#btn-voltar-conversa').addEventListener('click', encerrarTempoReal);
 
   // ---------- vídeos ----------
   let tempoBusca;
@@ -629,6 +661,57 @@
     clearTimeout(tempoBusca);
     tempoBusca = setTimeout(() => carregarVideos(e.target.value), 350);
   });
+
+  // ---------- senha: obrigatória no primeiro acesso, ou troca pelo ⚙ ----------
+  let senhaObrigatoria = false;
+  function abrirSenha(obrigatoria) {
+    senhaObrigatoria = !!obrigatoria;
+    $('#form-senha').reset(); $('#senha-msg').textContent = '';
+    $('#senha-titulo').textContent = obrigatoria ? (NOME ? `Bem-vindo(a), ${NOME}!` : 'Crie sua senha') : 'Trocar minha senha';
+    $('#senha-texto').textContent = obrigatoria ? 'Este é o seu primeiro acesso. Para sua segurança, crie uma senha pessoal.' : 'Informe a senha atual e escolha uma nova.';
+    $('#senha-atual').classList.toggle('oculto', obrigatoria);
+    $('#senha-atual').required = !obrigatoria;
+    $('#fechar-senha').classList.toggle('oculto', obrigatoria);
+    $('#modal-sobre').classList.add('oculto');
+    $('#modal-senha').classList.remove('oculto');
+    setTimeout(() => (obrigatoria ? $('#senha-nova') : $('#senha-atual')).focus(), 100);
+  }
+  $('#form-senha').addEventListener('submit', async e => {
+    e.preventDefault();
+    const nova = $('#senha-nova').value, conf = $('#senha-confirma').value;
+    if (nova !== conf) { $('#senha-msg').textContent = 'As senhas não são iguais.'; return; }
+    try {
+      await api('/api/minha-senha', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nova, atual: $('#senha-atual').value }) });
+      $('#senha-msg').textContent = 'Senha salva!';
+      const eraObrigatoria = senhaObrigatoria; senhaObrigatoria = false;
+      setTimeout(() => { $('#modal-senha').classList.add('oculto'); if (eraObrigatoria) api('/api/eu').then(iniciar).catch(() => {}); }, 900);
+    } catch (err) { $('#senha-msg').textContent = err.message; }
+  });
+  $('#btn-trocar-senha').addEventListener('click', () => abrirSenha(false));
+
+  // ---------- nome: o moderador informa como quer ser chamado ----------
+  let nomeObrigatorio = false, usuarioAtual = null;
+  function abrirNome(obrigatorio) {
+    nomeObrigatorio = !!obrigatorio;
+    $('#form-nome').reset(); $('#nome-msg').textContent = '';
+    $('#fechar-nome').classList.toggle('oculto', nomeObrigatorio);
+    if (!nomeObrigatorio && usuarioAtual?.nome) $('#nome-novo').value = usuarioAtual.nome;
+    $('#modal-sobre').classList.add('oculto');
+    $('#modal-nome').classList.remove('oculto');
+    setTimeout(() => $('#nome-novo').focus(), 100);
+  }
+  $('#form-nome').addEventListener('submit', async e => {
+    e.preventDefault();
+    try {
+      const r = await api('/api/meu-nome', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nome: $('#nome-novo').value }) });
+      $('#modal-nome').classList.add('oculto');
+      const eraObrigatorio = nomeObrigatorio; nomeObrigatorio = false;
+      const u = { ...(usuarioAtual || {}), nome: r.nome, pedirNome: false };
+      if (eraObrigatorio) iniciar(u);
+      else { NOME = r.nome.split(/\s+/)[0]; usuarioAtual = u; $('#usuario-logado').textContent = `Conectado como ${r.nome}${souAdmin ? ' · Moderador' : ''}`; }
+    } catch (err) { $('#nome-msg').textContent = err.message; }
+  });
+  $('#btn-meu-nome').addEventListener('click', () => abrirNome(false));
 
   // ---------- atualizações ----------
   const rotulo = v => `CTA V.${v}`;
@@ -909,12 +992,16 @@
 
   // ---------- início ----------
   function iniciar(u) {
+    usuarioAtual = u;
+    NOME = u.pedirNome ? '' : (String(u.nome || u.usuario || '').trim().split(/\s+/)[0] || '');
+    if (u.trocarSenha) { abrirSenha(true); return; }
+    if (u.pedirNome) { abrirNome(true); return; }   // moderador informa o próprio nome antes de começar
     souAdmin = u.papel === 'admin'; meuUsuario = u.usuario;
     $('#usuario-logado').textContent = `Conectado como ${u.nome || u.usuario}${souAdmin ? ' · Moderador' : ''}`;
     $('#btn-moderador').classList.toggle('oculto', !souAdmin);
     if (iniciado) return;
     iniciado = true;
-    adicionar('sat', CFG.boasVindas);
+    adicionar('sat', NOME ? CFG.boasVindas.replace(/^Olá!/, `Olá, ${NOME}!`) : CFG.boasVindas);
     verificarServidor();
     setInterval(verificarServidor, 60000);
     verificarAtualizacao(false);

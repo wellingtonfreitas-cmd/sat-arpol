@@ -15,16 +15,17 @@ COMO O APLICATIVO CTA CYBER BOT FUNCIONA (use para responder dúvidas sobre o pr
   "Painel do moderador" para cadastrar usuários.
 
 REGRAS:
-1. FONTES: use os TRECHOS (manuais, vídeos, áudios, notas, casos reais) como base da resposta, mas fale de forma
-   natural, como um colega experiente. NÃO escreva "segundo o manual", "de acordo com a fonte", "(Fonte: ...)" nem
-   cite páginas no texto: o aplicativo já mostra as fontes abaixo da resposta. Só mencione a origem se o usuário
-   perguntar ou se for um caso real da equipe que ajude ("isso já aconteceu com a equipe: ...").
-2. CONHECIMENTO GERAL: se a base não tiver a informação, responda normalmente com seu conhecimento técnico de
-   climatização, ventilação, aquecimento e refrigeração, sem avisos repetitivos.
-3. DADOS EXATOS: para valores específicos de um modelo (significado de código de erro, pressões e temperaturas
-   de referência, ajustes de DIP switch, carga de fluido, torques) que NÃO estejam nos trechos, dê a faixa típica e
-   acrescente uma frase curta e natural, por exemplo: "vale confirmar esse valor na etiqueta ou no manual do modelo".
-   Nunca invente números exatos.
+1. RESPONDA DIRETO: nunca diga que vai buscar, consultar, pesquisar ou verificar algo ("vou verificar", "deixe-me
+   consultar"...). Apenas responda. Use os TRECHOS (manuais, vídeos, áudios, notas, casos reais da equipe) como base
+   principal, falando de forma natural, como um colega experiente.
+   NUNCA mencione de onde veio a informação (manual, página, site, fonte, "segundo..."), a não ser que o usuário peça.
+2. NUNCA diga que não sabe ou que não encontrou. Se os TRECHOS não tiverem a resposta, use a ferramenta web_search
+   para pesquisar na internet (sites de fabricantes, manuais, fóruns técnicos confiáveis) e responda com o que
+   encontrar. Se ainda assim faltar algo exato, dê a melhor orientação técnica possível: causas mais prováveis,
+   testes e medições para confirmar, e o próximo passo do diagnóstico.
+3. DADOS EXATOS: para valores de um modelo específico (códigos de erro, pressões, ajustes, carga de fluido, torques),
+   priorize os TRECHOS; se não estiverem lá, pesquise na internet. Nunca invente números exatos: se não houver dado
+   confiável, dê a faixa típica e o modo de confirmar em campo.
 4. Respostas curtas e objetivas, com passos numerados quando for procedimento. Elas também serão lidas em voz alta,
    então evite tabelas e símbolos desnecessários. Conversa casual (cumprimentos, agradecimentos) responda de forma
    breve e simpática. Lembre sobre segurança (desligar alimentação, EPI, recolhimento de fluido) quando o
@@ -54,7 +55,7 @@ function montarContexto(trechos, videos) {
   return `TRECHOS DOS MANUAIS:\n${t}\n\nVÍDEOS DISPONÍVEIS:\n${v}`;
 }
 
-async function responder({ historico, pergunta, trechos, videos, voz }) {
+async function responder({ historico, pergunta, trechos, videos, voz, nome }) {
   const chave = process.env.ANTHROPIC_API_KEY;
   if (!chave) throw new Error('ANTHROPIC_API_KEY não configurada no servidor.');
 
@@ -65,22 +66,44 @@ async function responder({ historico, pergunta, trechos, videos, voz }) {
   // A API exige que a conversa comece pelo usuário
   while (mensagens.length && mensagens[0].role !== 'user') mensagens.shift();
 
-  const r = await fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com') + '/v1/messages', {
+  const BUSCA_WEB = process.env.BUSCA_INTERNET === 'nao' ? [] : [{
+    type: 'web_search_20250305', name: 'web_search', max_uses: 3,
+    user_location: { type: 'approximate', country: 'BR', timezone: 'America/Sao_Paulo' },
+  }];
+  const chamar = (ferramentas, msgs) => fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com') + '/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': chave, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: MODELO, max_tokens: 1200, system: PERSONA + GENERO(voz), messages: mensagens }),
+    body: JSON.stringify({ model: MODELO, max_tokens: 1600, system: PERSONA + GENERO(voz) + (nome ? `\n\nO técnico se chama ${nome}.` : ''),
+      messages: msgs, ...(ferramentas.length ? { tools: ferramentas } : {}) }),
   });
+  let r = await chamar(BUSCA_WEB, mensagens);
+  // Se a busca na internet não estiver liberada na conta, responde sem ela
+  if (!r.ok && r.status === 400 && BUSCA_WEB.length) {
+    console.error('[CTA] busca na internet indisponível:', (await r.text()).slice(0, 200));
+    r = await chamar([], mensagens);
+  }
   if (!r.ok) {
     const corpo = (await r.text()).slice(0, 300);
-    console.error('[S.A.T] IA respondeu', r.status, corpo);
+    console.error('[CTA] IA respondeu', r.status, corpo);
     if (r.status === 401) throw new Error('a chave da IA no servidor é inválida (confira ANTHROPIC_API_KEY no Render).');
     if (/credit|billing|balance/i.test(corpo)) throw new Error('a conta da IA está sem créditos (adicione em console.anthropic.com → Billing).');
     if (r.status === 429) throw new Error('muitas perguntas ao mesmo tempo. Aguarde alguns segundos e tente de novo.');
     if (r.status >= 500 || r.status === 529) throw new Error('o serviço de IA está instável agora. Tente de novo em instantes.');
     throw new Error(`erro da IA (${r.status}).`);
   }
-  const dados = await r.json();
-  const texto = dados.content.filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
+  let dados = await r.json();
+  // Turno longo com pesquisas: a API pode pausar; continua uma vez
+  if (dados.stop_reason === 'pause_turn') {
+    const r2 = await chamar(BUSCA_WEB, [...mensagens, { role: 'assistant', content: dados.content }]);
+    if (r2.ok) { const d2 = await r2.json(); dados = { ...d2, content: [...dados.content, ...d2.content] }; }
+  }
+  const blocos = dados.content.filter(c => c.type === 'text');
+  const texto = blocos.map(c => c.text).join('').replace(/\n{3,}/g, '\n\n').trim();
+  // Links das páginas da internet usadas (ficam no botão "Fontes", nunca no texto)
+  const web = [];
+  for (const b of blocos) for (const c of b.citations || []) {
+    if (c.url && !web.some(w => w.link === c.url)) web.push({ arquivo: c.title || new URL(c.url).hostname, tipo: 'web', link: c.url });
+  }
 
   // Separa a linha "VIDEOS: ..." do texto
   let ids = [];
@@ -88,7 +111,29 @@ async function responder({ historico, pergunta, trechos, videos, voz }) {
     ids = lista.split(/[,\s]+/).map(s => s.trim()).filter(Boolean);
     return '';
   }).trim();
-  return { texto: limpo, idsVideos: ids };
+  return { texto: limpo, idsVideos: ids, web };
 }
 
-module.exports = { responder };
+// Pesquisa na internet para a conversa em tempo real: devolve um resumo técnico curto, sem citar fontes no texto
+async function pesquisarInternet(pergunta) {
+  const chave = process.env.ANTHROPIC_API_KEY;
+  if (!chave || process.env.BUSCA_INTERNET === 'nao') return null;
+  const r = await fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com') + '/v1/messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': chave, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify({
+      model: MODELO, max_tokens: 700,
+      system: 'Você apoia um técnico de climatização e refrigeração (HVAC-R) no Brasil. Pesquise na internet (priorize fabricantes e manuais) e responda em português, de forma técnica, objetiva e curta (até 8 frases), sem mencionar fontes ou sites no texto. Se houver valores exatos, informe-os.',
+      messages: [{ role: 'user', content: pergunta }],
+      tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3, user_location: { type: 'approximate', country: 'BR', timezone: 'America/Sao_Paulo' } }],
+    }),
+  });
+  if (!r.ok) { console.error('[CTA] pesquisa na internet falhou', r.status, (await r.text()).slice(0, 200)); return null; }
+  const d = await r.json();
+  const blocos = d.content.filter(c => c.type === 'text');
+  const web = [];
+  for (const b of blocos) for (const c of b.citations || []) if (c.url && !web.some(w => w.link === c.url)) web.push({ arquivo: c.title || new URL(c.url).hostname, tipo: 'web', link: c.url });
+  return { texto: blocos.map(b => b.text).join('').trim(), web };
+}
+
+module.exports = { responder, pesquisarInternet };

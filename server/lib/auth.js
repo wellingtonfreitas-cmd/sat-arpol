@@ -64,7 +64,14 @@ async function usuarios() {
 
 async function salvarUsuario(u) {
   if (db.ativo) {
-    await db.inserir('usuarios', [{ usuario: u.usuario, nome: u.nome, senha: u.senha, papel: u.papel || 'tecnico', ativo: !!u.ativo }], { upsert: true, retornar: false });
+    const linha = { usuario: u.usuario, nome: u.nome, senha: u.senha, papel: u.papel || 'tecnico', ativo: !!u.ativo, trocar_senha: !!u.trocar_senha };
+    try { await db.inserir('usuarios', [linha], { upsert: true, retornar: false }); }
+    catch (e) {
+      // Banco antigo sem a coluna "trocar_senha": grava o resto (rode o SQL da V.14 para ativar a troca no 1º acesso)
+      if (!/trocar_senha/.test(e.message)) throw e;
+      delete linha.trocar_senha;
+      await db.inserir('usuarios', [linha], { upsert: true, retornar: false });
+    }
     cache = { quando: 0, lista: null };
   } else {
     const lista = lerUsuarios();
@@ -88,7 +95,7 @@ const acharUsuario = (lista, nome) => lista.find(x => x.usuario.toLowerCase() ==
 async function login(usuario, senha) {
   const u = acharUsuario(await usuarios(), usuario);
   if (!u || !u.ativo || !senhaConfere(String(senha || ''), u.senha)) return null;
-  return { token: criarToken({ u: u.usuario, t: 'login' }, DIAS_TOKEN * 86400), usuario: u.usuario, nome: u.nome, papel: u.papel || 'tecnico' };
+  return { token: criarToken({ u: u.usuario, t: 'login' }, DIAS_TOKEN * 86400), usuario: u.usuario, nome: u.nome, papel: u.papel || 'tecnico', trocarSenha: !!u.trocar_senha, pedirNome: semNome(u) };
 }
 
 // Confere o token da requisição e se o usuário continua ativo (desativar bloqueia em até 30 s)
@@ -97,7 +104,35 @@ async function usuarioDaRequisicao(req) {
   const d = lerToken(tok);
   if (!d || d.t !== 'login') return null;
   const u = (await usuarios()).find(x => x.usuario === d.u);
-  return u && u.ativo ? { usuario: u.usuario, nome: u.nome, papel: u.papel || 'tecnico' } : null;
+  return u && u.ativo ? { usuario: u.usuario, nome: u.nome, papel: u.papel || 'tecnico', trocarSenha: !!u.trocar_senha, pedirNome: semNome(u) } : null;
+}
+
+// Moderador que ainda não informou o próprio nome (ex.: conta "Administrador")
+function semNome(u) {
+  const n = String(u.nome || '').trim().toLowerCase();
+  return (u.papel === 'admin') && (!n || n === u.usuario.toLowerCase() || n === 'administrador' || n === 'admin');
+}
+
+// O próprio usuário define como quer ser chamado
+async function definirNome(usuario, nome) {
+  const limpo = String(nome || '').replace(/\s+/g, ' ').trim();
+  if (limpo.length < 2 || limpo.length > 60) throw new Error('Informe um nome com 2 a 60 letras.');
+  const u = { ...acharUsuario(await usuarios(), usuario) };
+  if (!u.usuario) throw new Error('Usuário não encontrado.');
+  u.nome = limpo;
+  await salvarUsuario(u);
+  return limpo;
+}
+
+// O próprio usuário troca a senha (obrigatório no primeiro acesso e após o moderador redefinir)
+async function trocarPropriaSenha(usuario, nova, atual) {
+  if (!nova || String(nova).length < 6) throw new Error('A nova senha precisa ter pelo menos 6 caracteres.');
+  const u = { ...acharUsuario(await usuarios(), usuario) };
+  if (!u.usuario) throw new Error('Usuário não encontrado.');
+  if (!u.trocar_senha && !senhaConfere(String(atual || ''), u.senha)) throw new Error('A senha atual está incorreta.');
+  if (senhaConfere(String(nova), u.senha)) throw new Error('A nova senha precisa ser diferente da atual.');
+  u.senha = hashSenha(String(nova)); u.trocar_senha = false;
+  await salvarUsuario(u);
 }
 
 // Ações do moderador sobre as contas
@@ -111,9 +146,9 @@ async function gerenciar({ acao, usuario, senha, nome, papel }, quem) {
       if (!usuario || !/^[\w.@-]{3,40}$/.test(usuario)) throw new Error('Usuário inválido (use letras, números, ponto ou traço).');
       if (alvo) throw new Error('Esse usuário já existe.');
       validarSenha(senha);
-      u = { usuario: usuario.trim(), nome: nome || usuario, senha: hashSenha(String(senha)), papel: papel === 'admin' ? 'admin' : 'tecnico', ativo: true };
+      u = { usuario: usuario.trim(), nome: nome || usuario, senha: hashSenha(String(senha)), papel: papel === 'admin' ? 'admin' : 'tecnico', ativo: true, trocar_senha: true };
       break;
-    case 'senha': validarSenha(senha); u = exigir(alvo); u.senha = hashSenha(String(senha)); break;
+    case 'senha': validarSenha(senha); u = exigir(alvo); u.senha = hashSenha(String(senha)); u.trocar_senha = u.usuario !== quem; break;
     case 'desativar':
       u = exigir(alvo);
       if (u.usuario === quem) throw new Error('Você não pode desativar a sua própria conta.');
@@ -130,4 +165,4 @@ async function gerenciar({ acao, usuario, senha, nome, papel }, quem) {
 }
 const listarPublico = async () => (await usuarios()).map(({ senha, ...u }) => ({ ...u, papel: u.papel || 'tecnico' }));
 
-module.exports = { gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };
+module.exports = { definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };
