@@ -7,7 +7,7 @@ const yt = require('./youtube');
 const MODELO = process.env.REALTIME_MODEL || 'gpt-realtime-2.1-mini';
 const MODELO_RESERVA = 'gpt-realtime-mini';
 const VOZ_F = process.env.REALTIME_VOZ_F || 'marin';
-const VOZ_M = process.env.REALTIME_VOZ_M || 'cedar';
+const VOZ_M = process.env.REALTIME_VOZ_M || 'ash';
 
 const INSTRUCOES = `Você é o CTA Cyber Bot (escrito "CTA CYBER BOT"), assistente técnico da Arpol para climatização,
 ventilação, aquecimento e refrigeração. Esta é uma CONVERSA POR VOZ em tempo real, com técnicos em campo.
