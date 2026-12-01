@@ -1,5 +1,3 @@
-SAT V.7
+SAT V.8
 
-- NOVO: escolha a voz do S.A.T. em ⚙ → Voz: Masculina ou Feminina.
-- Com a voz feminina, as imagens do aplicativo mudam para a versão feminina, e o S.A.T. fala no feminino.
-- Celular agora usa a mesma voz natural do computador.
+- Novas imagens do S.A.T.: versão masculina e feminina.
