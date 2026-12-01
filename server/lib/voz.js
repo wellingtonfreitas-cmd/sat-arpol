@@ -6,20 +6,22 @@ async function transcrever(audio, tipo = 'audio/webm') {
   const chave = process.env.OPENAI_API_KEY;
   if (!chave) throw new Error('a voz no computador ainda não está ativada no servidor (OPENAI_API_KEY).');
   const form = new FormData();
-  form.append('file', new Blob([audio], { type: tipo }), 'fala.webm');
-  form.append('model', process.env.STT_MODEL || 'whisper-1');
+  const ext = /mp4|m4a|aac/.test(tipo) ? 'm4a' : /ogg/.test(tipo) ? 'ogg' : /wav/.test(tipo) ? 'wav' : 'webm';
+  form.append('file', new Blob([audio], { type: tipo }), `fala.${ext}`);
+  form.append('model', process.env.STT_MODEL || 'gpt-4o-transcribe');
   form.append('language', 'pt');
   // Vocabulário técnico: ajuda a transcrever siglas e marcas corretamente (ex.: VRV e não "BRV")
-  form.append('prompt', process.env.STT_VOCABULARIO ||
-    'Climatização e refrigeração: VRV, VRF, Daikin, Midea, LG, Samsung, Gree, Carrier, Trane, Hitachi, Fujitsu, ' +
-    'condensadora, evaporadora, compressor inverter, split, cassete, piso-teto, chiller, fan coil, self contained, ' +
-    'fluido refrigerante R-410A, R-32, R-22, R-134a, vácuo, mícrons, manifold, pressostato, válvula de expansão, ' +
-    'placa eletrônica, código de erro, U4, E3, A1, superaquecimento, sub-resfriamento, PMOC, BTU, TR.');
-  const r = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+  form.append('prompt', process.env.STT_VOCABULARIO || 'Conversa técnica de climatização e refrigeração (HVAC-R) em português do Brasil. Termos comuns: VRV, VRF, Daikin, Midea, LG, Samsung, Gree, Carrier, Springer, Trane, Hitachi, Fujitsu, Elgin, Komeco, condensadora, evaporadora, compressor inverter, split, hi-wall, cassete, piso-teto, duto, chiller, fan coil, self contained, câmara fria, fluido refrigerante R-410A, R-32, R-22, R-134a, R-404A, vácuo, mícrons, manifold, pressostato, válvula de expansão, EEV, capilar, placa eletrônica, sensor, termistor, código de erro, U4, E3, A1, superaquecimento, sub-resfriamento, PMOC, BTU, TR, brasagem, nitrogênio, flangeamento, dreno, Arpol, CTA.');
+  let r = await fetch('https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST',
     headers: { authorization: `Bearer ${chave}` },
     body: form,
   });
+  // Reserva: se o modelo mais preciso não estiver disponível na conta, usa o whisper-1
+  if (!r.ok && (r.status === 400 || r.status === 404)) {
+    form.set('model', 'whisper-1');
+    r = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { authorization: `Bearer ${chave}` }, body: form });
+  }
   if (!r.ok) {
     const corpo = (await r.text()).slice(0, 300);
     console.error('[S.A.T] transcrição respondeu', r.status, corpo);

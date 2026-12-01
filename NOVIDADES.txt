@@ -1,5 +1,6 @@
-CTA V.12
+CTA V.13
 
-- NOVO: links de nuvem na Base de conhecimento: Google Drive, OneDrive, SharePoint, Dropbox e links diretos.
-- Importe uma pasta inteira da nuvem de uma vez (PDFs, áudios e vídeos).
-- Nas respostas, as fontes que vieram da nuvem têm o botão Abrir.
+- Conversa mais natural: o Cyber Bot não fica mais citando o manual em toda resposta.
+- Reconhecimento de voz mais preciso, com vocabulário técnico de climatização.
+- Na conversa em tempo real, ele espera você terminar de falar antes de responder.
+- No celular, o ditado do microfone usa o mesmo reconhecimento aprimorado do computador.

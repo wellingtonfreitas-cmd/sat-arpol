@@ -346,12 +346,13 @@
 
   // Windows (Electron): grava até detectar silêncio e envia para o servidor transcrever
   async function ouvirGravando() {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
     const ctx = new AudioContext();
     const analisador = ctx.createAnalyser(); analisador.fftSize = 1024;
     ctx.createMediaStreamSource(stream).connect(analisador);
     const buf = new Uint8Array(analisador.fftSize);
-    const gravador = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+    const formato = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => window.MediaRecorder?.isTypeSupported?.(t)) || '';
+    const gravador = new MediaRecorder(stream, formato ? { mimeType: formato } : undefined);
     const partes = [];
     gravador.ondataavailable = e => e.data.size && partes.push(e.data);
     gravador.start(250);
@@ -372,10 +373,11 @@
     await new Promise(ok => { gravador.onstop = ok; gravador.stop(); });
     stream.getTracks().forEach(t => t.stop()); ctx.close();
     if (pararEscuta) return '';
-    const audio = new Blob(partes, { type: 'audio/webm' });
+    const tipoAudio = (gravador.mimeType || 'audio/webm').split(';')[0];
+    const audio = new Blob(partes, { type: tipoAudio });
     if (audio.size < 3000) return '';
     mostrarOuvindo(true, 'Entendendo…');
-    const r = await api('/api/voz', { method: 'POST', headers: { 'content-type': 'audio/webm' }, body: audio });
+    const r = await api('/api/voz', { method: 'POST', headers: { 'content-type': tipoAudio }, body: audio });
     return r.texto || '';
   }
   let pararEscuta = false;
@@ -385,7 +387,11 @@
     pararEscuta = false;
     mostrarOuvindo(true);
     try {
-      if (NATIVO) return await ouvirAndroid();
+      // Celular: usa o mesmo reconhecimento do PC (com vocabulário técnico); se falhar, o do Android
+      if (NATIVO) {
+        try { return await ouvirGravando(); }
+        catch (e) { console.warn('Reconhecimento do servidor indisponível, usando o do Android:', e.message); return await ouvirAndroid(); }
+      }
       if (!ELECTRON && (window.SpeechRecognition || window.webkitSpeechRecognition)) return await ouvirNavegador();
       return await ouvirGravando();
     } finally {

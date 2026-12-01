@@ -7,6 +7,8 @@ const yt = require('./youtube');
 
 const MODELO = process.env.REALTIME_MODEL || 'gpt-realtime-2.1-mini';
 const MODELO_RESERVA = 'gpt-realtime-mini';
+const VOCABULARIO = 'Conversa técnica de climatização e refrigeração (HVAC-R) em português do Brasil. Termos comuns: VRV, VRF, Daikin, Midea, LG, Samsung, Gree, Carrier, Springer, Trane, Hitachi, Fujitsu, Elgin, Komeco, condensadora, evaporadora, compressor inverter, split, hi-wall, cassete, piso-teto, duto, chiller, fan coil, self contained, câmara fria, fluido refrigerante R-410A, R-32, R-22, R-134a, R-404A, vácuo, mícrons, manifold, pressostato, válvula de expansão, EEV, capilar, placa eletrônica, sensor, termistor, código de erro, U4, E3, A1, superaquecimento, sub-resfriamento, PMOC, BTU, TR, brasagem, nitrogênio, flangeamento, dreno, Arpol, CTA.';
+const MODELO_TRANSCRICAO = process.env.REALTIME_TRANSCRICAO || 'gpt-4o-transcribe';
 const VOZ_F = process.env.REALTIME_VOZ_F || 'marin';
 const VOZ_M = process.env.REALTIME_VOZ_M || 'ash';
 
@@ -20,11 +22,14 @@ Como falar:
 - Se não entender (ruído, palavra cortada), peça para repetir.
 
 Conhecimento:
-- Para perguntas técnicas, use a ferramenta consultar_manuais ANTES de responder. Se ela trouxer trechos, baseie-se
-  neles e diga de qual manual veio (ex.: "segundo o manual do VRV II...").
-- Se os manuais não tiverem a informação, responda com seu conhecimento técnico geral e avise:
-  "isso é conhecimento geral, confirme no manual do fabricante".
-- Valores exatos de um modelo (códigos de erro, pressões, ajustes, carga de fluido): só afirme se vier dos manuais.
+- Para perguntas técnicas, use a ferramenta consultar_manuais ANTES de responder e baseie-se no que ela trouxer.
+- Fale com naturalidade, como numa conversa entre colegas: NÃO diga "segundo o manual", "de acordo com a fonte"
+  nem cite páginas. Só mencione a origem se o usuário perguntar.
+- Se os manuais não tiverem a informação, responda com seu conhecimento técnico, sem avisos repetitivos.
+- Valores exatos de um modelo (pressões, ajustes, carga de fluido) que não vierem dos manuais: dê a faixa típica e
+  diga em poucas palavras que vale confirmar na etiqueta ou no manual do modelo.
+- Termos técnicos podem chegar com sotaque ou ruído (ex.: "BRV" quase sempre é "VRV"; "erre quatrocentos e dez"
+  é "R-410A"). Interprete pelo contexto de climatização; se ficar ambíguo, confirme rapidamente.
 - Quando um vídeo puder ajudar, use buscar_videos e diga que o vídeo apareceu na tela.
 - Lembre da segurança (desligar a alimentação, EPI, recolhimento de fluido) quando houver risco.
 - Para pedidos de orçamento, visita ou peças, colete empresa, contato, equipamento, local e problema, e repita o resumo.`;
@@ -70,8 +75,9 @@ async function criarSessao(usuario, { ambiente, voz } = {}) {
       input: {
         // near_field = celular perto da boca; far_field = notebook/microfone distante
         noise_reduction: { type: ambiente === 'far_field' ? 'far_field' : 'near_field' },
-        transcription: { model: 'gpt-4o-mini-transcribe', language: 'pt' },
-        turn_detection: { type: 'semantic_vad' },
+        transcription: { model: MODELO_TRANSCRICAO, language: 'pt', prompt: VOCABULARIO },
+        // eagerness "low": espera o usuário terminar a frase (não corta no meio, o que causava erros de entendimento)
+        turn_detection: { type: 'semantic_vad', eagerness: process.env.REALTIME_ESPERA || 'low' },
       },
       output: { voice: VOZ },
     },
@@ -82,7 +88,7 @@ async function criarSessao(usuario, { ambiente, voz } = {}) {
   const sessaoMinima = modelo => ({
     type: 'realtime', model: modelo,
     instructions: sessaoCompleta(modelo).instructions,
-    audio: { input: { transcription: { model: 'gpt-4o-mini-transcribe' } }, output: { voice: VOZ } },
+    audio: { input: { transcription: { model: 'gpt-4o-mini-transcribe', language: 'pt' } }, output: { voice: VOZ } },
     tools: FERRAMENTAS,
   });
   const pedir = session => fetch('https://api.openai.com/v1/realtime/client_secrets', {
