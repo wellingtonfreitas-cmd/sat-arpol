@@ -139,3 +139,33 @@ main { flex: 1; min-height: 0; display: flex; }
 .mod-msg.erro { color: #ff9b8c; }
 
 .link-servidor { color: var(--suave); }
+
+/* ---------- Conversa em tempo real ---------- */
+.painel-conversa { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; align-items: center;
+  gap: 14px; padding: calc(20px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at 50% 35%, #0c2c48 0%, var(--fundo) 70%); }
+.conversa-topo { width: 100%; max-width: 560px; display: flex; justify-content: space-between; color: var(--suave); font-size: 13px; letter-spacing: 1px; }
+.conversa-titulo { color: var(--azul); font-weight: 600; }
+.orbe { margin-top: 3vh; width: 170px; height: 170px; border-radius: 50%; position: relative; display: grid; place-items: center;
+  box-shadow: 0 0 0 0 rgba(90,225,255,.0); transition: transform .15s ease-out; }
+.orbe img { width: 150px; height: 150px; border-radius: 50%; position: relative; z-index: 1; }
+.orbe::before { content: ''; position: absolute; inset: -14px; border-radius: 50%; border: 3px solid rgba(90,225,255,.35);
+  animation: respirar 2.4s ease-in-out infinite; }
+.orbe.ouvindo::before { border-color: var(--azul); box-shadow: 0 0 30px rgba(90,225,255,.6); }
+.orbe.falando::before { border-color: var(--laranja); box-shadow: 0 0 34px rgba(255,140,40,.7); animation-duration: .9s; }
+.orbe.pensando::before { border-style: dashed; animation: girar 1.6s linear infinite; }
+@keyframes respirar { 50% { transform: scale(1.06); opacity: .7; } }
+@keyframes girar { to { transform: rotate(360deg); } }
+.conversa-estado { font-size: 18px; font-weight: 600; color: var(--texto); min-height: 24px; }
+.conversa-legenda { width: 100%; max-width: 560px; flex: 1; min-height: 60px; overflow-y: auto; font-size: 15px; line-height: 1.5;
+  color: var(--suave); display: flex; flex-direction: column; gap: 8px; }
+.conversa-legenda .fala-usuario { align-self: flex-end; color: #bfe9ff; background: rgba(15,77,110,.55); padding: 6px 12px; border-radius: 12px; max-width: 85%; }
+.conversa-legenda .fala-sat { align-self: flex-start; color: var(--texto); background: rgba(8,20,31,.9); border: 1px solid var(--borda); padding: 6px 12px; border-radius: 12px; max-width: 85%; }
+#conversa-videos { width: 100%; max-width: 560px; }
+.conversa-botoes { display: flex; gap: 28px; }
+.btn-redondo { width: 64px; height: 64px; border-radius: 50%; border: none; cursor: pointer; display: grid; place-items: center;
+  background: #12324a; color: var(--azul); }
+.btn-redondo svg { width: 28px; height: 28px; }
+.btn-redondo.mudo { background: #5a1a14; color: #ffb4a8; }
+.btn-redondo.vermelho { background: #d23a2c; color: #fff; }
+.conversa-dica { font-size: 12px; color: var(--suave); text-align: center; max-width: 420px; }

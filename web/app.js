@@ -57,6 +57,7 @@
 
   function sair(msg) {
     alternarConversa(false);
+    if (RT.ativo) encerrarTempoReal();
     token = null; guardar.salvar('sat_token', null);
     $('#modal-sobre').classList.add('oculto');
     mostrarLogin(msg || '');
@@ -371,6 +372,161 @@
     else { pararEscuta = true; pararFala(); if (NATIVO) cap.Plugins.SpeechRecognition?.stop().catch(() => {}); }
   }
 
+  // ---------- conversa em tempo real (OpenAI Realtime via WebRTC) ----------
+  const RT = { pc: null, dc: null, mic: null, audio: null, ativo: false, mudo: false, inicio: 0, ultimaAtividade: 0, relogio: null, legendaSat: null };
+
+  function estadoConversa(texto, classe) {
+    $('#conversa-estado').textContent = texto;
+    $('#orbe').className = 'orbe ' + (classe || '');
+  }
+  function legenda(quem, texto) {
+    if (!texto) return;
+    const div = document.createElement('div');
+    div.className = quem === 'usuario' ? 'fala-usuario' : 'fala-sat';
+    div.textContent = texto;
+    $('#conversa-legenda').appendChild(div);
+    div.scrollIntoView({ block: 'end' });
+    return div;
+  }
+
+  async function iniciarTempoReal() {
+    if (RT.ativo) return;
+    pararFala();
+    alternarConversa(false);
+    RT.ativo = true; RT.mudo = false;
+    $('#conversa-legenda').innerHTML = ''; $('#conversa-videos').innerHTML = '';
+    $('#btn-mudo').classList.remove('mudo');
+    $('#painel-conversa').classList.remove('oculto');
+    estadoConversa('Conectando…', 'pensando');
+    try {
+      // 1) Microfone com cancelamento de eco, supressão de ruído e ganho automático
+      RT.mic = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+      });
+      // 2) Chave temporária gerada pelo servidor
+      const { chave } = await api('/api/conversa/sessao', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ambiente: NATIVO ? 'near_field' : 'far_field' }),
+      });
+      if (!RT.ativo) return encerrarTempoReal();
+      // 3) Conexão WebRTC direta com a OpenAI
+      const pc = RT.pc = new RTCPeerConnection();
+      RT.audio = new Audio(); RT.audio.autoplay = true;
+      pc.ontrack = e => { RT.audio.srcObject = e.streams[0]; RT.audio.play().catch(() => {}); };
+      RT.mic.getTracks().forEach(t => pc.addTrack(t, RT.mic));
+      const dc = RT.dc = pc.createDataChannel('oai-events');
+      dc.onmessage = e => { try { eventoTempoReal(JSON.parse(e.data)); } catch (err) { console.warn(err); } };
+      dc.onopen = () => {
+        estadoConversa('Pode falar…', 'ouvindo');
+        // Saudação curta para confirmar que está ouvindo
+        dc.send(JSON.stringify({ type: 'response.create', response: { instructions: 'Cumprimente em uma frase curta e pergunte como pode ajudar.' } }));
+      };
+      pc.onconnectionstatechange = () => {
+        if (['failed', 'disconnected', 'closed'].includes(pc.connectionState) && RT.ativo) {
+          adicionar('sat', 'A conversa por voz caiu (conexão instável). Toque no botão laranja para conectar de novo.', { erro: true });
+          encerrarTempoReal();
+        }
+      };
+      const oferta = await pc.createOffer();
+      await pc.setLocalDescription(oferta);
+      const r = await fetch('https://api.openai.com/v1/realtime/calls', {
+        method: 'POST', body: oferta.sdp,
+        headers: { authorization: 'Bearer ' + chave, 'content-type': 'application/sdp' },
+      });
+      if (!r.ok) throw new Error('o serviço de voz recusou a conexão (' + r.status + ').');
+      await pc.setRemoteDescription({ type: 'answer', sdp: await r.text() });
+      // Relógio e encerramento automático por inatividade (economia)
+      RT.inicio = RT.ultimaAtividade = Date.now();
+      RT.relogio = setInterval(() => {
+        const s = Math.floor((Date.now() - RT.inicio) / 1000);
+        $('#conversa-tempo').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+        if (Date.now() - RT.ultimaAtividade > 90_000) { legenda('sat', 'Conversa encerrada por falta de atividade.'); encerrarTempoReal(); }
+        if (s > 15 * 60) { legenda('sat', 'Conversa encerrada (limite de 15 minutos). Toque de novo para continuar.'); encerrarTempoReal(); }
+      }, 1000);
+    } catch (e) {
+      const msg = /Permission|NotAllowed/i.test(e.name + e.message) ? 'permita o uso do microfone para conversar.' : e.message;
+      encerrarTempoReal();
+      adicionar('sat', 'Conversa em tempo real: ' + msg, { erro: true });
+    }
+  }
+
+  async function eventoTempoReal(ev) {
+    switch (ev.type) {
+      case 'input_audio_buffer.speech_started':
+        RT.ultimaAtividade = Date.now(); estadoConversa('Ouvindo…', 'ouvindo'); break;
+      case 'input_audio_buffer.speech_stopped':
+        estadoConversa('Pensando…', 'pensando'); break;
+      case 'conversation.item.input_audio_transcription.completed': {
+        const t = (ev.transcript || '').trim();
+        if (t) { legenda('usuario', t); adicionar('usuario', t); historico.push({ role: 'user', content: t }); }
+        break;
+      }
+      case 'output_audio_buffer.started':
+        RT.ultimaAtividade = Date.now(); estadoConversa('Falando…', 'falando'); break;
+      case 'output_audio_buffer.stopped':
+      case 'output_audio_buffer.cleared':
+        RT.ultimaAtividade = Date.now(); estadoConversa('Pode falar…', 'ouvindo'); break;
+      case 'response.output_audio_transcript.delta':
+      case 'response.audio_transcript.delta':
+        if (!RT.legendaSat) RT.legendaSat = legenda('sat', ' ');
+        RT.legendaSat.textContent += ev.delta || '';
+        RT.legendaSat.scrollIntoView({ block: 'end' });
+        break;
+      case 'response.output_audio_transcript.done':
+      case 'response.audio_transcript.done': {
+        const t = (ev.transcript || RT.legendaSat?.textContent || '').trim();
+        if (RT.legendaSat) RT.legendaSat.textContent = t; else legenda('sat', t);
+        RT.legendaSat = null;
+        if (t) { adicionar('sat', t); historico.push({ role: 'assistant', content: t }); }
+        break;
+      }
+      case 'response.function_call_arguments.done': {
+        estadoConversa('Consultando…', 'pensando');
+        let args = {}; try { args = JSON.parse(ev.arguments || '{}'); } catch {}
+        let saida;
+        try {
+          saida = await api('/api/conversa/ferramenta', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ nome: ev.name, args }),
+          });
+        } catch (e) { saida = { resultado: 'Erro ao consultar: ' + e.message }; }
+        if (saida.videos?.length) {
+          saida.videos.forEach(v => $('#conversa-videos').appendChild(cardVideo(v)));
+          adicionar('sat', 'Vídeos indicados na conversa:', { videos: saida.videos });
+        }
+        if (RT.dc?.readyState === 'open') {
+          RT.dc.send(JSON.stringify({ type: 'conversation.item.create',
+            item: { type: 'function_call_output', call_id: ev.call_id, output: JSON.stringify(saida.resultado) } }));
+          RT.dc.send(JSON.stringify({ type: 'response.create' }));
+        }
+        break;
+      }
+      case 'error':
+        console.warn('Realtime:', ev.error);
+        if (ev.error?.code !== 'response_cancel_not_active') legenda('sat', 'Aviso: ' + (ev.error?.message || 'erro no serviço de voz'));
+        break;
+    }
+  }
+
+  function encerrarTempoReal() {
+    RT.ativo = false;
+    clearInterval(RT.relogio);
+    try { RT.dc?.close(); } catch {}
+    try { RT.pc?.close(); } catch {}
+    RT.mic?.getTracks().forEach(t => t.stop());
+    if (RT.audio) { RT.audio.pause(); RT.audio.srcObject = null; }
+    Object.assign(RT, { pc: null, dc: null, mic: null, audio: null, legendaSat: null });
+    $('#painel-conversa').classList.add('oculto');
+  }
+
+  $('#btn-encerrar').addEventListener('click', encerrarTempoReal);
+  $('#btn-mudo').addEventListener('click', () => {
+    RT.mudo = !RT.mudo;
+    RT.mic?.getAudioTracks().forEach(t => { t.enabled = !RT.mudo; });
+    $('#btn-mudo').classList.toggle('mudo', RT.mudo);
+    estadoConversa(RT.mudo ? 'Microfone silenciado' : 'Pode falar…', RT.mudo ? '' : 'ouvindo');
+  });
+
   // ---------- vídeos ----------
   let tempoBusca;
   async function carregarVideos(q = '') {
@@ -398,7 +554,10 @@
       else mostrarAviso('Não entendi. Toque no microfone e fale novamente.');
     } catch (e) { adicionar('sat', 'Microfone: ' + e.message, { erro: true }); }
   });
-  $('#btn-conversa').addEventListener('click', () => alternarConversa());
+  $('#btn-conversa').addEventListener('click', () => {
+    if (window.RTCPeerConnection && navigator.mediaDevices?.getUserMedia) iniciarTempoReal();
+    else alternarConversa();
+  });
   document.querySelectorAll('.aba').forEach(b => b.addEventListener('click', () => {
     document.querySelectorAll('.aba').forEach(x => x.classList.toggle('ativa', x === b));
     document.querySelectorAll('.painel').forEach(p => p.classList.toggle('ativo', p.id === 'aba-' + b.dataset.aba));

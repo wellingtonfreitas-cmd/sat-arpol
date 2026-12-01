@@ -1,5 +1,5 @@
-SAT V.5
+SAT V.6
 
-- Voz natural em português no Windows (as respostas agora são faladas no PC).
-- A voz entende melhor siglas técnicas (VRV, VRF, R-410A...).
-- Mensagens de erro mais claras.
+- NOVO: conversa por voz em tempo real. Toque no botão laranja e converse naturalmente, sem apertar botões.
+- O S.A.T. entende quando você termina de falar, filtra ruídos de fundo e pode ser interrompido a qualquer momento.
+- Legendas ao vivo e vídeos indicados durante a conversa.

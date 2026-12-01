@@ -18,6 +18,7 @@ const yt = require('./lib/youtube');
 const atualizacao = require('./lib/atualizacao');
 const { responder } = require('./lib/ia');
 const { transcrever, sintetizar } = require('./lib/voz');
+const tempoReal = require('./lib/tempoReal');
 
 const PORTA = Number(process.env.PORT || 8787);
 const ADMIN_KEY = process.env.SAT_ADMIN_KEY || '';
@@ -154,6 +155,15 @@ const servidor = http.createServer(async (req, res) => {
         const videos = idsVideos.map(id => candidatos.find(v => String(v.id) === id)).filter(Boolean).map(yt.publico);
         const fontes = [...new Map(trechos.map(t => [t.fonte + t.pagina, { arquivo: t.fonte, pagina: t.pagina }])).values()];
         return enviar(res, 200, { resposta: texto, videos, fontes });
+      }
+
+      if (rota === '/api/conversa/sessao' && req.method === 'POST') {
+        const { ambiente } = await lerJson(req, 2000);
+        return enviar(res, 200, await tempoReal.criarSessao(usuario, { ambiente }));
+      }
+      if (rota === '/api/conversa/ferramenta' && req.method === 'POST') {
+        const { nome, args } = await lerJson(req, 20_000);
+        return enviar(res, 200, tempoReal.executarFerramenta(nome, args));
       }
 
       if (rota === '/api/fala' && req.method === 'POST') {

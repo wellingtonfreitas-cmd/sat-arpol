@@ -37,7 +37,7 @@
       </div>
 
       <form id="form" class="entrada" autocomplete="off">
-        <button type="button" id="btn-conversa" class="btn-icone" title="Modo conversa por voz">
+        <button type="button" id="btn-conversa" class="btn-icone" title="Conversa por voz em tempo real">
           <svg viewBox="0 0 24 24"><path d="M4 12h2M8 8v8M12 5v14M16 8v8M20 12h-2"/></svg>
         </button>
         <input id="texto" placeholder="Digite ou toque no microfone…" enterkeyhint="send">
@@ -108,6 +108,27 @@
       <div id="mod-msg" class="mod-msg"></div>
       <button id="btn-recarregar" class="btn-sec">Recarregar manuais e vídeos</button>
     </div>
+  </div>
+
+  <!-- Conversa em tempo real -->
+  <div id="painel-conversa" class="painel-conversa oculto">
+    <div class="conversa-topo">
+      <span class="conversa-titulo">Conversa com o S.A.T.</span>
+      <span id="conversa-tempo" class="conversa-tempo">00:00</span>
+    </div>
+    <div id="orbe" class="orbe"><img src="assets/avatar.png" alt=""></div>
+    <div id="conversa-estado" class="conversa-estado">Conectando…</div>
+    <div id="conversa-legenda" class="conversa-legenda"></div>
+    <div id="conversa-videos" class="videos-msg"></div>
+    <div class="conversa-botoes">
+      <button id="btn-mudo" class="btn-redondo" title="Silenciar meu microfone">
+        <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
+      <button id="btn-encerrar" class="btn-redondo vermelho" title="Encerrar conversa">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="conversa-dica">Fale normalmente: o S.A.T. entende quando você termina. Pode interromper a qualquer momento.</div>
   </div>
 
   <!-- Player de vídeo interno -->
