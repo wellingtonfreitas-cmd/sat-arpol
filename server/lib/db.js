@@ -1,7 +1,7 @@
 // Acesso ao banco (Supabase: PostgreSQL + Storage) pela API REST, sem dependências.
 // Se SUPABASE_URL/SUPABASE_KEY não estiverem configurados, o CTA continua funcionando com os arquivos locais.
-const URL_BASE = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
-const CHAVE = process.env.SUPABASE_KEY || '';
+const URL_BASE = (process.env.SUPABASE_URL || '').replace(/\s+/g, '').replace(/\/$/, '');
+const CHAVE = (process.env.SUPABASE_KEY || '').replace(/\s+/g, '');
 const ativo = !!(URL_BASE && CHAVE);
 const BUCKET = 'arquivos';
 

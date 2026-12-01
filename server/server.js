@@ -12,6 +12,16 @@ if (fs.existsSync(envFile)) {
   }
 }
 
+// Remove espaços e quebras de linha acidentais das chaves (comum ao copiar e colar)
+for (const k of ['SUPABASE_URL', 'SUPABASE_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GITHUB_TOKEN', 'GITHUB_REPO', 'SAT_SEGREDO']) {
+  if (process.env[k]) process.env[k] = process.env[k].replace(/\s+/g, '');
+}
+
+// Nunca deixa chaves/tokens aparecerem em mensagens enviadas ao app
+const ocultarSegredos = t => String(t)
+  .replace(/sb_(secret|publishable)_[\w-]+/g, '[chave oculta]')
+  .replace(/\b(sk-[\w-]{8,}|sk-ant-[\w-]+|github_pat_\w+|gh[pousr]_\w+|eyJ[\w-]{20,}\.[\w.-]+)/g, '[chave oculta]');
+
 const base = require('./lib/conhecimento');
 const auth = require('./lib/auth');
 const yt = require('./lib/youtube');
@@ -40,6 +50,7 @@ const CORS = {
 };
 
 function enviar(res, status, obj) {
+  if (obj && obj.erro) obj.erro = ocultarSegredos(obj.erro);
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...CORS });
   res.end(JSON.stringify(obj));
 }
@@ -270,7 +281,7 @@ const servidor = http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': TIPOS[path.extname(arquivo)] || 'application/octet-stream' });
     fs.createReadStream(arquivo).pipe(res);
   } catch (e) {
-    console.error('[S.A.T]', e.message);
+    console.error('[CTA]', ocultarSegredos(e.message));
     if (!res.headersSent) enviar(res, 500, { erro: e.message }); else res.end();
   }
 });

@@ -51,9 +51,15 @@ let cache = { quando: 0, lista: null };
 async function usuarios() {
   if (!db.ativo) return lerUsuarios();
   if (cache.lista && Date.now() - cache.quando < 30_000) return cache.lista;
-  const lista = await db.selecionar('usuarios', 'select=*');
-  cache = { quando: Date.now(), lista };
-  return lista;
+  try {
+    const lista = await db.selecionar('usuarios', 'select=*');
+    cache = { quando: Date.now(), lista };
+    return lista;
+  } catch (e) {
+    // Banco indisponível ou mal configurado: o login continua funcionando com o arquivo local
+    console.error('[CTA] banco de usuários indisponível, usando arquivo local:', e.message.replace(/sb_\w+/g, '[chave]'));
+    return cache.lista || lerUsuarios();
+  }
 }
 
 async function salvarUsuario(u) {
