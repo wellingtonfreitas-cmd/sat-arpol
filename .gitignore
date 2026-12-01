@@ -7,5 +7,6 @@ mobile/android/
 *.apk
 *.keystore
 !mobile/assinatura/sat.keystore
+!mobile/assinatura/upload.keystore
 ANDROID_KEYSTORE_BASE64.txt
 server/data/usuarios.json.bak

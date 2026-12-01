@@ -6,6 +6,9 @@ const fs = require('fs');
 const path = require('path');
 
 const APP = 'android/app';
+// SAT_LOJA=play gera a versão da Google Play: sem atualizador próprio (a Play Store atualiza),
+// mirando o Android 16 (API 36) e assinada com a chave de upload.
+const LOJA = process.env.SAT_LOJA || '';
 const PACOTE = 'br/com/arpol/sat';
 
 // 1) AndroidManifest
@@ -14,7 +17,7 @@ let xml = fs.readFileSync(arqManifest, 'utf8');
 const permissoes = [
   'android.permission.RECORD_AUDIO',
   'android.permission.INTERNET',
-  'android.permission.REQUEST_INSTALL_PACKAGES',
+  ...(LOJA === 'play' ? [] : ['android.permission.REQUEST_INSTALL_PACKAGES']),
 ];
 for (const p of permissoes) {
   if (!xml.includes(`"${p}"`)) xml = xml.replace('</manifest>', `    <uses-permission android:name="${p}" />\n</manifest>`);
@@ -25,6 +28,7 @@ if (!xml.includes('android.speech.RecognitionService')) {
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>\n</manifest>`);
 }
+if (LOJA === 'play') xml = xml.replace(/\s*<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"\s*\/>/g, '');
 fs.writeFileSync(arqManifest, xml);
 
 // 2) FileProvider precisa enxergar a pasta de cache (onde o .apk novo é salvo)
@@ -46,10 +50,10 @@ if (!xml.includes('androidx.core.content.FileProvider')) {
   fs.writeFileSync(arqManifest, xml);
 }
 
-// 3) Plugin nativo de atualização + registro na MainActivity
+// 3) Plugin nativo de atualização + registro na MainActivity (não vai na versão da Play Store)
 const dirJava = `${APP}/src/main/java/${PACOTE}`;
-fs.copyFileSync('nativo/AtualizadorApkPlugin.java', `${dirJava}/AtualizadorApkPlugin.java`);
-fs.writeFileSync(`${dirJava}/MainActivity.java`, `package br.com.arpol.sat;
+if (LOJA !== 'play') fs.copyFileSync('nativo/AtualizadorApkPlugin.java', `${dirJava}/AtualizadorApkPlugin.java`);
+if (LOJA !== 'play') fs.writeFileSync(`${dirJava}/MainActivity.java`, `package br.com.arpol.sat;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
@@ -70,6 +74,37 @@ const codigo = a * 10000 + b * 100 + c;
 const arqGradle = `${APP}/build.gradle`;
 let g = fs.readFileSync(arqGradle, 'utf8');
 g = g.replace(/versionCode\s+\d+/, `versionCode ${codigo}`).replace(/versionName\s+"[^"]*"/, `versionName "SAT V.${versao}"`);
+// 5b) Versão da Play Store: canal "play", Android 16 e assinatura de upload (release)
+if (LOJA === 'play') {
+  fs.writeFileSync('www/loja.js', "window.SAT_LOJA = 'play';\n");
+  const lojaAndroid = `${APP}/src/main/assets/public`;
+  if (fs.existsSync(lojaAndroid)) fs.writeFileSync(`${lojaAndroid}/loja.js`, "window.SAT_LOJA = 'play';\n");
+  const vars = 'android/variables.gradle';
+  if (fs.existsSync(vars)) {
+    let v = fs.readFileSync(vars, 'utf8');
+    v = v.replace(/compileSdkVersion\s*=\s*\d+/, 'compileSdkVersion = 36').replace(/targetSdkVersion\s*=\s*\d+/, 'targetSdkVersion = 36');
+    fs.writeFileSync(vars, v);
+  }
+  const raiz = 'android/build.gradle';
+  let r = fs.readFileSync(raiz, 'utf8');
+  r = r.replace(/com\.android\.tools\.build:gradle:[\d.]+/, 'com.android.tools.build:gradle:8.9.1');
+  fs.writeFileSync(raiz, r);
+  if (!g.includes('SAT_UPLOAD')) {
+    g = g.replace(/android\s*\{/, `android {
+    // SAT_UPLOAD
+    signingConfigs {
+        release {
+            storeFile file("../../assinatura/upload.keystore")
+            storePassword System.getenv("SAT_UPLOAD_SENHA") ?: new File(rootDir, "../assinatura/upload.senha").text.trim()
+            keyAlias "sat-upload"
+            keyPassword System.getenv("SAT_UPLOAD_SENHA") ?: new File(rootDir, "../assinatura/upload.senha").text.trim()
+        }
+    }`);
+    g = g.replace(/buildTypes\s*\{\s*release\s*\{/, 'buildTypes {\n        release {\n            signingConfig signingConfigs.release');
+  }
+  console.log('Versão Play Store: API 36, sem atualizador próprio, assinatura de upload.');
+}
+
 // 5) Assinatura fixa: sempre a mesma chave (sem isso o Android recusa as atualizações)
 if (!g.includes('SAT_ASSINATURA')) {
   g = g.replace(/android\s*\{/, `android {

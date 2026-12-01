@@ -6,6 +6,8 @@
   const NATIVO = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
   const ELECTRON = /Electron/i.test(navigator.userAgent);
   const VERSAO = window.SAT_VERSAO || '1';
+  const LOJA = window.SAT_LOJA || '';
+  const LINK_LOJA = { play: 'https://play.google.com/store/apps/details?id=br.com.arpol.sat', msstore: 'ms-windows-store://pdp/?ProductId=' };
   const historico = [];
   let modoConversa = false, ocupado = false, iniciado = false;
 
@@ -386,13 +388,14 @@
     try {
       const info = await api('/api/versao');
       const p = plataforma();
-      const temArquivo = p === 'web' || info[p];
+      const temArquivo = LOJA || p === 'web' || info[p];
       if (maior(info.versao, VERSAO) && temArquivo) {
         novaVersao = info;
         $('#selo-atualizacao').classList.remove('oculto');
         msg.innerHTML = `Nova versão disponível: <b>${esc(info.rotulo)}</b>`;
         $('#atualizacao-notas').textContent = info.notas || '';
         $('#atualizacao-notas').classList.toggle('oculto', !info.notas);
+        $('#btn-atualizar').textContent = LOJA === 'play' ? 'Atualizar pela Play Store' : LOJA === 'msstore' ? 'Atualizar pela Microsoft Store' : 'Atualizar agora';
         $('#btn-atualizar').classList.remove('oculto');
         $('#btn-verificar').classList.add('oculto');
       } else if (manual) {
@@ -414,6 +417,14 @@
     const botao = $('#btn-atualizar'); botao.disabled = true;
     const p = plataforma();
     try {
+      if (LOJA) {
+        // Instalado pela loja: a atualização é feita pela própria loja
+        $('#atualizacao-msg').textContent = LOJA === 'play'
+          ? 'Abrindo a Play Store… toque em "Atualizar" lá.'
+          : 'Abra a Microsoft Store > Biblioteca > Obter atualizações.';
+        if (LOJA === 'play') abrirLink(LINK_LOJA.play);
+        return;
+      }
       if (p === 'windows') {
         window.satDesktop.aoProgredir(({ pct }) => progresso(pct));
         progresso(0);

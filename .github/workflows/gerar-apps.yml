@@ -81,8 +81,39 @@ jobs:
           name: SAT-Android
           path: mobile/SAT-Android.apk
 
+  playstore:
+    needs: versao
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Gerar .aab da Google Play (Android 16, assinatura de upload)
+        working-directory: mobile
+        env:
+          SAT_LOJA: play
+        run: |
+          npm install
+          npm run preparar
+          cd android
+          chmod +x gradlew
+          ./gradlew bundleRelease
+          mv app/build/outputs/bundle/release/app-release.aab ../SAT-PlayStore.aab
+      - name: Conferir .aab
+        working-directory: mobile
+        run: |
+          unzip -l SAT-PlayStore.aab | grep -q "base/assets/public/loja.js"
+          unzip -p SAT-PlayStore.aab base/assets/public/loja.js | grep -q play
+          jarsigner -verify SAT-PlayStore.aab | tail -2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SAT-PlayStore
+          path: mobile/SAT-PlayStore.aab
+
   publicar:
-    needs: [versao, windows, android]
+    needs: [versao, windows, android, playstore]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -100,3 +131,4 @@ jobs:
           files: |
             arquivos/SAT-Instalador.exe
             arquivos/SAT-Android.apk
+            arquivos/SAT-PlayStore.aab

@@ -1,4 +1,5 @@
-SAT V.3
+SAT V.4
 
-- O endereço do servidor já vem preenchido (https://sat-arpol.onrender.com).
-- Corrigido: no celular o campo Servidor aparecia como https://localhost.
+- Preparação para a Google Play Store (versão da loja sem atualizador próprio).
+- Página de download: https://sat-arpol.onrender.com/baixar
+- Política de Privacidade publicada.
