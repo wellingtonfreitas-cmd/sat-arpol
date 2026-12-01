@@ -51,10 +51,13 @@ if (!xml.includes('androidx.core.content.FileProvider')) {
   fs.writeFileSync(arqManifest, xml);
 }
 
-// 3) Plugin nativo de atualização + registro na MainActivity (não vai na versão da Play Store)
+// 3) Plugins nativos + registro na MainActivity
+//    AudioModo: em todas as versões (som normal depois da conversa em tempo real)
+//    AtualizadorApk: só na instalação direta (a Play Store não permite autoatualização)
 const dirJava = `${APP}/src/main/java/${PACOTE}`;
+fs.copyFileSync('nativo/AudioModoPlugin.java', `${dirJava}/AudioModoPlugin.java`);
 if (LOJA !== 'play') fs.copyFileSync('nativo/AtualizadorApkPlugin.java', `${dirJava}/AtualizadorApkPlugin.java`);
-if (LOJA !== 'play') fs.writeFileSync(`${dirJava}/MainActivity.java`, `package br.com.arpol.sat;
+fs.writeFileSync(`${dirJava}/MainActivity.java`, `package br.com.arpol.sat;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
@@ -62,8 +65,8 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(AtualizadorApkPlugin.class);
-        super.onCreate(savedInstanceState);
+        registerPlugin(AudioModoPlugin.class);
+${LOJA !== 'play' ? '        registerPlugin(AtualizadorApkPlugin.class);\n' : ''}        super.onCreate(savedInstanceState);
     }
 }
 `);

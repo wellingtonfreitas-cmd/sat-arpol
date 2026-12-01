@@ -443,6 +443,8 @@
       RT.mic = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
       });
+      // No celular: voz pelo alto-falante durante a conversa
+      if (NATIVO) await cap.Plugins.AudioModo?.chamada().catch(() => {});
       // 2) Chave temporária gerada pelo servidor
       const { chave } = await api('/api/conversa/sessao', {
         method: 'POST', headers: { 'content-type': 'application/json' },
@@ -560,6 +562,9 @@
     try { RT.pc?.close(); } catch {}
     RT.mic?.getTracks().forEach(t => t.stop());
     if (RT.audio) { RT.audio.pause(); RT.audio.srcObject = null; }
+    RT.mudo = false; $('#btn-mudo').classList.remove('mudo');
+    // Celular: devolve o áudio ao modo normal (senão as respostas seguintes ficam sem som)
+    if (NATIVO) cap.Plugins.AudioModo?.normal().catch(() => {});
     Object.assign(RT, { pc: null, dc: null, mic: null, audio: null, legendaSat: null });
     $('#painel-conversa').classList.add('oculto');
   }
