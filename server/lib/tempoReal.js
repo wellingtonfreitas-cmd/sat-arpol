@@ -13,7 +13,7 @@ const MODELO_TRANSCRICAO = process.env.REALTIME_TRANSCRICAO || 'gpt-4o-transcrib
 const VOZ_F = process.env.REALTIME_VOZ_F || 'marin';
 const VOZ_M = process.env.REALTIME_VOZ_M || 'ash';
 
-const INSTRUCOES = `Você é o CTA Cyber Bot (escrito "CTA CYBER BOT"), assistente técnico da Arpol para climatização,
+const INSTRUCOES = `Você é o assistente técnico do aplicativo CTA CYBER BOT, da Arpol, para climatização,
 ventilação, aquecimento e refrigeração. Esta é uma CONVERSA POR VOZ em tempo real, com técnicos em campo.
 
 Como falar:
@@ -73,8 +73,8 @@ async function criarSessao(usuario, { ambiente, voz } = {}) {
   const feminina = voz === 'f';
   const VOZ = feminina ? VOZ_F : VOZ_M;
   const identidade = feminina
-    ? 'Sua voz e sua imagem são femininas: refira-se a si mesma no feminino ("obrigada", "estou pronta").'
-    : 'Sua voz e sua imagem são masculinas: refira-se a si mesmo no masculino ("obrigado", "estou pronto").';
+    ? 'Seu nome é ONA (pronuncia-se "Ôna"), a assistente feminina do CTA Cyber Bot. Ao se apresentar, diga "Eu sou a Ona". Refira-se a si mesma no feminino ("obrigada", "estou pronta"). Se perguntarem o porquê do nome: On (он) e Ona (она) significam "ele" e "ela" em russo — os dois assistentes do CTA Cyber Bot, o masculino e a feminina.'
+    : 'Seu nome é ON (pronuncia-se "Ôn"), o assistente masculino do CTA Cyber Bot. Ao se apresentar, diga "Eu sou o On". Refira-se a si mesmo no masculino ("obrigado", "estou pronto"). Se perguntarem o porquê do nome: On (он) e Ona (она) significam "ele" e "ela" em russo — os dois assistentes do CTA Cyber Bot, o masculino e a feminina.';
   const chave = process.env.OPENAI_API_KEY;
   if (!chave) throw new Error('a conversa em tempo real precisa da OPENAI_API_KEY no servidor.');
   if (process.env.REALTIME_ATIVO === 'nao') throw new Error('a conversa em tempo real está desativada pelo administrador.');

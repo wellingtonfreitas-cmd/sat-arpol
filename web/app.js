@@ -972,7 +972,8 @@
     const icone = document.querySelector('link[rel=icon]'); if (icone) icone.href = VOZ === 'f' ? 'assets/avatar-f.png' : 'assets/avatar.png';
     document.body.classList.toggle('tema-f', VOZ === 'f');
     document.querySelectorAll('.opcao-voz').forEach(b => b.classList.toggle('ativa', b.dataset.voz === VOZ));
-    if (avisar) falar(VOZ === 'f' ? 'Olá! Agora eu falo com voz feminina.' : 'Olá! Agora eu falo com voz masculina.');
+    document.querySelectorAll('.conversa-titulo').forEach(el => { el.textContent = VOZ === 'f' ? 'Conversa com a Ona' : 'Conversa com o On'; });
+    if (avisar) falar(VOZ === 'f' ? 'Olá! Eu sou a Ona. A partir de agora eu te acompanho.' : 'Olá! Eu sou o On. A partir de agora eu te acompanho.');
   }
   document.querySelectorAll('.opcao-voz').forEach(b => b.addEventListener('click', () => { pararFala(); aplicarVoz(b.dataset.voz, true); }));
   aplicarVoz(VOZ);
@@ -1001,7 +1002,9 @@
     $('#btn-moderador').classList.toggle('oculto', !souAdmin);
     if (iniciado) return;
     iniciado = true;
-    adicionar('sat', NOME ? CFG.boasVindas.replace(/^Olá!/, `Olá, ${NOME}!`) : CFG.boasVindas);
+    const assistente = VOZ === 'f' ? 'a Ona' : 'o On';
+    const msg = CFG.boasVindas.replace('{ASSISTENTE}', assistente).replace(/Eu sou o CTA Cyber Bot\./, `Eu sou ${assistente}, do CTA Cyber Bot.`);
+    adicionar('sat', NOME ? msg.replace(/^Olá!/, `Olá, ${NOME}!`) : msg);
     verificarServidor();
     setInterval(verificarServidor, 60000);
     verificarAtualizacao(false);

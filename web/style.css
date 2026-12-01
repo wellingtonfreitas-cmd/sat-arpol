@@ -233,3 +233,5 @@ a.fonte, .fonte.link { cursor: pointer; color: var(--azul); border-color: var(--
 /* fontes recolhidas */
 .fontes-toggle { margin-top: 6px; background: none; border: none; color: var(--suave); font-size: 11px; cursor: pointer; padding: 0; }
 .fontes.oculto { display: none !important; }
+
+.conversa-topo { gap: 10px; } .conversa-topo .conversa-tempo { margin-left: auto; } .opcao-voz small { color: var(--suave); font-size: 11px; }

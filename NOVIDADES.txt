@@ -1,7 +1,4 @@
-CTA V.14
+CTA V.15
 
-- O Cyber Bot responde direto, sem dizer que vai buscar ou consultar, e não cita fontes (a não ser que você peça).
-- Se a informação não estiver na base, ele pesquisa na internet em vez de dizer que não sabe.
-- Chama você pelo nome. No primeiro acesso, cada pessoa cria a própria senha.
-- O moderador informa como quer ser chamado.
-- Conversa por voz: robô maior e centralizado, botão Pausar/Continuar e Voltar no canto superior.
+- Os assistentes ganharam nome: On (masculino) e Ona (feminina) — 'ele' e 'ela' em russo.
+- Escolha em ⚙ → Voz: On ou Ona.

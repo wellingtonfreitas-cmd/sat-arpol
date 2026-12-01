@@ -4,7 +4,7 @@ window.SAT_CONFIG = {
   // Deixe vazio ('') quando o CTA CYBER BOT for aberto direto pelo navegador no endereço do servidor.
   servidor: 'https://sat-arpol.onrender.com',
 
-  boasVindas: 'Olá! Eu sou o CTA Cyber Bot. Estou aqui para agilizar seu atendimento técnico, consultas de produtos e solicitações. Como posso ajudar hoje?',
+  boasVindas: 'Olá! Eu sou {ASSISTENTE}, do CTA Cyber Bot. Estou aqui para agilizar seu atendimento técnico, consultas de produtos e solicitações. Como posso ajudar hoje?',
 
   idioma: 'pt-BR',
   velocidadeFala: 1.05,
