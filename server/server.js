@@ -66,7 +66,7 @@ const servidor = http.createServer(async (req, res) => {
     if (rota === '/player') {
       const html = yt.paginaPlayer(url.searchParams.get('passe'));
       res.writeHead(html ? 200 : 403, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-      return res.end(html || '<body style="background:#000;color:#ccc;font-family:sans-serif;display:grid;place-items:center;height:100vh">Acesso expirado. Abra o vídeo novamente pelo S.A.T.</body>');
+      return res.end(html || '<body style="background:#000;color:#ccc;font-family:sans-serif;display:grid;place-items:center;height:100vh">Acesso expirado. Abra o vídeo novamente pelo CTA CYBER BOT.</body>');
     }
 
     // ----- Página pública de download (link para enviar a qualquer pessoa) -----

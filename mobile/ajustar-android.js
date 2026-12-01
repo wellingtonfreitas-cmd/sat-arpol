@@ -74,7 +74,7 @@ const [a = 0, b = 0, c = 0] = versao.split('.').map(Number);
 const codigo = a * 10000 + b * 100 + c;
 const arqGradle = `${APP}/build.gradle`;
 let g = fs.readFileSync(arqGradle, 'utf8');
-g = g.replace(/versionCode\s+\d+/, `versionCode ${codigo}`).replace(/versionName\s+"[^"]*"/, `versionName "SAT V.${versao}"`);
+g = g.replace(/versionCode\s+\d+/, `versionCode ${codigo}`).replace(/versionName\s+"[^"]*"/, `versionName "CTA V.${versao}"`);
 // 5b) Versão da Play Store: canal "play", Android 16 e assinatura de upload (release)
 if (LOJA === 'play') {
   fs.writeFileSync('www/loja.js', "window.SAT_LOJA = 'play';\n");

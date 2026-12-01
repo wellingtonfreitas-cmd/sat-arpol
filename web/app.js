@@ -1,4 +1,4 @@
-/* S.A.T — Sistema Arpol Tecnológico | app (mesmo código no Windows, Android e navegador) */
+/* CTA CYBER BOT | app (mesmo código no Windows, Android e navegador) */
 (() => {
   const CFG = window.SAT_CONFIG;
   const $ = s => document.querySelector(s);
@@ -76,7 +76,7 @@
         body: JSON.stringify({ usuario: $('#login-usuario').value, senha: $('#login-senha').value }),
       });
       if (!(r.headers.get('content-type') || '').includes('application/json'))
-        throw new Error('Esse endereço não é um servidor do S.A.T. Confira o campo "Servidor".');
+        throw new Error('Esse endereço não é um servidor do CTA Cyber Bot. Confira o campo "Servidor".');
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.erro || 'Não foi possível entrar.');
       if (!d.token) throw new Error('Resposta inválida do servidor. Confira o campo "Servidor".');
@@ -116,7 +116,7 @@
         <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></div>
       <div><div class="t">${esc(v.titulo || 'Vídeo')}</div>
       <div class="d">${esc([v.marca, v.modelo, v.categoria].filter(Boolean).join(' · '))}</div>
-      ${interno ? '<div class="cadeado">🔒 Exclusivo S.A.T.</div>' : ''}</div>`;
+      ${interno ? '<div class="cadeado">🔒 Exclusivo CTA</div>' : ''}</div>`;
     a.addEventListener('click', e => { e.preventDefault(); interno ? abrirVideo(v) : abrirLink(v.url); });
     return a;
   }
@@ -573,7 +573,7 @@
   });
 
   // ---------- atualizações ----------
-  const rotulo = v => `SAT V.${v}`;
+  const rotulo = v => `CTA V.${v}`;
   const maior = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
     for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
   let novaVersao = null;
@@ -627,7 +627,7 @@
         window.satDesktop.aoProgredir(({ pct }) => progresso(pct));
         progresso(0);
         await window.satDesktop.atualizar(API + novaVersao.windows, token);
-        $('#atualizacao-msg').textContent = 'Instalando… o S.A.T vai fechar e abrir de novo sozinho.';
+        $('#atualizacao-msg').textContent = 'Instalando… o CTA Cyber Bot vai fechar e abrir de novo sozinho.';
       } else if (p === 'android') {
         const A = cap.Plugins.AtualizadorApk;
         const ouvinte = await A.addListener('progresso', d => progresso(d.pct));
@@ -643,7 +643,7 @@
       const m = String(e.message || e);
       $('#barra').classList.add('oculto');
       $('#atualizacao-msg').textContent = m.includes('PERMISSAO_INSTALAR')
-        ? 'Permita "Instalar apps desconhecidos" para o S.A.T na tela que abriu, volte e toque em Atualizar novamente.'
+        ? 'Permita "Instalar apps desconhecidos" para o CTA Cyber Bot na tela que abriu, volte e toque em Atualizar novamente.'
         : 'Falha na atualização: ' + m;
     } finally { botao.disabled = false; }
   }

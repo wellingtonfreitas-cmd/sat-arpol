@@ -1,3 +1,4 @@
-SAT V.8
+CTA V.9
 
-- Novas imagens do S.A.T.: versão masculina e feminina.
+- Novo nome: CTA CYBER BOT.
+- Novo ícone e novas imagens (masculina e feminina).

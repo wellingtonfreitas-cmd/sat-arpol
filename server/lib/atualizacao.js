@@ -42,7 +42,7 @@ async function infoPublica() {
   const d = await ultimaVersao();
   return {
     versao: d.versao,
-    rotulo: `SAT V.${d.versao}`,
+    rotulo: `CTA V.${d.versao}`,
     notas: d.notas,
     windows: d.arquivos.windows ? '/api/atualizacao/arquivo/windows' : null,
     android: d.arquivos.android ? '/api/atualizacao/arquivo/android' : null,
@@ -61,7 +61,7 @@ async function enviarArquivo(plataforma, res) {
   res.writeHead(200, {
     'content-type': 'application/octet-stream',
     ...(r.headers.get('content-length') ? { 'content-length': r.headers.get('content-length') } : {}),
-    'content-disposition': `attachment; filename="${plataforma === 'windows' ? 'SAT-Instalador.exe' : 'SAT-Android.apk'}"`,
+    'content-disposition': `attachment; filename="${plataforma === 'windows' ? 'CTA-CyberBot-Instalador.exe' : 'CTA-CyberBot-Android.apk'}"`,
   });
   Readable.fromWeb(r.body).pipe(res);
 }

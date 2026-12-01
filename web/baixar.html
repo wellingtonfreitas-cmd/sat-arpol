@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#020818">
-  <title>Baixar o S.A.T. — Sistema Arpol Tecnológico</title>
-  <meta property="og:title" content="S.A.T. — Sistema Arpol Tecnológico">
+  <title>Baixar o CTA CYBER BOT</title>
+  <meta property="og:title" content="CTA CYBER BOT — Assistente técnico HVAC-R">
   <meta property="og:description" content="Baixe o assistente técnico da Arpol para celular Android ou computador Windows.">
   <meta property="og:image" content="/assets/capa.jpg">
   <link rel="icon" href="/assets/avatar.png">
@@ -33,8 +33,8 @@
 </head>
 <body>
 <main>
-  <img class="capa" src="/assets/capa.jpg" alt="S.A.T. — Sistema Arpol Tecnológico">
-  <h1>Instale o S.A.T.</h1>
+  <img class="capa" src="/assets/capa.jpg" alt="CTA CYBER BOT">
+  <h1>Instale o CTA CYBER BOT</h1>
   <p class="sub">Assistente técnico da Arpol: atendimento, manuais e vídeos com conversa por voz.</p>
   <div class="versao" id="versao"></div>
 
@@ -51,7 +51,7 @@
     <summary>Como instalar no celular</summary>
     <ol>
       <li>Toque em <b>Baixar para Android</b> e aguarde o download.</li>
-      <li>Abra o arquivo <b>SAT-Android.apk</b> (na notificação ou em Downloads).</li>
+      <li>Abra o arquivo o <b>arquivo do app (.apk)</b> (na notificação ou em Downloads).</li>
       <li>Se o Android pedir, permita <b>“Instalar apps desconhecidos”</b> para o navegador e volte.</li>
       <li>Toque em <b>Instalar</b> e depois em <b>Abrir</b>.</li>
       <li>Entre com o usuário e a senha que você recebeu.</li>
@@ -61,14 +61,14 @@
     <summary>Como instalar no computador</summary>
     <ol>
       <li>Clique em <b>Baixar para Windows</b> e aguarde o download.</li>
-      <li>Abra o arquivo <b>SAT-Instalador.exe</b>.</li>
+      <li>Abra o arquivo o <b>instalador (.exe)</b>.</li>
       <li>Se aparecer “O Windows protegeu o computador”, clique em <b>Mais informações → Executar assim mesmo</b>.</li>
-      <li>Siga o instalador. O atalho <b>S.A.T</b> aparece na área de trabalho.</li>
+      <li>Siga o instalador. O atalho <b>CTA CYBER BOT</b> aparece na área de trabalho.</li>
       <li>Entre com o usuário e a senha que você recebeu.</li>
     </ol>
   </details>
 
-  <p class="aviso">O acesso ao S.A.T. é exclusivo para usuários cadastrados pela Arpol.<br>
+  <p class="aviso">O acesso ao CTA CYBER BOT é exclusivo para usuários cadastrados pela Arpol.<br>
     Precisa de acesso? Fale com o administrador do sistema.<br>
     <a href="/privacidade.html" style="color:var(--suave)">Política de Privacidade</a></p>
 </main>
@@ -80,7 +80,7 @@
   if (android) { a.classList.add('destaque'); w.classList.add('sec'); document.getElementById('ajuda-android').open = true; }
   else if (windows) { w.classList.add('destaque'); a.classList.add('sec'); a.parentNode.insertBefore(w, a); document.getElementById('ajuda-windows').open = true; }
   else if (/iPhone|iPad|Mac/i.test(ua)) {
-    document.getElementById('versao').textContent = 'Por enquanto o S.A.T. está disponível só para Android e Windows.';
+    document.getElementById('versao').textContent = 'Por enquanto o CTA CYBER BOT está disponível só para Android e Windows.';
   }
   fetch('/baixar/versao').then(r => r.json()).then(d => {
     if (d.rotulo && !/iPhone|iPad|Mac/i.test(ua)) document.getElementById('versao').textContent = 'Versão atual: ' + d.rotulo;

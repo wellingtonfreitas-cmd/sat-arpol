@@ -20,5 +20,5 @@ const pkg = JSON.parse(fs.readFileSync('desktop/package.json', 'utf8'));
 pkg.version = semver;
 fs.writeFileSync('desktop/package.json', JSON.stringify(pkg, null, 2) + '\n');
 
-fs.writeFileSync('NOVIDADES.txt', `SAT V.${versao}\n\n${notas || 'Melhorias e correções.'}\n`);
-console.log(`Versão alterada: SAT V.${atual} -> SAT V.${versao}. Agora faça commit e push.`);
+fs.writeFileSync('NOVIDADES.txt', `CTA V.${versao}\n\n${notas || 'Melhorias e correções.'}\n`);
+console.log(`Versão alterada: CTA V.${atual} -> CTA V.${versao}. Agora faça commit e push.`);

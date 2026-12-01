@@ -1,8 +1,8 @@
 {
   "name": "sat-desktop",
-  "productName": "S.A.T",
-  "version": "8.0.0",
-  "description": "S.A.T - Sistema Arpol Tecnológico",
+  "productName": "CTA CYBER BOT",
+  "version": "9.0.0",
+  "description": "CTA CYBER BOT - Assistente técnico HVAC-R",
   "author": "Arpol",
   "main": "main.js",
   "private": true,
@@ -17,7 +17,7 @@
   },
   "build": {
     "appId": "br.com.arpol.sat",
-    "productName": "S.A.T",
+    "productName": "CTA CYBER BOT",
     "files": [
       "main.js",
       "preload.js",
@@ -36,7 +36,7 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "S.A.T",
+      "shortcutName": "CTA CYBER BOT",
       "artifactName": "SAT-Instalador.exe"
     }
   }

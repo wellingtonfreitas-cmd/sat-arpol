@@ -9,7 +9,7 @@ const MODELO_RESERVA = 'gpt-realtime-mini';
 const VOZ_F = process.env.REALTIME_VOZ_F || 'marin';
 const VOZ_M = process.env.REALTIME_VOZ_M || 'cedar';
 
-const INSTRUCOES = `Você é o S.A.T. (Sistema Arpol Tecnológico), assistente técnico da Arpol para climatização,
+const INSTRUCOES = `Você é o CTA Cyber Bot (escrito "CTA CYBER BOT"), assistente técnico da Arpol para climatização,
 ventilação, aquecimento e refrigeração. Esta é uma CONVERSA POR VOZ em tempo real, com técnicos em campo.
 
 Como falar:
@@ -42,7 +42,7 @@ const FERRAMENTAS = [
   {
     type: 'function',
     name: 'buscar_videos',
-    description: 'Procura vídeos técnicos na biblioteca do S.A.T. e mostra os resultados na tela do usuário.',
+    description: 'Procura vídeos técnicos na biblioteca do CTA Cyber Bot e mostra os resultados na tela do usuário.',
     parameters: {
       type: 'object',
       properties: { assunto: { type: 'string', description: 'Assunto do vídeo (ex.: "vácuo e carga de fluido").' } },
