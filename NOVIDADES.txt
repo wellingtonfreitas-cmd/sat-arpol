@@ -1,3 +1,3 @@
-CTA V.29
+CTA V.30
 
-Painel do CTA HUB: toque no logo do HUB para abrir o painel com Visão geral e Implantação; projetos de implantação (UACE e novos, como MELICIDADE) a partir do modelo, salvos no servidor.
+Implantação: projetos novos totalmente editáveis — aba 🏢 Empreendimento com dados, imagem do empreendimento (pedida ao abrir), pavimentos e importação da Lista de Ativos; sem desenho, pavimentos, spare parts ou nomes fixos da UACE.

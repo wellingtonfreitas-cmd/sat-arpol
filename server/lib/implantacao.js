@@ -21,12 +21,15 @@ const clonar = o => JSON.parse(JSON.stringify(o));
 // Modelos para novos projetos
 function modelo(tipo) {
   carregarBase();
-  const base = { rows: [], at: [], cc: {}, lc: {}, prem: [], d0: hojeISO(), ref: '', atv: DEF.atv ?? 1, lct: clonar(DEF.lct || {}), rev: Date.now() };
+  const base = { rows: [], at: [], cc: {}, lc: {}, prem: [], sp: [], pav: [], emp: { nome: '', cliente: '', local: '', img: '' },
+    d0: hojeISO(), ref: '', atv: DEF.atv ?? 1, lct: clonar(DEF.lct || {}), rev: Date.now() };
   if (tipo === 'estrutura') {
     // mesmas atividades, fases, responsáveis e tarefas do UACE — sem datas, status ou observações
+    // nomes do cliente do UACE (Einstein/HIAE) viram "Cliente", para editar no novo projeto
+    const gen = v => String(v || '').replace(/\bEinstein\b/g, 'Cliente').replace(/\bHIAE\b/g, 'Cliente');
     base.rows = (DEF.rows || []).map(r => ({
-      id: r.id, n: r.n, f: r.f, r: r.r, e: r.e, st: 'A Iniciar', ob: '', ini: '', fim: '',
-      tk: (r.tk || []).map(t => ({ t: t.t, p: '', ok: false })),
+      id: r.id, n: gen(r.n), f: r.f, r: gen(r.r), e: gen(r.e), st: 'A Iniciar', ob: '', ini: '', fim: '',
+      tk: (r.tk || []).map(t => ({ t: gen(t.t), p: '', ok: false })),
     }));
   }
   return base;
@@ -150,6 +153,7 @@ function pagina(proj) {
     // troca o nome só nos textos (título, cabeçalhos, nome do arquivo) — nunca dentro das imagens embutidas
     const sigla = proj.nome.toUpperCase().replace(/[$]/g, '');
     h = h.replace(/(?<=[\s_(·])UACE(?=[\s_)<·.,:"\\-])/g, sigla);
+    h = projetoEditavel(h);
   }
   h = h.replace('<span id="sv">Salvo neste navegador</span>', '<span id="sv">Salvo no CTA HUB</span>');
   const dadosJson = JSON.stringify(proj.dados || padrao).replace(/</g, '\\u003c');
@@ -164,6 +168,40 @@ function pagina(proj) {
   window.addEventListener('message', function(ev){ var d=ev.data||{}; if(d.type==='cta-impl:status'){ var e=document.getElementById('sv'); if(e){ e.textContent=d.texto; e.style.color=d.erro?'#ff9b9b':'#ffce07'; } } if(d.type==='cta-impl:enviar-agora') enviar(); });
 })();</script>`;
   h = h.replace('<head>', '<head>' + ponte);
+  return h;
+}
+
+// Projetos novos: o que era fixo do prédio da UACE vira editável (aba "🏢 Empreendimento")
+const EXTRA = path.join(__dirname, '..', 'modulos', 'implantacao', 'empreendimento.js');
+function projetoEditavel(h) {
+  const trocar = (de, para, obrig = true) => {
+    const n = h.split(de).length - 1;
+    if (!n) { if (obrig) console.warn('[implantação] trecho não encontrado:', de.slice(0, 60)); return; }
+    h = h.split(de).join(para);
+  };
+  // pavimentos: lista do próprio projeto (S.pav), não mais os 17 pavimentos da UACE
+  h = h.replace(/const NRMAP=\[\[.*?\]\];/s, 'if(!Array.isArray(S.pav))S.pav=[];const NRMAP=S.pav;');
+  // corte do edifício: no lugar do desenho da UACE, a imagem do empreendimento + um bloco simples por pavimento
+  const ini = h.indexOf('function bld(f,i,bad,sp){'), fimMarca = '<i class="co"></i></div></div></div>`}';
+  const fim = h.indexOf(fimMarca, ini);
+  if (ini >= 0 && fim > ini) h = h.slice(0, ini) + 'function bld(f,i,bad,sp){return`<div class="bd ${bad?"no":"ok"}"${sp}><div class="lb"><b>${esc(f.p)}</b><small>${f.s?esc(f.s)+" · ":""}${f.ver}/${f.tot} ativos verif.</small></div><div class="dr"><div class="pvx"></div></div></div>`}' + h.slice(fim + fimMarca.length);
+  else console.warn('[implantação] desenho do corte não encontrado');
+  trocar(`\${M(S[0])?'<div class="roof"><div class="rf"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div></div><div style="grid-column:2/-1"></div>':""}`,
+    `\${(window.__ctaEmp&&window.__ctaEmp.img)?'<div class="empimg"><img src="'+window.__ctaEmp.img+'" alt="Empreendimento"></div>':'<div class="empimg vazio">🏢 Envie a imagem do empreendimento na aba <b>Empreendimento</b></div>'}\${D.length?"":'<div class="empimg vazio">Cadastre os pavimentos na aba <b>Empreendimento</b> para montar o painel.</div>'}`);
+  trocar('if(i>=14&&!lv)', 'if(/Subsolo/i.test(f.p)&&!lv)');
+  trocar('const NRCSS="', 'const NRCSS=".empimg{grid-column:1/-1;display:flex;align-items:center;justify-content:center;border:1px solid var(--bd);border-radius:10px;background:#0b1630;overflow:hidden;margin-bottom:6px}.empimg img{max-width:100%;max-height:420px;display:block}.empimg.vazio{background:#f4f6fc;border:2px dashed #9fb0e0;color:var(--mu);padding:28px;font-size:14px;text-align:center}.pvx{height:100%;min-height:34px;border:1px solid var(--bd);border-radius:6px;background:linear-gradient(180deg,#eef2fc,#dde5f9)}');
+  trocar('Infográfico em corte · 3º Subsolo à Cobertura · base:', 'Pavimentos e imagem do empreendimento cadastrados na aba Empreendimento · base:');
+  // spare parts: começa vazio (a lista padrão era a da UACE)
+  trocar('(S.sp||SPDATA)', '(S.sp||[])');
+  // nomes do cliente da UACE nos textos padrão (tarefas sugeridas etc.)
+  h = h.replace(/(?<=[\s"'(/·,.+-])(Einstein|HIAE)(?=[\s"')/·,.:+|-])/g, 'Cliente');
+  // nova aba "🏢 Empreendimento"
+  trocar('<button data-v="2" class="">Premissas</button></nav>', '<button data-v="2" class="">Premissas</button><button data-v="12">🏢 Empreendimento</button></nav>');
+  const i = h.lastIndexOf('</main>');
+  if (i >= 0) h = h.slice(0, i) + '<section class="v" id="v12"><div id="emp"></div></section>' + h.slice(i);
+  const j = h.lastIndexOf('</body>');
+  const extra = '<script>' + fs.readFileSync(EXTRA, 'utf8') + '</script>';
+  h = j >= 0 ? h.slice(0, j) + extra + h.slice(j) : h + extra;
   return h;
 }
 
