@@ -1,3 +1,3 @@
-CTA V.41
+CTA V.42
 
-Cabeçalho do HUB: só CTA (logo e título sem HUB)
+Cabeçalho do HUB: só o logo CTA e Centro Técnico Arpol
