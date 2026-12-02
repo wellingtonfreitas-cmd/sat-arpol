@@ -1,3 +1,3 @@
-CTA V.38
+CTA V.39
 
-Painel de Implantação: cartões dos projetos sem o texto do modelo ao lado do nome.
+Windows: o CTA HUB abre em tela cheia; Esc sai da tela cheia e F11 volta.

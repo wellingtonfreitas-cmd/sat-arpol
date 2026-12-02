@@ -20,6 +20,7 @@ function criarJanela() {
     icon: path.join(__dirname, 'build', 'icon.ico'),
     backgroundColor: '#030a12',
     autoHideMenuBar: true,
+    fullscreen: true,          // abre em tela cheia (Esc sai, F11 alterna)
     webPreferences: { contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required', preload: path.join(__dirname, 'preload.js') },
   });
 
@@ -34,6 +35,13 @@ function criarJanela() {
   };
   janela.webContents.setWindowOpenHandler(({ url }) => tratarLink(url));
   app.on('web-contents-created', (_e, wc) => wc.setWindowOpenHandler(({ url }) => tratarLink(url)));
+
+  // Esc sai da tela cheia; F11 entra/sai
+  janela.webContents.on('before-input-event', (_e, input) => {
+    if (input.type !== 'keyDown') return;
+    if (input.key === 'Escape' && janela.isFullScreen()) janela.setFullScreen(false);
+    else if (input.key === 'F11') janela.setFullScreen(!janela.isFullScreen());
+  });
 
   janela.loadFile(path.join(__dirname, 'web', 'index.html'));
 }
