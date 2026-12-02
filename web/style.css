@@ -316,15 +316,18 @@ a.fonte, .fonte.link { cursor: pointer; color: var(--azul); border-color: var(--
 /* Logos: CTA no alto à esquerda do HUB e selo ARPOL em todos os cartões de projeto */
 .hub-corpo { position: relative; }
 .hub-cta { position: absolute; left: 0; top: 8px; width: min(270px, 26vw); pointer-events: none; }
-.hub-arpol { position: absolute; right: -30px; top: -8px; width: min(370px, 32vw); pointer-events: none; }
+.hub-arpol { position: absolute; right: -60px; top: -40px; width: min(440px, 36vw); pointer-events: none; }
 .card-hub .t-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .card-hub .t-linha .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.selo-arpol { flex: none; margin-left: auto; margin-right: -10px; margin-top: -10px; margin-bottom: -10px; line-height: 0; pointer-events: none; }
-.selo-arpol img { width: 80px; height: auto; display: block; }
+.card-hub { min-width: 0; }
+.card-hub .t-linha { position: relative; padding-right: 50px; }
+.selo-arpol { position: absolute; right: -18px; top: 50%; transform: translateY(-50%); line-height: 0; pointer-events: none; }
+.selo-arpol img { width: 92px; height: auto; display: block; }
 .card-hub.bloqueado .t-linha .t { opacity: .5; }
 @media (max-width: 560px) {
   .hub-cta { left: 2px; top: 6px; width: 24vw; }
-  .hub-arpol { right: -6px; top: 4px; width: 30vw; }
-  .selo-arpol { margin-right: -8px; }
-  .selo-arpol img { width: 56px; }
+  .hub-arpol { right: -18px; top: -14px; width: 36vw; }
+  .card-hub .t-linha { padding-right: 38px; }
+  .selo-arpol { right: -13px; }
+  .selo-arpol img { width: 68px; }
 }
