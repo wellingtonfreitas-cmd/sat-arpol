@@ -1055,7 +1055,7 @@
       b.innerHTML = `<div class="capa">${capaHtml(p)}</div>
         ${p.status !== 'ativo' ? `<span class="selo-status ${p.status}">${ROTULO_STATUS[p.status]}</span>` : ''}
         ${p.liberado === false ? '<span class="cadeado" title="Sem acesso">🔒</span>' : ''}
-        <div class="t-linha"><div class="t">${esc(p.nome)}</div><span class="selo-arpol" title="Arpol"><img src="assets/arpol.png" alt="Arpol"></span></div><div class="d">${p.liberado === false ? 'Acesso não liberado' : esc(p.descricao || '')}</div>`;
+        <div class="t-linha"><div class="t">${esc(p.nome)}</div><span class="selo-arpol" title="Arpol"><img src="assets/arpol-selo.webp" alt="Arpol"></span></div><div class="d">${p.liberado === false ? 'Acesso não liberado' : esc(p.descricao || '')}</div>`;
       b.addEventListener('click', () => abrirProjeto(p));
       grade.appendChild(b);
     }

@@ -1,3 +1,3 @@
-CTA V.24
+CTA V.25
 
-CTA HUB: logo ARPOL no alto à direita da tela inicial, espelhando o logo CTA à esquerda.
+CTA HUB: logo ARPOL transparente sobre nuvem esfumaçada (no alto à direita e nos cartões, alinhado à direita).
