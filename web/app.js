@@ -69,7 +69,7 @@
     $('#modal-sobre').classList.add('oculto');
     $('#tela-hub').classList.add('oculto');
     $('#tela-modulo').classList.add('oculto'); $('#modulo-frame').src = 'about:blank'; moduloAberto = null;
-    $('#tela-painel').classList.add('oculto');
+    $('#tela-painel').classList.add('oculto'); $('#tela-supply').classList.add('oculto');
     mostrarLogin(msg || '');
   }
 
@@ -1088,6 +1088,7 @@
   }
 
   function abrirProjeto(p) {
+    if (p.chave === 'supply' && p.liberado !== false) return abrirSupply();
     if (p.app && p.liberado !== false) return abrirModulo(p);
     if (p.chave === 'cyberbot' && p.liberado !== false) { $('#tela-hub').classList.add('oculto'); setTimeout(() => $('#texto').focus(), 50); return; }
     projetoAberto = p;
@@ -1153,6 +1154,179 @@
   window.addEventListener('message', ev => {
     if (ev.source === $('#modulo-frame').contentWindow && ev.data && ev.data.type === 'cta-modulo:voltar-hub') voltarDoModulo();
   });
+
+  // ---------- CTA SUPPLY · Ferramentas (mosaico, responsável por login, transferência por QR Code) ----------
+  const SP = { lista: [], eu: '', admin: false, usuarios: [], filtro: 'todas', busca: '', timer: null, camera: null };
+  const spPost = (rota, corpo) => api(rota, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
+  const spFoto = f => f.foto_rev ? `${API}/supply/foto/${encodeURIComponent(f.codigo)}?v=${f.foto_rev}` : '';
+  const spStatus = f => f.status === 'manutencao' ? ['manutencao', 'Em manutenção'] : !f.responsavel ? ['estoque', 'Em estoque'] : f.minha ? ['minha', 'Comigo'] : ['outro', 'Com ' + (f.responsavel_nome || f.responsavel).split(' ')[0]];
+  const fmtQuando = s => { try { return new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); } catch { return ''; } };
+
+  async function abrirSupply() {
+    $('#tela-hub').classList.add('oculto'); $('#tela-supply').classList.remove('oculto');
+    await carregarSupply();
+  }
+  async function carregarSupply() {
+    try {
+      const r = await api('/api/supply/ferramentas');
+      Object.assign(SP, { lista: r.ferramentas || [], eu: r.eu, admin: !!r.admin, usuarios: r.usuarios || [] });
+      $('#sp-novo').classList.toggle('oculto', !SP.admin);
+      $('#sp-msg').textContent = r.persistente === false ? 'Atenção: o banco ainda não tem as tabelas de ferramentas; os cadastros valem só até o servidor reiniciar.' : '';
+      desenharSupply();
+    } catch (e) { $('#sp-msg').textContent = e.message; }
+  }
+  function desenharSupply() {
+    const L = SP.lista, cont = { todas: L.length, minhas: L.filter(f => f.minha).length, estoque: L.filter(f => !f.responsavel && f.status !== 'manutencao').length,
+      outros: L.filter(f => f.responsavel && !f.minha).length, manutencao: L.filter(f => f.status === 'manutencao').length };
+    const nomes = { todas: 'Todas', minhas: 'Comigo', estoque: 'Em estoque', outros: 'Com outras pessoas', manutencao: 'Em manutenção' };
+    $('#sp-filtros').innerHTML = Object.keys(nomes).map(k => `<button data-spf="${k}" class="${SP.filtro === k ? 'on' : ''}">${nomes[k]} (${cont[k]})</button>`).join('');
+    const q = SP.busca.toLowerCase();
+    const vis = L.filter(f => (SP.filtro === 'todas' || (SP.filtro === 'minhas' && f.minha) || (SP.filtro === 'estoque' && !f.responsavel && f.status !== 'manutencao')
+      || (SP.filtro === 'outros' && f.responsavel && !f.minha) || (SP.filtro === 'manutencao' && f.status === 'manutencao'))
+      && (!q || [f.nome, f.codigo, f.categoria, f.responsavel_nome].join(' ').toLowerCase().includes(q)));
+    $('#sp-mosaico').innerHTML = vis.map(f => { const [c, t] = spStatus(f), foto = spFoto(f);
+      return `<button class="sp-card" data-spc="${esc(f.codigo)}"><div class="ft${foto ? '' : ' sem'}"${foto ? ` style="background-image:url('${foto}')"` : ''}>${foto ? '' : '🔧'}</div>
+        <div class="lg"><div class="nm">${esc(f.nome)}</div><div class="cd">${esc(f.codigo)}</div><span class="sp-st ${c}">${esc(t)}</span></div></button>`; }).join('')
+      || `<div class="sp-vazio">${L.length ? 'Nenhuma ferramenta neste filtro.' : SP.admin ? 'Nenhuma ferramenta cadastrada. Toque em “+ Cadastrar ferramenta”.' : 'Nenhuma ferramenta cadastrada ainda.'}</div>`;
+  }
+  const spModal = html => { pararCamera(); clearInterval(SP.timer); $('#sp-conteudo').innerHTML = html; $('#sp-modal-msg').textContent = ''; $('#modal-sp').classList.remove('oculto'); };
+  const spMsg = (t, erro) => { const m = $('#sp-modal-msg'); m.textContent = t; m.style.color = erro ? '#ff9b8c' : ''; };
+
+  async function detalheFerramenta(codigo) {
+    try {
+      const { ferramenta: f, historico } = await api('/api/supply/ferramenta?codigo=' + encodeURIComponent(codigo));
+      f.minha = f.responsavel === SP.eu; const [c, t] = spStatus(f), foto = spFoto(f);
+      const ICON = { cadastro: '🆕', retirada: '📤', transferencia: '🔁', devolucao: '📥' };
+      const mv = h => `<div class="sp-mv"><span class="ic">${ICON[h.tipo] || '•'}</span><div>${h.tipo === 'cadastro' ? 'Cadastrada' : h.tipo === 'devolucao' ? `Devolvida ao estoque${h.de_nome ? ' por ' + esc(h.de_nome) : ''}` : `${esc(h.de_nome || 'Estoque')} → <b>${esc(h.para_nome || '')}</b>`}<small>${fmtQuando(h.em)}${h.por_nome ? ' · registrado por ' + esc(h.por_nome) : ''}</small></div></div>`;
+      const podeTransf = f.minha || (SP.admin && f.status !== 'manutencao');
+      spModal(`<div class="sp-det"><div class="ft"${foto ? ` style="background-image:url('${foto}')"` : ''}>${foto ? '' : '🔧'}</div><div>
+          <h3>${esc(f.nome)}</h3><div class="cd">${esc(f.codigo)}</div><span class="sp-st ${c}">${esc(t)}</span>
+          <dl>${f.categoria ? `<dt>Categoria</dt><dd>${esc(f.categoria)}</dd>` : ''}<dt>Com</dt><dd>${f.responsavel ? esc(f.responsavel_nome) : 'Estoque'}</dd>${f.descricao ? `<dt>Descrição</dt><dd>${esc(f.descricao)}</dd>` : ''}</dl></div></div>
+        <div class="sp-acoes">
+          ${podeTransf ? `<button class="btn-primario" data-spa="transferir">🔁 ${f.responsavel ? 'Transferir (QR Code)' : 'Entregar (QR Code)'}</button>` : ''}
+          ${SP.admin ? `<select id="sp-para"><option value="">Entregar direto a…</option>${SP.usuarios.filter(u => u.usuario !== f.responsavel).map(u => `<option value="${esc(u.usuario)}">${esc(u.nome)}</option>`).join('')}</select>
+            ${f.responsavel ? '<button class="btn-sec" data-spa="devolver">📥 Devolver ao estoque</button>' : ''}<button class="btn-sec" data-spa="editar">✏️ Editar</button><button class="btn-sec" data-spa="apagar">🗑️ Apagar</button>` : ''}
+        </div>
+        <div class="sp-h"><b>HISTÓRICO</b></div><div class="sp-hist" style="margin-top:6px">${historico.map(mv).join('') || '<div class="sp-vazio">Sem movimentações.</div>'}</div>`);
+      $('#sp-conteudo').dataset.codigo = f.codigo;
+      const sel = $('#sp-para'); if (sel) sel.onchange = async () => { if (!sel.value) return;
+        try { await spPost('/api/supply/atribuir', { codigo: f.codigo, para: sel.value }); await carregarSupply(); detalheFerramenta(f.codigo); } catch (e) { spMsg(e.message, true); } };
+    } catch (e) { $('#sp-msg').textContent = e.message; }
+  }
+
+  async function transferirFerramenta(codigo) {
+    try {
+      const r = await spPost('/api/supply/transferir', { codigo });
+      spModal(`<div class="sp-qr"><h3 class="titulo-mod">🔁 ${esc(r.ferramenta.nome)}</h3><p class="texto-ajuda">Peça para quem vai receber abrir o <b>CTA Supply → 📷 Receber ferramenta</b> e ler este QR Code (ou digitar o código).</p>
+        <div class="qr">${(() => { const n = CTAQR.matriz(r.qr).length; return CTAQR.svg(r.qr, Math.max(3, Math.floor(Math.min(260, innerWidth * .7) / (n + 6))), 3); })()}</div><div class="curto">${esc(r.curto)}</div><div class="tempo" id="sp-tempo"></div><div id="sp-feito"></div></div>`);
+      const passo = async () => {
+        const falta = Math.max(0, r.exp - Date.now()), mm = Math.floor(falta / 60000), ss = String(Math.floor(falta / 1000) % 60).padStart(2, '0');
+        const t = $('#sp-tempo'); if (!t) return clearInterval(SP.timer);
+        t.textContent = falta ? `Válido por ${mm}:${ss}` : 'Código vencido — gere um novo.';
+        if (!falta) return clearInterval(SP.timer);
+        if (Math.floor(falta / 1000) % 2) return;
+        try { const e = await api('/api/supply/transferencia?c=' + r.curto);
+          if (e.estado === 'feita') { clearInterval(SP.timer); $('#sp-feito').innerHTML = `<div class="ok">✓ Transferida para ${esc(e.para_nome)}</div>`; t.textContent = ''; carregarSupply(); } } catch {}
+      };
+      SP.timer = setInterval(passo, 1000); passo();
+    } catch (e) { spMsg(e.message, true); }
+  }
+
+  // Receber: câmera (leitor nativo de QR quando o aparelho tem) ou código digitado
+  function pararCamera() { if (SP.camera) { SP.camera.ativo = false; SP.camera.stream && SP.camera.stream.getTracks().forEach(t => t.stop()); SP.camera = null; } }
+  async function receberFerramenta() {
+    const temLeitor = 'BarcodeDetector' in window;
+    spModal(`<h3 class="titulo-mod">📷 Receber ferramenta</h3><p class="texto-ajuda">Aponte a câmera para o QR Code no celular de quem está passando a ferramenta${temLeitor ? '' : ' (ou digite o código de 6 letras que aparece embaixo do QR)'}.</p>
+      ${temLeitor ? '<div class="sp-scan"><video id="sp-video" playsinline muted></video><div class="mira"></div></div>' : ''}
+      <div class="sp-cod"><input id="sp-codigo" maxlength="6" placeholder="CÓDIGO" autocomplete="off"><button class="btn-primario" data-spa="receber-cod">Receber</button></div>`);
+    if (!temLeitor) { setTimeout(() => $('#sp-codigo').focus(), 50); return; }
+    try {
+      const formatos = await BarcodeDetector.getSupportedFormats?.() || ['qr_code'];
+      if (!formatos.includes('qr_code')) throw new Error('sem leitor de QR');
+      const det = new BarcodeDetector({ formats: ['qr_code'] });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      SP.camera = { stream, ativo: true }; const v = $('#sp-video'); v.srcObject = stream; await v.play();
+      const ler = async () => {
+        if (!SP.camera || !SP.camera.ativo) return;
+        try { const c = await det.detect(v); const txt = c.map(x => x.rawValue).find(x => /^CTASUPPLY:/i.test(x));
+          if (txt) { pararCamera(); return confirmarRecebimento(txt); } } catch {}
+        setTimeout(ler, 300);
+      };
+      ler();
+    } catch (e) { const s = document.querySelector('.sp-scan'); if (s) s.remove(); spMsg('Câmera indisponível neste aparelho. Digite o código de 6 letras.', true); $('#sp-codigo').focus(); }
+  }
+  async function confirmarRecebimento(codigo) {
+    try {
+      const r = await spPost('/api/supply/receber', { codigo });
+      spModal(`<div class="sp-qr"><div class="ok" style="font-size:22px">✓ Ferramenta recebida</div><h3>${esc(r.nome)}</h3><div class="cd" style="color:#ffce5a">${esc(r.codigo)}</div><p class="texto-ajuda">Agora ela está vinculada ao seu login.</p></div>`);
+      SP.filtro = 'minhas'; carregarSupply();
+    } catch (e) { spMsg(e.message, true); }
+  }
+
+  // Cadastro / edição (moderador)
+  async function editarFerramenta(codigo) {
+    let f = { codigo: '', nome: '', categoria: '', descricao: '', status: 'estoque' };
+    if (codigo) f = (await api('/api/supply/ferramenta?codigo=' + encodeURIComponent(codigo))).ferramenta;
+    else f.codigo = (await api('/api/supply/proximo-codigo')).codigo;
+    const foto = spFoto(f);
+    spModal(`<h3 class="titulo-mod">${codigo ? '✏️ Editar ferramenta' : '+ Cadastrar ferramenta'}</h3>
+      <form id="sp-form" class="form-mod sp-form" autocomplete="off">
+        <label class="ft-ed campo-largo" id="sp-ft"${foto ? ` style="background-image:url('${foto}')"` : ''}>${foto ? '' : '📷 Foto da ferramenta'}<input type="file" id="sp-arq" accept="image/*" capture="environment" hidden></label>
+        <input id="sp-nome" placeholder="Nome (ex.: Manifold digital)" value="${esc(f.nome)}" class="campo-largo" required maxlength="80">
+        <input id="sp-cod" placeholder="Código" value="${esc(f.codigo)}" ${codigo ? 'readonly' : ''} maxlength="30">
+        <input id="sp-cat" placeholder="Categoria (ex.: Medição)" value="${esc(f.categoria || '')}" maxlength="40">
+        <textarea id="sp-desc" rows="2" class="campo-largo" placeholder="Descrição / nº de série / observações" maxlength="300">${esc(f.descricao || '')}</textarea>
+        <select id="sp-status" class="campo-largo"><option value="estoque">Em estoque / em uso</option><option value="manutencao"${f.status === 'manutencao' ? ' selected' : ''}>Em manutenção</option></select>
+        <button class="btn-primario" type="submit">Salvar</button>
+      </form>`);
+    let novaFoto = null;
+    $('#sp-arq').onchange = async ev => { const a = ev.target.files[0]; if (!a) return;
+      novaFoto = await reduzirImagem(a, 640); $('#sp-ft').style.backgroundImage = `url('${novaFoto}')`; $('#sp-ft').firstChild.nodeType === 3 && ($('#sp-ft').firstChild.textContent = ''); };
+    $('#sp-form').onsubmit = async ev => { ev.preventDefault();
+      const st = $('#sp-status').value;
+      try { const r = await spPost('/api/supply/salvar', { novo: !codigo, codigo: $('#sp-cod').value, nome: $('#sp-nome').value, categoria: $('#sp-cat').value, descricao: $('#sp-desc').value,
+          foto: novaFoto || undefined, status: st === 'manutencao' ? 'manutencao' : (f.status === 'manutencao' ? 'estoque' : undefined) });
+        await carregarSupply(); detalheFerramenta(r.codigo); } catch (e) { spMsg(e.message, true); } };
+  }
+  function reduzirImagem(arq, max) {
+    return new Promise((ok, erro) => { const fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onload = () => {
+      const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', .85)); };
+      im.onerror = erro; im.src = fr.result; }; fr.onerror = erro; fr.readAsDataURL(arq); });
+  }
+
+  async function historicoSupply() {
+    try { const { historico } = await api('/api/supply/historico');
+      const ICON = { cadastro: '🆕', retirada: '📤', transferencia: '🔁', devolucao: '📥' };
+      $('#sp-hist').innerHTML = historico.map(h => `<div class="sp-mv"><span class="ic">${ICON[h.tipo] || '•'}</span><div><b>${esc(h.nome)}</b> <span style="color:#ffce5a;font-size:11px">${esc(h.codigo)}</span><br>
+        ${h.tipo === 'cadastro' ? 'Cadastrada no estoque' : h.tipo === 'devolucao' ? `Devolvida ao estoque${h.de_nome ? ' por ' + esc(h.de_nome) : ''}` : `${esc(h.de_nome || 'Estoque')} → <b>${esc(h.para_nome || '')}</b>`}
+        <small>${fmtQuando(h.em)}${h.por_nome ? ' · registrado por ' + esc(h.por_nome) : ''}</small></div></div>`).join('') || '<div class="sp-vazio">Nenhuma movimentação ainda.</div>';
+    } catch (e) { $('#sp-msg').textContent = e.message; }
+  }
+
+  $('#btn-supply-voltar').addEventListener('click', () => { $('#tela-supply').classList.add('oculto'); abrirHub(); });
+  document.querySelectorAll('.sp-aba').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.sp-aba').forEach(x => x.classList.toggle('ativa', x === b));
+    $('#sp-fer').classList.toggle('ativo', b.dataset.sp === 'fer'); $('#sp-mov').classList.toggle('ativo', b.dataset.sp === 'mov');
+    if (b.dataset.sp === 'mov') historicoSupply();
+  }));
+  $('#sp-busca').addEventListener('input', e => { SP.busca = e.target.value; desenharSupply(); });
+  $('#sp-filtros').addEventListener('click', e => { const b = e.target.closest('[data-spf]'); if (b) { SP.filtro = b.dataset.spf; desenharSupply(); } });
+  $('#sp-mosaico').addEventListener('click', e => { const c = e.target.closest('[data-spc]'); if (c) detalheFerramenta(c.dataset.spc); });
+  $('#sp-receber').addEventListener('click', receberFerramenta);
+  $('#sp-novo').addEventListener('click', () => editarFerramenta(null));
+  $('#modal-sp').addEventListener('click', async e => {
+    const b = e.target.closest('[data-spa]'); if (!b) return;
+    const cod = $('#sp-conteudo').dataset.codigo, a = b.dataset.spa;
+    if (a === 'transferir') transferirFerramenta(cod);
+    else if (a === 'receber-cod') { const v = $('#sp-codigo').value.trim(); if (v.length >= 6) confirmarRecebimento(v); else spMsg('Digite o código de 6 letras.', true); }
+    else if (a === 'editar') editarFerramenta(cod);
+    else if (a === 'devolver') { try { await spPost('/api/supply/atribuir', { codigo: cod, para: null }); await carregarSupply(); detalheFerramenta(cod); } catch (er) { spMsg(er.message, true); } }
+    else if (a === 'apagar') { if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Toque de novo para apagar'; return; }
+      try { await spPost('/api/supply/apagar', { codigo: cod }); $('#modal-sp').classList.add('oculto'); carregarSupply(); } catch (er) { spMsg(er.message, true); } }
+  });
+  $('#modal-sp').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'sp-codigo') { e.preventDefault(); $('#modal-sp [data-spa="receber-cod"]').click(); } });
+  document.querySelector('#modal-sp [data-fechar]').addEventListener('click', () => { pararCamera(); clearInterval(SP.timer); });
 
   // ---------- Painel do CTA HUB (logo): Visão geral + Implantação ----------
   let projetosImpl = [], implAberto = null;

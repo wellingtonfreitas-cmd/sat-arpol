@@ -16,6 +16,7 @@ const arqManifest = `${APP}/src/main/AndroidManifest.xml`;
 let xml = fs.readFileSync(arqManifest, 'utf8');
 const permissoes = [
   'android.permission.RECORD_AUDIO',
+  'android.permission.CAMERA',
   'android.permission.MODIFY_AUDIO_SETTINGS',
   'android.permission.INTERNET',
   ...(LOJA === 'play' ? [] : ['android.permission.REQUEST_INSTALL_PACKAGES']),

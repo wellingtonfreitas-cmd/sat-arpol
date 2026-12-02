@@ -135,6 +135,41 @@
     </div>
   </div>
 
+  <!-- CTA SUPPLY · Ferramentas -->
+  <div id="tela-supply" class="tela-supply oculto">
+    <div class="painel-topo">
+      <button id="btn-supply-voltar" class="btn-hub" title="Voltar ao CTA HUB"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg><span>HUB</span></button>
+      <img src="assets/supply-icone.jpg" class="hub-mini" alt="">
+      <div class="marca"><div class="nome"><span class="lj">CTA</span> <span class="az">SUPPLY</span></div><div class="sub">Ferramentas e estoque</div></div>
+    </div>
+    <nav class="painel-abas">
+      <button class="painel-aba sp-aba ativa" data-sp="fer">🔧 Ferramentas</button>
+      <button class="painel-aba sp-aba" data-sp="mov">🔄 Movimentações</button>
+    </nav>
+    <div class="painel-corpo">
+      <section id="sp-fer" class="pn ativo">
+        <div class="sp-barra">
+          <input id="sp-busca" class="sp-busca" placeholder="Buscar ferramenta, código ou pessoa…">
+          <button id="sp-receber" class="btn-primario sp-btn">📷 Receber ferramenta</button>
+          <button id="sp-novo" class="btn-primario sp-btn sp-ouro oculto">+ Cadastrar ferramenta</button>
+        </div>
+        <div id="sp-filtros" class="sp-filtros"></div>
+        <div id="sp-mosaico" class="sp-mosaico"></div>
+      </section>
+      <section id="sp-mov" class="pn"><div id="sp-hist" class="sp-hist"></div></section>
+      <div id="sp-msg" class="mod-msg"></div>
+    </div>
+  </div>
+
+  <!-- CTA SUPPLY · detalhe / cadastro / transferência / receber -->
+  <div id="modal-sp" class="modal oculto">
+    <div class="caixa larga sp-caixa">
+      <button class="fechar" data-fechar>&times;</button>
+      <div id="sp-conteudo"></div>
+      <div id="sp-modal-msg" class="mod-msg"></div>
+    </div>
+  </div>
+
   <!-- Novo projeto de implantação -->
   <div id="modal-impl" class="modal oculto">
     <div class="caixa">
@@ -391,6 +426,7 @@
   <script src="versao.js"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
+  <script src="qr.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -230,3 +230,28 @@ create table if not exists implantacoes (
   atualizado_em   timestamptz not null default now()
 );
 alter table implantacoes enable row level security;
+
+-- CTA SUPPLY · Ferramentas (foto, código, responsável) e histórico de movimentações
+create table if not exists ferramentas (
+  codigo          text primary key,          -- FER-0001…
+  nome            text not null,
+  categoria       text not null default '',
+  descricao       text not null default '',
+  foto            text,                      -- imagem reduzida (data URL)
+  foto_rev        bigint,
+  status          text not null default 'estoque' check (status in ('estoque','em_uso','manutencao')),
+  responsavel     text,                      -- login de quem está com a ferramenta (null = estoque)
+  atualizado_por  text,
+  atualizado_em   timestamptz not null default now(),
+  criado_em       timestamptz not null default now()
+);
+alter table ferramentas enable row level security;
+create table if not exists ferramentas_mov (
+  id      bigserial primary key,
+  codigo  text not null,
+  tipo    text not null,                     -- cadastro | retirada | transferencia | devolucao
+  de      text, para text, por text, obs text,
+  em      timestamptz not null default now()
+);
+alter table ferramentas_mov enable row level security;
+create index if not exists ferramentas_mov_codigo on ferramentas_mov (codigo, em desc);

@@ -35,6 +35,7 @@ const nuvem = require('./lib/nuvem');
 const projetos = require('./lib/projetos');
 const modulos = require('./lib/modulos');
 const implantacao = require('./lib/implantacao');
+const supply = require('./lib/supply');
 
 const PORTA = Number(process.env.PORT || 8787);
 // Versão do servidor (mesma do app), para conferir se o Render publicou a última atualização
@@ -90,6 +91,15 @@ const servidor = http.createServer(async (req, res) => {
 
     // ----- Página pública de download (link para enviar a qualquer pessoa) -----
     // Aplicativo de um módulo do CTA HUB (ex.: CTA SCREEN), aberto com o passe curto do /api/hub/abrir
+    // CTA SUPPLY: foto da ferramenta (imagem pública, sem dados pessoais)
+    const mFoto = rota.match(/^\/supply\/foto\/([A-Za-z0-9-]{1,30})$/);
+    if (mFoto) {
+      const f = await supply.obter(mFoto[1], true).catch(() => null);
+      const m = f && /^data:(image\/[a-z]+);base64,(.+)$/.exec(f.foto || '');
+      if (!m) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'content-type': m[1], 'cache-control': 'public, max-age=86400' });
+      return res.end(Buffer.from(m[2], 'base64'));
+    }
     // Projeto de implantação (painel do CTA HUB), aberto com o passe curto do /api/implantacoes/abrir
     if (rota === '/implantacao/projeto') {
       let p = null; try { p = auth.lerToken(url.searchParams.get('passe')); } catch {}
@@ -179,6 +189,46 @@ const servidor = http.createServer(async (req, res) => {
       // ----- CTA HUB: o CTA CyberBot só para quem tem acesso a ele -----
       if (/^\/api\/(videos|chat|conversa\/|avaliar|casos|fala|voz)/.test(rota) && !auth.podeAbrir(usuario, 'cyberbot')) {
         return enviar(res, 403, { erro: 'Você ainda não tem acesso ao CTA CyberBot. Peça a liberação ao moderador.', semAcesso: true });
+      }
+
+      // ----- CTA SUPPLY · Ferramentas (quem tem acesso ao módulo "supply") -----
+      if (rota.startsWith('/api/supply/')) {
+        if (!auth.podeAbrir(usuario, 'supply')) return enviar(res, 403, { erro: 'Você ainda não tem acesso ao CTA Supply. Peça a liberação ao moderador.' });
+        const admin = usuario.papel === 'admin';
+        try {
+          if (rota === '/api/supply/ferramentas' && req.method === 'GET') {
+            const nomes = Object.fromEntries((await auth.listarPublico()).map(u => [u.usuario, u.nome || u.usuario]));
+            const lista = (await supply.listar()).map(f => ({ ...f, responsavel_nome: f.responsavel ? (nomes[f.responsavel] || f.responsavel) : null, minha: f.responsavel === usuario.usuario }));
+            return enviar(res, 200, { ferramentas: lista, eu: usuario.usuario, admin, persistente: supply.persistente(),
+              usuarios: admin ? Object.entries(nomes).map(([u, n]) => ({ usuario: u, nome: n })) : undefined });
+          }
+          if (rota === '/api/supply/ferramenta' && req.method === 'GET') {
+            const f = await supply.obter(url.searchParams.get('codigo'));
+            if (!f) return enviar(res, 404, { erro: 'Ferramenta não encontrada.' });
+            const nomes = Object.fromEntries((await auth.listarPublico()).map(u => [u.usuario, u.nome || u.usuario]));
+            const nm = u => u ? (nomes[u] || u) : null;
+            const hist = (await supply.historico(f.codigo)).map(h => ({ ...h, de_nome: nm(h.de), para_nome: nm(h.para), por_nome: nm(h.por) }));
+            return enviar(res, 200, { ferramenta: { ...f, responsavel_nome: nm(f.responsavel) }, historico: hist });
+          }
+          if (rota === '/api/supply/historico' && req.method === 'GET') {
+            const nomes = Object.fromEntries((await auth.listarPublico()).map(u => [u.usuario, u.nome || u.usuario]));
+            const nm = u => u ? (nomes[u] || u) : null;
+            const fer = Object.fromEntries((await supply.listar()).map(f => [f.codigo, f.nome]));
+            return enviar(res, 200, { historico: (await supply.historico()).map(h => ({ ...h, nome: fer[h.codigo] || h.codigo, de_nome: nm(h.de), para_nome: nm(h.para), por_nome: nm(h.por) })) });
+          }
+          if (rota === '/api/supply/transferir' && req.method === 'POST') return enviar(res, 200, await supply.iniciarTransferencia((await lerJson(req, 1000)).codigo, usuario));
+          if (rota === '/api/supply/transferencia' && req.method === 'GET') {
+            const e = supply.estadoTransferencia(url.searchParams.get('c'));
+            if (e.para) { const nomes = Object.fromEntries((await auth.listarPublico()).map(u => [u.usuario, u.nome || u.usuario])); e.para_nome = nomes[e.para] || e.para; }
+            return enviar(res, 200, e);
+          }
+          if (rota === '/api/supply/receber' && req.method === 'POST') return enviar(res, 200, await supply.receber((await lerJson(req, 1000)).codigo, usuario));
+          if (admin && rota === '/api/supply/proximo-codigo') return enviar(res, 200, { codigo: await supply.proximoCodigo() });
+          if (admin && rota === '/api/supply/salvar' && req.method === 'POST') return enviar(res, 200, await supply.salvar(await lerJson(req, 1_000_000), usuario.usuario));
+          if (admin && rota === '/api/supply/apagar' && req.method === 'POST') { await supply.apagar((await lerJson(req, 1000)).codigo); return enviar(res, 200, { ok: true }); }
+          if (admin && rota === '/api/supply/atribuir' && req.method === 'POST') { const { codigo, para } = await lerJson(req, 1000); await supply.atribuir(codigo, para || null, usuario.usuario); return enviar(res, 200, { ok: true }); }
+        } catch (e) { return enviar(res, 400, { erro: e.message }); }
+        return enviar(res, 404, { erro: 'Rota não encontrada' });
       }
 
       // ----- Painel do CTA HUB · Implantação (moderador ou quem tem o acesso "implantacao") -----
