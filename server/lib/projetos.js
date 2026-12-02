@@ -1,0 +1,85 @@
+// Projetos (módulos) do CTA HUB: CTA CyberBot, CTA Screen, CTA Supply e os que o moderador criar.
+// Ficam na tabela "projetos" do Supabase; sem a tabela, o HUB funciona com a lista padrão em memória.
+const db = require('./db');
+
+const STATUS = ['ativo', 'desenvolvimento', 'oculto'];
+
+const PADRAO = [
+  { chave: 'cyberbot', nome: 'CTA CyberBot', descricao: 'Assistente técnico HVAC-R com On e Ona: conversa por voz, manuais e vídeos.', icone: '🤖', imagem: 'assets/projeto-cyberbot.jpg', cor: '#5ae1ff', status: 'ativo', ordem: 1, fixo: true },
+  { chave: 'screen', nome: 'CTA Screen', descricao: 'Módulo em desenvolvimento.', icone: '🖥️', imagem: 'assets/projeto-screen.jpg', cor: '#ffb020', status: 'desenvolvimento', ordem: 2, fixo: true },
+  { chave: 'supply', nome: 'CTA Supply', descricao: 'Módulo em desenvolvimento.', icone: '📦', cor: '#33e08a', status: 'desenvolvimento', ordem: 3, fixo: true },
+];
+
+let memoria = PADRAO.map(p => ({ ...p }));
+let tabelaOk = db.ativo; // vira false se a tabela ainda não existir no banco
+
+const limpar = p => ({
+  chave: p.chave, nome: p.nome, descricao: p.descricao || '', icone: p.icone || '📁', imagem: p.imagem || '', cor: p.cor || '#5ae1ff',
+  status: STATUS.includes(p.status) ? p.status : 'desenvolvimento', ordem: Number(p.ordem) || 99, fixo: !!p.fixo,
+});
+
+async function todos() {
+  if (tabelaOk) {
+    try {
+      let linhas = await db.selecionar('projetos', 'select=*&order=ordem.asc,criado_em.asc');
+      const faltando = PADRAO.filter(p => !linhas.some(l => l.chave === p.chave));
+      if (faltando.length) {
+        await db.inserir('projetos', faltando, { retornar: false, upsert: true });
+        linhas = await db.selecionar('projetos', 'select=*&order=ordem.asc,criado_em.asc');
+      }
+      return linhas.map(l => { const d = PADRAO.find(p => p.chave === l.chave); return limpar(d && (!l.imagem || l.imagem === 'assets/avatar.png') ? { ...l, imagem: d.imagem } : l); });
+    } catch (e) {
+      if (/projetos|42P01|PGRST205/.test(e.message)) { tabelaOk = false; console.warn('[hub] tabela "projetos" não existe; usando lista em memória.'); }
+      else throw e;
+    }
+  }
+  return memoria.map(limpar).sort((a, b) => a.ordem - b.ordem);
+}
+
+// O que cada usuário enxerga: o moderador vê tudo; os demais não veem projetos ocultos.
+async function listar(usuario) {
+  const lista = await todos();
+  return usuario.papel === 'admin' ? lista : lista.filter(p => p.status !== 'oculto');
+}
+
+function chaveDe(nome) {
+  return String(nome).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/^cta\s+/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'projeto';
+}
+
+async function salvar(dados, autor) {
+  const nome = String(dados.nome || '').trim().slice(0, 60);
+  if (!nome) throw new Error('Informe o nome do projeto.');
+  const lista = await todos();
+  const existente = dados.chave && lista.find(p => p.chave === dados.chave);
+  const p = limpar({
+    ...(existente || {}),
+    chave: existente ? existente.chave : chaveDe(nome),
+    nome,
+    descricao: String(dados.descricao ?? existente?.descricao ?? '').trim().slice(0, 300),
+    icone: String(dados.icone || existente?.icone || '📁').trim().slice(0, 8),
+    imagem: /^(assets\/|https:\/\/)/.test(dados.imagem || '') ? String(dados.imagem).slice(0, 300) : (existente?.imagem || ''),
+    cor: /^#[0-9a-f]{6}$/i.test(dados.cor || '') ? dados.cor : (existente?.cor || '#5ae1ff'),
+    status: dados.status || existente?.status || 'desenvolvimento',
+    ordem: existente ? existente.ordem : Math.max(0, ...lista.map(x => x.ordem)) + 1,
+    fixo: existente?.fixo,
+  });
+  if (!existente && lista.some(x => x.chave === p.chave)) throw new Error('Já existe um projeto com esse nome.');
+  if (p.chave === 'cyberbot' && p.status !== 'ativo') throw new Error('O CTA CyberBot precisa continuar ativo.');
+  if (tabelaOk) {
+    await db.inserir('projetos', [{ ...p, atualizado_por: autor, atualizado_em: new Date().toISOString() }], { retornar: false, upsert: true });
+  } else {
+    memoria = memoria.filter(x => x.chave !== p.chave).concat(p);
+  }
+  return p;
+}
+
+async function apagar(chave) {
+  const p = (await todos()).find(x => x.chave === chave);
+  if (!p) throw new Error('Projeto não encontrado.');
+  if (p.fixo) throw new Error('Os módulos principais não podem ser apagados (dá para ocultar).');
+  if (tabelaOk) await db.apagar('projetos', `chave=eq.${db.q(chave)}`);
+  else memoria = memoria.filter(x => x.chave !== chave);
+}
+
+module.exports = { listar, salvar, apagar, persistente: () => tabelaOk };

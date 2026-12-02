@@ -194,3 +194,22 @@ alter table conexoes enable row level security;
 -- 8) Troca de senha obrigatória no primeiro acesso — adicionado na CTA V.14
 -- ---------------------------------------------------------------------
 alter table usuarios add column if not exists trocar_senha boolean not null default false;
+
+-- ---------------------------------------------------------------------
+-- CTA HUB: projetos (módulos) que aparecem na tela inicial
+-- ---------------------------------------------------------------------
+create table if not exists projetos (
+  chave           text primary key,           -- cyberbot, screen, supply…
+  nome            text not null,
+  descricao       text not null default '',
+  icone           text not null default '📁',
+  imagem          text not null default '',
+  cor             text not null default '#5ae1ff',
+  status          text not null default 'desenvolvimento' check (status in ('ativo','desenvolvimento','oculto')),
+  ordem           int  not null default 99,
+  fixo            boolean not null default false,
+  atualizado_por  text,
+  criado_em       timestamptz not null default now(),
+  atualizado_em   timestamptz not null default now()
+);
+alter table projetos enable row level security;

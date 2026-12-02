@@ -1,8 +1,8 @@
 {
   "name": "sat-desktop",
-  "productName": "CTA CYBER BOT",
-  "version": "17.0.0",
-  "description": "CTA CYBER BOT - Assistente técnico HVAC-R",
+  "productName": "CTA HUB",
+  "version": "18.0.0",
+  "description": "CTA HUB - Centro Técnico Arpol",
   "author": "Arpol",
   "main": "main.js",
   "private": true,
@@ -17,7 +17,7 @@
   },
   "build": {
     "appId": "br.com.arpol.sat",
-    "productName": "CTA CYBER BOT",
+    "productName": "CTA HUB",
     "files": [
       "main.js",
       "preload.js",
@@ -36,7 +36,7 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "CTA CYBER BOT",
+      "shortcutName": "CTA HUB",
       "artifactName": "SAT-Instalador.exe"
     }
   }

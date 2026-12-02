@@ -5,6 +5,9 @@ const fs = require('fs');
 const os = require('os');
 const { spawn } = require('child_process');
 
+// O app passou a se chamar CTA HUB: mantém a pasta de dados antiga para ninguém perder o login
+app.setPath('userData', path.join(app.getPath('appData'), 'CTA CYBER BOT'));
+
 let janela;
 
 function criarJanela() {
@@ -13,7 +16,7 @@ function criarJanela() {
     height: 780,
     minWidth: 420,
     minHeight: 560,
-    title: 'CTA CYBER BOT',
+    title: 'CTA HUB',
     icon: path.join(__dirname, 'build', 'icon.ico'),
     backgroundColor: '#030a12',
     autoHideMenuBar: true,

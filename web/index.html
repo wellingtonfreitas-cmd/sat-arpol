@@ -4,12 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#030a12">
-  <title>CTA CYBER BOT</title>
-  <link rel="icon" href="assets/avatar.png">
+  <title>CTA HUB</title>
+  <link rel="icon" href="assets/hub-icone.jpg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="topo">
+    <button id="btn-hub" class="btn-hub" title="Voltar ao CTA HUB">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span>HUB</span>
+    </button>
     <img class="avatar" src="assets/avatar.png" data-avatar alt="">
     <div class="marca">
       <div class="nome"><span class="lj">CTA</span> <span class="az">CYBER BOT</span></div>
@@ -59,10 +63,63 @@
     </section>
   </main>
 
+  <!-- CTA HUB: tela inicial com os módulos -->
+  <div id="tela-hub" class="tela-hub oculto">
+    <header class="hub-topo">
+      <img src="assets/hub-icone.jpg" class="hub-mini" alt="">
+      <div class="marca">
+        <div class="nome"><span class="lj">CTA</span> <span class="az">HUB</span></div>
+        <div class="sub">Centro Técnico Arpol</div>
+      </div>
+      <span id="status-hub" class="status" title="Conectando…"></span>
+      <button id="btn-menu-hub" class="btn-menu" title="Conta e atualizações">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+        <span id="selo-atualizacao-hub" class="selo oculto"></span>
+      </button>
+    </header>
+    <div class="hub-corpo">
+      <img src="assets/hub.jpg" class="hub-logo" alt="CTA HUB">
+      <h2 id="hub-ola" class="hub-ola">Olá!</h2>
+      <p class="hub-sub">Escolha um módulo para começar.</p>
+      <div id="hub-grade" class="hub-grade"></div>
+      <div id="hub-msg" class="mod-msg"></div>
+    </div>
+  </div>
+
+  <!-- Detalhe de um módulo (em desenvolvimento) e edição pelo moderador -->
+  <div id="modal-projeto" class="modal oculto">
+    <div class="caixa">
+      <button class="fechar" data-fechar>&times;</button>
+      <div id="projeto-ver" class="projeto-ver">
+        <div id="projeto-capa" class="projeto-capa"></div>
+        <h3 id="projeto-nome" class="titulo-mod"></h3>
+        <span id="projeto-status" class="selo-status"></span>
+        <p id="projeto-desc" class="texto-ajuda"></p>
+        <button id="projeto-editar" class="btn-sec oculto">✏️ Editar módulo</button>
+      </div>
+      <form id="form-projeto" class="form-mod oculto" autocomplete="off">
+        <div class="rotulo-mod" id="projeto-form-titulo">Novo projeto</div>
+        <input id="pj-nome" placeholder="Nome (ex.: CTA Vistoria)" maxlength="60" class="campo-largo" required>
+        <textarea id="pj-desc" rows="3" placeholder="Para que serve este módulo?" class="campo-largo" maxlength="300"></textarea>
+        <input id="pj-icone" placeholder="Ícone (emoji)" maxlength="8">
+        <input id="pj-cor" type="color" value="#5ae1ff" title="Cor do cartão">
+        <select id="pj-status" class="campo-largo">
+          <option value="desenvolvimento">Em desenvolvimento</option>
+          <option value="ativo">Ativo</option>
+          <option value="oculto">Oculto (só o moderador vê)</option>
+        </select>
+        <input id="pj-imagem" placeholder="Imagem do cartão (link https://, opcional)" class="campo-largo">
+        <button class="btn-primario" type="submit">Salvar</button>
+        <button type="button" id="pj-apagar" class="btn-sec oculto">🗑️ Apagar projeto</button>
+      </form>
+      <div id="projeto-msg" class="mod-msg"></div>
+    </div>
+  </div>
+
   <!-- Tela de login -->
   <div id="tela-login" class="tela-login oculto">
     <form id="form-login" class="cartao-login" autocomplete="on">
-      <img src="assets/capa.jpg" data-capa alt="CTA CYBER BOT" class="capa-login">
+      <img src="assets/hub.jpg" alt="CTA HUB" class="capa-login capa-hub">
       <input id="login-usuario" placeholder="Usuário" autocomplete="username" autocapitalize="none" required>
       <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password" required>
       <div id="campo-servidor" class="oculto" style="width:100%"><input id="login-servidor" placeholder="Endereço do servidor (ex.: https://sat-arpol.onrender.com)" autocapitalize="none" inputmode="url"></div>
@@ -192,7 +249,7 @@
       <button class="fechar" id="fechar-nome" data-fechar>&times;</button>
       <img src="assets/avatar.png" data-avatar alt="" class="logo-login pequeno">
       <h3 class="titulo-mod">Como você gostaria de ser chamado?</h3>
-      <p class="texto-ajuda">O Cyber Bot vai usar esse nome nas conversas.</p>
+      <p class="texto-ajuda">On e Ona vão usar esse nome nas conversas.</p>
       <form id="form-nome" class="form-senha" autocomplete="off">
         <input id="nome-novo" placeholder="Seu nome (ex.: Wellington)" maxlength="60" required>
         <button class="btn-primario" type="submit">Salvar</button>
@@ -238,7 +295,7 @@
       <svg viewBox="0 0 24 24" class="ic-continuar"><path d="M7 5v14l12-7z"/></svg>
       <span>Pausar</span>
     </button>
-    <div class="conversa-dica">Fale normalmente: o Cyber Bot entende quando você termina e pode ser interrompido a qualquer momento.</div>
+    <div class="conversa-dica">Fale normalmente: o assistente entende quando você termina e pode ser interrompido a qualquer momento.</div>
   </div>
 
   <!-- Player de vídeo interno -->

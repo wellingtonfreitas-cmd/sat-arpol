@@ -32,6 +32,7 @@ const tempoReal = require('./lib/tempoReal');
 const baseDados = require('./lib/baseDados');
 const db = require('./lib/db');
 const nuvem = require('./lib/nuvem');
+const projetos = require('./lib/projetos');
 
 const PORTA = Number(process.env.PORT || 8787);
 // Versão do servidor (mesma do app), para conferir se o Render publicou a última atualização
@@ -153,9 +154,20 @@ const servidor = http.createServer(async (req, res) => {
         return enviar(res, 403, { erro: 'Crie sua nova senha para continuar.', trocarSenha: true });
       }
 
+      // ----- CTA HUB: módulos -----
+      if (rota === '/api/hub/projetos' && req.method === 'GET') return enviar(res, 200, { projetos: await projetos.listar(usuario) });
+
       // ----- Moderador (papel admin) -----
       if (rota.startsWith('/api/moderador/')) {
         if (usuario.papel !== 'admin') return enviar(res, 403, { erro: 'Somente o moderador pode fazer isso.' });
+        if (rota === '/api/moderador/projetos' && req.method === 'POST') {
+          try { return enviar(res, 200, { ok: true, projeto: await projetos.salvar(await lerJson(req, 5000), usuario.usuario), persistente: projetos.persistente() }); }
+          catch (e) { return enviar(res, 400, { erro: e.message }); }
+        }
+        if (rota === '/api/moderador/projetos/apagar' && req.method === 'POST') {
+          try { await projetos.apagar((await lerJson(req, 2000)).chave); return enviar(res, 200, { ok: true }); }
+          catch (e) { return enviar(res, 400, { erro: e.message }); }
+        }
         if (rota === '/api/moderador/usuarios' && req.method === 'GET') return enviar(res, 200, { usuarios: await auth.listarPublico() });
         if (rota === '/api/moderador/usuarios' && req.method === 'POST') {
           try {

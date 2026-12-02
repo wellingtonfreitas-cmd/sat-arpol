@@ -61,7 +61,7 @@ async function enviarArquivo(plataforma, res) {
   res.writeHead(200, {
     'content-type': 'application/octet-stream',
     ...(r.headers.get('content-length') ? { 'content-length': r.headers.get('content-length') } : {}),
-    'content-disposition': `attachment; filename="${plataforma === 'windows' ? 'CTA-CyberBot-Instalador.exe' : 'CTA-CyberBot-Android.apk'}"`,
+    'content-disposition': `attachment; filename="${plataforma === 'windows' ? 'CTA-HUB-Instalador.exe' : 'CTA-HUB-Android.apk'}"`,
   });
   Readable.fromWeb(r.body).pipe(res);
 }

@@ -1,4 +1,4 @@
-/* CTA CYBER BOT | app (mesmo código no Windows, Android e navegador) */
+/* CTA HUB (com o módulo CTA CyberBot) | app (mesmo código no Windows, Android e navegador) */
 (() => {
   const CFG = window.SAT_CONFIG;
   const $ = s => document.querySelector(s);
@@ -19,6 +19,7 @@
   let token = guardar.ler('sat_token');
   let VOZ = guardar.ler('sat_voz') === 'f' ? 'f' : 'm';
   // m = masculina (padrão), f = feminina
+  let projetosHub = [];   // módulos do CTA HUB
   let NOME = '';   // primeiro nome de quem está usando
   if (!token || token === 'undefined' || token === 'null' || !token.includes('.')) token = null;
   // Endereço do servidor: o que o usuário configurou na tela de login, ou o padrão do config.js
@@ -48,6 +49,7 @@
       st.className = 'status on'; st.title = 'Online';
     }
     catch { st.className = 'status off'; st.title = 'Sem conexão com o servidor'; }
+    const sh = $('#status-hub'); sh.className = st.className; sh.title = st.title;
   }
 
   function mostrarLogin(msg = '') {
@@ -64,6 +66,7 @@
     if (RT.ativo) encerrarTempoReal();
     token = null; guardar.salvar('sat_token', null);
     $('#modal-sobre').classList.add('oculto');
+    $('#tela-hub').classList.add('oculto');
     mostrarLogin(msg || '');
   }
 
@@ -79,7 +82,7 @@
         body: JSON.stringify({ usuario: $('#login-usuario').value, senha: $('#login-senha').value }),
       });
       if (!(r.headers.get('content-type') || '').includes('application/json'))
-        throw new Error('Esse endereço não é um servidor do CTA Cyber Bot. Confira o campo "Servidor".');
+        throw new Error('Esse endereço não é um servidor do CTA HUB. Confira o campo "Servidor".');
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.erro || 'Não foi possível entrar.');
       if (!d.token) throw new Error('Resposta inválida do servidor. Confira o campo "Servidor".');
@@ -710,7 +713,7 @@
       const eraObrigatorio = nomeObrigatorio; nomeObrigatorio = false;
       const u = { ...(usuarioAtual || {}), nome: r.nome, pedirNome: false };
       if (eraObrigatorio) iniciar(u);
-      else { NOME = r.nome.split(/\s+/)[0]; usuarioAtual = u; $('#usuario-logado').textContent = `Conectado como ${r.nome}${souAdmin ? ' · Moderador' : ''}`; }
+      else { NOME = r.nome.split(/\s+/)[0]; usuarioAtual = u; $('#hub-ola').textContent = `Olá, ${NOME}!`; $('#usuario-logado').textContent = `Conectado como ${r.nome}${souAdmin ? ' · Moderador' : ''}`; }
     } catch (err) { $('#nome-msg').textContent = err.message; }
   });
   $('#btn-meu-nome').addEventListener('click', () => abrirNome(false));
@@ -732,7 +735,7 @@
       const temArquivo = LOJA || p === 'web' || info[p];
       if (maior(info.versao, VERSAO) && temArquivo) {
         novaVersao = info;
-        $('#selo-atualizacao').classList.remove('oculto');
+        $('#selo-atualizacao').classList.remove('oculto'); $('#selo-atualizacao-hub').classList.remove('oculto');
         msg.innerHTML = `Nova versão disponível: <b>${esc(info.rotulo)}</b>`;
         $('#atualizacao-notas').textContent = info.notas || '';
         $('#atualizacao-notas').classList.toggle('oculto', !info.notas);
@@ -770,7 +773,7 @@
         window.satDesktop.aoProgredir(({ pct }) => progresso(pct));
         progresso(0);
         await window.satDesktop.atualizar(API + novaVersao.windows, token);
-        $('#atualizacao-msg').textContent = 'Instalando… o CTA Cyber Bot vai fechar e abrir de novo sozinho.';
+        $('#atualizacao-msg').textContent = 'Instalando… o CTA HUB vai fechar e abrir de novo sozinho.';
       } else if (p === 'android') {
         const A = cap.Plugins.AtualizadorApk;
         const ouvinte = await A.addListener('progresso', d => progresso(d.pct));
@@ -786,7 +789,7 @@
       const m = String(e.message || e);
       $('#barra').classList.add('oculto');
       $('#atualizacao-msg').textContent = m.includes('PERMISSAO_INSTALAR')
-        ? 'Permita "Instalar apps desconhecidos" para o CTA Cyber Bot na tela que abriu, volte e toque em Atualizar novamente.'
+        ? 'Permita "Instalar apps desconhecidos" para o CTA HUB na tela que abriu, volte e toque em Atualizar novamente.'
         : 'Falha na atualização: ' + m;
     } finally { botao.disabled = false; }
   }
@@ -971,10 +974,10 @@
     guardar.salvar('sat_voz', VOZ);
     document.querySelectorAll('[data-avatar]').forEach(img => { img.src = VOZ === 'f' ? 'assets/avatar-f.png' : 'assets/avatar.png'; });
     document.querySelectorAll('[data-capa]').forEach(img => { img.src = VOZ === 'f' ? 'assets/capa-f.jpg' : 'assets/capa.jpg'; });
-    const icone = document.querySelector('link[rel=icon]'); if (icone) icone.href = VOZ === 'f' ? 'assets/avatar-f.png' : 'assets/avatar.png';
     document.body.classList.toggle('tema-f', VOZ === 'f');
     document.querySelectorAll('.opcao-voz').forEach(b => b.classList.toggle('ativa', b.dataset.voz === VOZ));
     document.querySelectorAll('.conversa-titulo').forEach(el => { el.textContent = VOZ === 'f' ? 'Conversa com a Ona' : 'Conversa com o On'; });
+    if (projetosHub.length) desenharHub();
     if (avisar) falar(VOZ === 'f' ? 'Olá! Eu sou a Ona. A partir de agora eu te acompanho.' : 'Olá! Eu sou o On. A partir de agora eu te acompanho.');
   }
   document.querySelectorAll('.opcao-voz').forEach(b => b.addEventListener('click', () => { pararFala(); aplicarVoz(b.dataset.voz, true); }));
@@ -993,6 +996,109 @@
   }));
   document.querySelectorAll('[data-versao]').forEach(el => { el.textContent = rotulo(VERSAO); });
 
+  // ---------- CTA HUB: tela inicial com os módulos ----------
+  let projetoAberto = null;
+  const ROTULO_STATUS = { ativo: 'Ativo', desenvolvimento: 'Em desenvolvimento', oculto: 'Oculto' };
+  const imagemDe = p => p.chave === 'cyberbot' && !p.imagem ? 'assets/projeto-cyberbot.jpg' : p.imagem;
+
+  function capaHtml(p) {
+    const img = imagemDe(p);
+    return img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span>${esc(p.icone || '📁')}</span>`;
+  }
+
+  function desenharHub() {
+    const grade = $('#hub-grade');
+    grade.innerHTML = '';
+    for (const p of projetosHub) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'card-hub' + (p.status === 'desenvolvimento' ? ' dev' : '') + (p.status === 'oculto' ? ' oculto-mod' : '');
+      b.style.setProperty('--cor', p.cor || '#5ae1ff');
+      b.innerHTML = `<div class="capa">${capaHtml(p)}</div>
+        ${p.status !== 'ativo' ? `<span class="selo-status ${p.status}">${ROTULO_STATUS[p.status]}</span>` : ''}
+        <div class="t">${esc(p.nome)}</div><div class="d">${esc(p.descricao || '')}</div>`;
+      b.addEventListener('click', () => abrirProjeto(p));
+      grade.appendChild(b);
+    }
+    if (souAdmin) {
+      const n = document.createElement('button');
+      n.type = 'button'; n.className = 'card-hub card-novo';
+      n.innerHTML = '<div class="mais">+</div><div class="t">Novo projeto</div><div class="d">Criar um módulo no CTA HUB</div>';
+      n.addEventListener('click', () => editarProjeto(null));
+      grade.appendChild(n);
+    }
+  }
+
+  async function carregarHub() {
+    try {
+      projetosHub = (await api('/api/hub/projetos')).projetos || [];
+      $('#hub-msg').textContent = '';
+    } catch (e) {
+      if (!projetosHub.length) projetosHub = [{ chave: 'cyberbot', nome: 'CTA CyberBot', descricao: 'Assistente técnico HVAC-R com On e Ona.', status: 'ativo', cor: '#5ae1ff' }];
+      $('#hub-msg').textContent = e.message.includes('fetch') ? 'Sem conexão com o servidor.' : '';
+    }
+    desenharHub();
+  }
+
+  function abrirHub() {
+    $('#hub-ola').textContent = NOME ? `Olá, ${NOME}!` : 'Olá!';
+    $('#tela-hub').classList.remove('oculto');
+    carregarHub();
+  }
+
+  function abrirProjeto(p) {
+    if (p.chave === 'cyberbot') { $('#tela-hub').classList.add('oculto'); setTimeout(() => $('#texto').focus(), 50); return; }
+    projetoAberto = p;
+    $('#projeto-capa').innerHTML = capaHtml(p);
+    $('#projeto-nome').textContent = p.nome;
+    const st = $('#projeto-status'); st.className = 'selo-status ' + p.status; st.textContent = ROTULO_STATUS[p.status];
+    $('#projeto-desc').textContent = p.status === 'ativo'
+      ? (p.descricao || '') + ' O conteúdo deste módulo ainda está sendo preparado.'
+      : (p.descricao && p.descricao !== 'Módulo em desenvolvimento.' ? p.descricao + ' ' : '') + 'Este módulo está em desenvolvimento e logo estará disponível no CTA HUB.';
+    $('#projeto-editar').classList.toggle('oculto', !souAdmin);
+    $('#projeto-ver').classList.remove('oculto'); $('#form-projeto').classList.add('oculto'); $('#projeto-msg').textContent = '';
+    $('#modal-projeto').classList.remove('oculto');
+  }
+
+  function editarProjeto(p) {
+    projetoAberto = p;
+    $('#projeto-form-titulo').textContent = p ? `Editar ${p.nome}` : 'Novo projeto';
+    $('#pj-nome').value = p?.nome || '';
+    $('#pj-desc').value = p?.descricao || '';
+    $('#pj-icone').value = p?.icone || '📁';
+    $('#pj-cor').value = p?.cor || '#5ae1ff';
+    $('#pj-status').value = p?.status || 'desenvolvimento';
+    $('#pj-imagem').value = p?.imagem || '';
+    $('#pj-apagar').classList.toggle('oculto', !p || !!p.fixo);
+    $('#projeto-ver').classList.add('oculto'); $('#form-projeto').classList.remove('oculto'); $('#projeto-msg').textContent = '';
+    $('#modal-projeto').classList.remove('oculto');
+    setTimeout(() => $('#pj-nome').focus(), 50);
+  }
+
+  $('#projeto-editar').addEventListener('click', () => editarProjeto(projetoAberto));
+  $('#form-projeto').addEventListener('submit', async e => {
+    e.preventDefault();
+    const dados = { chave: projetoAberto?.chave, nome: $('#pj-nome').value, descricao: $('#pj-desc').value, icone: $('#pj-icone').value,
+      cor: $('#pj-cor').value, status: $('#pj-status').value, imagem: $('#pj-imagem').value.trim() };
+    try {
+      const r = await api('/api/moderador/projetos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(dados) });
+      $('#modal-projeto').classList.add('oculto');
+      if (!r.persistente) $('#hub-msg').textContent = 'Atenção: o banco ainda não tem a tabela "projetos"; a mudança vale só até o servidor reiniciar.';
+      carregarHub();
+    } catch (err) { $('#projeto-msg').textContent = err.message; }
+  });
+  $('#pj-apagar').addEventListener('click', async () => {
+    if (!projetoAberto) return;
+    const b = $('#pj-apagar');
+    if (b.dataset.confirmar !== '1') { b.dataset.confirmar = '1'; b.textContent = 'Toque de novo para apagar'; setTimeout(() => { b.dataset.confirmar = ''; b.textContent = '🗑️ Apagar projeto'; }, 4000); return; }
+    try {
+      await api('/api/moderador/projetos/apagar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chave: projetoAberto.chave }) });
+      $('#modal-projeto').classList.add('oculto'); carregarHub();
+    } catch (err) { $('#projeto-msg').textContent = err.message; }
+  });
+  $('#btn-hub').addEventListener('click', () => { pararFala(); alternarConversa(false); abrirHub(); });
+  $('#btn-menu-hub').addEventListener('click', () => $('#btn-menu').click());
+
   // ---------- início ----------
   function iniciar(u) {
     usuarioAtual = u;
@@ -1002,6 +1108,7 @@
     souAdmin = u.papel === 'admin'; meuUsuario = u.usuario;
     $('#usuario-logado').textContent = `Conectado como ${u.nome || u.usuario}${souAdmin ? ' · Moderador' : ''}`;
     $('#btn-moderador').classList.toggle('oculto', !souAdmin);
+    abrirHub();
     if (iniciado) return;
     iniciado = true;
     const assistente = VOZ === 'f' ? 'a Ona' : 'o On';
