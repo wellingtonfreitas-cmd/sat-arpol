@@ -1,3 +1,3 @@
-CTA V.35
+CTA V.36
 
-Menu ARPOL: só o logo da Arpol no topo, sem a frase “Conforto Térmico”.
+CTA HUB: toque no logo CTA para ver a missão do Centro Técnico Arpol.

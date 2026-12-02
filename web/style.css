@@ -315,7 +315,8 @@ a.fonte, .fonte.link { cursor: pointer; color: var(--azul); border-color: var(--
 
 /* Logos: CTA no alto à esquerda do HUB e selo ARPOL em todos os cartões de projeto */
 .hub-corpo { position: relative; }
-.hub-cta { position: absolute; left: 0; top: 8px; width: min(270px, 26vw); pointer-events: none; }
+.hub-cta { position: absolute; left: 0; top: 8px; width: min(270px, 26vw); cursor: pointer; z-index: 2; transition: transform .15s, filter .15s; }
+.hub-cta:hover, .hub-cta:focus-visible { transform: scale(1.04); filter: brightness(1.1); outline: none; }
 .hub-arpol { position: absolute; right: -60px; top: -40px; width: min(440px, 36vw); cursor: pointer; z-index: 2; transition: transform .15s, filter .15s; }
 .hub-arpol:hover, .hub-arpol:focus-visible { transform: scale(1.04); filter: brightness(1.06); outline: none; }
 .card-hub .t-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -441,3 +442,10 @@ a.fonte, .fonte.link { cursor: pointer; color: var(--azul); border-color: var(--
 .sp-cod { display: flex; gap: 8px; margin-top: 12px; } .sp-cod input { flex: 1; min-width: 0; padding: 11px; border-radius: 10px; border: 1px solid var(--borda); background: var(--fundo); color: var(--texto); font: 700 20px ui-monospace, Consolas, monospace; letter-spacing: 4px; text-transform: uppercase; text-align: center; }
 .sp-cod .btn-primario { width: auto; }
 .sp-form .ft-ed { width: 140px; aspect-ratio: 1; border-radius: 12px; border: 2px dashed var(--borda); background: #fff center/contain no-repeat; display: grid; place-items: center; color: #5c6584; cursor: pointer; font-size: 12px; text-align: center; }
+
+/* Janela da missão do CTA */
+.cta-missao { max-width: 420px; text-align: center; border-color: rgba(232,184,74,.45); background: radial-gradient(ellipse at top, #0f2a55 0%, #08141f 70%); box-shadow: 0 0 40px rgba(60,140,255,.3); }
+.cta-missao-logo { width: 180px; margin-top: -4px; filter: drop-shadow(0 0 18px rgba(60,140,255,.4)); }
+.cta-missao h3 { margin: 4px 0 0; font-size: 19px; letter-spacing: .5px; color: #ffce5a; }
+.cta-missao p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--texto); }
+.cta-missao-ok { width: auto; padding: 10px 34px; margin-top: 4px; }

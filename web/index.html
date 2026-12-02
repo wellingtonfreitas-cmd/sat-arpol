@@ -78,7 +78,7 @@
       </button>
     </header>
     <div class="hub-corpo">
-      <img src="assets/cta-logo.webp" class="hub-cta" alt="CTA">
+      <img src="assets/cta-logo.webp" class="hub-cta" id="hub-cta" alt="CTA" title="CTA - Centro Técnico Arpol" role="button" tabindex="0">
       <img src="assets/arpol-nuvem.webp" class="hub-arpol" id="hub-arpol" alt="ARPOL" title="Site da Arpol" role="button" tabindex="0">
       <div id="menu-arpol" class="menu-arpol oculto" role="menu">
         <div class="ma-topo"><img src="assets/arpol-logo.png" alt="ARPOL"></div>
@@ -132,6 +132,17 @@
         <div id="pn-lista" class="pn-lista"></div>
       </section>
       <div id="pn-msg" class="mod-msg"></div>
+    </div>
+  </div>
+
+  <!-- Missão do CTA (abre ao tocar no logo CTA) -->
+  <div id="modal-cta" class="modal oculto">
+    <div class="caixa cta-missao">
+      <button class="fechar" data-fechar>&times;</button>
+      <img src="assets/cta-logo.webp" alt="CTA" class="cta-missao-logo">
+      <h3>CTA - Centro Técnico Arpol</h3>
+      <p>Nossa missão é modernizar o acesso a dados e informações estratégicas, impulsionando a produtividade da ARPOL na velocidade da era digital.</p>
+      <button class="btn-primario cta-missao-ok" data-fechar>OK</button>
     </div>
   </div>
 
