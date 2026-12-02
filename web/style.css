@@ -459,3 +459,12 @@ a.fonte, .fonte.link { cursor: pointer; color: var(--azul); border-color: var(--
 .hub-arpol:has(.logo-hit:hover), .hub-arpol:has(.logo-hit:focus-visible) { transform: scale(1.04); filter: brightness(1.06); }
 /* a barra do topo fica sempre por cima dos logos */
 .hub-topo { z-index: 20; }
+
+/* Tela de abertura: esconde tudo até saber se vai para o login ou para o HUB */
+#splash { display: none; }
+body.iniciando > *:not(#splash) { visibility: hidden !important; }
+body.iniciando #splash { display: flex; position: fixed; inset: 0; z-index: 9999; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: radial-gradient(circle at 50% 40%, #0a1f4a 0%, #020818 70%); }
+#splash img { width: 180px; max-width: 50vw; filter: drop-shadow(0 0 18px rgba(255,190,60,.35)); }
+.splash-giro { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(80,150,255,.25); border-top-color: #4aa3ff; animation: splash-giro .9s linear infinite; }
+.splash-txt { font-size: 12px; letter-spacing: 2.5px; text-transform: uppercase; color: #8fa6c8; }
+@keyframes splash-giro { to { transform: rotate(360deg); } }

@@ -54,6 +54,7 @@
   }
 
   function mostrarLogin(msg = '') {
+    document.body.classList.remove('iniciando');
     $('#tela-login').classList.remove('oculto');
     $('#login-servidor').value = API;
     if (!API && !NATIVO && location.protocol.startsWith('http')) API = location.origin; // aberto pelo navegador no próprio servidor
@@ -673,6 +674,7 @@
   // ---------- senha: obrigatória no primeiro acesso, ou troca pelo ⚙ ----------
   let senhaObrigatoria = false;
   function abrirSenha(obrigatoria) {
+    document.body.classList.remove('iniciando');
     senhaObrigatoria = !!obrigatoria;
     $('#form-senha').reset(); $('#senha-msg').textContent = '';
     $('#senha-titulo').textContent = obrigatoria ? (NOME ? `Bem-vindo(a), ${NOME}!` : 'Crie sua senha') : 'Trocar minha senha';
@@ -700,6 +702,7 @@
   // ---------- nome: o moderador informa como quer ser chamado ----------
   let nomeObrigatorio = false, usuarioAtual = null;
   function abrirNome(obrigatorio) {
+    document.body.classList.remove('iniciando');
     nomeObrigatorio = !!obrigatorio;
     $('#form-nome').reset(); $('#nome-msg').textContent = '';
     $('#fechar-nome').classList.toggle('oculto', nomeObrigatorio);
@@ -1082,6 +1085,7 @@
   }
 
   function abrirHub() {
+    document.body.classList.remove('iniciando');
     $('#hub-ola').textContent = NOME ? `Olá, ${NOME}!` : 'Olá!';
     $('#tela-hub').classList.remove('oculto');
     carregarHub();
