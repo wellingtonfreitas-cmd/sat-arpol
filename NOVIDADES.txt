@@ -1,3 +1,3 @@
-CTA V.27
+CTA V.28
 
-CTA HUB: sombra preta leve no logo ARPOL para destacá-lo sobre a nuvem.
+CTA HUB: selo ARPOL no canto direito de cada cartão e nuvem com centro mais esfumaçado e suave.

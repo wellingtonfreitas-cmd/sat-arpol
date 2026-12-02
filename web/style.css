@@ -318,9 +318,10 @@ a.fonte, .fonte.link { cursor: pointer; color: var(--azul); border-color: var(--
 .hub-cta { position: absolute; left: 0; top: 8px; width: min(270px, 26vw); pointer-events: none; }
 .hub-arpol { position: absolute; right: -60px; top: -40px; width: min(440px, 36vw); pointer-events: none; }
 .card-hub .t-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.card-hub:not(.card-novo) > * { align-self: stretch; }
 .card-hub .t-linha .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-hub { min-width: 0; }
-.card-hub .t-linha { position: relative; padding-right: 50px; }
+.card-hub .t-linha { position: relative; padding-right: 50px; width: 100%; align-self: stretch; box-sizing: border-box; }
 .selo-arpol { position: absolute; right: -18px; top: 50%; transform: translateY(-50%); line-height: 0; pointer-events: none; }
 .selo-arpol img { width: 92px; height: auto; display: block; }
 .card-hub.bloqueado .t-linha .t { opacity: .5; }
