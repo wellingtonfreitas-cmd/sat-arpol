@@ -1,3 +1,3 @@
-CTA V.39
+CTA V.40
 
-Windows: o CTA HUB abre em tela cheia; Esc sai da tela cheia e F11 volta.
+CTA SUPPLY: corrige a tela vazia ao abrir e ao voltar da aba Movimentações para Ferramentas.

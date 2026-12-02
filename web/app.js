@@ -1164,6 +1164,7 @@
 
   async function abrirSupply() {
     $('#tela-hub').classList.add('oculto'); $('#tela-supply').classList.remove('oculto');
+    abaSupply('fer');
     await carregarSupply();
   }
   async function carregarSupply() {
@@ -1305,11 +1306,12 @@
   }
 
   $('#btn-supply-voltar').addEventListener('click', () => { $('#tela-supply').classList.add('oculto'); abrirHub(); });
-  document.querySelectorAll('.sp-aba').forEach(b => b.addEventListener('click', () => {
-    document.querySelectorAll('.sp-aba').forEach(x => x.classList.toggle('ativa', x === b));
-    $('#sp-fer').classList.toggle('ativo', b.dataset.sp === 'fer'); $('#sp-mov').classList.toggle('ativo', b.dataset.sp === 'mov');
-    if (b.dataset.sp === 'mov') historicoSupply();
-  }));
+  function abaSupply(aba) {
+    document.querySelectorAll('#tela-supply .sp-aba').forEach(x => x.classList.toggle('ativa', x.dataset.sp === aba));
+    $('#sp-fer').classList.toggle('ativo', aba === 'fer'); $('#sp-mov').classList.toggle('ativo', aba === 'mov');
+    if (aba === 'mov') historicoSupply(); else desenharSupply();
+  }
+  document.querySelectorAll('#tela-supply .sp-aba').forEach(b => b.addEventListener('click', () => abaSupply(b.dataset.sp)));
   $('#sp-busca').addEventListener('input', e => { SP.busca = e.target.value; desenharSupply(); });
   $('#sp-filtros').addEventListener('click', e => { const b = e.target.closest('[data-spf]'); if (b) { SP.filtro = b.dataset.spf; desenharSupply(); } });
   $('#sp-mosaico').addEventListener('click', e => { const c = e.target.closest('[data-spc]'); if (c) detalheFerramenta(c.dataset.spc); });
@@ -1340,8 +1342,8 @@
     desenharPainel();
   }
   function trocarAbaPainel(aba) {
-    document.querySelectorAll('.painel-aba').forEach(b => b.classList.toggle('ativa', b.dataset.pn === aba));
-    document.querySelectorAll('.pn').forEach(s => s.classList.toggle('ativo', s.id === 'pn-' + aba));
+    document.querySelectorAll('#tela-painel .painel-aba').forEach(b => b.classList.toggle('ativa', b.dataset.pn === aba));
+    document.querySelectorAll('#tela-painel .pn').forEach(s => s.classList.toggle('ativo', s.id === 'pn-' + aba));
   }
   function desenharPainel() {
     const soma = k => projetosImpl.reduce((a, p) => a + (p.resumo[k] || 0), 0);
@@ -1431,7 +1433,7 @@
   $('#hub-logo').addEventListener('click', () => abrirPainel());
   $('#hub-logo').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirPainel(); } });
   $('#btn-painel-voltar').addEventListener('click', () => { $('#tela-painel').classList.add('oculto'); abrirHub(); });
-  document.querySelectorAll('.painel-aba').forEach(b => b.addEventListener('click', () => trocarAbaPainel(b.dataset.pn)));
+  document.querySelectorAll('#tela-painel .painel-aba').forEach(b => b.addEventListener('click', () => trocarAbaPainel(b.dataset.pn)));
   $('#btn-impl-novo').addEventListener('click', () => { $('#form-impl').reset(); $('#impl-msg').textContent = ''; $('#modal-impl').classList.remove('oculto'); setTimeout(() => $('#im-nome').focus(), 50); });
   $('#form-impl').addEventListener('submit', async e => {
     e.preventDefault();
