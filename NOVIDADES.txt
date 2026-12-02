@@ -1,3 +1,3 @@
-CTA V.37
+CTA V.38
 
-CTA HUB: área de clique dos logos CTA e ARPOL só sobre o desenho; o botão de configuração (⚙) funciona em qualquer tamanho de janela.
+Painel de Implantação: cartões dos projetos sem o texto do modelo ao lado do nome.

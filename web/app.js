@@ -1353,9 +1353,8 @@
       return `<div class="barra-proj" data-id="${esc(p.id)}"><div class="nm">${esc(p.nome)}</div><div class="tr" title="Concluído ${r.concluidas} · Em andamento ${r.andamento} · Aguardando ${r.aguardando} · A iniciar ${r.iniciar}">
         <i style="width:${r.concluidas / t * 100}%;background:#33e08a"></i><i style="width:${r.andamento / t * 100}%;background:#ffce07"></i><i style="width:${r.aguardando / t * 100}%;background:#f7941d"></i></div><div class="pc">${r.pct}%</div></div>`; }).join('') || '<p class="pn-sub">Nenhum projeto ainda.</p>';
     $('#pn-barras').querySelectorAll('.barra-proj').forEach(b => b.onclick = () => abrirImpl(b.dataset.id));
-    const MOD = { uace: 'Projeto original', estrutura: 'Modelo: estrutura do UACE', vazio: 'Modelo: em branco' };
     $('#pn-lista').innerHTML = projetosImpl.map(p => { const r = p.resumo;
-      return `<div class="proj-impl"><div class="cab"><div class="nm">${esc(p.nome)}</div><div class="md">${MOD[p.modelo] || ''}</div></div>
+      return `<div class="proj-impl"><div class="cab"><div class="nm">${esc(p.nome)}</div></div>
         <div class="tr"><i style="width:${r.pct}%"></i></div>
         <div class="nums"><div><b>${r.atividades}</b><span>Atividades</span></div><div><b>${r.pct}%</b><span>Concluído</span></div><div><b>${r.atrasadas}</b><span>Atrasadas</span></div><div><b>${r.ativos}</b><span>Ativos</span></div></div>
         <div class="rod">Atualizado ${fmtData(p.atualizado_em)}${p.atualizado_por && p.atualizado_por !== 'sistema' ? ' por ' + esc(p.atualizado_por) : ''}</div>
