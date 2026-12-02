@@ -1,3 +1,3 @@
-CTA V.18
+CTA V.19
 
-CTA HUB: nova tela inicial com os módulos CTA CyberBot, CTA Screen e CTA Supply (em desenvolvimento); o moderador pode criar novos projetos; novo ícone do app.
+CTA HUB: o moderador escolhe quais módulos cada usuário pode abrir (os demais aparecem apagados, com cadeado); novo módulo CTA Field (em desenvolvimento).

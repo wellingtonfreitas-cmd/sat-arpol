@@ -7,6 +7,7 @@ const STATUS = ['ativo', 'desenvolvimento', 'oculto'];
 const PADRAO = [
   { chave: 'cyberbot', nome: 'CTA CyberBot', descricao: 'Assistente técnico HVAC-R com On e Ona: conversa por voz, manuais e vídeos.', icone: '🤖', imagem: 'assets/projeto-cyberbot.jpg', cor: '#5ae1ff', status: 'ativo', ordem: 1, fixo: true },
   { chave: 'screen', nome: 'CTA Screen', descricao: 'Módulo em desenvolvimento.', icone: '🖥️', imagem: 'assets/projeto-screen.jpg', cor: '#ffb020', status: 'desenvolvimento', ordem: 2, fixo: true },
+  { chave: 'field', nome: 'CTA Field', descricao: 'Módulo em desenvolvimento.', icone: '🛠️', cor: '#ff6b3d', status: 'desenvolvimento', ordem: 4, fixo: true },
   { chave: 'supply', nome: 'CTA Supply', descricao: 'Módulo em desenvolvimento.', icone: '📦', cor: '#33e08a', status: 'desenvolvimento', ordem: 3, fixo: true },
 ];
 
@@ -37,8 +38,9 @@ async function todos() {
 }
 
 // O que cada usuário enxerga: o moderador vê tudo; os demais não veem projetos ocultos.
+// "liberado" diz se a pessoa pode abrir o módulo (os outros aparecem apagados, com cadeado).
 async function listar(usuario) {
-  const lista = await todos();
+  const lista = (await todos()).map(p => ({ ...p, liberado: usuario.modulos.includes('*') || usuario.modulos.includes(p.chave) }));
   return usuario.papel === 'admin' ? lista : lista.filter(p => p.status !== 'oculto');
 }
 

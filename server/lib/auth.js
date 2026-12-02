@@ -1,4 +1,4 @@
-// Contas de usuário do CTA CYBER BOT (criadas pelo administrador) e tokens de acesso assinados.
+// Contas de usuário do CTA HUB (criadas pelo administrador) e tokens de acesso assinados.
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -65,12 +65,15 @@ async function usuarios() {
 async function salvarUsuario(u) {
   if (db.ativo) {
     const linha = { usuario: u.usuario, nome: u.nome, senha: u.senha, papel: u.papel || 'tecnico', ativo: !!u.ativo, trocar_senha: !!u.trocar_senha };
-    try { await db.inserir('usuarios', [linha], { upsert: true, retornar: false }); }
-    catch (e) {
-      // Banco antigo sem a coluna "trocar_senha": grava o resto (rode o SQL da V.14 para ativar a troca no 1º acesso)
-      if (!/trocar_senha/.test(e.message)) throw e;
-      delete linha.trocar_senha;
-      await db.inserir('usuarios', [linha], { upsert: true, retornar: false });
+    if (Array.isArray(u.modulos)) linha.modulos = u.modulos;
+    // Banco antigo sem alguma coluna nova (trocar_senha, modulos): grava o resto
+    for (let tentativa = 0; ; tentativa++) {
+      try { await db.inserir('usuarios', [linha], { upsert: true, retornar: false }); break; }
+      catch (e) {
+        const col = ['trocar_senha', 'modulos'].find(c => c in linha && e.message.includes(c));
+        if (!col || tentativa > 2) throw e;
+        delete linha[col];
+      }
     }
     cache = { quando: 0, lista: null };
   } else {
@@ -95,7 +98,7 @@ const acharUsuario = (lista, nome) => lista.find(x => x.usuario.toLowerCase() ==
 async function login(usuario, senha) {
   const u = acharUsuario(await usuarios(), usuario);
   if (!u || !u.ativo || !senhaConfere(String(senha || ''), u.senha)) return null;
-  return { token: criarToken({ u: u.usuario, t: 'login' }, DIAS_TOKEN * 86400), usuario: u.usuario, nome: u.nome, papel: u.papel || 'tecnico', trocarSenha: !!u.trocar_senha, pedirNome: semNome(u) };
+  return { token: criarToken({ u: u.usuario, t: 'login' }, DIAS_TOKEN * 86400), usuario: u.usuario, nome: u.nome, papel: u.papel || 'tecnico', trocarSenha: !!u.trocar_senha, pedirNome: semNome(u), modulos: modulosDe(u) };
 }
 
 // Confere o token da requisição e se o usuário continua ativo (desativar bloqueia em até 30 s)
@@ -104,8 +107,17 @@ async function usuarioDaRequisicao(req) {
   const d = lerToken(tok);
   if (!d || d.t !== 'login') return null;
   const u = (await usuarios()).find(x => x.usuario === d.u);
-  return u && u.ativo ? { usuario: u.usuario, nome: u.nome, papel: u.papel || 'tecnico', trocarSenha: !!u.trocar_senha, pedirNome: semNome(u) } : null;
+  return u && u.ativo ? { usuario: u.usuario, nome: u.nome, papel: u.papel || 'tecnico', trocarSenha: !!u.trocar_senha, pedirNome: semNome(u), modulos: modulosDe(u) } : null;
 }
+
+// Módulos do CTA HUB que a pessoa pode abrir. Moderador: todos ('*').
+// Contas criadas antes do HUB (sem lista definida) continuam com o CTA CyberBot.
+function modulosDe(u) {
+  if ((u.papel || 'tecnico') === 'admin') return ['*'];
+  return Array.isArray(u.modulos) ? u.modulos : ['cyberbot'];
+}
+const podeAbrir = (usuario, chave) => usuario.modulos.includes('*') || usuario.modulos.includes(chave);
+const limparModulos = m => [...new Set((Array.isArray(m) ? m : []).map(x => String(x).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40)).filter(Boolean))];
 
 // Moderador que ainda não informou o próprio nome (ex.: conta "Administrador")
 function semNome(u) {
@@ -136,7 +148,7 @@ async function trocarPropriaSenha(usuario, nova, atual) {
 }
 
 // Ações do moderador sobre as contas
-async function gerenciar({ acao, usuario, senha, nome, papel }, quem) {
+async function gerenciar({ acao, usuario, senha, nome, papel, modulos }, quem) {
   const alvo = acharUsuario(await usuarios(), usuario);
   const exigir = c => { if (!c) throw new Error('Usuário não encontrado.'); return { ...c }; };
   const validarSenha = s => { if (!s || String(s).length < 6) throw new Error('A senha precisa ter pelo menos 6 caracteres.'); };
@@ -146,8 +158,9 @@ async function gerenciar({ acao, usuario, senha, nome, papel }, quem) {
       if (!usuario || !/^[\w.@-]{3,40}$/.test(usuario)) throw new Error('Usuário inválido (use letras, números, ponto ou traço).');
       if (alvo) throw new Error('Esse usuário já existe.');
       validarSenha(senha);
-      u = { usuario: usuario.trim(), nome: nome || usuario, senha: hashSenha(String(senha)), papel: papel === 'admin' ? 'admin' : 'tecnico', ativo: true, trocar_senha: true };
+      u = { usuario: usuario.trim(), nome: nome || usuario, senha: hashSenha(String(senha)), papel: papel === 'admin' ? 'admin' : 'tecnico', ativo: true, trocar_senha: true, modulos: limparModulos(modulos) };
       break;
+    case 'modulos': u = exigir(alvo); u.modulos = limparModulos(modulos); break;
     case 'senha': validarSenha(senha); u = exigir(alvo); u.senha = hashSenha(String(senha)); u.trocar_senha = u.usuario !== quem; break;
     case 'desativar':
       u = exigir(alvo);
@@ -163,6 +176,6 @@ async function gerenciar({ acao, usuario, senha, nome, papel }, quem) {
   await salvarUsuario(u);
   return listarPublico();
 }
-const listarPublico = async () => (await usuarios()).map(({ senha, ...u }) => ({ ...u, papel: u.papel || 'tecnico' }));
+const listarPublico = async () => (await usuarios()).map(({ senha, ...u }) => ({ ...u, papel: u.papel || 'tecnico', modulos: modulosDe(u) }));
 
-module.exports = { definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };
+module.exports = { podeAbrir, definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };

@@ -798,6 +798,22 @@
   let souAdmin = false, meuUsuario = '';
   function msgMod(t, erro = false) { const m = $('#mod-msg'); m.textContent = t; m.classList.toggle('erro', erro); }
 
+  // Chips de módulos (marcar o que o usuário pode abrir)
+  function chipsModulos(marcados, aoMudar) {
+    const frag = document.createDocumentFragment();
+    for (const p of projetosHub) {
+      const c = document.createElement('label');
+      c.className = 'chip-mod' + (marcados.includes(p.chave) ? ' marcado' : '');
+      c.innerHTML = `<input type="checkbox" value="${esc(p.chave)}" ${marcados.includes(p.chave) ? 'checked' : ''}> ${esc(p.nome.replace(/^CTA\s+/i, ''))}`;
+      const cb = c.querySelector('input');
+      cb.addEventListener('change', () => { c.classList.toggle('marcado', cb.checked); aoMudar && aoMudar(); });
+      frag.appendChild(c);
+    }
+    return frag;
+  }
+  const marcadosEm = el => [...el.querySelectorAll('.chip-mod input:checked')].map(i => i.value);
+  function desenharChipsNovo() { const box = $('#nu-modulos'); box.innerHTML = ''; box.appendChild(chipsModulos([])); }
+
   function desenharUsuarios(lista) {
     const box = $('#lista-usuarios'); box.innerHTML = '';
     for (const u of lista) {
@@ -806,7 +822,23 @@
       l.innerHTML = `<div class="info"><b>${esc(u.nome || u.usuario)}</b>
         <span class="papel ${u.papel}">${esc(u.usuario)} · ${u.papel === 'admin' ? 'Moderador' : 'Técnico'}${u.ativo ? '' : ' · desativado'}</span></div>
         <button data-a="senha">Senha</button>
-        ${u.usuario === meuUsuario ? '' : `<button data-a="${u.ativo ? 'desativar' : 'ativar'}">${u.ativo ? 'Desativar' : 'Ativar'}</button>`}`;
+        ${u.usuario === meuUsuario ? '' : `<button data-a="${u.ativo ? 'desativar' : 'ativar'}">${u.ativo ? 'Desativar' : 'Ativar'}</button>`}
+        <div class="acessos"><span class="rot">Acesso:</span></div>`;
+      const acessos = l.querySelector('.acessos');
+      if (u.papel === 'admin') acessos.insertAdjacentHTML('beforeend', '<span class="todos">todos os módulos (moderador)</span>');
+      else {
+        let espera;
+        acessos.appendChild(chipsModulos(u.modulos || [], () => {
+          clearTimeout(espera);
+          espera = setTimeout(async () => {
+            try {
+              await api('/api/moderador/usuarios', { method: 'POST', headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ acao: 'modulos', usuario: u.usuario, modulos: marcadosEm(acessos) }) });
+              msgMod(`Acessos de ${u.nome || u.usuario} salvos.`);
+            } catch (e) { msgMod(e.message, true); }
+          }, 500);
+        }));
+      }
       l.querySelectorAll('button').forEach(b => b.addEventListener('click', async () => {
         const acao = b.dataset.a;
         if (acao !== 'senha') return acaoUsuario({ acao, usuario: u.usuario }, 'Usuário atualizado.');
@@ -834,7 +866,11 @@
     $('#modal-sobre').classList.add('oculto');
     $('#modal-moderador').classList.remove('oculto');
     msgMod('Carregando…');
-    try { desenharUsuarios((await api('/api/moderador/usuarios')).usuarios); msgMod(''); }
+    try {
+      if (!projetosHub.length || projetosHub.some(p => p.liberado === undefined)) projetosHub = (await api('/api/hub/projetos')).projetos || projetosHub;
+      desenharChipsNovo();
+      desenharUsuarios((await api('/api/moderador/usuarios')).usuarios); msgMod('');
+    }
     catch (e) { msgMod(e.message, true); }
   }
 
@@ -959,8 +995,8 @@
   $('#form-novo-usuario').addEventListener('submit', async e => {
     e.preventDefault();
     const feito = await acaoUsuario({ acao: 'adicionar', usuario: $('#nu-usuario').value.trim(), nome: $('#nu-nome').value.trim(),
-      senha: $('#nu-senha').value, papel: $('#nu-papel').value }, 'Usuário adicionado.');
-    if (feito) e.target.reset();
+      senha: $('#nu-senha').value, papel: $('#nu-papel').value, modulos: marcadosEm($('#nu-modulos')) }, 'Usuário adicionado.');
+    if (feito) { e.target.reset(); desenharChipsNovo(); }
   });
   $('#btn-recarregar').addEventListener('click', async () => {
     try { const r = await api('/api/moderador/recarregar', { method: 'POST' });
@@ -1012,14 +1048,16 @@
     for (const p of projetosHub) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'card-hub' + (p.status === 'desenvolvimento' ? ' dev' : '') + (p.status === 'oculto' ? ' oculto-mod' : '');
+      b.className = 'card-hub' + (p.liberado === false ? ' bloqueado' : p.status === 'desenvolvimento' ? ' dev' : '') + (p.status === 'oculto' ? ' oculto-mod' : '');
       b.style.setProperty('--cor', p.cor || '#5ae1ff');
       b.innerHTML = `<div class="capa">${capaHtml(p)}</div>
         ${p.status !== 'ativo' ? `<span class="selo-status ${p.status}">${ROTULO_STATUS[p.status]}</span>` : ''}
-        <div class="t">${esc(p.nome)}</div><div class="d">${esc(p.descricao || '')}</div>`;
+        ${p.liberado === false ? '<span class="cadeado" title="Sem acesso">🔒</span>' : ''}
+        <div class="t">${esc(p.nome)}</div><div class="d">${p.liberado === false ? 'Acesso não liberado' : esc(p.descricao || '')}</div>`;
       b.addEventListener('click', () => abrirProjeto(p));
       grade.appendChild(b);
     }
+    $('#btn-hub-usuarios').classList.toggle('oculto', !souAdmin);
     if (souAdmin) {
       const n = document.createElement('button');
       n.type = 'button'; n.className = 'card-hub card-novo';
@@ -1047,12 +1085,17 @@
   }
 
   function abrirProjeto(p) {
-    if (p.chave === 'cyberbot') { $('#tela-hub').classList.add('oculto'); setTimeout(() => $('#texto').focus(), 50); return; }
+    if (p.chave === 'cyberbot' && p.liberado !== false) { $('#tela-hub').classList.add('oculto'); setTimeout(() => $('#texto').focus(), 50); return; }
     projetoAberto = p;
     $('#projeto-capa').innerHTML = capaHtml(p);
+    $('#projeto-capa').classList.toggle('bloqueado', p.liberado === false);
     $('#projeto-nome').textContent = p.nome;
-    const st = $('#projeto-status'); st.className = 'selo-status ' + p.status; st.textContent = ROTULO_STATUS[p.status];
-    $('#projeto-desc').textContent = p.status === 'ativo'
+    const st = $('#projeto-status');
+    if (p.liberado === false) { st.className = 'selo-status bloqueado'; st.textContent = '🔒 Sem acesso'; }
+    else { st.className = 'selo-status ' + p.status; st.textContent = ROTULO_STATUS[p.status]; }
+    $('#projeto-desc').textContent = p.liberado === false
+      ? 'Você ainda não tem acesso a este módulo. Peça a liberação ao moderador do CTA HUB.'
+      : p.status === 'ativo'
       ? (p.descricao || '') + ' O conteúdo deste módulo ainda está sendo preparado.'
       : (p.descricao && p.descricao !== 'Módulo em desenvolvimento.' ? p.descricao + ' ' : '') + 'Este módulo está em desenvolvimento e logo estará disponível no CTA HUB.';
     $('#projeto-editar').classList.toggle('oculto', !souAdmin);
@@ -1098,6 +1141,7 @@
   });
   $('#btn-hub').addEventListener('click', () => { pararFala(); alternarConversa(false); abrirHub(); });
   $('#btn-menu-hub').addEventListener('click', () => $('#btn-menu').click());
+  $('#btn-hub-usuarios').addEventListener('click', () => { document.querySelector('.aba-mod[data-mod="usuarios"]').click(); abrirModerador(); });
 
   // ---------- início ----------
   function iniciar(u) {

@@ -124,7 +124,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .caixa.larga { max-width: 520px; max-height: 90vh; overflow-y: auto; align-items: stretch; }
 .titulo-mod { margin: 0; font-size: 17px; color: var(--azul); }
 .lista-usuarios { display: flex; flex-direction: column; gap: 6px; }
-.linha-usuario { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: #0b1c2a; font-size: 13px; }
+.linha-usuario { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: #0b1c2a; font-size: 13px; }
 .linha-usuario.inativo { opacity: .5; }
 .linha-usuario .info { flex: 1; min-width: 0; }
 .linha-usuario .info b { display: block; overflow: hidden; text-overflow: ellipsis; }
@@ -282,3 +282,24 @@ a.fonte, .fonte.link { cursor: pointer; color: var(--azul); border-color: var(--
   .card-novo { min-height: 150px; }
   .hub-logo { width: min(160px, 40vw); }
 }
+
+/* Acesso aos módulos */
+.card-hub.bloqueado { cursor: pointer; border-color: rgba(120,140,160,.2); }
+.card-hub.bloqueado .capa img, .card-hub.bloqueado .capa span { filter: grayscale(1) brightness(.4); }
+.card-hub.bloqueado .t, .card-hub.bloqueado .d { opacity: .5; }
+.card-hub .cadeado { position: absolute; top: 22px; right: 22px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(2,8,24,.8); border: 1px solid rgba(150,170,190,.4); font-size: 16px; }
+.card-hub.bloqueado:hover { transform: none; box-shadow: none; border-color: rgba(150,170,190,.4); }
+.projeto-capa.bloqueado img, .projeto-capa.bloqueado span { filter: grayscale(1) brightness(.45); }
+.selo-status.bloqueado { background: rgba(224,71,58,.12); color: #ff9b8c; border: 1px solid rgba(224,71,58,.4); }
+.hub-admin { max-width: 320px; margin-top: 22px; }
+.chips-modulos { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-mod { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--borda); background: var(--fundo);
+  color: var(--suave); font-size: 12px; cursor: pointer; user-select: none; }
+.chip-mod input { margin: 0; accent-color: var(--azul-esc); }
+.chip-mod.marcado { border-color: var(--azul-esc); color: var(--texto); background: rgba(27,143,196,.18); }
+.linha-usuario .acessos { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.linha-usuario .acessos .rot { font-size: 11px; color: var(--suave); margin-right: 2px; }
+.linha-usuario .acessos .todos { font-size: 11px; color: var(--laranja); }
+.rotulo-acessos { font-size: 12px; color: var(--suave); margin-bottom: 6px; }
+@media (max-width: 560px) { .card-hub .cadeado { top: 16px; right: 16px; width: 28px; height: 28px; font-size: 13px; } }

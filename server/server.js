@@ -154,6 +154,11 @@ const servidor = http.createServer(async (req, res) => {
         return enviar(res, 403, { erro: 'Crie sua nova senha para continuar.', trocarSenha: true });
       }
 
+      // ----- CTA HUB: o CTA CyberBot só para quem tem acesso a ele -----
+      if (/^\/api\/(videos|chat|conversa\/|avaliar|casos|fala|voz)/.test(rota) && !auth.podeAbrir(usuario, 'cyberbot')) {
+        return enviar(res, 403, { erro: 'Você ainda não tem acesso ao CTA CyberBot. Peça a liberação ao moderador.', semAcesso: true });
+      }
+
       // ----- CTA HUB: módulos -----
       if (rota === '/api/hub/projetos' && req.method === 'GET') return enviar(res, 200, { projetos: await projetos.listar(usuario) });
 

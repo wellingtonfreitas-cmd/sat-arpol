@@ -213,3 +213,6 @@ create table if not exists projetos (
   atualizado_em   timestamptz not null default now()
 );
 alter table projetos enable row level security;
+
+-- CTA HUB: módulos que cada usuário pode abrir (null = contas antigas, só CTA CyberBot)
+alter table usuarios add column if not exists modulos jsonb;
