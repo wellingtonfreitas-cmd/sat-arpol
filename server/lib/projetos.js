@@ -7,7 +7,7 @@ const STATUS = ['ativo', 'desenvolvimento', 'oculto'];
 
 const PADRAO = [
   { chave: 'cyberbot', nome: 'CTA CyberBot', descricao: 'Assistente técnico HVAC-R com On e Ona: conversa por voz, manuais e vídeos.', icone: '🤖', imagem: 'assets/projeto-cyberbot.jpg', cor: '#5ae1ff', status: 'ativo', ordem: 1, fixo: true },
-  { chave: 'screen', nome: 'CTA Screen', descricao: 'Módulo em desenvolvimento.', icone: '🖥️', imagem: 'assets/projeto-screen.jpg', cor: '#ffb020', status: 'desenvolvimento', ordem: 2, fixo: true },
+  { chave: 'screen', nome: 'CTA Screen', descricao: 'Apresentações e relatórios técnicos: Relatório Técnico, Relatório Mensal, PowerPoint e PDF.', icone: '🖥️', imagem: 'assets/projeto-screen.jpg', cor: '#ffb020', status: 'ativo', ordem: 2, fixo: true },
   { chave: 'field', nome: 'CTA Field', descricao: 'Módulo em desenvolvimento.', icone: '🛠️', cor: '#ff6b3d', status: 'desenvolvimento', ordem: 4, fixo: true },
   { chave: 'supply', nome: 'CTA Supply', descricao: 'Módulo em desenvolvimento.', icone: '📦', cor: '#33e08a', status: 'desenvolvimento', ordem: 3, fixo: true },
 ];
@@ -26,8 +26,14 @@ async function todos() {
       let linhas = await db.selecionar('projetos', 'select=*&order=ordem.asc,criado_em.asc');
       const faltando = PADRAO.filter(p => !linhas.some(l => l.chave === p.chave));
       if (faltando.length) {
-        await db.inserir('projetos', faltando, { retornar: false, upsert: true });
-        linhas = await db.selecionar('projetos', 'select=*&order=ordem.asc,criado_em.asc');
+        // todas as linhas com as mesmas colunas (o banco recusa lote com campos diferentes)
+        try {
+          await db.inserir('projetos', faltando.map(limpar), { retornar: false, upsert: true });
+          linhas = await db.selecionar('projetos', 'select=*&order=ordem.asc,criado_em.asc');
+        } catch (e) {
+          console.warn('[hub] não consegui gravar os módulos padrão:', e.message);
+          linhas = linhas.concat(faltando);   // o HUB continua mostrando todos os módulos
+        }
       }
       return linhas.map(l => { const d = PADRAO.find(p => p.chave === l.chave); return limpar(d && (!l.imagem || l.imagem === 'assets/avatar.png') ? { ...l, imagem: d.imagem } : l); });
     } catch (e) {
