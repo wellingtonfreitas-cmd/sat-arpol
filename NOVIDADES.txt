@@ -1,3 +1,3 @@
-CTA V.40
+CTA V.41
 
-CTA SUPPLY: corrige a tela vazia ao abrir e ao voltar da aba Movimentações para Ferramentas.
+Cabeçalho do HUB: só CTA (logo e título sem HUB)

@@ -242,6 +242,7 @@ a.fonte, .fonte.link { cursor: pointer; color: var(--azul); border-color: var(--
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .hub-topo { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid rgba(80,150,255,.25); background: rgba(2,8,24,.7); position: sticky; top: 0; z-index: 1; }
 .hub-mini { width: 42px; height: 42px; border-radius: 10px; box-shadow: 0 0 14px rgba(70,150,255,.5); }
+.hub-mini-cta { width: 54px; height: 42px; border-radius: 0; box-shadow: none; object-fit: contain; filter: drop-shadow(0 0 6px rgba(255,190,60,.35)); }
 .hub-corpo { width: 100%; max-width: 980px; margin: 0 auto; padding: 18px 16px 32px; display: flex; flex-direction: column; align-items: center; }
 .hub-logo { width: min(200px, 46vw); border-radius: 26px; box-shadow: 0 0 50px rgba(60,140,255,.45), 0 0 14px rgba(255,190,60,.25); }
 .hub-ola { margin: 18px 0 2px; font-size: 22px; font-weight: 600; text-align: center; }
