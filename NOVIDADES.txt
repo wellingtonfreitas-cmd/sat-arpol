@@ -1,3 +1,3 @@
-CTA V.34
+CTA V.35
 
-Menu ARPOL: logo oficial da Arpol no topo do menu, com “Conforto Térmico” completo.
+Menu ARPOL: só o logo da Arpol no topo, sem a frase “Conforto Térmico”.
