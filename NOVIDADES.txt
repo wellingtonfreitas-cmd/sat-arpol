@@ -1,3 +1,3 @@
-CTA V.21
+CTA V.22
 
-CTA SCREEN: abre arquivos do PowerPoint (.pptx) como apresentação editável e continua salvando em PowerPoint; no Relatório Mensal, botão Mês/Ano atualiza capa, cabeçalhos e nome do arquivo.
+CTA HUB: logo CTA no alto da tela inicial e selo ARPOL em todos os cartões de projeto (atuais e futuros).
