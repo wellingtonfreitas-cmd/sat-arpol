@@ -34,6 +34,8 @@ const db = require('./lib/db');
 const nuvem = require('./lib/nuvem');
 
 const PORTA = Number(process.env.PORT || 8787);
+// Versão do servidor (mesma do app), para conferir se o Render publicou a última atualização
+const VERSAO_SERVIDOR = (() => { try { return 'CTA V.' + fs.readFileSync(path.join(__dirname, '..', 'web', 'versao.js'), 'utf8').match(/'([\d.]+)'/)[1]; } catch { return '?'; } })();
 const ADMIN_KEY = process.env.SAT_ADMIN_KEY || '';
 const WEB = path.join(__dirname, '..', 'web');
 
@@ -116,7 +118,7 @@ const servidor = http.createServer(async (req, res) => {
 
     if (rota.startsWith('/api/')) {
       // ----- Rotas abertas -----
-      if (rota === '/api/status') return enviar(res, 200, { ok: true, nome: 'S.A.T', base: base.resumo() });
+      if (rota === '/api/status') return enviar(res, 200, { ok: true, nome: 'S.A.T', versao: VERSAO_SERVIDOR, banco: db.ativo, base: base.resumo() });
 
       if (rota === '/api/login' && req.method === 'POST') {
         if (excedeu(tentativas, ip, 8)) return enviar(res, 429, { erro: 'Muitas tentativas. Aguarde 10 minutos.' });
