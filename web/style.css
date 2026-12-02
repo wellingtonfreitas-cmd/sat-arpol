@@ -315,10 +315,8 @@ a.fonte, .fonte.link { cursor: pointer; color: var(--azul); border-color: var(--
 
 /* Logos: CTA no alto à esquerda do HUB e selo ARPOL em todos os cartões de projeto */
 .hub-corpo { position: relative; }
-.hub-cta { position: absolute; left: 0; top: 8px; width: min(270px, 26vw); cursor: pointer; z-index: 2; transition: transform .15s, filter .15s; }
-.hub-cta:hover, .hub-cta:focus-visible { transform: scale(1.04); filter: brightness(1.1); outline: none; }
-.hub-arpol { position: absolute; right: -60px; top: -40px; width: min(440px, 36vw); cursor: pointer; z-index: 2; transition: transform .15s, filter .15s; }
-.hub-arpol:hover, .hub-arpol:focus-visible { transform: scale(1.04); filter: brightness(1.06); outline: none; }
+.hub-cta { position: absolute; left: 0; top: 8px; width: min(270px, 26vw); z-index: 2; pointer-events: none; transition: transform .15s, filter .15s; }
+.hub-arpol { position: absolute; right: -60px; top: -40px; width: min(440px, 36vw); z-index: 2; pointer-events: none; transition: transform .15s, filter .15s; }
 .card-hub .t-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .card-hub:not(.card-novo) > * { align-self: stretch; }
 .card-hub .t-linha .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -449,3 +447,14 @@ a.fonte, .fonte.link { cursor: pointer; color: var(--azul); border-color: var(--
 .cta-missao h3 { margin: 4px 0 0; font-size: 19px; letter-spacing: .5px; color: #ffce5a; }
 .cta-missao p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--texto); }
 .cta-missao-ok { width: auto; padding: 10px 34px; margin-top: 4px; }
+
+/* Área de clique só sobre o desenho dos logos (a parte transparente/esfumaçada não recebe clique) */
+.hub-cta img, .hub-arpol img { width: 100%; height: auto; display: block; pointer-events: none; }
+.logo-hit { position: absolute; display: block; padding: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+.hub-cta .logo-hit { left: 10%; top: 6%; width: 80%; height: 88%; border-radius: 30%; }
+.hub-arpol .logo-hit { left: 24%; top: 29%; width: 52%; height: 44%; border-radius: 42%; }
+.logo-hit:focus-visible { outline: 2px solid #ffce07; outline-offset: 2px; }
+.hub-cta:has(.logo-hit:hover), .hub-cta:has(.logo-hit:focus-visible) { transform: scale(1.04); filter: brightness(1.1); }
+.hub-arpol:has(.logo-hit:hover), .hub-arpol:has(.logo-hit:focus-visible) { transform: scale(1.04); filter: brightness(1.06); }
+/* a barra do topo fica sempre por cima dos logos */
+.hub-topo { z-index: 20; }

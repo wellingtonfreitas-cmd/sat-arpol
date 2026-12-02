@@ -1,3 +1,3 @@
-CTA V.36
+CTA V.37
 
-CTA HUB: toque no logo CTA para ver a missão do Centro Técnico Arpol.
+CTA HUB: área de clique dos logos CTA e ARPOL só sobre o desenho; o botão de configuração (⚙) funciona em qualquer tamanho de janela.

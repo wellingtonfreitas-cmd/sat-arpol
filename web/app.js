@@ -1410,7 +1410,6 @@
     if (!abrir) menuArpol.querySelectorAll('.aberto').forEach(x => x.classList.remove('aberto'));
   };
   $('#hub-arpol').addEventListener('click', ev => { ev.stopPropagation(); alternarMenuArpol(); });
-  $('#hub-arpol').addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); alternarMenuArpol(); } });
   menuArpol.addEventListener('click', ev => {
     ev.stopPropagation();
     const b = ev.target.closest('.ma-item'); if (!b) return;
@@ -1429,7 +1428,6 @@
   // Logo CTA: janela com a missão do Centro Técnico Arpol
   const abrirMissao = () => $('#modal-cta').classList.remove('oculto');
   $('#hub-cta').addEventListener('click', abrirMissao);
-  $('#hub-cta').addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrirMissao(); } });
 
   $('#hub-logo').addEventListener('click', () => abrirPainel());
   $('#hub-logo').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirPainel(); } });
