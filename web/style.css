@@ -322,7 +322,7 @@ a.fonte, .fonte.link { cursor: pointer; color: var(--azul); border-color: var(--
 .card-hub:not(.card-novo) > * { align-self: stretch; }
 .card-hub .t-linha .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-hub { min-width: 0; }
-.card-hub .t-linha { position: relative; padding-right: 50px; width: 100%; align-self: stretch; box-sizing: border-box; }
+.card-hub .t-linha { position: relative; padding-right: 64px; width: 100%; align-self: stretch; box-sizing: border-box; }
 .selo-arpol { position: absolute; right: -18px; top: 50%; transform: translateY(-50%); line-height: 0; pointer-events: none; }
 .selo-arpol img { width: 92px; height: auto; display: block; }
 .card-hub.bloqueado .t-linha .t { opacity: .5; }
@@ -474,3 +474,7 @@ body.iniciando #splash { display: flex; position: fixed; inset: 0; z-index: 9999
 .hub-arpol img { border-radius: 26px; }
 .hub-arpol .logo-hit { left: 0; top: 0; width: 100%; height: 100%; border-radius: 26px; }
 @media (max-width: 560px) { .hub-arpol { right: 2px; top: 6px; width: 22vw; border-radius: 16px; } .hub-arpol img, .hub-arpol .logo-hit { border-radius: 16px; } }
+/* selo ARPOL dos cartões: moldura (sem nuvem) */
+.selo-arpol { right: 0; }
+.selo-arpol img { width: 56px; border-radius: 9px; box-shadow: 0 0 10px rgba(60,140,255,.35); }
+@media (max-width: 560px) { .selo-arpol { right: 0; } .selo-arpol img { width: 44px; border-radius: 7px; } }
