@@ -34,6 +34,7 @@ const db = require('./lib/db');
 const nuvem = require('./lib/nuvem');
 const projetos = require('./lib/projetos');
 const modulos = require('./lib/modulos');
+const implantacao = require('./lib/implantacao');
 
 const PORTA = Number(process.env.PORT || 8787);
 // Versão do servidor (mesma do app), para conferir se o Render publicou a última atualização
@@ -70,7 +71,7 @@ function lerCorpo(req, max = 15 * 1024 * 1024) {
 }
 const lerJson = async (req, max = 200_000) => JSON.parse((await lerCorpo(req, max)).toString('utf8') || '{}');
 
-const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
 const servidor = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -89,6 +90,16 @@ const servidor = http.createServer(async (req, res) => {
 
     // ----- Página pública de download (link para enviar a qualquer pessoa) -----
     // Aplicativo de um módulo do CTA HUB (ex.: CTA SCREEN), aberto com o passe curto do /api/hub/abrir
+    // Projeto de implantação (painel do CTA HUB), aberto com o passe curto do /api/implantacoes/abrir
+    if (rota === '/implantacao/projeto') {
+      let p = null; try { p = auth.lerToken(url.searchParams.get('passe')); } catch {}
+      const proj = p && p.t === 'impl' ? await implantacao.obter(p.p) : null;
+      if (!proj) {
+        res.writeHead(403, { 'content-type': 'text/html; charset=utf-8' });
+        return res.end('<body style="background:#050a18;color:#ccd;font-family:sans-serif;display:grid;place-items:center;height:100vh">Acesso expirado. Volte ao painel do CTA HUB e abra o projeto novamente.</body>');
+      }
+      return implantacao.servir(req, res, proj);
+    }
     const mMod = rota.match(/^\/modulo\/([a-z0-9-]+)\/?$/);
     if (mMod) {
       let p = null; try { p = auth.lerToken(url.searchParams.get('passe')); } catch {}
@@ -147,7 +158,7 @@ const servidor = http.createServer(async (req, res) => {
       // ----- Daqui para baixo, só usuários logados -----
       const usuario = await auth.usuarioDaRequisicao(req);
       if (!usuario) return enviar(res, 401, { erro: 'Sessão expirada. Faça login novamente.', login: true });
-      if (excedeu(contagem, usuario.usuario, 40)) return enviar(res, 429, { erro: 'Muitas solicitações. Aguarde um minuto.' });
+      if (rota !== '/api/implantacoes/salvar' && excedeu(contagem, usuario.usuario, 40)) return enviar(res, 429, { erro: 'Muitas solicitações. Aguarde um minuto.' });
 
       if (rota === '/api/eu') return enviar(res, 200, usuario);
       if (rota === '/api/minha-senha' && req.method === 'POST') {
@@ -168,6 +179,29 @@ const servidor = http.createServer(async (req, res) => {
       // ----- CTA HUB: o CTA CyberBot só para quem tem acesso a ele -----
       if (/^\/api\/(videos|chat|conversa\/|avaliar|casos|fala|voz)/.test(rota) && !auth.podeAbrir(usuario, 'cyberbot')) {
         return enviar(res, 403, { erro: 'Você ainda não tem acesso ao CTA CyberBot. Peça a liberação ao moderador.', semAcesso: true });
+      }
+
+      // ----- Painel do CTA HUB · Implantação (moderador ou quem tem o acesso "implantacao") -----
+      if (rota.startsWith('/api/implantacoes')) {
+        if (!auth.podeAbrir(usuario, 'implantacao')) return enviar(res, 403, { erro: 'Você ainda não tem acesso ao painel de Implantação. Peça a liberação ao moderador.' });
+        try {
+          if (rota === '/api/implantacoes' && req.method === 'GET') return enviar(res, 200, { projetos: await implantacao.listar(), persistente: implantacao.persistente() });
+          if (rota === '/api/implantacoes' && req.method === 'POST') return enviar(res, 200, await implantacao.criar(await lerJson(req, 5000), usuario.usuario));
+          if (rota === '/api/implantacoes/abrir' && req.method === 'POST') {
+            const { id } = await lerJson(req, 1000);
+            const proj = await implantacao.obter(id);
+            if (!proj) return enviar(res, 404, { erro: 'Projeto não encontrado.' });
+            const passe = auth.criarToken({ t: 'impl', p: proj.id, u: usuario.usuario }, 10 * 60);
+            return enviar(res, 200, { url: `/implantacao/projeto?passe=${encodeURIComponent(passe)}`, nome: proj.nome });
+          }
+          if (rota === '/api/implantacoes/salvar' && req.method === 'POST') {
+            const { id, dados } = await lerJson(req, 30_000_000);
+            return enviar(res, 200, await implantacao.salvar(id, typeof dados === 'string' ? JSON.parse(dados) : dados, usuario.usuario));
+          }
+          if (usuario.papel === 'admin' && rota === '/api/implantacoes/renomear' && req.method === 'POST') { const { id, nome } = await lerJson(req, 2000); await implantacao.renomear(id, nome); return enviar(res, 200, { ok: true }); }
+          if (usuario.papel === 'admin' && rota === '/api/implantacoes/apagar' && req.method === 'POST') { const { id } = await lerJson(req, 1000); await implantacao.apagar(id); return enviar(res, 200, { ok: true }); }
+        } catch (e) { return enviar(res, e.conflito ? 409 : 400, { erro: e.message, conflito: !!e.conflito }); }
+        return enviar(res, 404, { erro: 'Rota não encontrada' });
       }
 
       // ----- CTA HUB: módulos -----

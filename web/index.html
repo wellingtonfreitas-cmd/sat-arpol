@@ -80,12 +80,56 @@
     <div class="hub-corpo">
       <img src="assets/cta-logo.webp" class="hub-cta" alt="CTA">
       <img src="assets/arpol-nuvem.webp" class="hub-arpol" alt="ARPOL">
-      <img src="assets/hub.jpg" class="hub-logo" alt="CTA HUB">
+      <img src="assets/hub.jpg" class="hub-logo" id="hub-logo" alt="CTA HUB" title="Abrir o Painel do CTA HUB" role="button" tabindex="0">
       <h2 id="hub-ola" class="hub-ola">Olá!</h2>
       <p class="hub-sub">Escolha um módulo para começar.</p>
       <div id="hub-grade" class="hub-grade"></div>
       <div id="hub-msg" class="mod-msg"></div>
       <button id="btn-hub-usuarios" class="btn-sec hub-admin oculto">🛡️ Usuários e acessos</button>
+    </div>
+  </div>
+
+  <!-- Painel do CTA HUB (abre ao tocar no logo): Visão geral e Implantação -->
+  <div id="tela-painel" class="tela-painel oculto">
+    <div class="painel-topo">
+      <button id="btn-painel-voltar" class="btn-hub" title="Voltar ao CTA HUB"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg><span>HUB</span></button>
+      <img src="assets/hub-icone.jpg" class="hub-mini" alt="">
+      <div class="marca"><div class="nome"><span class="lj">PAINEL</span> <span class="az">CTA HUB</span></div><div class="sub">Dashboard e aplicações</div></div>
+    </div>
+    <nav class="painel-abas">
+      <button class="painel-aba ativa" data-pn="geral">📊 Visão geral</button>
+      <button class="painel-aba" data-pn="impl">🏗️ Implantação</button>
+    </nav>
+    <div class="painel-corpo">
+      <section id="pn-geral" class="pn ativo">
+        <div id="pn-kpis" class="pn-kpis"></div>
+        <h3 class="pn-tit">Projetos de implantação</h3>
+        <div id="pn-barras" class="pn-barras"></div>
+      </section>
+      <section id="pn-impl" class="pn">
+        <div class="pn-cab">
+          <div><h3 class="pn-tit">Implantação</h3><p class="pn-sub">Cronograma, dashboard 30/60/90, ações, ativos, verificações e spare parts de cada projeto.</p></div>
+          <button id="btn-impl-novo" class="btn-primario pn-novo">+ Novo projeto de implantação</button>
+        </div>
+        <div id="pn-lista" class="pn-lista"></div>
+      </section>
+      <div id="pn-msg" class="mod-msg"></div>
+    </div>
+  </div>
+
+  <!-- Novo projeto de implantação -->
+  <div id="modal-impl" class="modal oculto">
+    <div class="caixa">
+      <button class="fechar" data-fechar>&times;</button>
+      <h3 class="titulo-mod">🏗️ Novo projeto de implantação</h3>
+      <form id="form-impl" class="form-mod" autocomplete="off">
+        <input id="im-nome" placeholder="Nome do projeto (ex.: MELICIDADE)" maxlength="60" class="campo-largo" required>
+        <div class="campo-largo rotulo-acessos">Começar com</div>
+        <label class="op-modelo campo-largo"><input type="radio" name="im-modelo" value="estrutura" checked><span><b>Estrutura do UACE</b><small>Mesmas atividades, fases, equipes e tarefas — sem datas, status ou observações.</small></span></label>
+        <label class="op-modelo campo-largo"><input type="radio" name="im-modelo" value="vazio"><span><b>Em branco</b><small>Todas as abas vazias, para montar do zero.</small></span></label>
+        <button class="btn-primario" type="submit">Criar projeto</button>
+      </form>
+      <div id="impl-msg" class="mod-msg"></div>
     </div>
   </div>
 
@@ -97,6 +141,7 @@
       </button>
       <span id="modulo-titulo" class="modulo-titulo"></span>
       <span id="modulo-carregando" class="modulo-carregando">Carregando…</span>
+      <span id="modulo-status" class="modulo-status"></span>
     </div>
     <iframe id="modulo-frame" title="Módulo do CTA HUB" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
   </div>

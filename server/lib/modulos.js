@@ -48,4 +48,13 @@ function servir(req, res, chave) {
   res.end(gz ? m.gzip : m.bruto);
 }
 
-module.exports = { servir, temApp };
+// Envia um HTML montado na hora (com gzip quando o navegador aceita)
+function enviarHtml(req, res, html) {
+  const bruto = Buffer.from(html);
+  const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', ...(gz ? { 'content-encoding': 'gzip' } : {}) });
+  res.end(gz ? zlib.gzipSync(bruto, { level: 6 }) : bruto);
+}
+const comPonte = html => { const fim = html.lastIndexOf('</body>'); return fim >= 0 ? html.slice(0, fim) + PONTE + html.slice(fim) : html + PONTE; };
+
+module.exports = { servir, temApp, enviarHtml, comPonte };

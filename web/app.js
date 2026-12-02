@@ -69,6 +69,7 @@
     $('#modal-sobre').classList.add('oculto');
     $('#tela-hub').classList.add('oculto');
     $('#tela-modulo').classList.add('oculto'); $('#modulo-frame').src = 'about:blank'; moduloAberto = null;
+    $('#tela-painel').classList.add('oculto');
     mostrarLogin(msg || '');
   }
 
@@ -803,7 +804,7 @@
   // Chips de módulos (marcar o que o usuário pode abrir)
   function chipsModulos(marcados, aoMudar) {
     const frag = document.createDocumentFragment();
-    for (const p of projetosHub) {
+    for (const p of projetosHub.concat([{ chave: 'implantacao', nome: 'Painel · Implantação' }])) {
       const c = document.createElement('label');
       c.className = 'chip-mod' + (marcados.includes(p.chave) ? ' marcado' : '');
       c.innerHTML = `<input type="checkbox" value="${esc(p.chave)}" ${marcados.includes(p.chave) ? 'checked' : ''}> ${esc(p.nome.replace(/^CTA\s+/i, ''))}`;
@@ -1133,15 +1134,115 @@
         fr.src = API + r.url;
         moduloAberto = p.chave;
       }
-      $('#modulo-titulo').textContent = p.nome;
+      $('#modulo-titulo').textContent = p.nome; $('#modulo-status').textContent = ''; origemModulo = 'hub';
       $('#tela-modulo').classList.remove('oculto');
     } catch (e) { $('#hub-msg').textContent = e.message; }
   }
   // Volta ao HUB sem fechar o módulo (o trabalho continua lá ao abrir de novo)
-  const voltarDoModulo = () => { $('#tela-modulo').classList.add('oculto'); abrirHub(); };
+  let origemModulo = 'hub';
+  const voltarDoModulo = () => {
+    const fr = $('#modulo-frame');
+    if (origemModulo === 'painel') {
+      try { fr.contentWindow.postMessage({ type: 'cta-impl:enviar-agora' }, '*'); } catch {}
+      setTimeout(() => { $('#tela-modulo').classList.add('oculto'); fr.src = 'about:blank'; moduloAberto = null; abrirPainel('impl'); }, 400);
+      return;
+    }
+    $('#tela-modulo').classList.add('oculto'); abrirHub();
+  };
   $('#btn-modulo-voltar').addEventListener('click', voltarDoModulo);
   window.addEventListener('message', ev => {
     if (ev.source === $('#modulo-frame').contentWindow && ev.data && ev.data.type === 'cta-modulo:voltar-hub') voltarDoModulo();
+  });
+
+  // ---------- Painel do CTA HUB (logo): Visão geral + Implantação ----------
+  let projetosImpl = [], implAberto = null;
+  const fmtData = s => { try { return new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); } catch { return ''; } };
+  async function abrirPainel(aba) {
+    $('#hub-msg').textContent = '';
+    try { projetosImpl = (await api('/api/implantacoes')).projetos || []; }
+    catch (e) { $('#hub-msg').textContent = e.message; return; }
+    $('#tela-painel').classList.remove('oculto');
+    if (aba) trocarAbaPainel(aba);
+    desenharPainel();
+  }
+  function trocarAbaPainel(aba) {
+    document.querySelectorAll('.painel-aba').forEach(b => b.classList.toggle('ativa', b.dataset.pn === aba));
+    document.querySelectorAll('.pn').forEach(s => s.classList.toggle('ativo', s.id === 'pn-' + aba));
+  }
+  function desenharPainel() {
+    const soma = k => projetosImpl.reduce((a, p) => a + (p.resumo[k] || 0), 0);
+    const tot = soma('atividades'), concl = soma('concluidas');
+    const kpis = [['az', projetosImpl.length, 'Projetos de implantação'], ['', tot, 'Atividades'], ['ok', tot ? Math.round(concl / tot * 100) + '%' : '0%', 'Concluído (geral)'],
+      ['ou', soma('andamento'), 'Em andamento'], ['', soma('aguardando'), 'Aguardando'], ['at', soma('atrasadas'), 'Atrasadas'], ['az', soma('ativos'), 'Ativos cadastrados']];
+    $('#pn-kpis').innerHTML = kpis.map(([c, v, r]) => `<div class="kpi ${c}"><div class="v">${v}</div><div class="r">${r}</div></div>`).join('');
+    $('#pn-barras').innerHTML = projetosImpl.map(p => { const r = p.resumo, t = r.atividades || 1;
+      return `<div class="barra-proj" data-id="${esc(p.id)}"><div class="nm">${esc(p.nome)}</div><div class="tr" title="Concluído ${r.concluidas} · Em andamento ${r.andamento} · Aguardando ${r.aguardando} · A iniciar ${r.iniciar}">
+        <i style="width:${r.concluidas / t * 100}%;background:#33e08a"></i><i style="width:${r.andamento / t * 100}%;background:#ffce07"></i><i style="width:${r.aguardando / t * 100}%;background:#f7941d"></i></div><div class="pc">${r.pct}%</div></div>`; }).join('') || '<p class="pn-sub">Nenhum projeto ainda.</p>';
+    $('#pn-barras').querySelectorAll('.barra-proj').forEach(b => b.onclick = () => abrirImpl(b.dataset.id));
+    const MOD = { uace: 'Projeto original', estrutura: 'Modelo: estrutura do UACE', vazio: 'Modelo: em branco' };
+    $('#pn-lista').innerHTML = projetosImpl.map(p => { const r = p.resumo;
+      return `<div class="proj-impl"><div class="cab"><div class="nm">${esc(p.nome)}</div><div class="md">${MOD[p.modelo] || ''}</div></div>
+        <div class="tr"><i style="width:${r.pct}%"></i></div>
+        <div class="nums"><div><b>${r.atividades}</b><span>Atividades</span></div><div><b>${r.pct}%</b><span>Concluído</span></div><div><b>${r.atrasadas}</b><span>Atrasadas</span></div><div><b>${r.ativos}</b><span>Ativos</span></div></div>
+        <div class="rod">Atualizado ${fmtData(p.atualizado_em)}${p.atualizado_por && p.atualizado_por !== 'sistema' ? ' por ' + esc(p.atualizado_por) : ''}</div>
+        <div class="acoes"><button class="btn-primario" data-abrir="${esc(p.id)}">Abrir projeto</button>${souAdmin && p.id !== 'uace' ? `<button class="btn-sec" data-ren="${esc(p.id)}" title="Renomear">✏️</button><button class="btn-sec" data-apg="${esc(p.id)}" title="Apagar">🗑️</button>` : ''}</div></div>`; }).join('');
+    $('#pn-lista').querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => abrirImpl(b.dataset.abrir));
+    $('#pn-lista').querySelectorAll('[data-ren]').forEach(b => b.onclick = () => renomearImpl(b));
+    $('#pn-lista').querySelectorAll('[data-apg]').forEach(b => b.onclick = () => apagarImpl(b));
+  }
+  async function abrirImpl(id) {
+    $('#pn-msg').textContent = '';
+    try {
+      const r = await api('/api/implantacoes/abrir', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) });
+      implAberto = id; origemModulo = 'painel'; moduloAberto = 'impl:' + id;
+      const fr = $('#modulo-frame');
+      $('#modulo-carregando').classList.remove('oculto'); $('#modulo-status').textContent = '';
+      fr.onload = () => $('#modulo-carregando').classList.add('oculto');
+      fr.src = API + r.url;
+      $('#modulo-titulo').textContent = 'Implantação · ' + r.nome;
+      $('#tela-painel').classList.add('oculto');
+      $('#tela-modulo').classList.remove('oculto');
+    } catch (e) { $('#pn-msg').textContent = e.message; }
+  }
+  // O projeto aberto pede para salvar → grava no servidor com a sessão do HUB
+  let salvandoImpl = Promise.resolve();
+  window.addEventListener('message', ev => {
+    const d = ev.data || {};
+    if (d.type !== 'cta-impl:salvar' || ev.source !== $('#modulo-frame').contentWindow || d.id !== implAberto) return;
+    const avisar = (texto, erro) => { $('#modulo-status').textContent = texto; $('#modulo-status').style.color = erro ? '#ff9b8c' : '#ffce07';
+      try { ev.source.postMessage({ type: 'cta-impl:status', texto, erro }, '*'); } catch {} };
+    avisar('Salvando…');
+    salvandoImpl = salvandoImpl.then(() => api('/api/implantacoes/salvar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: d.id, dados: d.dados }) })
+      .then(() => avisar('✓ Salvo no CTA HUB ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })))
+      .catch(e => avisar('⚠ ' + e.message, true)));
+  });
+  function renomearImpl(b) {
+    const p = projetosImpl.find(x => x.id === b.dataset.ren); if (!p) return;
+    const campo = document.createElement('input'); campo.value = p.nome; campo.style.cssText = 'flex:1;min-width:0;padding:8px;border-radius:10px;border:1px solid #12324a;background:#020818;color:#dceef8';
+    const ok = document.createElement('button'); ok.className = 'btn-sec'; ok.textContent = 'OK';
+    const acoes = b.parentElement; acoes.innerHTML = ''; acoes.append(campo, ok); campo.focus();
+    const enviar = async () => { try { await api('/api/implantacoes/renomear', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: p.id, nome: campo.value }) }); abrirPainel(); } catch (e) { $('#pn-msg').textContent = e.message; } };
+    ok.onclick = enviar; campo.onkeydown = e => { if (e.key === 'Enter') enviar(); };
+  }
+  async function apagarImpl(b) {
+    if (b.dataset.confirmar !== '1') { b.dataset.confirmar = '1'; b.textContent = 'Apagar?'; setTimeout(() => { b.dataset.confirmar = ''; b.textContent = '🗑️'; }, 4000); return; }
+    try { await api('/api/implantacoes/apagar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: b.dataset.apg }) }); abrirPainel(); }
+    catch (e) { $('#pn-msg').textContent = e.message; }
+  }
+  $('#hub-logo').addEventListener('click', () => abrirPainel());
+  $('#hub-logo').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirPainel(); } });
+  $('#btn-painel-voltar').addEventListener('click', () => { $('#tela-painel').classList.add('oculto'); abrirHub(); });
+  document.querySelectorAll('.painel-aba').forEach(b => b.addEventListener('click', () => trocarAbaPainel(b.dataset.pn)));
+  $('#btn-impl-novo').addEventListener('click', () => { $('#form-impl').reset(); $('#impl-msg').textContent = ''; $('#modal-impl').classList.remove('oculto'); setTimeout(() => $('#im-nome').focus(), 50); });
+  $('#form-impl').addEventListener('submit', async e => {
+    e.preventDefault();
+    try {
+      const r = await api('/api/implantacoes', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ nome: $('#im-nome').value, modelo: (document.querySelector('input[name=im-modelo]:checked') || {}).value }) });
+      $('#modal-impl').classList.add('oculto');
+      await abrirPainel('impl');
+      abrirImpl(r.id);
+    } catch (err) { $('#impl-msg').textContent = err.message; }
   });
 
   $('#projeto-editar').addEventListener('click', () => editarProjeto(projetoAberto));

@@ -216,3 +216,17 @@ alter table projetos enable row level security;
 
 -- CTA HUB: módulos que cada usuário pode abrir (null = contas antigas, só CTA CyberBot)
 alter table usuarios add column if not exists modulos jsonb;
+
+-- Painel do CTA HUB · Implantação: projetos (UACE, MELICIDADE…) com o estado completo do arquivo
+create table if not exists implantacoes (
+  id              text primary key,
+  nome            text not null,
+  modelo          text not null default 'vazio',   -- uace | vazio | estrutura
+  dados           jsonb not null,
+  rev             bigint not null default 0,
+  criado_por      text,
+  criado_em       timestamptz not null default now(),
+  atualizado_por  text,
+  atualizado_em   timestamptz not null default now()
+);
+alter table implantacoes enable row level security;
