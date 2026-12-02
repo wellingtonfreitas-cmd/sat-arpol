@@ -413,7 +413,13 @@
     conv.cx = num(sz && sz.getAttribute('cx'), 12192000); conv.cy = num(sz && sz.getAttribute('cy'), 6858000);
     // formato: um dos formatos do CTA SCREEN com a mesma proporção, ou personalizado
     const ar = conv.cx / conv.cy;
-    let format = Object.keys(FORMATS).find(k => Math.abs(FORMATS[k].w / FORMATS[k].h - ar) < .01 && Math.min(FORMATS[k].w, FORMATS[k].h) >= 2000);
+    // papel (A0…A5): compara o tamanho real em mm; tela: compara a proporção
+    const mmW = conv.cx / 36000, mmH = conv.cy / 36000;
+    let format = Object.keys(FORMATS).find(k => { const f = FORMATS[k]; if (!f.paper) return false;
+      const [a, b] = mmW < mmH ? [Math.min(...f.paper), Math.max(...f.paper)] : [Math.max(...f.paper), Math.min(...f.paper)];
+      return (f.w > f.h) === (mmW > mmH) && Math.abs(a - mmW) / a < .03 && Math.abs(b - mmH) / b < .03; })
+      || Object.keys(FORMATS).find(k => !FORMATS[k].paper && Math.abs(FORMATS[k].w / FORMATS[k].h - ar) < .01 && Math.min(FORMATS[k].w, FORMATS[k].h) >= 2000)
+      || Object.keys(FORMATS).find(k => Math.abs(FORMATS[k].w / FORMATS[k].h - ar) < .01);
     let cw, ch;
     if (format) { cw = FORMATS[format].w; ch = FORMATS[format].h; }
     else { format = 'custom'; if (ar >= 1) { ch = 2160; cw = Math.round(2160 * ar); } else { cw = 2160; ch = Math.round(2160 / ar); } }

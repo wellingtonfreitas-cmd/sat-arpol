@@ -1,3 +1,3 @@
-CTA V.22
+CTA V.23
 
-CTA HUB: logo CTA no alto da tela inicial e selo ARPOL em todos os cartões de projeto (atuais e futuros).
+CTA SCREEN: formato da página em papel A0, A1, A2, A3, A4 e A5, retrato ou paisagem (botão 📐 abaixo do nome); PDF, PowerPoint e impressão saem no tamanho real do papel.
