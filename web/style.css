@@ -478,3 +478,82 @@ body.iniciando #splash { display: flex; position: fixed; inset: 0; z-index: 9999
 .selo-arpol { right: 0; }
 .selo-arpol img { width: 56px; border-radius: 9px; box-shadow: 0 0 10px rgba(60,140,255,.35); }
 @media (max-width: 560px) { .selo-arpol { right: 0; } .selo-arpol img { width: 44px; border-radius: 7px; } }
+
+/* =====================================================================
+   CTA HUB — layout profissional (V.48)
+   ===================================================================== */
+.hub-corpo { max-width: 1180px; padding: 22px 24px 28px; align-items: stretch; }
+.hub-hero { position: relative; width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px;
+  padding: 14px 28px 16px; margin-bottom: 24px; border-radius: 24px; color: #e8f2fb;
+  background: radial-gradient(ellipse at 50% 0%, #0f3a7a 0%, #071a3c 55%, #040e24 100%); border: 1px solid rgba(90,160,255,.22); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.hub-hero .hub-sub { color: #9fb6cc; }
+.hub-hero .hub-cta, .hub-hero .hub-arpol { position: relative; left: auto; right: auto; top: auto; justify-self: center; }
+.hub-hero .hub-cta { width: min(200px, 20vw); }
+.hub-hero .hub-arpol { width: min(136px, 14vw); }
+.hub-centro { display: flex; flex-direction: column; align-items: center; }
+.hub-centro .hub-logo { width: min(148px, 30vw); }
+.hub-centro .hub-ola { margin: 14px 0 2px; }
+.hub-centro .hub-sub { margin: 0; }
+.hub-hero .menu-arpol { right: 3%; top: calc(100% - 24px); }
+.hub-secao { width: 100%; display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(90,160,255,.18); }
+.hub-secao h3 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; color: var(--texto); }
+.hub-cont { font-size: 12px; color: var(--suave); padding: 2px 9px; border-radius: 999px; border: 1px solid var(--borda); }
+.hub-secao .hub-admin { margin: 0 0 0 auto; width: auto; letter-spacing: .3px; }
+.hub-grade { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 18px; }
+.card-hub { padding: 12px 12px 14px; gap: 10px; }
+.card-hub .d { min-height: calc(12.5px * 1.35 * 2); }
+.card-novo { min-height: 0; gap: 6px; }
+.hub-rodape { margin-top: 30px; text-align: center; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--suave); opacity: .75; }
+.hub-rodape span { margin-left: 6px; }
+@media (max-width: 760px) {
+  .hub-corpo { padding: 14px 12px 22px; }
+  .hub-hero { grid-template-columns: 1fr 1fr; grid-template-areas: "cta arpol" "centro centro"; gap: 10px 12px; padding: 14px; margin-bottom: 18px; border-radius: 18px; }
+  .hub-hero .hub-cta { grid-area: cta; width: 36vw; justify-self: start; }
+  .hub-hero .hub-arpol { grid-area: arpol; width: 22vw; justify-self: end; }
+  .hub-centro { grid-area: centro; }
+  .hub-centro .hub-logo { width: min(140px, 38vw); }
+  .hub-hero .menu-arpol { right: 8px; top: 110px; }
+  .hub-grade { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .hub-secao .hub-admin { font-size: 11px; padding: 5px 8px; }
+}
+
+/* =====================================================================
+   Tema claro (Configurações → Aparência)
+   ===================================================================== */
+html.tema-claro {
+  --fundo: #eef3f9; --painel: #ffffff; --borda: #d3deea; --azul: #0b78b8; --azul-esc: #1b74c4;
+  --texto: #12243a; --suave: #5b7088; color-scheme: light;
+}
+html.tema-claro body, html.tema-claro .tela-login, html.tema-claro .painel-conversa { background: radial-gradient(ellipse at top, #ffffff 0%, #e9f0f8 60%, #dde7f2 100%) fixed; }
+html.tema-claro .tela-hub, html.tema-claro .tela-painel, html.tema-claro .tela-supply { background: radial-gradient(ellipse at top, #ffffff 0%, #ecf2f9 45%, #dfe8f3 100%); }
+html.tema-claro .topo, html.tema-claro .hub-topo, html.tema-claro .painel-topo { background: rgba(255,255,255,.92); border-bottom-color: var(--borda); box-shadow: 0 1px 8px rgba(20,50,90,.06); }
+html.tema-claro .hub-hero { border-color: #0d2f66; box-shadow: 0 10px 30px rgba(10,40,90,.22); }
+html.tema-claro .hub-secao { border-bottom-color: var(--borda); }
+html.tema-claro .card-hub, html.tema-claro .kpi, html.tema-claro .proj-impl, html.tema-claro .sp-card, html.tema-claro .barra-proj, html.tema-claro .sp-mv {
+  background: #ffffff; border-color: var(--borda); box-shadow: 0 2px 12px rgba(20,50,90,.07); color: var(--texto); }
+html.tema-claro .card-hub:hover, html.tema-claro .card-hub:focus-visible { box-shadow: 0 8px 26px rgba(20,60,120,.16); }
+html.tema-claro .card-novo { background: #f6f9fc; }
+html.tema-claro .card-hub .capa { background: #e6eef7; }
+html.tema-claro .card-hub .selo-status, html.tema-claro .card-hub .cadeado { background-color: rgba(255,255,255,.9); }
+html.tema-claro .card-hub.bloqueado .capa img { filter: grayscale(1) brightness(.85) opacity(.55); }
+html.tema-claro .selo-status.desenvolvimento { color: #a86a00; }
+html.tema-claro .selo-status.ativo { color: #138a4f; }
+html.tema-claro .msg.usuario { background: linear-gradient(135deg, #d6ebfa, #c3e0f5); }
+html.tema-claro .msg.erro { color: #b3261e; border-color: #f0b4ad; }
+html.tema-claro .modal { background: rgba(20,35,55,.42); }
+html.tema-claro .caixa { box-shadow: 0 18px 50px rgba(20,40,70,.25); }
+html.tema-claro .card-video, html.tema-claro .area-atualizacao, html.tema-claro .linha-usuario, html.tema-claro .opcao-voz, html.tema-claro .caso-card,
+html.tema-claro .resumo-numeros div, html.tema-claro .lista-simples div, html.tema-claro .status-nuvens .chip, html.tema-claro .proj-impl .nums div { background: #f1f6fb; }
+html.tema-claro .btn-icone, html.tema-claro .avaliar button, html.tema-claro .btn-mini, html.tema-claro .linha-usuario button, html.tema-claro .barra,
+html.tema-claro .barra-proj .tr, html.tema-claro .proj-impl .tr, html.tema-claro .card-video .play { background-color: #e2ecf6; }
+html.tema-claro .opcao-voz.ativa { background: #d8ecfb; box-shadow: 0 0 0 2px rgba(11,120,184,.25); }
+html.tema-claro .sp-filtros button { background: #fff; }
+html.tema-claro .btn-hub { background: rgba(27,116,196,.08); }
+html.tema-claro .conversa-legenda .fala-sat { background: #fff; }
+html.tema-claro .cta-missao { background: linear-gradient(180deg, #ffffff, #eef4fb); border-color: #e3c27a; }
+html.tema-claro .painel-aba.ativa, html.tema-claro .barra-proj .pc, html.tema-claro .sp-filtros button.on, html.tema-claro .sp-card .cd,
+html.tema-claro .sp-det .cd, html.tema-claro .sp-qr .curto, html.tema-claro .cta-missao h3 { color: #a5730c; }
+html.tema-claro .hub-mini-cta { background: radial-gradient(circle, #0f3a7a, #040e24); border-radius: 10px; padding: 3px; }
+html.tema-claro .selo-arpol img { box-shadow: 0 1px 6px rgba(20,60,140,.3); }
+html.tema-claro input, html.tema-claro select, html.tema-claro textarea { color-scheme: light; }
+html.tema-claro .kpi.ok .v { color: #138a4f; } html.tema-claro .kpi.at .v { color: #d2502e; } html.tema-claro .kpi.ou .v { color: #a5730c; }

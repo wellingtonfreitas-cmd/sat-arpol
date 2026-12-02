@@ -1050,6 +1050,8 @@
 
   function desenharHub() {
     const grade = $('#hub-grade');
+    const nLib = projetosHub.filter(p => p.liberado !== false).length;
+    $('#hub-cont').textContent = `${nLib} de ${projetosHub.length} liberado${projetosHub.length === 1 ? '' : 's'}`;
     grade.innerHTML = '';
     for (const p of projetosHub) {
       const b = document.createElement('button');
@@ -1472,6 +1474,14 @@
     } catch (err) { $('#projeto-msg').textContent = err.message; }
   });
   $('#btn-hub').addEventListener('click', () => { pararFala(); alternarConversa(false); abrirHub(); });
+  // Aparência: tema escuro (padrão) ou claro, salvo neste aparelho
+  function aplicarTema(t) {
+    document.documentElement.classList.toggle('tema-claro', t === 'claro');
+    document.querySelectorAll('[data-tema]').forEach(b => b.classList.toggle('ativa', b.dataset.tema === t));
+    guardar.salvar('cta_tema', t === 'claro' ? 'claro' : null);
+  }
+  document.querySelectorAll('[data-tema]').forEach(b => b.addEventListener('click', () => aplicarTema(b.dataset.tema)));
+  aplicarTema(guardar.ler('cta_tema') === 'claro' ? 'claro' : 'escuro');
   $('#btn-menu-hub').addEventListener('click', () => $('#btn-menu').click());
   $('#btn-hub-usuarios').addEventListener('click', () => { document.querySelector('.aba-mod[data-mod="usuarios"]').click(); abrirModerador(); });
 

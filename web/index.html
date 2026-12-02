@@ -7,6 +7,7 @@
   <title>CTA HUB</title>
   <link rel="icon" href="assets/hub-icone.jpg">
   <link rel="stylesheet" href="style.css">
+  <script>try{if(localStorage.getItem('cta_tema')==='claro')document.documentElement.classList.add('tema-claro')}catch(e){}</script>
 </head>
 <body class="iniciando">
   <div id="splash" aria-live="polite"><img src="assets/cta-logo.webp" alt="CTA"><div class="splash-giro"></div><div class="splash-txt">Conectando…</div></div>
@@ -78,8 +79,14 @@
       </button>
     </header>
     <div class="hub-corpo">
-      <div class="hub-cta"><img src="assets/cta-logo.webp" alt="CTA"><button type="button" class="logo-hit" id="hub-cta" title="CTA - Centro Técnico Arpol" aria-label="CTA - Centro Técnico Arpol"></button></div>
-      <div class="hub-arpol"><img src="assets/arpol-moldura.webp" alt="ARPOL"><button type="button" class="logo-hit" id="hub-arpol" title="Site da Arpol" aria-label="Site da Arpol"></button></div>
+      <section class="hub-hero">
+        <div class="hub-cta"><img src="assets/cta-logo.webp" alt="CTA"><button type="button" class="logo-hit" id="hub-cta" title="CTA - Centro Técnico Arpol" aria-label="CTA - Centro Técnico Arpol"></button></div>
+        <div class="hub-centro">
+          <img src="assets/hub.jpg" class="hub-logo" id="hub-logo" alt="CTA HUB" title="Abrir o Painel do CTA HUB" role="button" tabindex="0">
+          <h2 id="hub-ola" class="hub-ola">Olá!</h2>
+          <p class="hub-sub">Escolha um módulo para começar.</p>
+        </div>
+        <div class="hub-arpol"><img src="assets/arpol-moldura.webp" alt="ARPOL"><button type="button" class="logo-hit" id="hub-arpol" title="Site da Arpol" aria-label="Site da Arpol"></button></div>
       <div id="menu-arpol" class="menu-arpol oculto" role="menu">
         <div class="ma-topo"><img src="assets/arpol-logo.png" alt="ARPOL"></div>
         <button class="ma-item" data-url="https://arpolar.com.br/">Home</button>
@@ -98,12 +105,11 @@
         </div>
         <button class="ma-item" data-url="http://sistema.tecbusiness.com.br/arpolar/"><svg viewBox="0 0 24 24" class="ma-cad"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor" stroke="none"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Área Restrita</button>
       </div>
-      <img src="assets/hub.jpg" class="hub-logo" id="hub-logo" alt="CTA HUB" title="Abrir o Painel do CTA HUB" role="button" tabindex="0">
-      <h2 id="hub-ola" class="hub-ola">Olá!</h2>
-      <p class="hub-sub">Escolha um módulo para começar.</p>
+      </section>
+      <div class="hub-secao"><h3>Módulos</h3><span id="hub-cont" class="hub-cont"></span><button id="btn-hub-usuarios" class="btn-hub hub-admin oculto">🛡️ Usuários e acessos</button></div>
       <div id="hub-grade" class="hub-grade"></div>
       <div id="hub-msg" class="mod-msg"></div>
-      <button id="btn-hub-usuarios" class="btn-sec hub-admin oculto">🛡️ Usuários e acessos</button>
+      <footer class="hub-rodape">Centro Técnico Arpol · <span data-versao></span></footer>
     </div>
   </div>
 
@@ -266,6 +272,13 @@
         <div class="opcoes-voz">
           <button type="button" class="opcao-voz" data-voz="m">👨 On <small>(masculina)</small></button>
           <button type="button" class="opcao-voz" data-voz="f">👩 Ona <small>(feminina)</small></button>
+        </div>
+      </div>
+      <div class="escolha-voz escolha-tema">
+        <div class="rotulo-voz">Aparência</div>
+        <div class="opcoes-voz">
+          <button type="button" class="opcao-voz" data-tema="escuro">🌙 Escuro</button>
+          <button type="button" class="opcao-voz" data-tema="claro">☀️ Claro</button>
         </div>
       </div>
       <div id="area-atualizacao" class="area-atualizacao">
