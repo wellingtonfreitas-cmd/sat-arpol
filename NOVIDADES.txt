@@ -1,3 +1,3 @@
-CTA V.33
+CTA V.34
 
-CTA SUPPLY: aba Ferramentas com mosaico de fotos, código por ferramenta vinculado ao login, transferência por QR Code (ou código de 6 letras) e histórico. CTA Field passa a se chamar CTA Team.
+Menu ARPOL: logo oficial da Arpol no topo do menu, com “Conforto Térmico” completo.
