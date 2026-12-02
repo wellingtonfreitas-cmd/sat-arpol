@@ -25,6 +25,8 @@
   #v12 .img.tem{border-style:solid;cursor:default;padding:0;background:#0b1630;overflow:hidden}
   #v12 .img img{max-width:100%;max-height:420px;display:block}
   #v12 .img b{color:#283890;font-size:15px}
+  #v12 .img:not(.tem){background:radial-gradient(ellipse at center,#16336e 0%,#0b1630 72%);color:#c9d6f5;border-color:#6f86c8}
+  #v12 .img:not(.tem) b{color:#ffce07}
   #v12 .lin{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
   #v12 button{border:0;border-radius:6px;padding:7px 12px;background:#283890;color:#fff;cursor:pointer;font:inherit;font-weight:600}
   #v12 button.sec{background:#eef2fc;color:#283890;border:1px solid var(--bd,#b9c6ec)}
@@ -137,7 +139,7 @@
           <label class="cp">Endereço / local</label><input type="text" data-emp="local" value="${esc2(e.local)}" placeholder="Cidade, endereço">
         </div>
         <div class="ec" style="margin-top:14px"><h3>Imagem do empreendimento</h3>
-          <div class="img${e.img ? ' tem' : ''}" id="empImgBox">${e.img ? `<img src="${e.img}" alt="Empreendimento">` : '<b>📷 Enviar imagem do empreendimento</b><span>Fachada, corte do prédio ou foto aérea.<br>Ela aparece no Painel Req. Normativos.</span>'}</div>
+          <div class="img${e.img ? ' tem' : ''}" id="empImgBox">${e.img ? `<img src="${e.img}" alt="Empreendimento">` : `${window.__ctaPend ? `<img src="${window.__ctaPend}" alt="CTA" style="width:170px;max-height:none">` : ''}<b>📷 Imagem do empreendimento pendente</b><span>Clique para enviar: fachada, corte do prédio ou foto aérea.<br>Ela aparece no Painel Req. Normativos.</span>`}</div>
           <div class="lin">${e.img ? '<button class="sec" id="empTroca">Trocar imagem</button><button class="sec" id="empTira">Remover</button>' : '<button class="am" id="empTroca">📷 Escolher imagem</button>'}</div>
         </div>
       </div>
@@ -201,11 +203,17 @@
       const d = [...document.querySelectorAll('#al5 details.pv')].pop(); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'end' }); } };
     tb5.insertBefore(b, tb5.children[1] || null); }
 
+  // Quadro "imagem pendente" do Painel Req. Normativos (fica dentro do shadow DOM) leva à aba Empreendimento
+  document.addEventListener('click', ev => {
+    const pend = ev.composedPath && ev.composedPath().some(el => el.classList && el.classList.contains('pend') && el.classList.contains('empimg'));
+    if (pend) { const b = document.querySelector('nav button[data-v="12"]'); if (b) b.click(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  });
+
   desenhar();
   // Pedido da imagem do empreendimento ao abrir um projeto que ainda não tem
   if (!S.emp.img) {
     const m = document.createElement('div'); m.id = 'ctaEmpModal';
-    m.innerHTML = `<div class="bx"><h3>🏢 Imagem do empreendimento</h3><p>Para montar este projeto, envie uma imagem do empreendimento (fachada, corte do prédio ou foto aérea) e depois cadastre os pavimentos na aba <b>🏢 Empreendimento</b>.</p>
+    m.innerHTML = `<div class="bx">${window.__ctaPend ? `<img src="${window.__ctaPend}" alt="CTA" style="width:150px;display:block;margin:-4px auto 8px">` : ''}<h3>🏢 Imagem do empreendimento</h3><p>Para montar este projeto, envie uma imagem do empreendimento (fachada, corte do prédio ou foto aérea) e depois cadastre os pavimentos na aba <b>🏢 Empreendimento</b>.</p>
       <button class="p" id="ctaEmpEnviar">📷 Enviar imagem</button><button class="s" id="ctaEmpDepois">Agora não</button></div>`;
     setTimeout(() => document.body.appendChild(m), 600);
   }
