@@ -21,6 +21,7 @@ function criarJanela() {
     backgroundColor: '#030a12',
     autoHideMenuBar: true,
     fullscreen: true,          // abre em tela cheia (Esc sai, F11 alterna)
+    maximizable: false,        // duplo clique na barra de título não muda mais o tamanho da janela
     webPreferences: { contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required', preload: path.join(__dirname, 'preload.js') },
   });
 
