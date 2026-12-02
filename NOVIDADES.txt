@@ -1,3 +1,3 @@
-CTA V.19
+CTA V.20
 
-CTA HUB: o moderador escolhe quais módulos cada usuário pode abrir (os demais aparecem apagados, com cadeado); novo módulo CTA Field (em desenvolvimento).
+CTA SCREEN dentro do CTA HUB: o editor de apresentações e relatórios abre direto no cartão CTA Screen, só para quem tem acesso.

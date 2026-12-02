@@ -1,6 +1,7 @@
 // Projetos (módulos) do CTA HUB: CTA CyberBot, CTA Screen, CTA Supply e os que o moderador criar.
 // Ficam na tabela "projetos" do Supabase; sem a tabela, o HUB funciona com a lista padrão em memória.
 const db = require('./db');
+const { temApp } = require('./modulos');
 
 const STATUS = ['ativo', 'desenvolvimento', 'oculto'];
 
@@ -40,7 +41,7 @@ async function todos() {
 // O que cada usuário enxerga: o moderador vê tudo; os demais não veem projetos ocultos.
 // "liberado" diz se a pessoa pode abrir o módulo (os outros aparecem apagados, com cadeado).
 async function listar(usuario) {
-  const lista = (await todos()).map(p => ({ ...p, liberado: usuario.modulos.includes('*') || usuario.modulos.includes(p.chave) }));
+  const lista = (await todos()).map(p => ({ ...p, app: temApp(p.chave), liberado: usuario.modulos.includes('*') || usuario.modulos.includes(p.chave) }));
   return usuario.papel === 'admin' ? lista : lista.filter(p => p.status !== 'oculto');
 }
 

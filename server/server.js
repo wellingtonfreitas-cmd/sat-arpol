@@ -33,6 +33,7 @@ const baseDados = require('./lib/baseDados');
 const db = require('./lib/db');
 const nuvem = require('./lib/nuvem');
 const projetos = require('./lib/projetos');
+const modulos = require('./lib/modulos');
 
 const PORTA = Number(process.env.PORT || 8787);
 // Versão do servidor (mesma do app), para conferir se o Render publicou a última atualização
@@ -87,6 +88,16 @@ const servidor = http.createServer(async (req, res) => {
     }
 
     // ----- Página pública de download (link para enviar a qualquer pessoa) -----
+    // Aplicativo de um módulo do CTA HUB (ex.: CTA SCREEN), aberto com o passe curto do /api/hub/abrir
+    const mMod = rota.match(/^\/modulo\/([a-z0-9-]+)\/?$/);
+    if (mMod) {
+      let p = null; try { p = auth.lerToken(url.searchParams.get('passe')); } catch {}
+      if (!p || p.t !== 'modulo' || p.m !== mMod[1]) {
+        res.writeHead(403, { 'content-type': 'text/html; charset=utf-8' });
+        return res.end('<body style="background:#050a18;color:#ccd;font-family:sans-serif;display:grid;place-items:center;height:100vh">Acesso expirado. Volte ao CTA HUB e abra o módulo novamente.</body>');
+      }
+      return modulos.servir(req, res, mMod[1]);
+    }
     if (rota === '/baixar' || rota === '/baixar/') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
       return fs.createReadStream(path.join(WEB, 'baixar.html')).pipe(res);
@@ -161,6 +172,13 @@ const servidor = http.createServer(async (req, res) => {
 
       // ----- CTA HUB: módulos -----
       if (rota === '/api/hub/projetos' && req.method === 'GET') return enviar(res, 200, { projetos: await projetos.listar(usuario) });
+      if (rota === '/api/hub/abrir' && req.method === 'POST') {
+        const { chave } = await lerJson(req, 1000);
+        if (!auth.podeAbrir(usuario, chave)) return enviar(res, 403, { erro: 'Você ainda não tem acesso a este módulo. Peça a liberação ao moderador.' });
+        if (!modulos.temApp(chave)) return enviar(res, 404, { erro: 'Este módulo ainda não tem aplicativo.' });
+        const passe = auth.criarToken({ t: 'modulo', m: chave, u: usuario.usuario }, 10 * 60);
+        return enviar(res, 200, { url: `/modulo/${chave}?passe=${encodeURIComponent(passe)}` });
+      }
 
       // ----- Moderador (papel admin) -----
       if (rota.startsWith('/api/moderador/')) {

@@ -303,3 +303,12 @@ a.fonte, .fonte.link { cursor: pointer; color: var(--azul); border-color: var(--
 .linha-usuario .acessos .todos { font-size: 11px; color: var(--laranja); }
 .rotulo-acessos { font-size: 12px; color: var(--suave); margin-bottom: 6px; }
 @media (max-width: 560px) { .card-hub .cadeado { top: 16px; right: 16px; width: 28px; height: 28px; font-size: 13px; } }
+
+/* Módulo aberto em tela cheia dentro do HUB */
+.tela-modulo { position: fixed; inset: 0; z-index: 35; display: flex; flex-direction: column; background: #050a18;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.modulo-barra { height: 36px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 10px; background: #030817; border-bottom: 1px solid #1b2a52; }
+.modulo-barra .btn-hub { padding: 4px 9px; }
+.modulo-titulo { font-size: 12px; font-weight: 700; letter-spacing: 2px; color: #e8b84a; text-transform: uppercase; }
+.modulo-carregando { margin-left: auto; font-size: 12px; color: var(--suave); }
+#modulo-frame { flex: 1; width: 100%; border: 0; background: #050a18; }

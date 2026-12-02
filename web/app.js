@@ -20,6 +20,7 @@
   let VOZ = guardar.ler('sat_voz') === 'f' ? 'f' : 'm';
   // m = masculina (padrão), f = feminina
   let projetosHub = [];   // módulos do CTA HUB
+  let moduloAberto = null; // módulo com app próprio aberto em tela cheia (ex.: screen)
   let NOME = '';   // primeiro nome de quem está usando
   if (!token || token === 'undefined' || token === 'null' || !token.includes('.')) token = null;
   // Endereço do servidor: o que o usuário configurou na tela de login, ou o padrão do config.js
@@ -67,6 +68,7 @@
     token = null; guardar.salvar('sat_token', null);
     $('#modal-sobre').classList.add('oculto');
     $('#tela-hub').classList.add('oculto');
+    $('#tela-modulo').classList.add('oculto'); $('#modulo-frame').src = 'about:blank'; moduloAberto = null;
     mostrarLogin(msg || '');
   }
 
@@ -1085,6 +1087,7 @@
   }
 
   function abrirProjeto(p) {
+    if (p.app && p.liberado !== false) return abrirModulo(p);
     if (p.chave === 'cyberbot' && p.liberado !== false) { $('#tela-hub').classList.add('oculto'); setTimeout(() => $('#texto').focus(), 50); return; }
     projetoAberto = p;
     $('#projeto-capa').innerHTML = capaHtml(p);
@@ -1117,6 +1120,29 @@
     $('#modal-projeto').classList.remove('oculto');
     setTimeout(() => $('#pj-nome').focus(), 50);
   }
+
+  // Módulo com aplicativo próprio (ex.: CTA SCREEN): abre em tela cheia dentro do HUB
+  async function abrirModulo(p) {
+    $('#hub-msg').textContent = '';
+    try {
+      const r = await api('/api/hub/abrir', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chave: p.chave }) });
+      const fr = $('#modulo-frame');
+      if (moduloAberto !== p.chave) {
+        $('#modulo-carregando').classList.remove('oculto');
+        fr.onload = () => $('#modulo-carregando').classList.add('oculto');
+        fr.src = API + r.url;
+        moduloAberto = p.chave;
+      }
+      $('#modulo-titulo').textContent = p.nome;
+      $('#tela-modulo').classList.remove('oculto');
+    } catch (e) { $('#hub-msg').textContent = e.message; }
+  }
+  // Volta ao HUB sem fechar o módulo (o trabalho continua lá ao abrir de novo)
+  const voltarDoModulo = () => { $('#tela-modulo').classList.add('oculto'); abrirHub(); };
+  $('#btn-modulo-voltar').addEventListener('click', voltarDoModulo);
+  window.addEventListener('message', ev => {
+    if (ev.source === $('#modulo-frame').contentWindow && ev.data && ev.data.type === 'cta-modulo:voltar-hub') voltarDoModulo();
+  });
 
   $('#projeto-editar').addEventListener('click', () => editarProjeto(projetoAberto));
   $('#form-projeto').addEventListener('submit', async e => {
