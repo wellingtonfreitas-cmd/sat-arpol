@@ -5,6 +5,8 @@ const base = require('./conhecimento');
 const baseDados = require('./baseDados');
 const { pesquisarInternet } = require('./ia');
 const yt = require('./youtube');
+const supply = require('./supply');
+const auth = require('./auth');
 
 const MODELO = process.env.REALTIME_MODEL || 'gpt-realtime-2.1-mini';
 const MODELO_RESERVA = 'gpt-realtime-mini';
@@ -46,6 +48,18 @@ Conhecimento:
 - Lembre da segurança (desligar a alimentação, EPI, recolhimento de fluido) quando houver risco.
 - Para pedidos de orçamento, visita ou peças, colete empresa, contato, equipamento, local e problema, e repita o resumo.
 
+ABRIR APLICAÇÕES (você é a "mão" do técnico quando ele estiver ocupado):
+- A conversa acontece por cima da tela em que o técnico estiver. Quando ele pedir para abrir, mostrar, ir para ou voltar a
+  alguma aplicação (ex.: "On, abre o CTA Screen", "abre o Supply", "vai para o painel de implantação", "volta para o HUB",
+  "abre as minhas transcrições"), chame abrir_aplicacao na hora, sem anunciar antes. Depois confirme em poucas palavras
+  ("Pronto, abri o CTA Screen."). Se o resultado disser que não tem acesso ou não existe, explique em uma frase.
+- O nome do assistente pode chegar como "One", "Om", "Ona" ou "Onna": é você.
+
+CTA SUPPLY (ferramentas):
+- Para perguntas como "quem está com o alicate prensa terminal hidráulico?" ou "o vacuômetro está no estoque?", chame
+  consultar_ferramentas em silêncio e responda com o nome da pessoa e desde quando (ex.: "Está com o Carlos desde
+  02/12/2026 às 14:30."). Se aparecer mais de uma ferramenta parecida, cite as opções e pergunte qual é.
+
 REGISTRO DE DADOS (bloco de notas por voz):
 - Se o usuário pedir para "registrar dados" (ou anotar, ditar, transcrever) USANDO "por favor" na mesma fala,
   chame a ferramenta registrar_dados imediatamente, sem dizer nada antes. O app abre o bloco de notas e transcreve tudo.
@@ -71,6 +85,28 @@ const FERRAMENTAS = [
       type: 'object',
       properties: { assunto: { type: 'string', description: 'Assunto do vídeo (ex.: "vácuo e carga de fluido").' } },
       required: ['assunto'],
+    },
+  },
+  {
+    type: 'function',
+    name: 'abrir_aplicacao',
+    description: 'Abre uma aplicação ou tela do CTA HUB no aparelho do técnico.',
+    parameters: {
+      type: 'object',
+      properties: {
+        destino: { type: 'string', description: 'O que abrir: "hub" (tela principal / voltar / fechar), "cyberbot", "screen" (CTA Screen), "supply" (CTA Supply / ferramentas), "team" (CTA Team), "painel" (Painel CTA HUB), "implantacao", "configuracoes", "transcricoes", "missao" ou o nome de outro módulo.' },
+      },
+      required: ['destino'],
+    },
+  },
+  {
+    type: 'function',
+    name: 'consultar_ferramentas',
+    description: 'Consulta o CTA Supply: com quem está uma ferramenta, desde quando, ou se está no estoque ou em manutenção.',
+    parameters: {
+      type: 'object',
+      properties: { ferramenta: { type: 'string', description: 'Nome ou código da ferramenta (ex.: "alicate prensa terminal hidráulico", "FER-0003").' } },
+      required: ['ferramenta'],
     },
   },
   {
@@ -142,7 +178,13 @@ async function criarSessao(usuario, { ambiente, voz } = {}) {
 }
 
 // Ferramentas chamadas pela IA durante a conversa (o app repassa para cá)
-async function executarFerramenta(nome, args = {}) {
+async function executarFerramenta(nome, args = {}, usuario = null) {
+  if (nome === 'consultar_ferramentas') {
+    if (!usuario || !auth.podeAbrir(usuario, 'supply')) return { resultado: 'Este usuário não tem acesso ao CTA Supply; o moderador precisa liberar.' };
+    const nomes = Object.fromEntries((await auth.listarPublico()).map(u => [u.usuario, u.nome || u.usuario]));
+    const r = await supply.consultar(String(args.ferramenta || ''), nomes);
+    return { resultado: r.encontradas.length ? r : `Nenhuma ferramenta parecida com "${args.ferramenta}" no CTA Supply (${r.total_cadastradas} cadastradas).` };
+  }
   if (nome === 'consultar_manuais') {
     const pergunta = String(args.pergunta || '');
     const doBanco = await baseDados.buscar(pergunta, 8);

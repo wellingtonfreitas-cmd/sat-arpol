@@ -1,3 +1,3 @@
-CTA V.50
+CTA V.51
 
-Trocar o tema (claro/escuro) não faz mais o assistente falar
+Assistente flutuante conversa na tela atual (só para ao tocar de novo); On/Ona abre as aplicações por voz e responde com quem está cada ferramenta do CTA Supply e desde quando

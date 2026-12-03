@@ -412,7 +412,7 @@ const servidor = http.createServer(async (req, res) => {
       }
       if (rota === '/api/conversa/ferramenta' && req.method === 'POST') {
         const { nome, args } = await lerJson(req, 20_000);
-        return enviar(res, 200, await tempoReal.executarFerramenta(nome, args));
+        return enviar(res, 200, await tempoReal.executarFerramenta(nome, args, usuario));
       }
 
       // ----- Memória dos atendimentos -----

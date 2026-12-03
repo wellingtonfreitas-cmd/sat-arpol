@@ -67,6 +67,7 @@
     alternarConversa(false);
     document.body.dataset.logado = 'nao'; if (DT.ativo) cancelarDitado(); fecharMic(); atualizarFab();
     if (RT.ativo) encerrarTempoReal();
+    FLUT.ligado = false;
     token = null; guardar.salvar('sat_token', null);
     $('#modal-sobre').classList.add('oculto');
     $('#tela-hub').classList.add('oculto');
@@ -448,25 +449,29 @@
   function estadoConversa(texto, classe) {
     $('#conversa-estado').textContent = texto;
     $('#orbe').className = 'orbe ' + (classe || '');
+    const f = $('#fab-bot'); if (f) { f.dataset.estado = RT.flutuante ? (classe || '') : ''; }
   }
   function legenda(quem, texto) {
     if (!texto) return;
     const div = document.createElement('div');
     div.className = quem === 'usuario' ? 'fala-usuario' : 'fala-sat';
     div.textContent = texto;
+    if (RT.flutuante && quem !== 'usuario' && texto.trim()) mostrarBalao(texto);
     $('#conversa-legenda').appendChild(div);
     div.scrollIntoView({ block: 'end' });
     return div;
   }
 
-  async function iniciarTempoReal() {
+  async function iniciarTempoReal({ flutuante = false } = {}) {
     if (RT.ativo) return;
     pararFala();
     alternarConversa(false);
-    RT.ativo = true; RT.pausado = false;
+    RT.ativo = true; RT.pausado = false; RT.flutuante = flutuante;
     $('#conversa-legenda').innerHTML = ''; $('#conversa-videos').innerHTML = '';
     atualizarBotaoPausa();
-    $('#painel-conversa').classList.remove('oculto');
+    // Flutuante: a conversa acontece por cima da tela em que o técnico estiver (sem abrir a tela da conversa)
+    if (!flutuante) $('#painel-conversa').classList.remove('oculto');
+    atualizarFab?.();
     estadoConversa('Conectando…', 'pensando');
     try {
       // 1) Microfone com cancelamento de eco, supressão de ruído e ganho automático
@@ -491,10 +496,14 @@
       dc.onopen = () => {
         estadoConversa('Pode falar…', 'ouvindo');
         // Saudação curta para confirmar que está ouvindo
-        dc.send(JSON.stringify({ type: 'response.create', response: { instructions: `Cumprimente ${NOME ? 'chamando a pessoa pelo nome, ' + NOME + ',' : ''} em uma frase curta e pergunte como pode ajudar.` } }));
+        dc.send(JSON.stringify({ type: 'response.create', response: { instructions: RT.reconectando
+          ? 'Não diga nada.'
+          : `Cumprimente ${NOME ? 'chamando a pessoa pelo nome, ' + NOME + ',' : ''} em uma frase curta e pergunte como pode ajudar.` } }));
+        RT.reconectando = false;
       };
       pc.onconnectionstatechange = () => {
         if (['failed', 'disconnected', 'closed'].includes(pc.connectionState) && RT.ativo) {
+          if (RT.flutuante) { reconectarFlutuante(); return; }
           adicionar('sat', 'A conversa por voz caiu (conexão instável). Toque no botão laranja para conectar de novo.', { erro: true });
           encerrarTempoReal();
         }
@@ -512,12 +521,15 @@
       RT.relogio = setInterval(() => {
         const s = Math.floor((Date.now() - RT.inicio) / 1000);
         $('#conversa-tempo').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+        if (RT.flutuante) return; // flutuante: só termina quando o técnico tocar de novo no botão
         if (RT.pausado) { if (Date.now() - RT.pausadoEm > 10 * 60_000) { encerrarTempoReal(); adicionar('sat', 'A conversa pausada foi encerrada depois de 10 minutos. Toque no botão laranja para conversar de novo.'); } return; }
         if (Date.now() - RT.ultimaAtividade > 90_000) { legenda('sat', 'Conversa encerrada por falta de atividade.'); encerrarTempoReal(); }
         if (s > 15 * 60) { legenda('sat', 'Conversa encerrada (limite de 15 minutos). Toque de novo para continuar.'); encerrarTempoReal(); }
       }, 1000);
     } catch (e) {
       const msg = /Permission|NotAllowed/i.test(e.name + e.message) ? 'permita o uso do microfone para conversar.' : e.message;
+      if (RT.flutuante && FLUT.ligado && !/microfone/.test(msg)) { reconectarFlutuante(); return; }
+      if (RT.flutuante) { FLUT.ligado = false; mostrarBalao('Não consegui conectar: ' + msg); }
       encerrarTempoReal();
       adicionar('sat', 'Conversa em tempo real: ' + msg, { erro: true });
     }
@@ -548,6 +560,7 @@
       case 'response.audio_transcript.delta':
         if (!RT.legendaSat) RT.legendaSat = legenda('sat', ' ');
         RT.legendaSat.textContent += ev.delta || '';
+        if (RT.flutuante) mostrarBalao(RT.legendaSat.textContent, true);
         RT.legendaSat.scrollIntoView({ block: 'end' });
         break;
       case 'response.output_audio_transcript.done':
@@ -560,6 +573,15 @@
         break;
       }
       case 'response.function_call_arguments.done': {
+        if (ev.name === 'abrir_aplicacao') {
+          let args = {}; try { args = JSON.parse(ev.arguments || '{}'); } catch {}
+          const resultado = await irPara(args.destino || '', args.nome || '');
+          if (RT.dc?.readyState === 'open') {
+            RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id, output: JSON.stringify(resultado) } }));
+            RT.dc.send(JSON.stringify({ type: 'response.create' }));
+          }
+          break;
+        }
         if (ev.name === 'registrar_dados') {
           if (RT.dc?.readyState === 'open') RT.dc.send(JSON.stringify({ type: 'conversation.item.create',
             item: { type: 'function_call_output', call_id: ev.call_id, output: '{"ok":true}' } }));
@@ -608,8 +630,10 @@
     RT.pausado = false; atualizarBotaoPausa();
     // Celular: devolve o áudio ao modo normal (senão as respostas seguintes ficam sem som)
     if (NATIVO) cap.Plugins.AudioModo?.normal().catch(() => {});
-    Object.assign(RT, { pc: null, dc: null, mic: null, audio: null, legendaSat: null });
+    Object.assign(RT, { pc: null, dc: null, mic: null, audio: null, legendaSat: null, flutuante: false });
     $('#painel-conversa').classList.add('oculto');
+    if ($('#fab-bot')) $('#fab-bot').dataset.estado = '';
+    atualizarFab?.();
   }
 
   // Pausar: silencia o microfone e a voz do Cyber Bot sem encerrar a conversa
@@ -1522,6 +1546,7 @@
     Object.assign(MIC, { stream: null, ctx: null, an: null, buf: null });
   }
   function volumeMic() {
+    if (!MIC.an) return -1; // microfone foi fechado no meio da gravação
     MIC.an.getByteTimeDomainData(MIC.buf);
     let soma = 0; for (const v of MIC.buf) soma += (v - 128) ** 2;
     return Math.sqrt(soma / MIC.buf.length);
@@ -1540,7 +1565,9 @@
       const inicio = Date.now(); let ultimaVoz = 0, falou = false;
       const t = setInterval(() => {
         const agora = Date.now();
-        if (volumeMic() > 6) { if (falou) falaMs += 100; ultimaVoz = agora; falou = true; }
+        const vol = volumeMic();
+        if (vol < 0) { clearInterval(t); ok(); return; }
+        if (vol > 6) { if (falou) falaMs += 100; ultimaVoz = agora; falou = true; }
         if ((falou && agora - ultimaVoz > silencio) || (!falou && agora - inicio > espera) || agora - inicio > max || parar()) { clearInterval(t); ok(); }
       }, 100);
     });
@@ -1597,20 +1624,90 @@
     if (origem === 'ativacao' && RX_ATIVAR.test(t)) { abrirConversaVoz(); return true; }
     return false;
   }
+  // Conversa flutuante: começa na tela atual e só para quando o técnico tocar de novo no botão flutuante
+  const FLUT = { ligado: false, tentativas: 0 };
+  function ligarFlutuante() {
+    if (DT.ativo || RT.ativo) return;
+    FLUT.ligado = true; FLUT.tentativas = 0;
+    fecharMic();
+    iniciarTempoReal({ flutuante: true });
+  }
+  function desligarFlutuante() {
+    FLUT.ligado = false;
+    if (RT.ativo && RT.flutuante) encerrarTempoReal();
+    esconderBalao(); atualizarFab(); retomarAtivacao();
+  }
+  function reconectarFlutuante() {
+    if (!FLUT.ligado) return;
+    encerrarTempoReal();
+    if (++FLUT.tentativas > 5) { FLUT.ligado = false; mostrarBalao('A conexão de voz caiu. Toque no botão para conversar de novo.'); atualizarFab(); return; }
+    mostrarBalao('Reconectando…');
+    setTimeout(() => { if (FLUT.ligado && !RT.ativo && !DT.ativo) { RT.reconectando = true; iniciarTempoReal({ flutuante: true }); } }, 1500 * FLUT.tentativas);
+  }
+  let tempoBalao;
+  function mostrarBalao(texto, contínuo) {
+    const b = $('#fab-balao'); if (!b) return;
+    b.textContent = texto.length > 260 ? '…' + texto.slice(-260) : texto;
+    b.classList.remove('oculto');
+    const f = $('#fab-bot').getBoundingClientRect();
+    const direita = f.left > innerWidth / 2;
+    b.style.top = Math.min(innerHeight - 80, f.top + 4) + 'px';
+    b.style.left = direita ? '' : (f.right + 10) + 'px';
+    b.style.right = direita ? (innerWidth - f.left + 10) + 'px' : '';
+    clearTimeout(tempoBalao);
+    tempoBalao = setTimeout(esconderBalao, contínuo ? 9000 : 7000);
+  }
+  function esconderBalao() { $('#fab-balao')?.classList.add('oculto'); }
+
+  // Abre telas e módulos a pedido do técnico (a "mão" dele quando estiver ocupado)
+  const NOMES_DESTINO = { cyberbot: 'cyberbot', chat: 'cyberbot', screen: 'screen', supply: 'supply', ferramentas: 'supply', team: 'field', field: 'field', equipe: 'field' };
+  async function irPara(destino, nome) {
+    const d = semAcento(destino || nome).replace(/^cta\s*/, '').trim();
+    const fecharTudo = () => {
+      document.querySelectorAll('.modal').forEach(m => { if (m.id !== 'modal-ditado') m.classList.add('oculto'); });
+      $('#menu-arpol')?.classList.add('oculto');
+      if (!$('#tela-modulo').classList.contains('oculto')) { $('#tela-modulo').classList.add('oculto'); }
+      $('#tela-supply').classList.add('oculto'); clearInterval(SP.timer);
+      $('#tela-painel').classList.add('oculto');
+    };
+    if (['hub', 'inicio', 'principal', 'voltar', 'fechar'].includes(d)) { fecharTudo(); abrirHub(); return { ok: true, aberto: 'tela principal do CTA HUB' }; }
+    if (['configuracoes', 'configuracao', 'ajustes'].includes(d) || d === 'transcricoes') {
+      fecharTudo(); $('#modal-sobre').classList.remove('oculto'); abaCfg(d === 'transcricoes' ? 'trans' : 'geral');
+      return { ok: true, aberto: d === 'transcricoes' ? 'Configurações, aba Transcrições' : 'Configurações' };
+    }
+    if (['painel', 'implantacao', 'dashboard'].includes(d)) {
+      fecharTudo(); abrirHub(); await abrirPainel(d === 'implantacao' ? 'impl' : 'geral');
+      if ($('#tela-painel').classList.contains('oculto')) return { ok: false, motivo: $('#hub-msg').textContent || 'não foi possível abrir o Painel' };
+      return { ok: true, aberto: d === 'implantacao' ? 'Painel CTA HUB, aba Implantação' : 'Painel CTA HUB' };
+    }
+    if (d === 'missao') { fecharTudo(); abrirHub(); abrirMissao(); return { ok: true, aberto: 'janela da missão do CTA' }; }
+    const chave = NOMES_DESTINO[d] || d;
+    const p = projetosHub.find(x => x.chave === chave) || projetosHub.find(x => semAcento(x.nome).replace(/^cta\s*/, '') === d)
+      || projetosHub.find(x => semAcento(x.nome).includes(d));
+    if (!p) return { ok: false, motivo: `não existe aplicação "${destino || nome}" no CTA HUB. Disponíveis: ${projetosHub.map(x => x.nome).join(', ')}` };
+    if (p.liberado === false) return { ok: false, motivo: `o usuário não tem acesso ao ${p.nome}; o moderador precisa liberar` };
+    fecharTudo(); abrirHub();
+    if (p.chave === 'cyberbot') { $('#tela-hub').classList.add('oculto'); return { ok: true, aberto: p.nome }; }
+    await abrirProjeto(p);
+    return { ok: true, aberto: p.nome, observacao: p.status === 'desenvolvimento' && !p.app ? 'módulo ainda em desenvolvimento' : undefined };
+  }
+
   function abrirConversaVoz() {
     if (DT.ativo) return;
     fecharMic();
-    if (window.RTCPeerConnection && navigator.mediaDevices?.getUserMedia) iniciarTempoReal();
+    if (window.RTCPeerConnection && navigator.mediaDevices?.getUserMedia) ligarFlutuante();
     else { $('#tela-hub').classList.add('oculto'); alternarConversa(true); }
   }
 
   // ---------- botão flutuante ----------
   const fab = $('#fab-bot');
   function atualizarFab() {
-    const visivel = AS.ok && cyberbotLiberado() && !RT.ativo && !DT.ativo && document.body.dataset.logado === 'sim';
+    const visivel = AS.ok && cyberbotLiberado() && !(RT.ativo && !RT.flutuante) && !DT.ativo && document.body.dataset.logado === 'sim';
     fab.classList.toggle('oculto', !visivel);
-    fab.classList.toggle('escutando', AS.rodando);
-    fab.title = AS.rodando ? 'Conversar com o CyberBot · ouvindo “CyberBot ativar”' : 'Conversar com o CyberBot';
+    fab.classList.toggle('escutando', AS.rodando && !FLUT.ligado);
+    fab.classList.toggle('conversando', FLUT.ligado);
+    fab.title = FLUT.ligado ? 'Conversando com o CyberBot · toque para parar'
+      : AS.rodando ? 'Conversar com o CyberBot · ouvindo “CyberBot ativar”' : 'Conversar com o CyberBot';
   }
   function posicionarFab() {
     let p = null; try { p = JSON.parse(guardar.ler('cta_fab_pos') || 'null'); } catch {}
@@ -1632,6 +1729,7 @@
       if (!ini) return;
       ini = null; fab.classList.remove('arrastando');
       if (moveu) guardar.salvar('cta_fab_pos', JSON.stringify({ x: fab.offsetLeft / Math.max(1, innerWidth - 46), y: fab.offsetTop / Math.max(1, innerHeight - 46) }));
+      else if (FLUT.ligado) desligarFlutuante();
       else abrirConversaVoz();
     });
     fab.addEventListener('dblclick', e => { e.preventDefault(); guardar.salvar('cta_fab_pos', null); posicionarFab(); });
@@ -1698,7 +1796,12 @@
   function cancelarDitado() {
     DT.ativo = false; DT.cancelado = true;
     $('#modal-ditado').classList.add('oculto'); $('#modal-ditado').classList.remove('gravando');
-    fecharMic(); atualizarFab(); retomarAtivacao();
+    fecharMic(); atualizarFab(); voltarAoFlutuante();
+  }
+  // Se a conversa flutuante estava ligada, ela continua depois do registro
+  function voltarAoFlutuante() {
+    if (FLUT.ligado && !RT.ativo) setTimeout(() => { if (FLUT.ligado && !RT.ativo && !DT.ativo) { RT.reconectando = true; iniciarTempoReal({ flutuante: true }); } }, 500);
+    else retomarAtivacao();
   }
   async function finalizarDitado() {
     if (!DT.ativo) return;
@@ -1737,7 +1840,8 @@
       falar('Tudo bem, a transcrição ficou salva só no seu CyberBot.').catch(() => {});
     }
     $('#modal-ditado').classList.add('oculto');
-    atualizarFab(); retomarAtivacao(); desenharTranscricoes();
+    atualizarFab(); desenharTranscricoes();
+    setTimeout(voltarAoFlutuante, 2500);
   }
   $('#ditado-finalizar').addEventListener('click', finalizarDitado);
   $('#ditado-cancelar').addEventListener('click', cancelarDitado);

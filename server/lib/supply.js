@@ -141,4 +141,26 @@ async function receber(curto, usuario) {
   return { codigo: f.codigo, nome: f.nome, de: p.de };
 }
 
-module.exports = { listar, obter, historico, salvar, apagar, atribuir, iniciarTransferencia, estadoTransferencia, receber, proximoCodigo, persistente: () => tabelaOk };
+// ---------- consulta por voz (On/Ona): "quem está com o alicate…?" ----------
+const normal = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 -]/g, ' ');
+const PARADAS = new Set(['o', 'a', 'os', 'as', 'de', 'do', 'da', 'dos', 'das', 'com', 'quem', 'esta', 'ta', 'ferramenta', 'qual', 'onde', 'e', 'um', 'uma']);
+async function consultar(busca, nomes = {}) {
+  const termos = normal(busca).split(/\s+/).filter(w => w.length > 1 && !PARADAS.has(w));
+  const lista = await listar();
+  const pont = f => {
+    const alvo = normal(`${f.codigo} ${f.nome} ${f.categoria || ''} ${f.descricao || ''}`);
+    return termos.reduce((s, w) => s + (alvo.includes(w) ? (w.length > 3 ? 2 : 1) : (w.length > 4 && alvo.includes(w.slice(0, -1)) ? 1 : 0)), 0);
+  };
+  const achadas = termos.length ? lista.map(f => [pont(f), f]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, 5).map(x => x[1]) : [];
+  const data = iso => iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ' às') : null;
+  const out = [];
+  for (const f of achadas) {
+    let desde = f.atualizado_em;
+    try { const ult = (await historico(f.codigo)).find(m => (m.para || null) === (f.responsavel || null) || (!f.responsavel && m.tipo === 'devolucao')); if (ult?.em) desde = ult.em; } catch {}
+    out.push({ codigo: f.codigo, nome: f.nome, situacao: f.status === 'em_uso' ? 'com uma pessoa' : f.status === 'manutencao' ? 'em manutenção' : 'no estoque',
+      com: f.responsavel ? (nomes[f.responsavel] || f.responsavel) : null, desde: data(desde) });
+  }
+  return { total_cadastradas: lista.length, encontradas: out };
+}
+
+module.exports = { consultar, listar, obter, historico, salvar, apagar, atribuir, iniciarTransferencia, estadoTransferencia, receber, proximoCodigo, persistente: () => tabelaOk };

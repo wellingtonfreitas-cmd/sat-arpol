@@ -627,3 +627,14 @@ html.tema-claro .fab-escuta { border-color: #fff; }
   .hub-centro .hub-sub { grid-column: 1 / -1; grid-row: 3; text-align: center; }
 }
 @media (max-width: 760px) { body[data-logado="sim"] .hub-hero { padding-top: 40px; } .fab-bot { top: calc(78px + env(safe-area-inset-top)); left: calc(18px + env(safe-area-inset-left)); width: 40px; height: 40px; } }
+/* Conversa flutuante: estado no próprio botão + balão com a fala do On/Ona */
+.fab-bot.conversando { opacity: 1; border-color: #4ad6ff; box-shadow: 0 0 0 3px rgba(74,214,255,.25), 0 4px 18px rgba(0,0,0,.45); }
+.fab-bot.conversando::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; border: 2px solid rgba(74,214,255,.7); animation: fab-onda 1.6s ease-out infinite; pointer-events: none; }
+.fab-bot[data-estado="falando"]::after { border-color: rgba(255,190,60,.9); animation-duration: .9s; }
+.fab-bot[data-estado="pensando"]::after { border-color: rgba(190,150,255,.8); animation-duration: 2.4s; }
+.fab-bot.conversando .fab-escuta { background: #4ad6ff; }
+@keyframes fab-onda { 0% { transform: scale(.92); opacity: 1; } 100% { transform: scale(1.35); opacity: 0; } }
+.fab-balao { position: fixed; z-index: 39; max-width: min(340px, calc(100vw - 90px)); padding: 10px 13px; border-radius: 14px;
+  background: rgba(7,26,60,.95); color: #e8f2fb; border: 1px solid rgba(110,190,255,.4); box-shadow: 0 8px 24px rgba(0,0,0,.4);
+  font-size: 13.5px; line-height: 1.4; pointer-events: none; }
+html.tema-claro .fab-balao { background: #fff; color: #12243a; border-color: #c9d8e8; box-shadow: 0 8px 24px rgba(20,50,90,.2); }
