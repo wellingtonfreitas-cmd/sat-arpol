@@ -755,3 +755,7 @@ html.tema-claro .fab-balao { background: #fff; color: #12243a; border-color: #c9
 html.tema-claro .az, html.tema-claro .lj, html.tema-claro .versao-grande, html.tema-claro .modulo-titulo { -webkit-text-stroke: 2px #062457; }
 html.tema-claro .az, html.tema-claro .versao-grande { color: #22b0ee; }
 html.tema-claro .lj { color: #ff9020; }
+/* V.67: contorno da mesma cor da letra (nítido, sem preto e sem brilho) */
+.az, .lj, .versao-grande, .modulo-titulo,
+html.tema-claro .az, html.tema-claro .lj, html.tema-claro .versao-grande, html.tema-claro .modulo-titulo { -webkit-text-stroke: 1px currentColor; paint-order: normal; }
+.az, .versao-grande { color: #22b0ee; }
