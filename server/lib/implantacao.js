@@ -330,6 +330,18 @@ async function aplicarImportacoes() {
       if (v.p) a.p = v.p;
       verif++;
     }
+    // status por tipo de equipamento (ex.: todos os FANCOIL), com histórico do status anterior
+    const NOMEST = { 'Aprov.': 'Aprovado', 'Reprov.': 'Reprovado', 'Aprov. com Pendência': 'Aprovado com pendência' };
+    for (const [tipo, v] of Object.entries(imp.statusPorTipo || {})) {
+      for (const a of d.at) {
+        if (String(a.te || '').trim().toUpperCase() !== tipo.toUpperCase()) continue;
+        const ant = NOMEST[a.v] || 'Não verificado';
+        if (v.o) { const linha = v.o.split('{ant}').join(ant); if (!String(a.o || '').includes(linha)) a.o = a.o ? a.o + ' ' + linha : linha; }
+        for (const l of v.a || []) if (!String(a.a || '').includes(l)) a.a = (a.a ? a.a + '\n' : '') + l;
+        if (v.v) a.v = v.v;
+        verif++;
+      }
+    }
     if (verif) console.log(`[implantação] ${verif} ativos com verificação lançada.`);
     d.importados.push(imp.chave);
     d.rev = Date.now();

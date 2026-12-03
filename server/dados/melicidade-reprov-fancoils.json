@@ -1,0 +1,29 @@
+{
+ "chave": "melicidade-fancoils-reprov-2026-12-03",
+ "projeto": "melicidade",
+ "emp": {},
+ "pav": [],
+ "at": [],
+ "rows": [],
+ "prem": [
+  {
+   "b": "FANCOILS – STATUS DEFINIDO PELA SUPERVISÃO (03/12/2026)",
+   "c": null,
+   "d": null
+  },
+  {
+   "b": "Todos os fancoils do projeto",
+   "c": "Reprovado",
+   "d": "Por determinação da supervisão, a verificação (Manutenção Arpol) de todos os fancoils passou a Reprovado em 03/12/2026; o status anterior de cada um ficou registrado nas observações."
+  }
+ ],
+ "statusPorTipo": {
+  "FANCOIL": {
+   "v": "Reprov.",
+   "o": "03/12/2026 16:50 · Alteração por determinação da supervisão (todos os fancoils do projeto): {ant} → Reprovado.",
+   "a": [
+    "• Histórico: status alterado para Reprovado em 03/12/2026 por determinação da supervisão (todos os fancoils do projeto) – detalhar as correções necessárias de cada fancoil."
+   ]
+  }
+ }
+}

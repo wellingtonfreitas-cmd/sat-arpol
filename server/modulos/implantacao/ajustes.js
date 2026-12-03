@@ -103,6 +103,71 @@
     window.__ctaAposSinc = function () { if (antes) antes(); Object.keys(ABAS).forEach(function (v) { if (document.querySelector('#' + v + '.on')) buscar(v, false); }); };
   })();
 
+  // ================= LISTA DE ATIVOS: congelar colunas e arrastar a tabela para o lado =================
+  (function () {
+    var CH = 'cta-congelar-colunas', MAXC = 4; // Pavimento, Localização, Código (TAG), Descrição
+    var ler = function () { try { return +localStorage.getItem(CH) || 0; } catch (e) { return 0; } };
+    var gravar = function (n) { try { localStorage.setItem(CH, String(n)); } catch (e) {} };
+    var css = document.createElement('style');
+    css.textContent = '#al5 table.atb th .ctaPin{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:5px;border-radius:4px;border:1px solid rgba(255,255,255,.7);background:transparent;color:#fff;font-size:10px;cursor:pointer;padding:0;vertical-align:middle;opacity:.85}' +
+      '#al5 table.atb th .ctaPin.on{background:#ffce07;color:#14213d;border-color:#ffce07;opacity:1}' +
+      '#al5 table.atb .ctaFz{position:sticky;z-index:3;background:#fff}#al5 table.atb th.ctaFz{z-index:4;background:#283890}' +
+      '#al5 table.atb .ctaFzUlt{box-shadow:4px 0 6px -3px rgba(20,33,61,.45)}' +
+      '#al5 .sc.ctaArrastando{cursor:grabbing !important;user-select:none}#al5 .sc{cursor:grab}#al5 .sc input,#al5 .sc textarea,#al5 .sc select{cursor:auto}';
+    document.head.appendChild(css);
+    function aplicar(tb) {
+      var n = ler(), ths = tb.querySelectorAll('thead th');
+      ths.forEach(function (th, i) {
+        if (i >= MAXC) return;
+        var b = th.querySelector('.ctaPin');
+        if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'ctaPin'; b.dataset.col = i + 1; th.appendChild(b); }
+        b.textContent = '📌'; b.classList.toggle('on', i < n);
+        b.title = i < n ? 'Descongelar colunas' : 'Congelar até esta coluna (ela e as anteriores ficam fixas ao arrastar para o lado)';
+      });
+      var esq = 0, lefts = [];
+      for (var i = 0; i < n && i < ths.length; i++) { lefts.push(esq); esq += ths[i].getBoundingClientRect().width; }
+      tb.querySelectorAll('tr').forEach(function (tr) {
+        [].forEach.call(tr.children, function (c, i) {
+          var fz = i < n;
+          c.classList.toggle('ctaFz', fz); c.classList.toggle('ctaFzUlt', fz && i === n - 1);
+          c.style.left = fz ? lefts[i] + 'px' : '';
+        });
+      });
+    }
+    function aplicarTodas() { document.querySelectorAll('#al5 table.atb').forEach(aplicar); }
+    var atabOrig = atab;
+    atab = function () { var r = atabOrig.apply(this, arguments); try { aplicarTodas(); } catch (e) {} return r; };
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('.ctaPin'); if (!b) return;
+      e.preventDefault(); e.stopPropagation();
+      var col = +b.dataset.col; gravar(ler() === col ? 0 : col); aplicarTodas();
+    }, true);
+    // ao abrir um pavimento, a tabela aparece: ajusta as larguras das colunas fixas
+    document.addEventListener('toggle', function (e) { if (e.target.matches && e.target.matches('#al5 details') && e.target.open) e.target.querySelectorAll('table.atb').forEach(aplicar); }, true);
+    window.addEventListener('resize', function () { aplicarTodas(); });
+
+    // clicar, segurar e arrastar para o lado move a tabela (só começa a arrastar depois de 6 px de movimento)
+    var drag = null;
+    document.addEventListener('mousedown', function (e) {
+      if (e.button !== 0) return;
+      var sc = e.target.closest && e.target.closest('#al5 .sc'); if (!sc || e.target.closest('.ctaPin,select')) return;
+      drag = { sc: sc, x: e.clientX, left: sc.scrollLeft, ativo: false };
+    });
+    document.addEventListener('mousemove', function (e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x;
+      if (!drag.ativo && Math.abs(dx) > 6) { drag.ativo = true; drag.sc.classList.add('ctaArrastando'); try { window.getSelection().removeAllRanges(); } catch (x) {} if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
+      if (drag.ativo) { e.preventDefault(); drag.sc.scrollLeft = drag.left - dx; }
+    });
+    document.addEventListener('mouseup', function () {
+      if (drag && drag.ativo) { drag.sc.classList.remove('ctaArrastando'); var sc = drag.sc; sc.dataset.arrastou = '1'; setTimeout(function () { delete sc.dataset.arrastou; }, 0); }
+      drag = null;
+    });
+    // um arrasto não conta como clique (não abre/fecha nada)
+    document.addEventListener('click', function (e) { var sc = e.target.closest && e.target.closest('#al5 .sc'); if (sc && sc.dataset.arrastou) { e.preventDefault(); e.stopPropagation(); } }, true);
+    try { aplicarTodas(); } catch (e) {}
+  })();
+
   if (UACE) return;
 
   // ================= PREMISSAS =================

@@ -1,3 +1,3 @@
-CTA V.73
+CTA V.74
 
-Busca nas abas Lista de Ativos, Controle Consolidado e Lista Consolidada
+Lista de Ativos: congelar colunas e arrastar para o lado; fancoils da MELICIDADE reprovados
