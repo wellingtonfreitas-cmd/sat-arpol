@@ -1,0 +1,245 @@
+{
+ "chave": "melicidade-gut-2026-11-30",
+ "projeto": "melicidade",
+ "emp": {},
+ "pav": [],
+ "at": [],
+ "prem": [
+  {
+   "b": "MATRIZ GUT — REUNIÃO SEMANAL (ATUALIZADA EM 30/11/2026)",
+   "c": null,
+   "d": null
+  },
+  {
+   "b": "Resumo",
+   "c": "9 atividades",
+   "d": "4 pendentes, 4 em andamento, 1 concluída (11%). 1 crítica em aberto: BAGP 01 (GUT 125)."
+  },
+  {
+   "b": "Critério GUT",
+   "c": "G × U × T",
+   "d": "Notas de 1 a 5; CRÍTICO a partir de 100 (ação imediata, escalar na reunião com dono e data); ALTO 64; MÉDIO 27–63; BAIXO abaixo de 27."
+  },
+  {
+   "b": "Pedidos de compra em aberto (cliente)",
+   "c": "Aguardando",
+   "d": "PC 28537/26 — motores dos ventiladores e contator dos chillers 1 e 2; PC 28547/26 — máquinas do CPD."
+  }
+ ],
+ "rows": [
+  {
+   "id": "GUT-02",
+   "n": "[CRÍTICO] Manutenção corretiva BAGP 01",
+   "f": "08 Matriz GUT (reunião semanal)",
+   "r": "Cliente",
+   "e": "Coordenação Mercado Livre",
+   "st": "Aguardando",
+   "ob": "GUT 125 (CRÍTICO) · G5 × U5 × T5 · prioridade 1º · responsável: Mercado Livre (Coordenação Mercado Livre). Relacionado a OC-13.",
+   "ini": "2026-11-30",
+   "fim": "",
+   "tk": [
+    {
+     "t": "Prioridade definida na reunião semanal (30/11)",
+     "p": "2026-11-30",
+     "ok": true
+    },
+    {
+     "t": "Executar / concluir",
+     "p": "",
+     "ok": false
+    }
+   ]
+  },
+  {
+   "id": "GUT-03",
+   "n": "[ALTO] Manutenção corretiva das máquinas do CPD",
+   "f": "08 Matriz GUT (reunião semanal)",
+   "r": "Cliente",
+   "e": "Coordenação Mercado Livre",
+   "st": "Em Andamento",
+   "ob": "GUT 64 (ALTO) · G4 × U4 × T4 · prioridade 2º · responsável: Mercado Livre (Coordenação Mercado Livre). PC 28547/26. Relacionado a OC-22.",
+   "ini": "2026-11-30",
+   "fim": "",
+   "tk": [
+    {
+     "t": "Prioridade definida na reunião semanal (30/11)",
+     "p": "2026-11-30",
+     "ok": true
+    },
+    {
+     "t": "Executar / concluir",
+     "p": "",
+     "ok": false
+    }
+   ]
+  },
+  {
+   "id": "GUT-01",
+   "n": "[MÉDIO] Manutenção corretiva: substituição de motores dos ventiladores e contator dos chillers 1 e 2",
+   "f": "08 Matriz GUT (reunião semanal)",
+   "r": "Cliente",
+   "e": "Coordenação Mercado Livre",
+   "st": "Aguardando",
+   "ob": "GUT 48 (MÉDIO) · G4 × U4 × T3 · prioridade 3º · responsável: Mercado Livre (Coordenação Mercado Livre). PC 28537/26. Relacionado a OC-12.",
+   "ini": "2026-11-30",
+   "fim": "",
+   "tk": [
+    {
+     "t": "Prioridade definida na reunião semanal (30/11)",
+     "p": "2026-11-30",
+     "ok": true
+    },
+    {
+     "t": "Executar / concluir",
+     "p": "",
+     "ok": false
+    }
+   ]
+  },
+  {
+   "id": "GUT-04",
+   "n": "[MÉDIO] Mapeamento dos acessos aos equipamentos (Bloco Novo)",
+   "f": "08 Matriz GUT (reunião semanal)",
+   "r": "Contratada",
+   "e": "Supervisão Arpol",
+   "st": "Em Andamento",
+   "ob": "GUT 48 (MÉDIO) · G4 × U4 × T3 · prioridade 4º · responsável: Operação Arpol (Supervisão Arpol). Levantamento em andamento. Relacionado a GI-11.",
+   "ini": "2026-11-30",
+   "fim": "",
+   "tk": [
+    {
+     "t": "Prioridade definida na reunião semanal (30/11)",
+     "p": "2026-11-30",
+     "ok": true
+    },
+    {
+     "t": "Executar / concluir",
+     "p": "",
+     "ok": false
+    }
+   ]
+  },
+  {
+   "id": "GUT-09",
+   "n": "[MÉDIO] Visita da Encon para avaliação do sistema de automação dos blocos",
+   "f": "08 Matriz GUT (reunião semanal)",
+   "r": "Cliente",
+   "e": "Coordenação Mercado Livre",
+   "st": "Aguardando",
+   "ob": "GUT 36 (MÉDIO) · G4 × U3 × T3 · prioridade 5º · responsável: Mercado Livre (Coordenação Mercado Livre). Aguardando data de visita da Encon. Relacionado a OC-08.",
+   "ini": "2026-11-30",
+   "fim": "",
+   "tk": [
+    {
+     "t": "Prioridade definida na reunião semanal (30/11)",
+     "p": "2026-11-30",
+     "ok": true
+    },
+    {
+     "t": "Executar / concluir",
+     "p": "",
+     "ok": false
+    }
+   ]
+  },
+  {
+   "id": "GUT-05",
+   "n": "[MÉDIO] Levantamento de válvulas/registros dos fancoils",
+   "f": "08 Matriz GUT (reunião semanal)",
+   "r": "Contratada",
+   "e": "Supervisão Arpol",
+   "st": "Em Andamento",
+   "ob": "GUT 27 (MÉDIO) · G3 × U3 × T3 · prioridade 6º · responsável: Operação Arpol (Supervisão Arpol). Levantamento em andamento. Relacionado a GI-11.",
+   "ini": "2026-11-30",
+   "fim": "",
+   "tk": [
+    {
+     "t": "Prioridade definida na reunião semanal (30/11)",
+     "p": "2026-11-30",
+     "ok": true
+    },
+    {
+     "t": "Executar / concluir",
+     "p": "",
+     "ok": false
+    }
+   ]
+  },
+  {
+   "id": "GUT-06",
+   "n": "[MÉDIO] Levantamento de rolamentos danificados para substituição e balanceamento dos centrífugos — fancoils em geral",
+   "f": "08 Matriz GUT (reunião semanal)",
+   "r": "Contratada",
+   "e": "Supervisão Arpol",
+   "st": "Em Andamento",
+   "ob": "GUT 27 (MÉDIO) · G3 × U3 × T3 · prioridade 7º · responsável: Arpol (Supervisão Arpol). Levantamento em andamento.",
+   "ini": "2026-11-30",
+   "fim": "",
+   "tk": [
+    {
+     "t": "Prioridade definida na reunião semanal (30/11)",
+     "p": "2026-11-30",
+     "ok": true
+    },
+    {
+     "t": "Executar / concluir",
+     "p": "",
+     "ok": false
+    }
+   ]
+  },
+  {
+   "id": "GUT-08",
+   "n": "[BAIXO] Proposta para emissão de projeto executivo de climatização do CPD",
+   "f": "08 Matriz GUT (reunião semanal)",
+   "r": "Contratada",
+   "e": "Supervisão Arpol",
+   "st": "A Iniciar",
+   "ob": "GUT 6 (BAIXO) · G3 × U2 × T1 · prioridade 8º · responsável: Operação Arpol (Supervisão Arpol). Em análise pelo Departamento de Engenharia.",
+   "ini": "2026-11-30",
+   "fim": "",
+   "tk": [
+    {
+     "t": "Prioridade definida na reunião semanal (30/11)",
+     "p": "2026-11-30",
+     "ok": true
+    },
+    {
+     "t": "Executar / concluir",
+     "p": "",
+     "ok": false
+    }
+   ]
+  },
+  {
+   "id": "GUT-07",
+   "n": "[BAIXO] Cadastramento de equipamentos e criação de logins (Leankeep)",
+   "f": "08 Matriz GUT (reunião semanal)",
+   "r": "Contratada",
+   "e": "Planejamento Arpol",
+   "st": "Concluído",
+   "ob": "GUT 4 (BAIXO) · G2 × U1 × T2 · prioridade 9º · responsável: Operação Arpol (Planejamento Arpol). Relacionado a GI-03.",
+   "ini": "2026-11-30",
+   "fim": "",
+   "tk": [
+    {
+     "t": "Prioridade definida na reunião semanal (30/11)",
+     "p": "2026-11-30",
+     "ok": true
+    },
+    {
+     "t": "Executar / concluir",
+     "p": "",
+     "ok": true
+    }
+   ]
+  }
+ ],
+ "apont": {
+  "BAGP-001": "[GUT 30/11] Corretiva BAGP 01 — CRÍTICO (GUT 125), prioridade 1, pendente com o Mercado Livre.",
+  "CH-1PV-001": "[GUT 30/11] Troca de motores dos ventiladores e contator — PC 28537/26 (GUT 48), pendente.",
+  "CH-1PV-002": "[GUT 30/11] Troca de motores dos ventiladores e contator — PC 28537/26 (GUT 48), pendente.",
+  "UC-SPT-001": "[GUT 30/11] Corretiva máquinas CPD — PC 28547/26 (GUT 64, ALTO), em andamento.",
+  "UC-SPT-002": "[GUT 30/11] Corretiva máquinas CPD — PC 28547/26 (GUT 64, ALTO), em andamento."
+ }
+}

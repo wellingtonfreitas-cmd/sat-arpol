@@ -229,10 +229,10 @@ function servir(req, res, proj) {
 const DADOS_DIR = path.join(__dirname, '..', 'dados');
 async function aplicarImportacoes() {
   let arquivos = [];
-  try { arquivos = fs.readdirSync(DADOS_DIR).filter(f => f.endsWith('.json')); } catch { return; }
+  try { arquivos = fs.readdirSync(DADOS_DIR).filter(f => f.endsWith('.json')).sort((a, b) => a.length - b.length || a.localeCompare(b)); } catch { return; } // base primeiro, complementos depois
   for (const arq of arquivos) {
     const imp = JSON.parse(fs.readFileSync(path.join(DADOS_DIR, arq), 'utf8'));
-    const alvo = idDe(arq.replace(/\.json$/, ''));
+    const alvo = idDe(imp.projeto || arq.replace(/\.json$/, ''));
     const lista = await listar();
     let proj = lista.find(p => p.id === alvo || idDe(p.nome) === alvo || idDe(p.nome).includes(alvo));
     if (!proj) { await criar({ nome: alvo.toUpperCase(), modelo: 'estrutura' }, 'sistema'); proj = { id: alvo }; }
@@ -261,6 +261,11 @@ async function aplicarImportacoes() {
     const ids = new Set(d.rows.map(r => r.id));
     let ativ = 0;
     for (const r of imp.rows || []) if (r && r.id && !ids.has(r.id)) { d.rows.push(r); ids.add(r.id); ativ++; }
+    // apontamentos extras em ativos já existentes (pela TAG), sem repetir texto
+    for (const [tag, txt] of Object.entries(imp.apont || {})) {
+      const a = d.at.find(x => chaveTag(x.t) === chaveTag(tag));
+      if (a && !String(a.a || '').includes(txt)) a.a = (a.a ? a.a + '\n' : '') + txt;
+    }
     d.importados.push(imp.chave);
     d.rev = Date.now();
     const mud = { dados: d, rev: d.rev, atualizado_por: 'importação de planilhas', atualizado_em: new Date().toISOString() };
