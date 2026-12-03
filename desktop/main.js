@@ -16,7 +16,7 @@ function criarJanela() {
     height: 780,
     minWidth: 420,
     minHeight: 560,
-    title: 'CTA HUB',
+    title: 'CTA',
     icon: path.join(__dirname, 'build', 'icon.ico'),
     backgroundColor: '#030a12',
     autoHideMenuBar: true,
