@@ -638,3 +638,15 @@ html.tema-claro .fab-escuta { border-color: #fff; }
   background: rgba(7,26,60,.95); color: #e8f2fb; border: 1px solid rgba(110,190,255,.4); box-shadow: 0 8px 24px rgba(0,0,0,.4);
   font-size: 13.5px; line-height: 1.4; pointer-events: none; }
 html.tema-claro .fab-balao { background: #fff; color: #12243a; border-color: #c9d8e8; box-shadow: 0 8px 24px rgba(20,50,90,.2); }
+
+/* Login (versão web): baixar os apps */
+.baixar-apps { width: 100%; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--borda); display: flex; flex-direction: column; gap: 10px; }
+.baixar-rot { text-align: center; font-size: 12px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--suave); }
+.baixar-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.baixar-btn { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--borda); background: var(--painel);
+  color: var(--texto); text-decoration: none; transition: border-color .15s, transform .15s; }
+.baixar-btn:hover { border-color: var(--azul); transform: translateY(-1px); }
+.baixar-btn svg { width: 28px; height: 28px; flex: none; }
+#baixar-windows svg { color: #3aa0ff; } #baixar-android svg { color: #3ddc84; }
+.baixar-btn span { display: flex; flex-direction: column; line-height: 1.2; }
+.baixar-btn b { font-size: 14.5px; } .baixar-btn small { font-size: 11.5px; color: var(--suave); }

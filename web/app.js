@@ -53,7 +53,17 @@
     const sh = $('#status-hub'); sh.className = st.className; sh.title = st.title;
   }
 
+  // Na versão web (navegador), a tela de login oferece os instaladores do Windows e do Android
+  function prepararDownloads() {
+    if (NATIVO || ELECTRON || !location.protocol.startsWith('http')) return;
+    const base = location.origin; // o próprio servidor que entregou a página
+    $('#baixar-windows').href = base + '/baixar/windows';
+    $('#baixar-android').href = base + '/baixar/android';
+    $('#baixar-apps').classList.remove('oculto');
+    fetch(base + '/baixar/versao').then(r => r.json()).then(v => { if (v.rotulo) $('#baixar-versao').textContent = '· ' + v.rotulo; }).catch(() => {});
+  }
   function mostrarLogin(msg = '') {
+    prepararDownloads();
     document.body.classList.remove('iniciando');
     $('#tela-login').classList.remove('oculto');
     $('#login-servidor').value = API;
