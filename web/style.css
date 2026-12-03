@@ -654,3 +654,38 @@ html.tema-claro .fab-balao { background: #fff; color: #12243a; border-color: #c9
 /* Logo oficial do CTA (V.54): login e abertura (o canto superior esquerdo mantém o logo CTA) */
 .capa-login.capa-cta { border-radius: 28px; box-shadow: 0 0 40px rgba(60,150,255,.45), 0 0 14px rgba(255,190,60,.25); }
 #splash img { width: 200px; max-width: 52vw; border-radius: 34px; filter: none; box-shadow: 0 0 50px rgba(60,150,255,.5), 0 0 18px rgba(255,190,60,.3); }
+
+/* ===== Login com a arte oficial do CTA (V.56): paisagem = arte larga; retrato = arte quadrada no topo ===== */
+.tela-login, html.tema-claro .tela-login { background: #020818 url(assets/login-paisagem.jpg) center / cover no-repeat;
+  display: flex; align-items: center; justify-content: flex-end; padding: 24px max(28px, 5vw); }
+.tela-login::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent 45%, rgba(2,8,24,.55) 70%, rgba(2,8,24,.8)); }
+.tela-login .cartao-login { position: relative; max-width: 360px; padding: 24px 22px 18px; border-radius: 20px;
+  background: rgba(4,14,36,.72); border: 1px solid rgba(110,180,255,.28); box-shadow: 0 18px 50px rgba(0,0,0,.5), 0 0 30px rgba(40,120,255,.18);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #e8f2fb; }
+.tela-login .cartao-login input { background: rgba(2,10,28,.8); border-color: rgba(110,180,255,.3); color: #e8f2fb; }
+.tela-login .aviso-lgpd, .tela-login .versao-rodape, .tela-login .baixar-rot, .tela-login .baixar-btn small { color: #a9bfd8; }
+.tela-login .baixar-btn { background: rgba(2,10,28,.7); border-color: rgba(110,180,255,.3); color: #e8f2fb; }
+.login-selo { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); width: 86px; z-index: 2;
+  border-radius: 10px; box-shadow: 0 0 14px rgba(60,140,255,.4); pointer-events: none; }
+@media (orientation: portrait) {
+  .tela-login, html.tema-claro .tela-login { background: #020818 url(assets/login-retrato.jpg) top center / 100% auto no-repeat;
+    flex-direction: column; justify-content: flex-start; align-items: center; overflow-y: auto; padding: calc(min(100vw, 100vh) - 70px) 18px 70px; }
+  .tela-login::before { background: linear-gradient(180deg, transparent 0, transparent calc(100vw - 200px), #020818 calc(100vw - 10px)); }
+  .tela-login .cartao-login { flex: none; }
+}
+
+/* ajustes finos do login (V.56) */
+.tela-login { overflow-y: auto; }
+.tela-login .cartao-login { margin: auto 0; }
+@media (orientation: portrait) {
+  .tela-login, html.tema-claro .tela-login { padding-top: calc(min(100vw, 560px) * .84); }
+  .tela-login .cartao-login { margin: 0; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .tela-login, html.tema-claro .tela-login { padding-top: 10px; padding-bottom: 10px; }
+  .tela-login .cartao-login { padding: 14px 18px 10px; gap: 8px; }
+  .tela-login .cartao-login input { padding: 10px 12px; }
+  .tela-login .baixar-apps { padding-top: 8px; gap: 6px; }
+  .tela-login .aviso-lgpd { display: none; }
+}
