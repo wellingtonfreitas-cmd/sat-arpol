@@ -84,7 +84,7 @@ Se deixar o título vazio, o servidor busca o título no YouTube. Para links com
 
 ## 5. Colocar o servidor online
 
-Exemplo com o Render: suba o projeto para um repositório no GitHub → *New Web Service* → **Docker** (usa o `Dockerfile` da raiz) → cadastre as variáveis do passo 1 → anote o endereço (ex.: `https://sat-arpol.onrender.com`).
+Exemplo com o Render: suba o projeto para um repositório no GitHub → *New Web Service* → **Docker** (usa o `Dockerfile` da raiz) → cadastre as variáveis do passo 1 → anote o endereço (ex.: `https://cta-arpol.onrender.com`).
 Coloque esse endereço em `web/config.js` → `servidor`.
 
 ## 6. Gerar os apps e publicar atualizações
@@ -132,6 +132,6 @@ No Painel do moderador → **Base**, cole o link de um **arquivo** ou escolha **
 |---|---|---|
 | Google Drive (Workspace) | Crie uma *conta de serviço* no Google Cloud (API do Google Drive ativada), baixe a chave JSON e **compartilhe as pastas** com o e-mail da conta de serviço como *Leitor* | `GOOGLE_SERVICE_ACCOUNT_JSON` (conteúdo do JSON) |
 | OneDrive / SharePoint (Microsoft 365) | O administrador de TI registra um aplicativo no **Microsoft Entra ID** com permissão de aplicativo **Files.Read.All** (+ **Sites.Read.All**) e concede consentimento de administrador | `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET` |
-| Dropbox (Business) | Crie um app em dropbox.com/developers (permissões `files.content.read`, `sharing.read`), cadastre o redirect `https://sat-arpol.onrender.com/conectar/dropbox/retorno` e toque em **Conectar Dropbox** no painel | `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET` |
+| Dropbox (Business) | Crie um app em dropbox.com/developers (permissões `files.content.read`, `sharing.read`), cadastre o redirect `https://cta-arpol.onrender.com/conectar/dropbox/retorno` e toque em **Conectar Dropbox** no painel | `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET` |
 
 Rode também a parte **7) Conexões** do `server/db/schema.sql` no SQL Editor do Supabase (cria a tabela `conexoes`).

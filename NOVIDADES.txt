@@ -1,3 +1,3 @@
-CTA V.52
+CTA V.53
 
-Versão web: baixar os apps Windows e Android direto na tela de login
+Novo endereço do servidor: cta-arpol.onrender.com (os apps passam a usar o novo endereço automaticamente)

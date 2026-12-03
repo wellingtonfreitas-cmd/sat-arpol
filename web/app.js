@@ -26,6 +26,8 @@
   // Endereço do servidor: o que o usuário configurou na tela de login, ou o padrão do config.js
   let API = (guardar.ler('sat_servidor') || CFG.servidor || '').trim().replace(/\/$/, '');
   if (/^https?:\/\/localhost$/i.test(API) && CFG.servidor) { API = CFG.servidor; guardar.salvar('sat_servidor', API); }
+  // Endereço antigo do servidor → novo endereço oficial
+  if (/\/\/sat-arpol\.onrender\.com$/i.test(API)) { API = 'https://cta-arpol.onrender.com'; guardar.salvar('sat_servidor', API); }
 
   // ---------- comunicação com o servidor ----------
   async function api(caminho, opcoes = {}) {
