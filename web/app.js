@@ -439,6 +439,7 @@
         await falar('Certo, encerrando o modo conversa. Até logo!');
         return;
       }
+      if (texto.trim() && RX_DESATIVAR.test(semAcento(texto))) { desativarBot(); return; }
       if (texto.trim() && RX_REGISTRAR.test(semAcento(texto))) { if (await comandoDeVoz(texto, 'conversa')) { if (modoConversa && !DT.ativo) setTimeout(cicloConversa, 300); return; } }
       if (texto.trim()) return perguntar(texto, true);
       setTimeout(cicloConversa, 300); // não ouviu nada: continua escutando
@@ -556,6 +557,10 @@
         estadoConversa('Pensando…', 'pensando'); break;
       case 'conversation.item.input_audio_transcription.completed': {
         const t = (ev.transcript || '').trim();
+        if (t && RX_DESATIVAR.test(semAcento(t))) {
+          try { RT.dc?.readyState === 'open' && RT.dc.send(JSON.stringify({ type: 'response.cancel' })); } catch {}
+          desativarBot(); break;
+        }
         if (t) { legenda('usuario', t); adicionar('usuario', t); historico.push({ role: 'user', content: t }); registrarFala('user', t); }
         // Reserva: se o modelo não chamar a ferramenta, o próprio app reconhece "por favor, registrar dados"
         if (t && RX_REGISTRAR.test(semAcento(t)) && RX_POR_FAVOR.test(semAcento(t))) setTimeout(() => { if (!DT.ativo && RT.ativo) abrirDitado(); }, 1500);
@@ -1538,6 +1543,16 @@
   const esperar = ms => new Promise(ok => setTimeout(ok, ms));
   const semAcento = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const RX_ATIVAR = /(c[iy]ber|saiber|siber|ciber)\s*-?\s*b[oó]t?\b.{0,20}\bativ|\bativ\w*\s+(o\s+)?(c[iy]ber|saiber|siber)\s*-?\s*bot/;
+  // "CyberBot desativar" (ou "desativar o CyberBot") encerra a conversa por voz de qualquer tela
+  const RX_DESATIVAR = /(c[iy]ber|saiber|siber|ciber)\s*-?\s*b[oó]t?\b.{0,20}\b(des\s*ativ|deslig|deativ)|\b(des\s*ativ|deslig)\w*\s+(o\s+)?(c[iy]ber|saiber|siber)\s*-?\s*bot/;
+  function desativarBot() {
+    const havia = FLUT.ligado || RT.ativo || modoConversa;
+    if (FLUT.ligado || RT.flutuante) desligarFlutuante();
+    else if (RT.ativo) encerrarTempoReal();
+    if (modoConversa) alternarConversa(false);
+    if (havia) { mostrarBalao('CyberBot desativado. Diga “CyberBot ativar” para chamar de novo.'); setTimeout(() => retomarAtivacao(), 800); }
+    return havia;
+  }
   const RX_REGISTRAR = /\b(registr|anot|ditar|transcrev)\w*\s+(os\s+|uns\s+)?dados\b|\bregistr\w*\s+(um\s+|o\s+)?registro/;
   const RX_POR_FAVOR = /\bpor\s*favor\b|\bpf\b|\bpfv\b/;
   const RX_FINALIZAR = /\b(finaliz|encerr|termin|conclu)\w*\s+(o\s+)?(registro|transcri\w*|ditado)\b/;
@@ -1629,6 +1644,7 @@
   // Interpreta um comando falado. Devolve true se tratou o comando.
   async function comandoDeVoz(texto, origem) {
     const t = semAcento(texto);
+    if (RX_DESATIVAR.test(t)) { desativarBot(); return true; }
     if (RX_REGISTRAR.test(t)) {
       if (RX_POR_FAVOR.test(t)) { abrirDitado(); return true; }
       if (origem !== 'tempo-real') { AS.ocupado = true; await falar('Registro sim! É só pedir com um por favor.'); AS.ocupado = false; }

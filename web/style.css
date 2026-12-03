@@ -700,3 +700,30 @@ html.tema-claro .fab-balao { background: #fff; color: #12243a; border-color: #c9
 /* V.58: janela da missão usa o logo oficial (imagem inteira, com moldura) — fica perfeito no tema claro e no escuro */
 .cta-missao-logo { width: 170px; height: 170px; object-fit: cover; border-radius: 26px; margin: 4px auto 0; display: block;
   border: 2px solid rgba(110,190,255,.55); box-shadow: 0 0 24px rgba(60,140,255,.45), 0 0 10px rgba(255,190,60,.25); filter: none; }
+
+/* ===== V.63: hero com o logo CTA sozinho e centralizado, CTA HUB em "Módulos", ARPOL como selo ===== */
+.hub-hero { display: flex !important; flex-direction: column; align-items: center; justify-content: center; grid-template-columns: none !important; grid-template-areas: none !important; gap: 0; padding: 26px 20px 24px !important; min-height: 0; }
+.hub-hero .hub-cta { position: relative !important; left: auto !important; top: auto !important; width: min(250px, 52vw) !important; justify-self: auto; margin: 0 auto; }
+.hub-hero .hub-centro { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.hub-hero .hub-centro .hub-ola { margin: 16px 0 2px; }
+.hub-hero .hub-arpol { position: absolute !important; right: 14px !important; bottom: 14px !important; top: auto !important; left: auto !important;
+  width: 64px !important; height: 64px; border-radius: 16px !important; box-shadow: 0 4px 16px rgba(0,0,0,.45), 0 0 18px rgba(60,140,255,.35) !important; overflow: hidden; pointer-events: none; }
+.hub-hero .hub-arpol img { width: 100%; height: 100%; object-fit: cover; border-radius: 16px !important; }
+.hub-hero .hub-arpol .logo-hit { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; border-radius: 16px !important; }
+.hub-hero .menu-arpol { right: 14px !important; top: calc(100% - 6px) !important; bottom: auto; z-index: 30; }
+.hub-secao .hub-logo { width: 46px !important; height: 46px; object-fit: cover; border-radius: 12px; flex: none; box-shadow: 0 0 14px rgba(60,140,255,.4); margin: 0; }
+.hub-secao #hub-logo:hover, .hub-secao #hub-logo:focus-visible { transform: scale(1.06); box-shadow: 0 0 20px rgba(60,140,255,.6); }
+@media (max-width: 640px) {
+  .hub-hero { padding: 18px 12px 20px !important; }
+  .hub-hero .hub-cta { width: min(200px, 56vw) !important; }
+  .hub-hero .hub-centro .hub-ola { font-size: 19px; margin-top: 12px; }
+  .hub-hero .hub-centro .hub-sub { font-size: 12.5px; }
+  .hub-hero .hub-arpol { width: 48px !important; height: 48px; right: 10px !important; bottom: 10px !important; border-radius: 12px !important; }
+  .hub-hero .hub-arpol img, .hub-hero .hub-arpol .logo-hit { border-radius: 12px !important; }
+  .hub-hero .menu-arpol { right: 10px !important; max-width: calc(100vw - 40px); }
+  .hub-secao { flex-wrap: wrap; gap: 8px 10px; }
+  .hub-secao .hub-logo { width: 38px !important; height: 38px; border-radius: 10px; }
+}
+/* V.63: botão flutuante do CyberBot começa dentro da faixa, no canto superior esquerdo (sem encostar na borda) */
+.fab-bot { top: calc(102px + env(safe-area-inset-top)); left: calc(40px + env(safe-area-inset-left)); }
+@media (max-width: 760px) { .fab-bot { top: calc(94px + env(safe-area-inset-top)); left: calc(24px + env(safe-area-inset-left)); } }
