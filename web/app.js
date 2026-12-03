@@ -1524,10 +1524,11 @@
   function aplicarTema(t) {
     document.documentElement.classList.toggle('tema-claro', t === 'claro');
     document.querySelectorAll('[data-tema]').forEach(b => b.classList.toggle('ativa', b.dataset.tema === t));
-    guardar.salvar('cta_tema', t === 'claro' ? 'claro' : null);
+    guardar.salvar('cta_tema', t === 'escuro' ? 'escuro' : 'claro');
   }
   document.querySelectorAll('[data-tema]').forEach(b => b.addEventListener('click', () => aplicarTema(b.dataset.tema)));
-  aplicarTema(guardar.ler('cta_tema') === 'claro' ? 'claro' : 'escuro');
+  // Tema claro é o padrão de instalação; o escuro só se o usuário escolher
+  aplicarTema(guardar.ler('cta_tema') === 'escuro' ? 'escuro' : 'claro');
   $('#btn-menu-hub').addEventListener('click', () => $('#btn-menu').click());
   $('#btn-hub-usuarios').addEventListener('click', () => { document.querySelector('.aba-mod[data-mod="usuarios"]').click(); abrirModerador(); });
 

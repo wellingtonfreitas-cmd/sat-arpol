@@ -175,7 +175,8 @@ function pagina(proj) {
 let LOGO_PEND = null;
 function logoPendente() {
   if (LOGO_PEND == null) {
-    try { LOGO_PEND = 'data:image/webp;base64,' + fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'assets', 'cta-logo.webp')).toString('base64'); }
+    // logo oficial do CTA (imagem inteira): o recorte transparente antigo ficava falhado no fundo claro
+    try { LOGO_PEND = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'assets', 'cta-oficial-p.jpg')).toString('base64'); }
     catch { LOGO_PEND = ''; }
   }
   return LOGO_PEND;
@@ -197,7 +198,7 @@ function projetoEditavel(h) {
   if (ini >= 0 && fim > ini) h = h.slice(0, ini) + 'function bld(f,i,bad,sp){return`<div class="bd ${bad?"no":"ok"}"${sp}><div class="lb"><b>${esc(f.p)}</b><small>${f.s?esc(f.s)+" · ":""}${f.ver}/${f.tot} ativos verif.</small></div><div class="dr"><div class="pvx"></div></div></div>`}' + h.slice(fim + fimMarca.length);
   else console.warn('[implantação] desenho do corte não encontrado');
   trocar(`\${M(S[0])?'<div class="roof"><div class="rf"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div></div><div style="grid-column:2/-1"></div>':""}`,
-    `\${(window.__ctaEmp&&window.__ctaEmp.img)?'<div class="empimg"><img src="'+window.__ctaEmp.img+'" alt="Empreendimento"></div>':'<div class="empimg pend" role="button"><img src="'+(window.__ctaPend||'')+'" alt="CTA"><b>Imagem do empreendimento pendente</b><span>Clique aqui para incluir a imagem na aba 🏢 Empreendimento</span></div>'}\${D.length?"":'<div class="empimg vazio">Cadastre os pavimentos na aba <b>Empreendimento</b> para montar o painel.</div>'}`);
+    `\${(window.__ctaEmp&&window.__ctaEmp.img)?'<div class="empimg"><img src="'+window.__ctaEmp.img+'" alt="Empreendimento"></div>':'<div class="empimg pend" role="button"><img src="'+(window.__ctaPend||'')+'" alt="CTA" style="border-radius:18px;box-shadow:0 0 18px rgba(60,140,255,.35)"><b>Imagem do empreendimento pendente</b><span>Clique aqui para incluir a imagem na aba 🏢 Empreendimento</span></div>'}\${D.length?"":'<div class="empimg vazio">Cadastre os pavimentos na aba <b>Empreendimento</b> para montar o painel.</div>'}`);
   trocar('if(i>=14&&!lv)', 'if(/Subsolo/i.test(f.p)&&!lv)');
   trocar('${Math.round(100*ver/tot)}%', '${tot?Math.round(100*ver/tot):0}%', false);
   trocar('const NRCSS="', 'const NRCSS=".empimg{grid-column:1/-1;display:flex;align-items:center;justify-content:center;border:1px solid var(--bd);border-radius:10px;background:#0b1630;overflow:hidden;margin-bottom:6px}.empimg img{max-width:100%;max-height:420px;display:block}.empimg.vazio{background:#f4f6fc;border:2px dashed #9fb0e0;color:var(--mu);padding:28px;font-size:14px;text-align:center}.empimg.pend{flex-direction:column;gap:6px;padding:22px;cursor:pointer;border:2px dashed #ffce07;color:#cfd8f5;text-align:center}.empimg.pend img{width:220px;max-height:none}.empimg.pend b{font-size:16px;color:#ffce07;letter-spacing:.5px}.empimg.pend span{font-size:12.5px}.pvx{height:100%;min-height:34px;border:1px solid var(--bd);border-radius:6px;background:linear-gradient(180deg,#eef2fc,#dde5f9)}');

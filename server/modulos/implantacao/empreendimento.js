@@ -139,7 +139,7 @@
           <label class="cp">Endereço / local</label><input type="text" data-emp="local" value="${esc2(e.local)}" placeholder="Cidade, endereço">
         </div>
         <div class="ec" style="margin-top:14px"><h3>Imagem do empreendimento</h3>
-          <div class="img${e.img ? ' tem' : ''}" id="empImgBox">${e.img ? `<img src="${e.img}" alt="Empreendimento">` : `${window.__ctaPend ? `<img src="${window.__ctaPend}" alt="CTA" style="width:170px;max-height:none">` : ''}<b>📷 Imagem do empreendimento pendente</b><span>Clique para enviar: fachada, corte do prédio ou foto aérea.<br>Ela aparece no Painel Req. Normativos.</span>`}</div>
+          <div class="img${e.img ? ' tem' : ''}" id="empImgBox">${e.img ? `<img src="${e.img}" alt="Empreendimento">` : `${window.__ctaPend ? `<img src="${window.__ctaPend}" alt="CTA" style="width:170px;max-height:none;border-radius:20px;box-shadow:0 0 18px rgba(60,140,255,.35)">` : ''}<b>📷 Imagem do empreendimento pendente</b><span>Clique para enviar: fachada, corte do prédio ou foto aérea.<br>Ela aparece no Painel Req. Normativos.</span>`}</div>
           <div class="lin">${e.img ? '<button class="sec" id="empTroca">Trocar imagem</button><button class="sec" id="empTira">Remover</button>' : '<button class="am" id="empTroca">📷 Escolher imagem</button>'}</div>
         </div>
       </div>
@@ -213,7 +213,7 @@
   // Pedido da imagem do empreendimento ao abrir um projeto que ainda não tem
   if (!S.emp.img) {
     const m = document.createElement('div'); m.id = 'ctaEmpModal';
-    m.innerHTML = `<div class="bx">${window.__ctaPend ? `<img src="${window.__ctaPend}" alt="CTA" style="width:150px;display:block;margin:-4px auto 8px">` : ''}<h3>🏢 Imagem do empreendimento</h3><p>Para montar este projeto, envie uma imagem do empreendimento (fachada, corte do prédio ou foto aérea) e depois cadastre os pavimentos na aba <b>🏢 Empreendimento</b>.</p>
+    m.innerHTML = `<div class="bx">${window.__ctaPend ? `<img src="${window.__ctaPend}" alt="CTA" style="width:130px;display:block;margin:0 auto 10px;border-radius:20px;box-shadow:0 0 18px rgba(60,140,255,.35)">` : ''}<h3>🏢 Imagem do empreendimento</h3><p>Para montar este projeto, envie uma imagem do empreendimento (fachada, corte do prédio ou foto aérea) e depois cadastre os pavimentos na aba <b>🏢 Empreendimento</b>.</p>
       <button class="p" id="ctaEmpEnviar">📷 Enviar imagem</button><button class="s" id="ctaEmpDepois">Agora não</button></div>`;
     setTimeout(() => document.body.appendChild(m), 600);
   }
