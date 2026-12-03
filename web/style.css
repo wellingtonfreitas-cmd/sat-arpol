@@ -557,3 +557,73 @@ html.tema-claro .hub-mini-cta { background: radial-gradient(circle, #0f3a7a, #04
 html.tema-claro .selo-arpol img { box-shadow: 0 1px 6px rgba(20,60,140,.3); }
 html.tema-claro input, html.tema-claro select, html.tema-claro textarea { color-scheme: light; }
 html.tema-claro .kpi.ok .v { color: #138a4f; } html.tema-claro .kpi.at .v { color: #d2502e; } html.tema-claro .kpi.ou .v { color: #a5730c; }
+
+/* ===================== V.49: logos alinhados, assistente flutuante, transcrições ===================== */
+/* CTA e ARPOL do mesmo tamanho, nas laterais do CTA HUB (também no celular) */
+.hub-hero .hub-cta, .hub-hero .hub-arpol { width: min(136px, 14vw); }
+.hub-hero .hub-cta img { width: 100%; height: auto; }
+@media (max-width: 760px) {
+  .hub-hero { grid-template-columns: 1fr auto 1fr; grid-template-areas: none; gap: 8px; padding: 14px 10px 16px; }
+  .hub-hero .hub-cta, .hub-hero .hub-arpol { grid-area: auto; width: 23vw; justify-self: center; }
+  .hub-hero .hub-arpol { border-radius: 14px; } .hub-hero .hub-arpol img, .hub-hero .hub-arpol .logo-hit { border-radius: 14px; }
+  .hub-centro { grid-area: auto; }
+  .hub-centro .hub-logo { width: 30vw; }
+  .hub-centro .hub-ola { font-size: 18px; margin-top: 10px; }
+  .hub-centro .hub-sub { font-size: 12.5px; }
+  .hub-hero .menu-arpol { top: calc(100% - 30px); }
+}
+.hub-hero .hub-cta, .hub-hero .hub-arpol, .hub-centro .hub-logo { transition: transform .18s ease, filter .18s ease; }
+.hub-hero .hub-cta:hover, .hub-hero .hub-arpol:hover { transform: translateY(-2px); }
+
+/* Botão flutuante do CyberBot (arrastável; padrão ao lado do logo CTA) */
+.fab-bot { position: fixed; z-index: 39; left: calc(14px + env(safe-area-inset-left)); top: calc(76px + env(safe-area-inset-top));
+  width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 2px solid rgba(110,190,255,.55); background: #071a3c; cursor: pointer;
+  box-shadow: 0 4px 16px rgba(0,0,0,.4), 0 0 12px rgba(60,150,255,.35); opacity: .82; touch-action: none; transition: opacity .15s, transform .15s; }
+.fab-bot:hover, .fab-bot:focus-visible { opacity: 1; transform: scale(1.06); }
+.fab-bot.arrastando { opacity: 1; transform: scale(1.12); transition: none; }
+.fab-bot img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; pointer-events: none; }
+.fab-escuta { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%; background: #5d6b7c; border: 2px solid #071a3c; }
+.fab-bot.escutando .fab-escuta { background: #2fd27a; animation: fab-pulso 1.8s ease-in-out infinite; }
+@keyframes fab-pulso { 0%,100% { box-shadow: 0 0 0 0 rgba(47,210,122,.6); } 50% { box-shadow: 0 0 0 5px rgba(47,210,122,0); } }
+
+/* Bloco de notas por voz */
+.caixa.ditado { max-width: 640px; gap: 12px; }
+.ditado-topo { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+.ditado-estado { margin-left: auto; font-size: 12.5px; color: var(--suave); }
+.ditado-ponto { width: 11px; height: 11px; border-radius: 50%; background: #5d6b7c; flex: none; }
+#modal-ditado.gravando .ditado-ponto { background: #e5484d; animation: fab-pulso 1.4s ease-in-out infinite; }
+#ditado-texto { width: 100%; min-height: 42vh; resize: vertical; padding: 14px; border-radius: 12px; border: 1px solid var(--borda); background: var(--fundo); color: var(--texto); font: 15px/1.55 inherit; font-family: inherit; }
+.ditado-acoes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.ditado-acoes > button { width: auto; flex: 0 1 auto; padding: 11px 16px; margin: 0; }
+.ditado-pergunta { border-top: 1px solid var(--borda); padding-top: 12px; }
+.ditado-pergunta p { margin: 0 0 10px; font-weight: 600; }
+
+/* Abas da configuração e lista de transcrições */
+.cfg-abas { display: flex; width: 100%; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(120,170,230,.08); border: 1px solid var(--borda); }
+.cfg-aba { flex: 1; border: 0; background: none; color: var(--suave); padding: 9px 8px; border-radius: 9px; font: inherit; font-size: 13.5px; cursor: pointer; }
+.cfg-aba.ativa { background: var(--azul-esc); color: #fff; font-weight: 600; }
+.cfg-pn { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.linha-opcao { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--borda); font-size: 13.5px; cursor: pointer; text-align: left; }
+.linha-opcao input { width: 18px; height: 18px; accent-color: var(--azul-esc); flex: none; }
+.tr-sec { font-size: 11.5px; letter-spacing: 1.8px; text-transform: uppercase; color: var(--suave); margin-top: 6px; }
+.tr-lista { display: flex; flex-direction: column; gap: 6px; max-height: 32vh; overflow-y: auto; }
+.tr-item { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--borda); background: var(--painel); color: var(--texto); font: inherit; cursor: pointer; }
+.tr-item:hover { border-color: var(--azul); }
+.tr-item b { font-size: 13.5px; } .tr-item span { font-size: 12.5px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tr-item small { font-size: 11px; color: var(--suave); }
+.tr-vazio { font-size: 12.5px; color: var(--suave); padding: 6px 2px; }
+.tr-texto { white-space: pre-wrap; word-wrap: break-word; max-height: 55vh; overflow: auto; margin: 0 0 12px; padding: 14px; border-radius: 12px; background: var(--fundo); border: 1px solid var(--borda); font: 13.5px/1.55 ui-monospace, Consolas, monospace; text-align: left; }
+html.tema-claro .fab-bot { background: #fff; border-color: rgba(27,116,196,.45); box-shadow: 0 4px 14px rgba(20,50,90,.25); }
+html.tema-claro .fab-escuta { border-color: #fff; }
+#modal-sobre .caixa { max-height: 92vh; overflow-y: auto; }
+/* o desenho do CTA tem margens transparentes: um pouco maior para ficar visualmente do tamanho do ARPOL */
+.hub-hero .hub-cta { width: min(158px, 16vw); }
+@media (max-width: 760px) { .hub-hero .hub-cta { width: 27vw; } }
+@media (max-width: 760px) {
+  .hub-centro { display: contents; }
+  .hub-hero .hub-cta { grid-column: 1; grid-row: 1; }
+  .hub-centro .hub-logo { grid-column: 2; grid-row: 1; justify-self: center; }
+  .hub-hero .hub-arpol { grid-column: 3; grid-row: 1; }
+  .hub-centro .hub-ola { grid-column: 1 / -1; grid-row: 2; text-align: center; margin: 6px 0 0; }
+  .hub-centro .hub-sub { grid-column: 1 / -1; grid-row: 3; text-align: center; }
+}
+@media (max-width: 760px) { body[data-logado="sim"] .hub-hero { padding-top: 40px; } .fab-bot { top: calc(78px + env(safe-area-inset-top)); left: calc(18px + env(safe-area-inset-left)); width: 40px; height: 40px; } }

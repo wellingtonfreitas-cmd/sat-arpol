@@ -65,6 +65,7 @@
 
   function sair(msg) {
     alternarConversa(false);
+    document.body.dataset.logado = 'nao'; if (DT.ativo) cancelarDitado(); fecharMic(); atualizarFab();
     if (RT.ativo) encerrarTempoReal();
     token = null; guardar.salvar('sat_token', null);
     $('#modal-sobre').classList.add('oculto');
@@ -425,6 +426,7 @@
         await falar('Certo, encerrando o modo conversa. Até logo!');
         return;
       }
+      if (texto.trim() && RX_REGISTRAR.test(semAcento(texto))) { if (await comandoDeVoz(texto, 'conversa')) { if (modoConversa && !DT.ativo) setTimeout(cicloConversa, 300); return; } }
       if (texto.trim()) return perguntar(texto, true);
       setTimeout(cicloConversa, 300); // não ouviu nada: continua escutando
     } catch (e) {
@@ -531,6 +533,8 @@
       case 'conversation.item.input_audio_transcription.completed': {
         const t = (ev.transcript || '').trim();
         if (t) { legenda('usuario', t); adicionar('usuario', t); historico.push({ role: 'user', content: t }); registrarFala('user', t); }
+        // Reserva: se o modelo não chamar a ferramenta, o próprio app reconhece "por favor, registrar dados"
+        if (t && RX_REGISTRAR.test(semAcento(t)) && RX_POR_FAVOR.test(semAcento(t))) setTimeout(() => { if (!DT.ativo && RT.ativo) abrirDitado(); }, 1500);
         break;
       }
       case 'output_audio_buffer.started':
@@ -556,6 +560,12 @@
         break;
       }
       case 'response.function_call_arguments.done': {
+        if (ev.name === 'registrar_dados') {
+          if (RT.dc?.readyState === 'open') RT.dc.send(JSON.stringify({ type: 'conversation.item.create',
+            item: { type: 'function_call_output', call_id: ev.call_id, output: '{"ok":true}' } }));
+          abrirDitado();
+          break;
+        }
         estadoConversa('Pensando…', 'pensando');
         let args = {}; try { args = JSON.parse(ev.arguments || '{}'); } catch {}
         let saida;
@@ -1485,6 +1495,386 @@
   $('#btn-menu-hub').addEventListener('click', () => $('#btn-menu').click());
   $('#btn-hub-usuarios').addEventListener('click', () => { document.querySelector('.aba-mod[data-mod="usuarios"]').click(); abrirModerador(); });
 
+  // =====================================================================
+  // Assistente flutuante, ativação por voz ("CyberBot ativar") e transcrições
+  // =====================================================================
+  const esperar = ms => new Promise(ok => setTimeout(ok, ms));
+  const semAcento = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const RX_ATIVAR = /(c[iy]ber|saiber|siber|ciber)\s*-?\s*b[oó]t?\b.{0,20}\bativ|\bativ\w*\s+(o\s+)?(c[iy]ber|saiber|siber)\s*-?\s*bot/;
+  const RX_REGISTRAR = /\b(registr|anot|ditar|transcrev)\w*\s+(os\s+|uns\s+)?dados\b|\bregistr\w*\s+(um\s+|o\s+)?registro/;
+  const RX_POR_FAVOR = /\bpor\s*favor\b|\bpf\b|\bpfv\b/;
+  const RX_FINALIZAR = /\b(finaliz|encerr|termin|conclu)\w*\s+(o\s+)?(registro|transcri\w*|ditado)\b/;
+  const RX_CANCELAR = /\bcancel\w*\s+(o\s+)?(registro|transcri\w*|ditado)\b/;
+
+  // Microfone compartilhado pela escuta de ativação e pelo bloco de notas
+  const MIC = { stream: null, ctx: null, an: null, buf: null };
+  async function abrirMic() {
+    if (MIC.stream && MIC.stream.getAudioTracks().some(t => t.readyState === 'live')) return;
+    MIC.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    MIC.ctx = new AudioContext();
+    MIC.an = MIC.ctx.createAnalyser(); MIC.an.fftSize = 1024;
+    MIC.ctx.createMediaStreamSource(MIC.stream).connect(MIC.an);
+    MIC.buf = new Uint8Array(MIC.an.fftSize);
+  }
+  function fecharMic() {
+    MIC.stream?.getTracks().forEach(t => t.stop());
+    try { MIC.ctx?.close(); } catch {}
+    Object.assign(MIC, { stream: null, ctx: null, an: null, buf: null });
+  }
+  function volumeMic() {
+    MIC.an.getByteTimeDomainData(MIC.buf);
+    let soma = 0; for (const v of MIC.buf) soma += (v - 128) ** 2;
+    return Math.sqrt(soma / MIC.buf.length);
+  }
+  // Grava um trecho de fala: termina após `silencio` ms calado, `espera` ms sem ninguém falar ou `max` ms no total
+  async function gravarTrecho({ silencio = 900, espera = 8000, max = 8000, parar = () => false } = {}) {
+    await abrirMic();
+    if (MIC.ctx.state === 'suspended') await MIC.ctx.resume().catch(() => {});
+    const formato = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => window.MediaRecorder?.isTypeSupported?.(t)) || '';
+    const gravador = new MediaRecorder(MIC.stream, formato ? { mimeType: formato } : undefined);
+    const partes = [];
+    gravador.ondataavailable = e => e.data.size && partes.push(e.data);
+    gravador.start(250);
+    let falaMs = 0;
+    await new Promise(ok => {
+      const inicio = Date.now(); let ultimaVoz = 0, falou = false;
+      const t = setInterval(() => {
+        const agora = Date.now();
+        if (volumeMic() > 6) { if (falou) falaMs += 100; ultimaVoz = agora; falou = true; }
+        if ((falou && agora - ultimaVoz > silencio) || (!falou && agora - inicio > espera) || agora - inicio > max || parar()) { clearInterval(t); ok(); }
+      }, 100);
+    });
+    await new Promise(ok => { gravador.onstop = ok; try { gravador.stop(); } catch { ok(); } });
+    const tipo = (gravador.mimeType || 'audio/webm').split(';')[0];
+    return { audio: new Blob(partes, { type: tipo }), falaMs };
+  }
+  async function transcreverAudio(audio) {
+    if (!audio || audio.size < 2500) return '';
+    const r = await api('/api/voz', { method: 'POST', headers: { 'content-type': audio.type || 'audio/webm' }, body: audio });
+    return String(r.texto || '').trim();
+  }
+
+  // ---------- escuta de ativação ----------
+  const AS = { ligado: guardar.ler('cta_ativar_voz') !== 'nao', rodando: false, ok: false, ocupado: false };
+  const cyberbotLiberado = () => { const p = projetosHub.find(x => x.chave === 'cyberbot'); return !p || p.liberado !== false; };
+  function podeEscutar() {
+    return AS.ligado && AS.ok && cyberbotLiberado() && document.body.dataset.logado === 'sim' && !document.hidden && !RT.ativo && !modoConversa && !DT.ativo && !AS.ocupado
+      && !$('#btn-mic').classList.contains('ativo') && !document.body.classList.contains('iniciando');
+  }
+  async function cicloAtivacao() {
+    if (AS.rodando) return;
+    AS.rodando = true; atualizarFab();
+    try {
+      while (podeEscutar()) {
+        let trecho;
+        try { trecho = await gravarTrecho({ silencio: 700, espera: 10000, max: 6000, parar: () => !podeEscutar() }); }
+        catch (e) { console.warn('Escuta de ativação indisponível:', e.message); AS.ligado = false; break; }
+        if (!podeEscutar()) break;
+        // Só envia frases curtas (o comando): conversa comprida ao redor é ignorada e não gasta transcrição
+        if (trecho.falaMs < 400 || trecho.falaMs > 4500) continue;
+        let texto = '';
+        try { texto = await transcreverAudio(trecho.audio); } catch { await esperar(3000); continue; }
+        if (texto) await comandoDeVoz(texto, 'ativacao');
+      }
+    } finally {
+      AS.rodando = false;
+      if (!DT.ativo) fecharMic();
+      atualizarFab();
+    }
+  }
+  function retomarAtivacao() { setTimeout(() => { if (podeEscutar()) cicloAtivacao(); else atualizarFab(); }, 600); }
+  document.addEventListener('visibilitychange', retomarAtivacao);
+  setInterval(retomarAtivacao, 5000);
+
+  // Interpreta um comando falado. Devolve true se tratou o comando.
+  async function comandoDeVoz(texto, origem) {
+    const t = semAcento(texto);
+    if (RX_REGISTRAR.test(t)) {
+      if (RX_POR_FAVOR.test(t)) { abrirDitado(); return true; }
+      if (origem !== 'tempo-real') { AS.ocupado = true; await falar('Registro sim! É só pedir com um por favor.'); AS.ocupado = false; }
+      return true;
+    }
+    if (origem === 'ativacao' && RX_ATIVAR.test(t)) { abrirConversaVoz(); return true; }
+    return false;
+  }
+  function abrirConversaVoz() {
+    if (DT.ativo) return;
+    fecharMic();
+    if (window.RTCPeerConnection && navigator.mediaDevices?.getUserMedia) iniciarTempoReal();
+    else { $('#tela-hub').classList.add('oculto'); alternarConversa(true); }
+  }
+
+  // ---------- botão flutuante ----------
+  const fab = $('#fab-bot');
+  function atualizarFab() {
+    const visivel = AS.ok && cyberbotLiberado() && !RT.ativo && !DT.ativo && document.body.dataset.logado === 'sim';
+    fab.classList.toggle('oculto', !visivel);
+    fab.classList.toggle('escutando', AS.rodando);
+    fab.title = AS.rodando ? 'Conversar com o CyberBot · ouvindo “CyberBot ativar”' : 'Conversar com o CyberBot';
+  }
+  function posicionarFab() {
+    let p = null; try { p = JSON.parse(guardar.ler('cta_fab_pos') || 'null'); } catch {}
+    if (p && p.x >= 0 && p.y >= 0) { fab.style.left = `calc(${p.x * 100}vw - ${p.x * 46}px)`; fab.style.top = `calc(${p.y * 100}vh - ${p.y * 46}px)`; }
+    else { fab.style.left = ''; fab.style.top = ''; } // padrão (CSS): ao lado do logo CTA
+  }
+  (() => {
+    let ini = null, moveu = false;
+    fab.addEventListener('pointerdown', e => { ini = { x: e.clientX, y: e.clientY, l: fab.offsetLeft, t: fab.offsetTop }; moveu = false; fab.setPointerCapture(e.pointerId); });
+    fab.addEventListener('pointermove', e => {
+      if (!ini) return;
+      const dx = e.clientX - ini.x, dy = e.clientY - ini.y;
+      if (!moveu && Math.hypot(dx, dy) < 8) return;
+      moveu = true; fab.classList.add('arrastando');
+      fab.style.left = Math.max(4, Math.min(innerWidth - 50, ini.l + dx)) + 'px';
+      fab.style.top = Math.max(4, Math.min(innerHeight - 50, ini.t + dy)) + 'px';
+    });
+    fab.addEventListener('pointerup', () => {
+      if (!ini) return;
+      ini = null; fab.classList.remove('arrastando');
+      if (moveu) guardar.salvar('cta_fab_pos', JSON.stringify({ x: fab.offsetLeft / Math.max(1, innerWidth - 46), y: fab.offsetTop / Math.max(1, innerHeight - 46) }));
+      else abrirConversaVoz();
+    });
+    fab.addEventListener('dblclick', e => { e.preventDefault(); guardar.salvar('cta_fab_pos', null); posicionarFab(); });
+    posicionarFab();
+  })();
+
+  $('#chk-ativar-voz').checked = AS.ligado;
+  $('#chk-ativar-voz').addEventListener('change', e => {
+    AS.ligado = e.target.checked; guardar.salvar('cta_ativar_voz', AS.ligado ? null : 'nao');
+    if (AS.ligado) retomarAtivacao(); else fecharMic();
+    atualizarFab();
+  });
+
+  // ---------- bloco de notas por voz ----------
+  const DT = { ativo: false, pausado: false, fila: Promise.resolve(), fim: null, cancelado: false };
+  function estadoDitado(t) { $('#ditado-estado').textContent = t; }
+  function acrescentarDitado(texto) {
+    const ta = $('#ditado-texto');
+    ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, '') + ' ' : '') + texto.trim();
+    ta.scrollTop = ta.scrollHeight;
+  }
+  async function abrirDitado() {
+    if (DT.ativo) return;
+    if (RT.ativo) encerrarTempoReal();
+    if (modoConversa) alternarConversa(false);
+    pararFala();
+    Object.assign(DT, { ativo: true, pausado: false, fila: Promise.resolve(), fim: null, cancelado: false, encerradoPorVoz: false });
+    $('#ditado-texto').value = '';
+    $('#ditado-acoes').classList.remove('oculto'); $('#ditado-pergunta').classList.add('oculto');
+    $('#ditado-pausar').textContent = '⏸ Pausar';
+    $('#modal-ditado').classList.remove('oculto');
+    $('#modal-ditado').classList.add('gravando');
+    atualizarFab();
+    fecharMic();
+    estadoDitado('Preparando…');
+    await falar('Pode falar, estou registrando.').catch(() => {});
+    estadoDitado('Ouvindo…');
+    while (DT.ativo) {
+      if (DT.pausado) { await esperar(300); continue; }
+      let trecho;
+      try { trecho = await gravarTrecho({ silencio: 1300, espera: 20000, max: 30000, parar: () => !DT.ativo || DT.pausado }); }
+      catch (e) { estadoDitado('Microfone indisponível: ' + e.message); await esperar(2000); break; }
+      if (trecho.falaMs < 300 || !DT.ativo) continue;
+      const audio = trecho.audio;
+      // A transcrição roda em segundo plano; a gravação continua sem perder o que o técnico fala
+      DT.fila = DT.fila.then(async () => {
+        if (DT.cancelado || DT.encerradoPorVoz) return;
+        estadoDitado('Transcrevendo…');
+        let texto = '';
+        try { texto = await transcreverAudio(audio); } catch (e) { estadoDitado('Falha ao transcrever um trecho: ' + e.message); return; }
+        if (DT.cancelado || DT.encerradoPorVoz) return;
+        const t = semAcento(texto);
+        if (RX_CANCELAR.test(t)) { cancelarDitado(); return; }
+        if (RX_FINALIZAR.test(t)) {
+          const resto = texto.replace(/[,.\s]*(por favor[,\s]*)?(finaliz|encerr|termin|conclu)\w*\s+(o\s+)?(registro|transcri\w*|ditado)[\s\S]*$/i, '').trim();
+          if (resto) acrescentarDitado(resto);
+          DT.encerradoPorVoz = true; finalizarDitado(); return;
+        }
+        if (texto) acrescentarDitado(texto);
+        if (DT.ativo) estadoDitado(DT.pausado ? 'Pausado' : 'Ouvindo…');
+      });
+    }
+  }
+  function cancelarDitado() {
+    DT.ativo = false; DT.cancelado = true;
+    $('#modal-ditado').classList.add('oculto'); $('#modal-ditado').classList.remove('gravando');
+    fecharMic(); atualizarFab(); retomarAtivacao();
+  }
+  async function finalizarDitado() {
+    if (!DT.ativo) return;
+    DT.ativo = false;
+    $('#modal-ditado').classList.remove('gravando');
+    estadoDitado('Concluindo…');
+    await DT.fila;
+    const corpo = $('#ditado-texto').value.trim();
+    if (!corpo) { cancelarDitado(); await falar('Não ouvi nada para registrar.').catch(() => {}); return; }
+    const item = novaTranscricao(corpo);
+    estadoDitado('Salvo no seu CyberBot');
+    $('#ditado-acoes').classList.add('oculto'); $('#ditado-pergunta').classList.remove('oculto');
+    // On/Ona pergunta se o assunto é relevante para a base de conhecimento
+    const pergunta = `${NOME ? NOME + ', ' : ''}essa transcrição é um assunto relevante para eu salvar no banco de dados para futuras pesquisas?`;
+    const resposta = await new Promise(async ok => {
+      DT.responder = ok;
+      await falar(pergunta).catch(() => {});
+      for (let i = 0; i < 2 && DT.responder === ok; i++) {
+        try {
+          const tr = await gravarTrecho({ silencio: 900, espera: 9000, max: 7000, parar: () => DT.responder !== ok });
+          if (DT.responder !== ok) return;
+          const t = semAcento(await transcreverAudio(tr.audio));
+          if (/\b(sim|pode|salva|claro|isso|com certeza|positivo|quero)\b/.test(t)) return ok('sim');
+          if (/\b(nao|negativo|deixa|so comigo|nem)\b/.test(t)) return ok('nao');
+        } catch { break; }
+      }
+      fecharMic();
+      // Sem resposta por voz: espera o toque nos botões por até 1 minuto (depois fica guardada só no aparelho)
+      setTimeout(() => { if (DT.responder === ok) ok('nao'); }, 60_000);
+    });
+    DT.responder = null; fecharMic();
+    if (resposta === 'sim') {
+      await compartilharComEquipe(item, true);
+      falar('Pronto! Salvei e a transcrição já fica disponível para toda a equipe.').catch(() => {});
+    } else if (resposta === 'nao') {
+      falar('Tudo bem, a transcrição ficou salva só no seu CyberBot.').catch(() => {});
+    }
+    $('#modal-ditado').classList.add('oculto');
+    atualizarFab(); retomarAtivacao(); desenharTranscricoes();
+  }
+  $('#ditado-finalizar').addEventListener('click', finalizarDitado);
+  $('#ditado-cancelar').addEventListener('click', cancelarDitado);
+  $('#ditado-pausar').addEventListener('click', () => {
+    DT.pausado = !DT.pausado;
+    $('#ditado-pausar').textContent = DT.pausado ? '▶ Continuar' : '⏸ Pausar';
+    $('#modal-ditado').classList.toggle('gravando', !DT.pausado);
+    estadoDitado(DT.pausado ? 'Pausado' : 'Ouvindo…');
+  });
+  $('#ditado-sim').addEventListener('click', () => DT.responder?.('sim'));
+  $('#ditado-nao').addEventListener('click', () => DT.responder?.('nao'));
+  $('#btn-novo-registro').addEventListener('click', () => { $('#modal-sobre').classList.add('oculto'); abrirDitado(); });
+
+  // ---------- transcrições salvas ----------
+  const chaveMinhas = () => 'cta_trans_' + (meuUsuario || 'eu');
+  const lerLista = k => { try { return JSON.parse(guardar.ler(k) || '[]'); } catch { return []; } };
+  const gravarLista = (k, l) => guardar.salvar(k, JSON.stringify(l));
+  const dataBR = d => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+  function novaTranscricao(corpo) {
+    const agora = new Date();
+    const nomeCompleto = usuarioAtual?.nome || NOME || meuUsuario;
+    const texto = `CTA CYBERBOT — TRANSCRIÇÃO DE CAMPO\nTécnico: ${nomeCompleto}${meuUsuario ? ` (${meuUsuario})` : ''}\nData: ${dataBR(agora)}\n${'-'.repeat(40)}\n\n${corpo}\n`;
+    const item = { id: 'L' + agora.getTime(), titulo: `Transcrição de ${dataBR(agora)} — ${nomeCompleto}`, texto, criado_em: agora.toISOString(), usuario: meuUsuario, compartilhada: false };
+    const l = lerLista(chaveMinhas()); l.unshift(item); gravarLista(chaveMinhas(), l.slice(0, 300));
+    desenharTranscricoes();
+    return item;
+  }
+  async function compartilharComEquipe(item, silencioso) {
+    const l = lerLista(chaveMinhas()); const x = l.find(i => i.id === item.id) || item;
+    x.pendente = true; gravarLista(chaveMinhas(), l);
+    try {
+      const r = await api('/api/transcricoes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ titulo: x.titulo, texto: x.texto }) });
+      Object.assign(x, { compartilhada: true, pendente: false, servidorId: r.id });
+      gravarLista(chaveMinhas(), l);
+      return true;
+    } catch (e) {
+      if (!silencioso) throw e;
+      return false; // fica pendente e é reenviada na próxima sincronização
+    } finally { desenharTranscricoes(); }
+  }
+  // Sincronização em segundo plano, sem avisos: envia as pendentes e baixa as novas da equipe
+  let sincronizando = false;
+  async function sincronizarTranscricoes() {
+    if (sincronizando || !token || !meuUsuario) return;
+    sincronizando = true;
+    try {
+      for (const x of lerLista(chaveMinhas()).filter(i => i.pendente)) await compartilharComEquipe(x, true);
+      const desde = guardar.ler('cta_trans_desde') || '';
+      const r = await api('/api/transcricoes' + (desde ? '?desde=' + encodeURIComponent(desde) : ''));
+      const novas = r.transcricoes || [];
+      if (novas.length) {
+        const equipe = lerLista('cta_trans_equipe');
+        const ids = new Set(equipe.map(i => i.id));
+        novas.forEach(n => { if (!ids.has(n.id)) equipe.unshift({ id: n.id, titulo: n.titulo, texto: n.texto, criado_em: n.criado_em, usuario: n.usuario }); });
+        equipe.sort((a, b) => (a.criado_em < b.criado_em ? 1 : -1));
+        gravarLista('cta_trans_equipe', equipe.slice(0, 500));
+        guardar.salvar('cta_trans_desde', novas[novas.length - 1].criado_em);
+        desenharTranscricoes();
+      }
+    } catch {} finally { sincronizando = false; }
+  }
+  setInterval(sincronizarTranscricoes, 10 * 60_000);
+
+  function itemTr(x, minha) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'tr-item';
+    const previa = x.texto.split(/-{10,}\n+/)[1] || x.texto;
+    b.innerHTML = `<b>${esc(x.titulo)}</b><span>${esc(previa.slice(0, 110))}</span>
+      <small>${minha ? (x.compartilhada ? '☁️ compartilhada com a equipe' : x.pendente ? '⏳ enviando para a equipe…' : '🔒 só no meu CyberBot') : '👤 ' + esc(x.usuario || '')} · ${dataBR(x.criado_em)}</small>`;
+    b.addEventListener('click', () => verTranscricao(x, minha));
+    return b;
+  }
+  function desenharTranscricoes() {
+    const minhas = lerLista(chaveMinhas());
+    const meusIds = new Set(minhas.map(i => i.servidorId).filter(Boolean));
+    const equipe = lerLista('cta_trans_equipe').filter(i => !meusIds.has(i.id));
+    $('#tr-minhas').replaceChildren(...(minhas.length ? minhas.map(x => itemTr(x, true)) : [Object.assign(document.createElement('div'), { className: 'tr-vazio', textContent: 'Nenhuma transcrição ainda.' })]));
+    $('#tr-equipe').replaceChildren(...(equipe.length ? equipe.map(x => itemTr(x, false)) : [Object.assign(document.createElement('div'), { className: 'tr-vazio', textContent: 'Nenhuma transcrição compartilhada ainda.' })]));
+  }
+  let trAberta = null;
+  function verTranscricao(x, minha) {
+    trAberta = { x, minha };
+    $('#tr-titulo').textContent = x.titulo; $('#tr-texto').textContent = x.texto; $('#tr-msg').textContent = '';
+    $('#tr-equipe-btn').classList.toggle('oculto', !minha || x.compartilhada);
+    $('#tr-apagar').classList.toggle('oculto', !minha);
+    $('#modal-tr').classList.remove('oculto');
+  }
+  const nomeArquivoTr = x => 'Transcricao_' + new Date(x.criado_em).toISOString().slice(0, 16).replace(/[:T]/g, '-') + '_' + String(x.usuario || meuUsuario || '').replace(/\W+/g, '') + '.txt';
+  async function salvarArquivoTr(x, compartilhar) {
+    const nome = nomeArquivoTr(x);
+    const fs = cap?.Plugins?.Filesystem, sh = cap?.Plugins?.Share;
+    if (NATIVO && fs) {
+      if (!compartilhar) {
+        try { await fs.writeFile({ path: 'CTA/' + nome, data: x.texto, directory: 'DOCUMENTS', encoding: 'utf8', recursive: true }); return `Salvo em Documentos/CTA/${nome}`; }
+        catch (e) { console.warn('Documentos indisponível, usando compartilhar:', e.message); }
+      }
+      const r = await fs.writeFile({ path: nome, data: x.texto, directory: 'CACHE', encoding: 'utf8' });
+      if (sh) { await sh.share({ title: x.titulo, files: [r.uri], dialogTitle: 'Compartilhar transcrição' }); return ''; }
+    }
+    const arquivo = new File([x.texto], nome, { type: 'text/plain' });
+    if (compartilhar && navigator.canShare?.({ files: [arquivo] })) { await navigator.share({ title: x.titulo, files: [arquivo] }); return ''; }
+    if (compartilhar && navigator.share) { await navigator.share({ title: x.titulo, text: x.texto }); return ''; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(arquivo); a.download = nome; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    return compartilhar ? 'Arquivo salvo: anexe-o onde quiser compartilhar.' : `Arquivo salvo: ${nome}`;
+  }
+  $('#tr-salvar').addEventListener('click', async () => { try { $('#tr-msg').textContent = await salvarArquivoTr(trAberta.x, false); } catch (e) { $('#tr-msg').textContent = e.message; } });
+  $('#tr-compartilhar').addEventListener('click', async () => { try { $('#tr-msg').textContent = await salvarArquivoTr(trAberta.x, true); } catch (e) { if (e.name !== 'AbortError') $('#tr-msg').textContent = e.message; } });
+  $('#tr-equipe-btn').addEventListener('click', async () => {
+    $('#tr-msg').textContent = 'Enviando…';
+    try { await compartilharComEquipe(trAberta.x, false); $('#tr-msg').textContent = 'Compartilhada com toda a equipe.'; $('#tr-equipe-btn').classList.add('oculto'); }
+    catch (e) { $('#tr-msg').textContent = 'Não foi possível enviar agora: ' + e.message; }
+  });
+  $('#tr-apagar').addEventListener('click', () => {
+    if (!confirmarApagar()) return;
+    gravarLista(chaveMinhas(), lerLista(chaveMinhas()).filter(i => i.id !== trAberta.x.id));
+    $('#modal-tr').classList.add('oculto'); desenharTranscricoes();
+  });
+  function confirmarApagar() { try { return window.confirm('Apagar esta transcrição do seu CyberBot?'); } catch { return true; } }
+
+  // Abas da configuração
+  function abaCfg(aba) {
+    document.querySelectorAll('#modal-sobre .cfg-aba').forEach(b => b.classList.toggle('ativa', b.dataset.cfg === aba));
+    $('#cfg-geral').classList.toggle('oculto', aba !== 'geral');
+    $('#cfg-trans').classList.toggle('oculto', aba !== 'trans');
+    if (aba === 'trans') { desenharTranscricoes(); sincronizarTranscricoes(); }
+  }
+  document.querySelectorAll('#modal-sobre .cfg-aba').forEach(b => b.addEventListener('click', () => abaCfg(b.dataset.cfg)));
+
+  function iniciarAssistente() {
+    AS.ok = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+    document.body.dataset.logado = 'sim';
+    atualizarFab(); retomarAtivacao();
+    setTimeout(sincronizarTranscricoes, 4000);
+  }
+
   // ---------- início ----------
   function iniciar(u) {
     usuarioAtual = u;
@@ -1495,6 +1885,7 @@
     $('#usuario-logado').textContent = `Conectado como ${u.nome || u.usuario}${souAdmin ? ' · Moderador' : ''}`;
     $('#btn-moderador').classList.toggle('oculto', !souAdmin);
     abrirHub();
+    iniciarAssistente();
     if (iniciado) return;
     iniciado = true;
     const assistente = VOZ === 'f' ? 'a Ona' : 'o On';

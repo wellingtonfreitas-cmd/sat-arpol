@@ -195,4 +195,33 @@ async function aprovarCaso(caso, moderador) {
   await db.atualizar('casos', `id=eq.${caso.id}`, { status: 'aprovado', revisado_por: moderador, revisado_em: new Date().toISOString(), documento_id: doc.id });
 }
 
-module.exports = { ativo: () => db.ativo, cadastrar, buscar, registrarMensagens, registrarLacuna, aprovarCaso, extrairPdf, picotar };
+// ---------------- transcrições de campo (CTA CyberBot) ----------------
+// Ficam na base de conhecimento como "caso" (o bot pesquisa nelas) e são sincronizadas para todos os usuários.
+// O texto é gravado em pedaços SEM sobreposição, para poder ser remontado inteiro na sincronização.
+async function salvarTranscricao({ usuario, titulo, texto }) {
+  const corpo = String(texto || '').trim().slice(0, 200_000);
+  if (corpo.length < 5) throw new Error('A transcrição está vazia.');
+  const [doc] = await db.inserir('documentos', [{
+    tipo: 'caso', titulo: String(titulo || 'Transcrição de campo').slice(0, 200), assunto: 'transcrição de campo',
+    origem: 'transcricao', status: 'processando', criado_por: usuario,
+  }]);
+  const pedacos = [];
+  for (let i = 0; i < corpo.length; i += 1500) pedacos.push({ texto: corpo.slice(i, i + 1500) });
+  await gravarTrechos(doc, pedacos);
+  await db.atualizar('documentos', `id=eq.${doc.id}`, { status: 'pronto' });
+  return { id: doc.id, criado_em: doc.criado_em };
+}
+
+async function listarTranscricoes(desde) {
+  const filtro = desde ? `&criado_em=gt.${db.q(desde)}` : '';
+  const docs = await db.selecionar('documentos', `select=id,titulo,criado_por,criado_em&origem=eq.transcricao&status=eq.pronto${filtro}&order=criado_em.asc&limit=300`);
+  if (!docs.length) return [];
+  const ids = docs.map(d => d.id).join(',');
+  const trechos = await db.selecionar('trechos', `select=documento_id,ordem,texto&documento_id=in.(${ids})&order=documento_id,ordem.asc&limit=20000`);
+  const porDoc = {};
+  for (const t of trechos) (porDoc[t.documento_id] ||= []).push(t);
+  return docs.map(d => ({ id: d.id, titulo: d.titulo, usuario: d.criado_por, criado_em: d.criado_em,
+    texto: (porDoc[d.id] || []).sort((a, b) => a.ordem - b.ordem).map(t => t.texto).join('') }));
+}
+
+module.exports = { ativo: () => db.ativo, cadastrar, buscar, registrarMensagens, registrarLacuna, aprovarCaso, extrairPdf, picotar, salvarTranscricao, listarTranscricoes };

@@ -44,7 +44,13 @@ Conhecimento:
   é "R-410A"). Interprete pelo contexto de climatização; se ficar ambíguo, confirme rapidamente.
 - Quando um vídeo puder ajudar, use buscar_videos e diga que o vídeo apareceu na tela.
 - Lembre da segurança (desligar a alimentação, EPI, recolhimento de fluido) quando houver risco.
-- Para pedidos de orçamento, visita ou peças, colete empresa, contato, equipamento, local e problema, e repita o resumo.`;
+- Para pedidos de orçamento, visita ou peças, colete empresa, contato, equipamento, local e problema, e repita o resumo.
+
+REGISTRO DE DADOS (bloco de notas por voz):
+- Se o usuário pedir para "registrar dados" (ou anotar, ditar, transcrever) USANDO "por favor" na mesma fala,
+  chame a ferramenta registrar_dados imediatamente, sem dizer nada antes. O app abre o bloco de notas e transcreve tudo.
+- Se ele pedir SEM "por favor", não chame a ferramenta: responda com simpatia e bom humor, em uma frase curta, que você
+  registra na hora, é só pedir com um "por favor". Ex.: "Registro sim! É só pedir com um por favor."`;
 
 const FERRAMENTAS = [
   {
@@ -66,6 +72,12 @@ const FERRAMENTAS = [
       properties: { assunto: { type: 'string', description: 'Assunto do vídeo (ex.: "vácuo e carga de fluido").' } },
       required: ['assunto'],
     },
+  },
+  {
+    type: 'function',
+    name: 'registrar_dados',
+    description: 'Abre o bloco de notas por voz do app: tudo o que o técnico falar é transcrito até ele dizer "finalizar registro". Só use quando o pedido vier com "por favor".',
+    parameters: { type: 'object', properties: {}, required: [] },
   },
 ];
 

@@ -267,6 +267,19 @@
       <img src="assets/avatar.png" data-avatar alt="" class="logo-login pequeno">
       <div class="versao-grande" data-versao></div>
       <div class="usuario-logado" id="usuario-logado"></div>
+      <div class="cfg-abas" role="tablist">
+        <button type="button" class="cfg-aba ativa" data-cfg="geral">⚙️ Geral</button>
+        <button type="button" class="cfg-aba" data-cfg="trans">📝 Transcrições</button>
+      </div>
+      <div id="cfg-trans" class="cfg-pn oculto">
+        <button type="button" id="btn-novo-registro" class="btn-primario">🎙️ Novo registro por voz</button>
+        <p class="texto-ajuda">Diga <b>“CyberBot ativar”</b> e depois <b>“por favor, registrar dados”</b>. Para terminar, diga <b>“finalizar registro”</b>.</p>
+        <div class="tr-sec">Minhas transcrições</div>
+        <div id="tr-minhas" class="tr-lista"></div>
+        <div class="tr-sec">Compartilhadas pela equipe</div>
+        <div id="tr-equipe" class="tr-lista"></div>
+      </div>
+      <div id="cfg-geral" class="cfg-pn">
       <div class="escolha-voz">
         <div class="rotulo-voz">Seu assistente</div>
         <div class="opcoes-voz">
@@ -281,6 +294,7 @@
           <button type="button" class="opcao-voz" data-tema="claro">☀️ Claro</button>
         </div>
       </div>
+      <label class="linha-opcao"><input type="checkbox" id="chk-ativar-voz"> <span>🎙️ Ativar por voz: dizer <b>“CyberBot ativar”</b></span></label>
       <div id="area-atualizacao" class="area-atualizacao">
         <div id="atualizacao-msg">Toque em verificar para procurar novas versões.</div>
         <div id="atualizacao-notas" class="notas oculto"></div>
@@ -292,6 +306,48 @@
       <button id="btn-meu-nome" class="btn-sec">✏️ Como quero ser chamado</button>
       <button id="btn-trocar-senha" class="btn-sec">🔑 Trocar minha senha</button>
       <button id="btn-sair" class="btn-sec">Sair da conta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Assistente flutuante (CyberBot) -->
+  <button id="fab-bot" class="fab-bot oculto" type="button" aria-label="Conversar com o CyberBot" title="Conversar com o CyberBot (ou diga “CyberBot ativar”)">
+    <img src="assets/avatar.png" data-avatar alt=""><i class="fab-escuta" aria-hidden="true"></i>
+  </button>
+
+  <!-- Bloco de notas por voz -->
+  <div id="modal-ditado" class="modal oculto">
+    <div class="caixa larga ditado">
+      <div class="ditado-topo"><span class="ditado-ponto"></span><b>📝 Registro de dados</b><span id="ditado-estado" class="ditado-estado">Ouvindo…</span></div>
+      <textarea id="ditado-texto" placeholder="Fale normalmente: tudo será transcrito aqui. Diga “finalizar registro” para terminar."></textarea>
+      <div id="ditado-acoes" class="ditado-acoes">
+        <button type="button" id="ditado-pausar" class="btn-sec">⏸ Pausar</button>
+        <button type="button" id="ditado-cancelar" class="btn-sec">✖ Cancelar</button>
+        <button type="button" id="ditado-finalizar" class="btn-primario">✅ Finalizar</button>
+      </div>
+      <div id="ditado-pergunta" class="ditado-pergunta oculto">
+        <p>Essa transcrição é um assunto relevante para salvar no banco de dados para futuras pesquisas?</p>
+        <div class="ditado-acoes">
+          <button type="button" id="ditado-nao" class="btn-sec">Não, só guardar comigo</button>
+          <button type="button" id="ditado-sim" class="btn-primario">Sim, salvar para a equipe</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ver uma transcrição -->
+  <div id="modal-tr" class="modal oculto">
+    <div class="caixa larga">
+      <button class="fechar" data-fechar>&times;</button>
+      <h3 id="tr-titulo" class="titulo-mod"></h3>
+      <pre id="tr-texto" class="tr-texto"></pre>
+      <div class="ditado-acoes">
+        <button type="button" id="tr-salvar" class="btn-sec">💾 Salvar arquivo</button>
+        <button type="button" id="tr-compartilhar" class="btn-sec">📤 Compartilhar</button>
+        <button type="button" id="tr-equipe-btn" class="btn-sec">☁️ Enviar para a equipe</button>
+        <button type="button" id="tr-apagar" class="btn-sec">🗑 Apagar</button>
+      </div>
+      <div id="tr-msg" class="mod-msg"></div>
     </div>
   </div>
 

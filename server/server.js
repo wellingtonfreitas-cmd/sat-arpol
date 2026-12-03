@@ -439,6 +439,18 @@ const servidor = http.createServer(async (req, res) => {
         return enviar(res, 200, { ok: true });
       }
 
+      // ----- Transcrições de campo: compartilhadas com toda a equipe e pesquisáveis pelo bot -----
+      if (rota === '/api/transcricoes' && req.method === 'GET') {
+        if (!db.ativo) return enviar(res, 200, { transcricoes: [] });
+        const desde = url.searchParams.get('desde') || '';
+        return enviar(res, 200, { transcricoes: await baseDados.listarTranscricoes(/^\d{4}-\d{2}-\d{2}T[\d:.+Z-]+$/.test(desde) ? desde : '') });
+      }
+      if (rota === '/api/transcricoes' && req.method === 'POST') {
+        if (!db.ativo) return enviar(res, 400, { erro: 'O banco de dados ainda não está configurado no servidor.' });
+        const { titulo, texto } = await lerJson(req, 400_000);
+        return enviar(res, 200, { ok: true, ...(await baseDados.salvarTranscricao({ usuario: usuario.usuario, titulo, texto })) });
+      }
+
       if (rota === '/api/fala' && req.method === 'POST') {
         const { texto, voz } = await lerJson(req, 20_000);
         if (!texto || !String(texto).trim()) return enviar(res, 400, { erro: 'Texto vazio' });
