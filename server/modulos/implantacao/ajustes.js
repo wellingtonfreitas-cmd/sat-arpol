@@ -65,6 +65,9 @@
       var sec = document.getElementById(v), bar = sec && sec.querySelector('.ctaBusca'); if (!bar) return;
       var q = norm(bar.querySelector('input').value).trim(), n = bar.querySelector('.n');
       limpar(sec);
+      // comando especial: "localidade" → painel com as linhas do Controle Consolidado + Lista Consolidada que citam um lugar
+      if (/^#?localidades?$/.test(q)) { estado[v] = { hits: [], i: -1, loc: true }; locPainel(v); return; }
+      locFechar(v);
       if (!q) { estado[v] = { hits: [], i: -1 }; n.textContent = ''; return; }
       var termos = q.split(' ');
       var cand = [].slice.call(sec.querySelectorAll('tbody tr, table tr, summary, h2, h3')).filter(function (el) { return !el.closest('.ctaBusca') && !el.querySelector('tr'); });
@@ -77,8 +80,191 @@
       n.textContent = hits.length ? hits.length + ' resultado(s)' : 'Nada encontrado';
       if (hits.length && ir !== false) mover(v, 1);
     }
+    // ---------- comando "localidade" ----------
+    var LUGARES = [
+      // estados
+      'Acre', 'Alagoas', 'Amapá', 'Amazonas', 'Bahia', 'Ceará', 'Distrito Federal', 'Espírito Santo', 'Goiás', 'Maranhão', 'Mato Grosso', 'Mato Grosso do Sul',
+      'Minas Gerais', 'Paraíba', 'Paraná', 'Pernambuco', 'Piauí', 'Rio de Janeiro', 'Rio Grande do Norte', 'Rio Grande do Sul', 'Rondônia', 'Roraima',
+      'Santa Catarina', 'São Paulo', 'Sergipe', 'Tocantins',
+      // capitais
+      'Rio Branco', 'Maceió', 'Macapá', 'Manaus', 'Salvador', 'Fortaleza', 'Brasília', 'Vitória', 'Goiânia', 'São Luís', 'Cuiabá', 'Campo Grande', 'Belo Horizonte',
+      'Belém', 'João Pessoa', 'Curitiba', 'Recife', 'Teresina', 'Natal', 'Porto Alegre', 'Porto Velho', 'Boa Vista', 'Florianópolis', 'Aracaju', 'Palmas',
+      // cidades
+      'Chuí', 'Oiapoque', 'Botucatu', 'Cafelândia', 'Ouro Preto', 'Sorriso', 'Uruguaiana', 'Itu', 'Campinas', 'Santos', 'Guarulhos', 'Osasco', 'Sorocaba',
+      'Ribeirão Preto', 'São José dos Campos', 'Jundiaí', 'Piracicaba', 'Bauru', 'Marília', 'Presidente Prudente', 'Araraquara', 'São Carlos', 'Franca', 'Limeira',
+      'Americana', 'Taubaté', 'Guarujá', 'Barueri', 'Cajamar', 'Louveira', 'Extrema', 'Indaiatuba', 'Atibaia', 'Bragança Paulista', 'Campos do Jordão', 'Ubatuba',
+      'Caraguatatuba', 'Ilhabela', 'Bertioga', 'Itanhaém', 'Avaré', 'Assis', 'Ourinhos', 'Jaú', 'Birigui', 'Araçatuba', 'São José do Rio Preto', 'Barretos',
+      'Catanduva', 'Votuporanga', 'Fernandópolis', 'Jales', 'Andradina', 'Tupã', 'Adamantina', 'Dracena', 'Mogi das Cruzes', 'Mogi Mirim', 'Mogi Guaçu', 'Suzano',
+      'Diadema', 'Mauá', 'Santo André', 'São Bernardo', 'São Caetano', 'Cotia', 'Itapevi', 'Carapicuíba', 'Itapetininga', 'Itapeva', 'Tatuí', 'Valinhos', 'Vinhedo',
+      'Hortolândia', 'Sumaré', 'Paulínia', 'Rio Claro', 'Pirassununga', 'São João da Boa Vista', 'Holambra', 'Aparecida', 'Guaratinguetá', 'Lorena', 'Pindamonhangaba',
+      'Jacareí', 'Caçapava', 'Niterói', 'Petrópolis', 'Teresópolis', 'Nova Friburgo', 'Angra dos Reis', 'Paraty', 'Búzios', 'Cabo Frio', 'Arraial do Cabo', 'Macaé',
+      'Campos dos Goytacazes', 'Volta Redonda', 'Resende', 'Duque de Caxias', 'Nova Iguaçu', 'São Gonçalo', 'Juiz de Fora', 'Uberlândia', 'Uberaba', 'Montes Claros',
+      'Contagem', 'Betim', 'Ipatinga', 'Governador Valadares', 'Poços de Caldas', 'Varginha', 'Pouso Alegre', 'Diamantina', 'Tiradentes', 'São João del Rei', 'Mariana',
+      'Sabará', 'Congonhas', 'Divinópolis', 'Sete Lagoas', 'Londrina', 'Maringá', 'Cascavel', 'Foz do Iguaçu', 'Ponta Grossa', 'Guarapuava', 'Paranaguá', 'Joinville',
+      'Blumenau', 'Chapecó', 'Criciúma', 'Itajaí', 'Balneário Camboriú', 'Camboriú', 'Lages', 'Jaraguá do Sul', 'Gramado', 'Canela', 'Caxias do Sul', 'Pelotas', 'Santa Maria',
+      'Passo Fundo', 'Bento Gonçalves', 'Bagé', 'Santana do Livramento', 'Tramandaí', 'Dourados', 'Corumbá', 'Três Lagoas', 'Ponta Porã', 'Rondonópolis', 'Sinop',
+      'Lucas do Rio Verde', 'Primavera do Leste', 'Cáceres', 'Barra do Garças', 'Anápolis', 'Rio Verde', 'Caldas Novas', 'Pirenópolis', 'Luziânia', 'Feira de Santana',
+      'Vitória da Conquista', 'Ilhéus', 'Itabuna', 'Porto Seguro', 'Trancoso', 'Juazeiro', 'Juazeiro do Norte', 'Barreiras', 'Camaçari', 'Lauro de Freitas', 'Petrolina', 'Caruaru',
+      'Olinda', 'Garanhuns', 'Fernando de Noronha', 'Noronha', 'Jaboatão', 'Campina Grande', 'Mossoró', 'Caicó', 'Parnamirim', 'Sobral', 'Crato', 'Jericoacoara',
+      'Canoa Quebrada', 'Parnaíba', 'Imperatriz', 'Barreirinhas', 'Arapiraca', 'Maragogi', 'Santarém', 'Marabá', 'Altamira', 'Parauapebas', 'Parintins', 'Tabatinga',
+      'Araguaína', 'Gurupi', 'Ji-Paraná', 'Vilhena', 'Cruzeiro do Sul', 'Xapuri', 'Pacaraima', 'Vila Velha', 'Cariacica', 'Guarapari', 'Linhares', 'Colatina',
+      'Cachoeiro de Itapemirim', 'Taguatinga', 'Ceilândia', 'Copacabana', 'Ipanema', 'Leblon', 'Paulista', 'Morumbi', 'Pinheiros', 'Moema', 'Osasco', 'Cajamar',
+      // regiões e biomas
+      'Amazônia', 'Pantanal', 'Cerrado', 'Caatinga', 'Pampa', 'Nordeste', 'Sudeste', 'Centro-Oeste', 'Patagônia', 'Caribe', 'Andes', 'Lençóis Maranhenses',
+      'Chapada Diamantina', 'Chapada dos Veadeiros', 'Iguaçu', 'Iguaçu',
+      // países, continentes e cidades do mundo
+      'América', 'América do Sul', 'América do Norte', 'América Latina', 'Américas', 'Europa', 'África', 'Ásia', 'Oceania', 'Antártida', 'Brasil', 'Argentina',
+      'Uruguai', 'Paraguai', 'Chile', 'Peru', 'Bolívia', 'Colômbia', 'Venezuela', 'Equador', 'México', 'Canadá', 'Estados Unidos', 'EUA', 'Cuba', 'Portugal',
+      'Espanha', 'França', 'Itália', 'Alemanha', 'Inglaterra', 'Reino Unido', 'Irlanda', 'Holanda', 'Bélgica', 'Suíça', 'Áustria', 'Suécia', 'Noruega',
+      'Finlândia', 'Dinamarca', 'Grécia', 'Turquia', 'Rússia', 'China', 'Japão', 'Coreia', 'Índia', 'Austrália', 'Nova Zelândia', 'Egito', 'Marrocos',
+      'Angola', 'Moçambique', 'Cabo Verde', 'Israel', 'Buenos Aires', 'Montevidéu', 'Santiago', 'Lima', 'Bogotá', 'Caracas', 'Quito', 'La Paz', 'Assunção',
+      'Cidade do México', 'Nova York', 'Nova Iorque', 'Miami', 'Orlando', 'Los Angeles', 'Las Vegas', 'Toronto', 'Londres', 'Paris', 'Madri', 'Lisboa', 'Roma',
+      'Berlim', 'Tóquio', 'Pequim', 'Xangai', 'Dubai', 'Sydney'
+    ];
+    var ESPACOS = ['Mezanino', 'Camarim', 'Cobertura', 'Subsolo', 'Térreo', 'Deck', 'Rooftop', 'Terraço', 'Anexo', 'Auditório', 'Portaria', 'Guarita', 'Recepção',
+      'Hall', 'Lobby', 'Academia', 'Restaurante', 'Refeitório', 'Cozinha', 'Copa', 'Vestiário', 'Enfermaria', 'Ambulatório', 'Casa de máquinas', 'Casa de bombas',
+      'CAG', 'CPD', 'Sala de rack', 'Sala técnica', 'CCM', 'Estacionamento', 'Garagem', 'Doca', 'Expedição', 'Estoque', 'Almoxarifado', 'Depósito', 'Jardim',
+      'Pátio', 'Shaft', 'Telhado', 'Meli Mall', 'Mellimall', 'Melimall', 'Composteira', 'Compostagem', 'Sala de resíduos', 'Posto bancário', 'Espaço mamãe',
+      'Mindfulness', 'Sala de dança', 'Musculação'];
+    function montarRx(lista) {
+      var vistos = {}, itens = [];
+      lista.forEach(function (n) { var k = norm(n).trim(); if (k && !vistos[k]) { vistos[k] = 1; itens.push({ k: k, n: n }); } });
+      itens.sort(function (a, b) { return b.k.length - a.k.length; });
+      var nome = {}; itens.forEach(function (i) { nome[i.k] = i.n; });
+      var alt = itens.map(function (i) { return i.k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[ -]/g, '[\\s-]+'); }).join('|');
+      return { rx: new RegExp('(^|[^a-z0-9])(' + alt + ')(?=$|[^a-z0-9])', 'g'), nome: nome };
+    }
+    var RXL = montarRx(LUGARES), RXE = montarRx(ESPACOS);
+    var LOCF = { lug: true, esp: true, termo: '' };
+    function acharLoc(texto) {
+      var t = norm(texto), achou = [];
+      [[RXL, 'lug'], [RXE, 'esp']].forEach(function (par) {
+        var m, rx = par[0].rx; rx.lastIndex = 0;
+        while ((m = rx.exec(t))) { var k = m[2].replace(/[\s-]+/g, ' '); var n = par[0].nome[k] || par[0].nome[k.replace(/ /g, '-')] || m[2]; if (!achou.some(function (a) { return a.n === n; })) achou.push({ n: n, c: par[1] }); }
+      });
+      // "Pará" só com acento (sem acento é a preposição "para")
+      if (/(^|[^a-zà-ú])pará(?=$|[^a-zà-ú])/i.test(String(texto || '')) && !achou.some(function (a) { return a.n === 'Pará'; })) achou.push({ n: 'Pará', c: 'lug' });
+      return achou;
+    }
+    function linhasLoc() {
+      var out = [];
+      if (typeof ccData !== 'function') return out;
+      var en = function (e) { try { return window.EN ? window.EN(e) : e; } catch (x) { return e; } };
+      var lc = (typeof S !== 'undefined' && S && S.lc) || {};
+      try {
+        ccData(1).forEach(function (i) {
+          i.pr.forEach(function (x) {
+            var achou = acharLoc(i.area + ' | ' + i.eq + ' | ' + x.c);
+            if (achou.length) out.push({ o: 'cc', ord: i.ord, p: i.p, area: i.area, eq: i.eq, tag: i.tag, v: i.v, c: x.c, e: x.e, quem: en(x.e), loc: achou, chave: (typeof ccKey === 'function' ? ccKey(i.tag, x.e, x.c) : i.tag + '|' + x.e + '|' + x.c) });
+          });
+        });
+        var disc = function (e) { try { return typeof lcDisc === 'function' ? lcDisc(e) : e; } catch (x) { return e; } };
+        ccData().forEach(function (i) {
+          i.pr.forEach(function (x) {
+            var d = disc(x.e), rk = 'R|' + i.tag + '|' + d + '|' + x.c, ov = function (k, f, def) { var o = lc[k]; return o && o[f] != null && String(o[f]).trim() ? o[f] : def; };
+            var area = ov('A|' + i.p + '|' + i.area, 'v', i.area), eq = ov('E|' + i.tag, 'eq', i.eq), c = ov(rk, 'c', x.c), dd = ov(rk, 'd', d);
+            var achou = acharLoc(area + ' | ' + eq + ' | ' + c);
+            if (achou.length) out.push({ o: 'lc', ord: i.ord, p: i.p, area: area, eq: eq, tag: ov('E|' + i.tag, 'tag', i.tag), tagOrig: i.tag, v: i.v, c: c, e: x.e, quem: dd, loc: achou, chave: rk });
+          });
+        });
+      } catch (err) { console.warn('[CTA] localidade', err); }
+      return out;
+    }
+    var cssLoc = document.createElement('style');
+    cssLoc.textContent = '.ctaLoc{background:#fff;border:2px solid #283890;border-radius:12px;margin:0 0 12px;box-shadow:0 4px 14px rgba(20,33,61,.12);overflow:hidden}' +
+      '.ctaLoc .lh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:#283890;color:#fff;padding:8px 12px}' +
+      '.ctaLoc .lh b{font-size:15px}.ctaLoc .lh small{opacity:.85}.ctaLoc .lh button{background:#fff;color:#283890;border:0;border-radius:14px;padding:3px 10px;cursor:pointer}' +
+      '.ctaLoc .lf{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-bottom:1px solid #dde3f3;align-items:center}' +
+      '.ctaLoc .lf label{display:inline-flex;align-items:center;gap:4px;font-size:12px;margin-right:8px;white-space:nowrap;cursor:pointer}.ctaLoc .lf label input{width:auto !important;height:auto;margin:0;padding:0;flex:none}.ctaLoc .lf .sep{flex-basis:100%;height:0}.ctaLoc .chp{border:1px solid #b9c3e6;background:#f3f6fd;color:#283890;border-radius:14px;padding:2px 9px;font-size:12px;cursor:pointer}' +
+      '.ctaLoc .chp.on{background:#ffce07;border-color:#e0b400;color:#14213d;font-weight:700}.ctaLoc .chp.e{background:#eef8f6;border-color:#9fd3c9;color:#00695c}' +
+      '.ctaLoc .lt{max-height:55vh;overflow:auto}.ctaLoc table{width:100%;border-collapse:collapse;font-size:12.5px}' +
+      '.ctaLoc th{position:sticky;top:0;background:#e8eefb;color:#283890;text-align:left;padding:6px 8px;z-index:1}.ctaLoc td{padding:5px 8px;border-top:1px solid #eef1f8;vertical-align:top}' +
+      '.ctaLoc tbody tr{cursor:pointer}.ctaLoc tbody tr:hover{background:#fff8d6}.ctaLoc tr.ctaHitOn td{background:rgba(247,148,29,.25)}' +
+      '.ctaLoc .og{display:inline-block;border-radius:10px;padding:1px 7px;font-size:11px;color:#fff;white-space:nowrap}.ctaLoc .og.cc{background:#283890}.ctaLoc .og.lc{background:#00897B}' +
+      '.ctaLoc mark{background:#ffe680;padding:0 2px;border-radius:3px}.ctaLoc .st{font-size:11px;font-weight:700}.ctaLoc .st.R{color:#c62828}.ctaLoc .st.P{color:#e08a00}';
+    document.head.appendChild(cssLoc);
+    function marcar(txt, locs) {
+      var h = escH(txt);
+      locs.forEach(function (l) {
+        var alvo = norm(l.n), base = String(txt || ''), nb = base.split('').map(function (c) { var x = norm(c); return x.length === 1 ? x : c; }).join(''), i = nb.replace(/-/g, ' ').indexOf(alvo.replace(/-/g, ' '));
+        if (i >= 0) { var pedaco = base.substr(i, alvo.length); h = h.split(escH(pedaco)).join('<mark>' + escH(pedaco) + '</mark>'); }
+      });
+      return h;
+    }
+    function escH(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function locFechar(v) { var sec = document.getElementById(v), p = sec && sec.querySelector('.ctaLoc'); if (p) p.remove(); }
+    function locPainel(v) {
+      var sec = document.getElementById(v), bar = sec.querySelector('.ctaBusca'), n = bar.querySelector('.n');
+      var todas = linhasLoc();
+      var cont = {}; todas.forEach(function (r) { r.loc.forEach(function (l) { var k = l.c + '|' + l.n; cont[k] = (cont[k] || 0) + 1; }); });
+      if (LOCF.termo && (!cont[LOCF.termo] || !LOCF[LOCF.termo.split('|')[0]])) LOCF.termo = '';
+      var lin = todas.filter(function (r) {
+        var ls = r.loc.filter(function (l) { return (l.c === 'lug' ? LOCF.lug : LOCF.esp); });
+        if (!ls.length) return false;
+        return !LOCF.termo || r.loc.some(function (l) { return l.c + '|' + l.n === LOCF.termo; });
+      });
+      lin.sort(function (a, b) { return ((a.ord < 0 ? 999 : a.ord) - (b.ord < 0 ? 999 : b.ord)) || a.p.localeCompare(b.p) || a.area.localeCompare(b.area) || a.eq.localeCompare(b.eq) || (a.o < b.o ? -1 : a.o > b.o ? 1 : 0); });
+      var nCC = lin.filter(function (r) { return r.o === 'cc'; }).length, nLC = lin.length - nCC;
+      var termos = Object.keys(cont).filter(function (k) { return k.indexOf('lug|') === 0 ? LOCF.lug : LOCF.esp; })
+        .sort(function (a, b) { return (a.charAt(0) === b.charAt(0) ? 0 : a.charAt(0) === 'l' ? -1 : 1) || cont[b] - cont[a] || a.localeCompare(b); });
+      var p = sec.querySelector('.ctaLoc');
+      if (!p) { p = document.createElement('div'); p.className = 'ctaLoc'; bar.parentNode.insertBefore(p, bar.nextSibling); }
+      p.innerHTML = '<div class="lh"><div><b>📍 Localidades</b> <small>— ' + lin.length + ' linha(s): Controle Consolidado ' + nCC + ' · Lista Consolidada ' + nLC + '</small></div><button type="button" data-locx>✕ Fechar</button></div>' +
+        '<div class="lf"><label><input type="checkbox" data-locc="lug"' + (LOCF.lug ? ' checked' : '') + '> 🌎 Lugares (cidades, estados, países)</label>' +
+        '<label><input type="checkbox" data-locc="esp"' + (LOCF.esp ? ' checked' : '') + '> 🏢 Espaços (mezanino, camarim, CAG…)</label><span class="sep"></span>' +
+        '<span class="chp' + (LOCF.termo ? '' : ' on') + '" data-loct="">Todas</span>' +
+        termos.map(function (k) { var c = k.split('|')[0], nm = k.slice(c.length + 1); return '<span class="chp' + (c === 'esp' ? ' e' : '') + (LOCF.termo === k ? ' on' : '') + '" data-loct="' + escH(k) + '">' + escH(nm) + ' ' + cont[k] + '</span>'; }).join('') + '</div>' +
+        '<div class="lt">' + (lin.length ? '<table><thead><tr><th>Origem</th><th>Pavimento</th><th>Área</th><th>Equipamento</th><th>Status</th><th>Causa</th><th>Empresa / Disciplina</th><th>Localidade</th></tr></thead><tbody>' +
+        lin.map(function (r, i) {
+          var st = r.o === 'cc' ? (r.v === 'R' ? 'Reprovado' : 'Pendência') : (r.v === 'R' ? 'Não Atende' : 'Corrigir Pendência');
+          return '<tr data-loci="' + i + '" title="Abrir esta linha na ' + (r.o === 'cc' ? 'aba Controle Consolidado' : 'aba Lista Consolidada') + '"><td><span class="og ' + r.o + '">' + (r.o === 'cc' ? 'Controle Consolidado' : 'Lista Consolidada') + '</span></td><td>' + escH(r.p) + '</td><td>' + marcar(r.area, r.loc) + '</td><td><b>' + marcar(r.eq, r.loc) + '</b><br><small>' + escH(r.tag) + '</small></td><td><span class="st ' + r.v + '">' + st + '</span></td><td>' + marcar(r.c, r.loc) + '</td><td>' + escH(r.quem) + '</td><td>' + r.loc.map(function (l) { return escH(l.n); }).join(', ') + '</td></tr>';
+        }).join('') + '</tbody></table>' : '<p style="padding:10px 12px;margin:0">Nenhuma linha do Controle Consolidado ou da Lista Consolidada cita uma localidade com os filtros atuais.</p>') + '</div>';
+      estado[v] = { hits: [], i: -1, loc: true, lin: lin, rows: [].slice.call(p.querySelectorAll('tbody tr')) };
+      n.textContent = lin.length ? lin.length + ' linha(s) com localidade' : 'Nada encontrado';
+    }
+    function locIr(r) {
+      var aba = r.o === 'cc' ? '9' : '10', btn = document.querySelector('nav button[data-v="' + aba + '"]');
+      var achar = function () {
+        var host = document.getElementById(r.o === 'cc' ? 'cch' : 'lch'); if (!host) return null;
+        var sel = r.o === 'cc' ? '[data-cck="' + CSS.escape(r.chave) + '"]' : '[data-lck="' + CSS.escape(r.chave) + '"]';
+        var el = host.querySelector(sel); return el && el.closest('tr');
+      };
+      if (btn) btn.click();
+      setTimeout(function () {
+        var tr = achar();
+        if (!tr) { // linha escondida por um filtro da própria aba: limpa os filtros e redesenha
+          try { if (r.o === 'cc' && typeof CCF !== 'undefined') { CCF.pav = CCF.emp = CCF.st = CCF.q = ''; ccv(); } if (r.o === 'lc' && typeof LCF !== 'undefined') { LCF.pav = LCF.d = LCF.st = LCF.q = ''; lcv(); } } catch (e) {}
+          tr = achar();
+        }
+        if (!tr) return;
+        document.querySelectorAll('.ctaHitOn').forEach(function (e) { e.classList.remove('ctaHitOn'); });
+        tr.classList.add('ctaHitOn'); tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(function () { tr.classList.remove('ctaHitOn'); }, 6000);
+      }, 120);
+    }
+    document.addEventListener('click', function (e) {
+      var t = e.target, p = t.closest && t.closest('.ctaLoc'); if (!p) return;
+      var sec = p.closest('section'), v = sec && sec.id, es = estado[v];
+      if (t.closest('[data-locx]')) { var inp = sec.querySelector('.ctaBusca input'); inp.value = ''; buscar(v); return; }
+      var ch = t.closest('[data-loct]'); if (ch) { LOCF.termo = ch.dataset.loct; locPainel(v); return; }
+      var tr = t.closest('tr[data-loci]'); if (tr && es && es.lin) locIr(es.lin[+tr.dataset.loci]);
+    });
+    document.addEventListener('change', function (e) {
+      var t = e.target; if (!t.dataset || !t.dataset.locc) return;
+      LOCF[t.dataset.locc] = t.checked; var sec = t.closest('section'); if (sec) locPainel(sec.id);
+    });
+
     function mover(v, passo) {
-      var e = estado[v]; if (!e || !e.hits.length) return;
+      var e = estado[v];
+      if (e && e.loc) { // navegação ▲▼ / Enter dentro do painel de localidades
+        if (!e.rows || !e.rows.length) return;
+        if (e.rows[e.i]) e.rows[e.i].classList.remove('ctaHitOn');
+        e.i = (e.i + passo + e.rows.length) % e.rows.length;
+        var r = e.rows[e.i]; r.classList.add('ctaHitOn'); r.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        var nn = document.querySelector('#' + v + ' .ctaBusca .n'); if (nn) nn.textContent = (e.i + 1) + ' de ' + e.rows.length;
+        return;
+      }
+      if (!e || !e.hits.length) return;
       if (e.hits[e.i]) e.hits[e.i].classList.remove('ctaHitOn');
       e.i = (e.i + passo + e.hits.length) % e.hits.length;
       var el = e.hits[e.i]; el.classList.add('ctaHitOn');
@@ -93,7 +279,7 @@
       sec.insertBefore(bar, sec.firstChild);
       var inp = bar.querySelector('input'), t = 0;
       inp.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { buscar(v); }, 350); });
-      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var es = estado[v]; if (es && es.hits.length) mover(v, e.shiftKey ? -1 : 1); else buscar(v); } if (e.key === 'Escape') { inp.value = ''; buscar(v); } });
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var es = estado[v]; if (es && (es.hits.length || (es.loc && es.rows && es.rows.length))) mover(v, e.shiftKey ? -1 : 1); else buscar(v); } if (e.key === 'Escape') { inp.value = ''; buscar(v); } });
       bar.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { mover(v, +b.dataset.b); }); });
     }
     Object.keys(ABAS).forEach(montar);
