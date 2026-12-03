@@ -1,3 +1,3 @@
-CTA V.54
+CTA V.55
 
-Novo logo oficial do CTA: ícone dos apps, tela de abertura, tela de login e canto superior esquerdo
+Logo oficial do CTA no app, ícones, abertura e login; o canto superior esquerdo do HUB mantém o logo CTA
