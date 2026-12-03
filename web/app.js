@@ -1080,7 +1080,13 @@
   $('#form-login').addEventListener('submit', entrar);
   $('#link-privacidade').addEventListener('click', e => { e.preventDefault(); abrirLink((API || location.origin) + '/privacidade.html'); });
   $('#link-servidor').addEventListener('click', e => { e.preventDefault(); $('#campo-servidor').classList.toggle('oculto'); });
-  $('#btn-menu').addEventListener('click', () => { $('#modal-sobre').classList.remove('oculto'); if (!novaVersao) verificarAtualizacao(true); });
+  // "Painel do moderador" só aparece nas configurações abertas a partir da tela principal (HUB)
+  function ajustarBotaoModerador() {
+    const naPrincipal = !$('#tela-hub').classList.contains('oculto')
+      && ['#tela-painel', '#tela-supply', '#tela-modulo'].every(id => $(id).classList.contains('oculto'));
+    $('#btn-moderador').classList.toggle('oculto', !(souAdmin && naPrincipal));
+  }
+  $('#btn-menu').addEventListener('click', () => { ajustarBotaoModerador(); $('#modal-sobre').classList.remove('oculto'); if (!novaVersao) verificarAtualizacao(true); });
   $('#btn-verificar').addEventListener('click', () => verificarAtualizacao(true));
   $('#btn-atualizar').addEventListener('click', atualizar);
   $('#btn-sair').addEventListener('click', () => sair());
@@ -1701,7 +1707,7 @@
     };
     if (['hub', 'inicio', 'principal', 'voltar', 'fechar'].includes(d)) { fecharTudo(); abrirHub(); return { ok: true, aberto: 'tela principal do CTA HUB' }; }
     if (['configuracoes', 'configuracao', 'ajustes'].includes(d) || d === 'transcricoes') {
-      fecharTudo(); $('#modal-sobre').classList.remove('oculto'); abaCfg(d === 'transcricoes' ? 'trans' : 'geral');
+      fecharTudo(); ajustarBotaoModerador(); $('#modal-sobre').classList.remove('oculto'); abaCfg(d === 'transcricoes' ? 'trans' : 'geral');
       return { ok: true, aberto: d === 'transcricoes' ? 'Configurações, aba Transcrições' : 'Configurações' };
     }
     if (['painel', 'implantacao', 'dashboard'].includes(d)) {

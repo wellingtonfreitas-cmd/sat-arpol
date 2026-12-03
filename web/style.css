@@ -737,3 +737,6 @@ html.tema-claro .fab-balao { background: #fff; color: #12243a; border-color: #c9
   .hub-hero .hub-arpol img, .hub-hero .hub-arpol .logo-hit { border-radius: 9px !important; }
 }
 @media (max-width: 640px) { .hub-hero { padding-bottom: 58px !important; } }
+/* V.65: botão de voltar só com a seta para a esquerda */
+.btn-hub.btn-seta { justify-content: center; width: 38px; height: 34px; padding: 0; border-radius: 10px; }
+.btn-hub.btn-seta svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }

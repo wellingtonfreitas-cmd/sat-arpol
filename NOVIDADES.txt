@@ -1,3 +1,3 @@
-CTA V.64
+CTA V.65
 
-Selo ARPOL da tela principal retangular, igual ao dos cartões
+Botão voltar com seta; Painel do moderador só nas configurações da tela principal

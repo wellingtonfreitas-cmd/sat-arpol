@@ -13,9 +13,8 @@
 <body class="iniciando">
   <div id="splash" aria-live="polite"><img src="assets/cta-oficial.jpg" alt="CTA"><div class="splash-giro"></div><div class="splash-txt">Conectando…</div></div>
   <header class="topo">
-    <button id="btn-hub" class="btn-hub" title="Voltar ao CTA HUB">
-      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-      <span>HUB</span>
+    <button id="btn-hub" class="btn-hub btn-seta" title="Voltar" aria-label="Voltar">
+      <svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
     </button>
     <img class="avatar" src="assets/avatar.png" data-avatar alt="">
     <div class="marca">
@@ -116,7 +115,7 @@
   <!-- Painel do CTA HUB (abre ao tocar no logo): Visão geral e Implantação -->
   <div id="tela-painel" class="tela-painel oculto">
     <div class="painel-topo">
-      <button id="btn-painel-voltar" class="btn-hub" title="Voltar ao CTA HUB"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg><span>HUB</span></button>
+      <button id="btn-painel-voltar" class="btn-hub btn-seta" title="Voltar" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
       <img src="assets/hub-icone.jpg" class="hub-mini" alt="">
       <div class="marca"><div class="nome"><span class="lj">PAINEL</span> <span class="az">CTA HUB</span></div><div class="sub">Dashboard e aplicações</div></div>
     </div>
@@ -155,7 +154,7 @@
   <!-- CTA SUPPLY · Ferramentas -->
   <div id="tela-supply" class="tela-supply oculto">
     <div class="painel-topo">
-      <button id="btn-supply-voltar" class="btn-hub" title="Voltar ao CTA HUB"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg><span>HUB</span></button>
+      <button id="btn-supply-voltar" class="btn-hub btn-seta" title="Voltar" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
       <img src="assets/supply-icone.jpg" class="hub-mini" alt="">
       <div class="marca"><div class="nome"><span class="lj">CTA</span> <span class="az">SUPPLY</span></div><div class="sub">Ferramentas e estoque</div></div>
     </div>
@@ -206,8 +205,8 @@
   <!-- Módulo aberto dentro do HUB (ex.: CTA SCREEN) -->
   <div id="tela-modulo" class="tela-modulo oculto">
     <div class="modulo-barra">
-      <button id="btn-modulo-voltar" class="btn-hub" title="Voltar ao CTA HUB">
-        <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg><span>HUB</span>
+      <button id="btn-modulo-voltar" class="btn-hub btn-seta" title="Voltar" aria-label="Voltar">
+        <svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
       </button>
       <span id="modulo-titulo" class="modulo-titulo"></span>
       <span id="modulo-carregando" class="modulo-carregando">Carregando…</span>
