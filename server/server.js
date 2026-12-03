@@ -108,7 +108,24 @@ const servidor = http.createServer(async (req, res) => {
         res.writeHead(403, { 'content-type': 'text/html; charset=utf-8' });
         return res.end('<body style="background:#050a18;color:#ccd;font-family:sans-serif;display:grid;place-items:center;height:100vh">Acesso expirado. Volte ao painel do CTA HUB e abra o projeto novamente.</body>');
       }
-      return implantacao.servir(req, res, proj);
+      // garante as chaves de sincronização e entrega a versão mais nova, com um passe de sincronização (12 h)
+      const atual = await implantacao.sincronizar(proj.id, null, p.u);
+      const passeSinc = auth.criarToken({ t: 'impl-sinc', p: proj.id, u: p.u }, 12 * 3600);
+      return implantacao.servir(req, res, { ...proj, dados: atual.dados, rev: atual.rev }, { passe: passeSinc, usuario: p.u });
+    }
+    // Sincronização do projeto aberto: recebe só o que o usuário mudou e devolve a versão mesclada
+    if (rota === '/implantacao/sinc' && req.method === 'POST') {
+      let p = null; try { p = auth.lerToken(req.headers['x-passe']); } catch {}
+      if (!p || p.t !== 'impl-sinc') return enviar(res, 401, { erro: 'Acesso expirado. Abra o projeto de novo pelo painel.' });
+      try {
+        const { id, rev, patch } = await lerJson(req, 30_000_000);
+        if (id !== p.p) return enviar(res, 403, { erro: 'Projeto diferente do autorizado.' });
+        const atual = await implantacao.obter(id);
+        if (!atual) return enviar(res, 404, { erro: 'Projeto não encontrado.' });
+        if (!patch && Number(rev) === Number(atual.rev)) return enviar(res, 200, { igual: true, rev: Number(atual.rev) });
+        const r = await implantacao.sincronizar(id, patch || null, p.u);
+        return enviar(res, 200, r);
+      } catch (e) { return enviar(res, 400, { erro: e.message }); }
     }
     const mMod = rota.match(/^\/modulo\/([a-z0-9-]+)\/?$/);
     if (mMod) {

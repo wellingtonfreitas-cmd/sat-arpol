@@ -1,0 +1,100 @@
+/* CTA HUB · sincronização colaborativa do projeto de implantação.
+   - cada alteração é enviada ao servidor em ~1,5 s (só o que mudou), e o servidor mescla com o que os outros fizeram;
+   - a cada 15 s (e no botão "🔄 Sincronizar") o projeto busca as alterações dos outros usuários e atualiza a tela;
+   - se a pessoa estiver digitando, a atualização da tela espera ela sair do campo.
+   Usa window.__ctaSinc = { id, passe, rev } e window.CTA_MESCLA (mesclar.js). */
+(function () {
+  'use strict';
+  var C = window.__ctaSinc || {}, M = window.CTA_MESCLA;
+  if (!C.id || !C.passe || !M) return;
+  var CHAVE = 'cta-impl-' + C.id;
+  var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
+  var base = clone(S);              // última versão confirmada pelo servidor
+  var rev = C.rev || S.rev || 0;
+  var enviando = false, deNovo = false, timer = 0, pendenteTela = null, ultimaOk = 0, erroSeguido = 0;
+
+  // ---------- botão e status ----------
+  var st = document.getElementById('sv');
+  var btn = document.createElement('button');
+  btn.id = 'ctaSync'; btn.type = 'button'; btn.title = 'Envia suas alterações e busca as dos outros usuários agora';
+  btn.innerHTML = '🔄 Sincronizar';
+  btn.style.cssText = 'margin-left:8px;background:#ffce07;color:#14213d;font-weight:700';
+  if (st && st.parentNode) st.parentNode.insertBefore(btn, st.nextSibling);
+  var status = function (t, erro) { if (st) { st.textContent = t; st.style.color = erro ? '#ff9b9b' : '#ffce07'; } };
+  var hora = function () { return new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); };
+  btn.addEventListener('click', function () { btn.disabled = true; btn.innerHTML = '⏳ Sincronizando…'; sincronizar(true).finally(function () { btn.disabled = false; btn.innerHTML = '🔄 Sincronizar'; }); });
+
+  // ---------- edição em andamento? (não redesenha a tela enquanto a pessoa digita) ----------
+  function editando() {
+    var a = document.activeElement;
+    return !!(a && a !== document.body && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable));
+  }
+  function redesenhar() {
+    try { window.__ctaEmp = S.emp; } catch (e) {}
+    try { if (typeof table === 'function') table(); } catch (e) { console.warn(e); }
+    var on = document.querySelector('nav button.on');
+    try { if (on && on.dataset.v !== '1') on.click(); } catch (e) {}
+    try { if (typeof window.__ctaAposSinc === 'function') window.__ctaAposSinc(); } catch (e) {}
+  }
+  function aplicarServidor(dados) {
+    // o que mudou aqui e ainda não foi enviado continua valendo por cima do que veio do servidor
+    var meu = M.diff(base, S);
+    var novo = clone(dados);
+    base = clone(dados);
+    if (meu) M.aplicar(novo, meu);
+    var mudouTela = JSON.stringify(novo) !== JSON.stringify(S);
+    Object.keys(S).forEach(function (k) { delete S[k]; });
+    Object.assign(S, novo);
+    try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) {}
+    if (meu) agendar();
+    return mudouTela;
+  }
+
+  function sincronizar(manual) {
+    if (enviando) { deNovo = true; return Promise.resolve(); }
+    enviando = true; clearTimeout(timer);
+    var patch = M.diff(base, S);
+    if (patch) status('Salvando…');
+    var enviado = clone(S);
+    return fetch('/implantacao/sinc', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-passe': C.passe },
+      body: JSON.stringify({ id: C.id, rev: rev, patch: patch })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.erro || ('Falha ' + r.status)); return j; });
+    }).then(function (j) {
+      erroSeguido = 0;
+      base = enviado; // o que já foi enviado passa a ser a base; o que mudou durante o envio segue pendente
+      var outros = false;
+      if (!j.igual && j.dados) outros = aplicarServidor(j.dados);
+      rev = j.rev || rev;
+      if (outros) { if (editando()) pendenteTela = true; else redesenhar(); }
+      ultimaOk = Date.now();
+      var quem = outros && j.por && j.por !== C.usuario ? ' · com alterações de ' + j.por : '';
+      status('✓ Sincronizado ' + hora() + quem);
+      if (manual && !outros && !patch) status('✓ Tudo sincronizado ' + hora() + ' — nenhuma alteração nova');
+    }).catch(function (e) {
+      erroSeguido++;
+      status('⚠ ' + (e.message || 'Sem conexão') + ' — suas alterações ficam guardadas e serão enviadas', true);
+      if (/expirad|passe/i.test(e.message || '')) status('⚠ Acesso expirado: volte ao painel e abra o projeto de novo (suas alterações não enviadas ficam guardadas neste aparelho).', true);
+    }).finally(function () {
+      enviando = false;
+      if (deNovo) { deNovo = false; agendar(300); }
+    });
+  }
+  function agendar(ms) { clearTimeout(timer); timer = setTimeout(function () { sincronizar(false); }, ms == null ? 1500 : ms); }
+
+  // toda gravação local do projeto agenda o envio
+  window.__ctaMudou = function () { agendar(); };
+  // ao sair do campo, aplica na tela o que chegou dos outros enquanto a pessoa digitava
+  document.addEventListener('focusout', function () { setTimeout(function () { if (pendenteTela && !editando()) { pendenteTela = null; redesenhar(); } }, 50); });
+  // busca alterações dos outros periodicamente (com a aba visível)
+  setInterval(function () { if (!document.hidden && !enviando && Date.now() - ultimaOk > 12000) sincronizar(false); }, 15000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) sincronizar(false); });
+  window.addEventListener('beforeunload', function () {
+    var patch = M.diff(base, S);
+    if (patch) try { fetch('/implantacao/sinc', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', 'x-passe': C.passe }, body: JSON.stringify({ id: C.id, rev: rev, patch: patch }) }); } catch (e) {}
+  });
+  window.addEventListener('message', function (ev) { var d = ev.data || {}; if (d.type === 'cta-impl:enviar-agora') sincronizar(false); });
+  window.__ctaSincronizar = sincronizar;
+  setTimeout(function () { sincronizar(false); }, 2500);
+})();

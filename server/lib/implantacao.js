@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const db = require('./db');
+const mesclar = require('./mesclar');
 
 const BASE = path.join(__dirname, '..', 'modulos', 'implantacao', 'base.html');
 let baseHtml = null, DEF = null;
@@ -122,6 +123,34 @@ async function salvar(id, dados, autor) {
   });
 }
 
+// ---------- sincronização colaborativa: aplica só o que o usuário mudou sobre a versão mais nova ----------
+const filas = new Map();
+function emFila(id, fn) {
+  const ant = filas.get(id) || Promise.resolve();
+  const prox = ant.catch(() => {}).then(fn);
+  filas.set(id, prox.finally(() => { if (filas.get(id) === prox) filas.delete(id); }));
+  return prox;
+}
+async function sincronizar(id, patch, autor) {
+  return emFila(id, async () => {
+    const atual = await obter(id);
+    if (!atual) throw new Error('Projeto não encontrado.');
+    const dados = atual.dados && typeof atual.dados === 'object' ? atual.dados : modelo('estrutura');
+    const chaves = mesclar.garantirChaves(dados);
+    if (!patch && !chaves) return { dados, rev: Number(atual.rev) || dados.rev || 0, por: atual.atualizado_por, em: atual.atualizado_em };
+    if (patch) mesclar.aplicar(dados, patch);
+    if (!Array.isArray(dados.rows)) throw new Error('Dados inválidos.');
+    const rev = Math.max(Date.now(), (Number(atual.rev) || 0) + 1);
+    dados.rev = rev;
+    const mud = { dados, rev, atualizado_por: patch ? autor : atual.atualizado_por, atualizado_em: new Date().toISOString() };
+    await comFallback(async banco => {
+      if (banco) await db.atualizar('implantacoes', `id=eq.${db.q(id)}`, mud);
+      else memoria.set(id, { ...memoria.get(id), ...mud });
+    });
+    return { dados, rev, por: mud.atualizado_por, em: mud.atualizado_em };
+  });
+}
+
 async function renomear(id, nome) {
   nome = String(nome || '').replace(/\s+/g, ' ').trim().slice(0, 60);
   if (nome.length < 2) throw new Error('Nome inválido.');
@@ -137,7 +166,10 @@ async function apagar(id) {
 }
 
 // ---------- página do projeto (o arquivo original, ajustado para o projeto e ligado ao HUB) ----------
-function pagina(proj) {
+const MESCLA = path.join(__dirname, 'mesclar.js');
+const AJUSTES = path.join(__dirname, '..', 'modulos', 'implantacao', 'ajustes.js');
+const COLAB = path.join(__dirname, '..', 'modulos', 'implantacao', 'colaboracao.js');
+function pagina(proj, opc) {
   carregarBase();
   let h = baseHtml;
   const a = h.indexOf('const DEF=') + 'const DEF='.length, b = h.indexOf(',LOGO="', a);
@@ -156,17 +188,22 @@ function pagina(proj) {
     h = projetoEditavel(h);
   }
   h = h.replace('<span id="sv">Salvo neste navegador</span>', '<span id="sv">Salvo no CTA HUB</span>');
+  // correções do arquivo original: mensagem com ${...} sem template e porcentagens "NaN%" quando o total é zero
+  h = h.split(`'<p class="note">Nenhuma reprovação ou pendência registrada \${f.all?"no edifício":"neste pavimento"}.</p>'`).join('`<p class="note">Nenhuma reprovação ou pendência registrada ${f.all?"no edifício":"neste pavimento"}.</p>`');
+  h = h.split('${Math.round(alloc/tot*100)}%').join('${tot?Math.round(alloc/tot*100):0}%').split('${Math.round(gen/tot*100)}%').join('${tot?Math.round(gen/tot*100):0}%')
+       .split('${(v/tot*100).toFixed(1)}%').join('${(tot?v/tot*100:0).toFixed(1)}%').split('${(V/tot*100).toFixed(1)}%').join('${(tot?V/tot*100:0).toFixed(1)}%');
   const dadosJson = JSON.stringify(proj.dados || padrao).replace(/</g, '\\u003c');
   const ponte = `<script>/* CTA HUB · ponte do projeto */(function(){
-  var CHAVE=${JSON.stringify('cta-impl-' + proj.id)}, ID=${JSON.stringify(proj.id)};
+  var CHAVE=${JSON.stringify('cta-impl-' + proj.id)};
   try{ localStorage.removeItem('sb-url'); localStorage.removeItem('sb-key'); }catch(e){}
   try{ localStorage.setItem(CHAVE, ${JSON.stringify(dadosJson)}); }catch(e){}
-  var orig=Storage.prototype.setItem, t=0, ultimo=null;
-  Storage.prototype.setItem=function(k,v){ orig.call(this,k,v); if(this===window.localStorage && k===CHAVE){ ultimo=v; clearTimeout(t); t=setTimeout(enviar,1500); } };
-  function enviar(){ if(ultimo==null) return; var v=ultimo; ultimo=null; try{ window.parent.postMessage({type:'cta-impl:salvar', id:ID, dados:v}, '*'); }catch(e){} }
-  window.addEventListener('beforeunload', enviar);
-  window.addEventListener('message', function(ev){ var d=ev.data||{}; if(d.type==='cta-impl:status'){ var e=document.getElementById('sv'); if(e){ e.textContent=d.texto; e.style.color=d.erro?'#ff9b9b':'#ffce07'; } } if(d.type==='cta-impl:enviar-agora') enviar(); });
+  var orig=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(k,v){ orig.call(this,k,v); if(this===window.localStorage && k===CHAVE && window.__ctaMudou) window.__ctaMudou(); };
 })();</script>`;
+  const sinc = { id: proj.id, passe: (opc && opc.passe) || '', rev: Number(proj.rev) || 0, usuario: (opc && opc.usuario) || '' };
+  const fim = `<script>window.__ctaUace=${proj.modelo === 'uace'};window.__ctaSinc=${JSON.stringify(sinc)};</script><script>${fs.readFileSync(MESCLA, 'utf8')}</script><script>${fs.readFileSync(AJUSTES, 'utf8')}</script><script>${fs.readFileSync(COLAB, 'utf8')}</script>`;
+  const k = h.lastIndexOf('</body>');
+  h = k >= 0 ? h.slice(0, k) + fim + h.slice(k) : h + fim;
   h = h.replace('<head>', '<head>' + ponte);
   return h;
 }
@@ -205,6 +242,8 @@ function projetoEditavel(h) {
   trocar('Infográfico em corte · 3º Subsolo à Cobertura · base:', 'Pavimentos e imagem do empreendimento cadastrados na aba Empreendimento · base:');
   // spare parts: começa vazio (a lista padrão era a da UACE)
   trocar('(S.sp||SPDATA)', '(S.sp||[])');
+  h = h.replace(/<p>Lista de Spare Parts HIAE UHP[^<]*<\/p>/, '<p>Spare parts do projeto (cadastro no quadro acima) integrados à Lista de Ativos: a base instalada de cada item é distribuída pelos pavimentos conforme os ativos da família em cada andar; itens sem família correspondente ficam no estoque geral do site.</p>');
+  trocar('<small>da planilha Rev. 2</small>', '<small>cadastrados no projeto</small>', false);
   // nomes do cliente da UACE nos textos padrão (tarefas sugeridas etc.)
   h = h.replace(/(?<=[\s"'(/·,.+-])(Einstein|HIAE)(?=[\s"')/·,.:+|-])/g, 'Cliente');
   // nova aba "🏢 Empreendimento"
@@ -217,8 +256,8 @@ function projetoEditavel(h) {
   return h;
 }
 
-function servir(req, res, proj) {
-  const bruto = Buffer.from(pagina(proj));
+function servir(req, res, proj, opc) {
+  const bruto = Buffer.from(pagina(proj, opc));
   const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-store', ...(gz ? { 'content-encoding': 'gzip' } : {}) });
   res.end(gz ? zlib.gzipSync(bruto) : bruto);
@@ -266,6 +305,7 @@ async function aplicarImportacoes() {
       const a = d.at.find(x => chaveTag(x.t) === chaveTag(tag));
       if (a && !String(a.a || '').includes(txt)) a.a = (a.a ? a.a + '\n' : '') + txt;
     }
+    if (imp.d0) d.d0 = imp.d0;
     d.importados.push(imp.chave);
     d.rev = Date.now();
     const mud = { dados: d, rev: d.rev, atualizado_por: 'importação de planilhas', atualizado_em: new Date().toISOString() };
@@ -277,4 +317,4 @@ async function aplicarImportacoes() {
   }
 }
 
-module.exports = { aplicarImportacoes, listar, obter, criar, salvar, renomear, apagar, servir, persistente: () => tabelaOk };
+module.exports = { sincronizar, aplicarImportacoes, listar, obter, criar, salvar, renomear, apagar, servir, persistente: () => tabelaOk };
