@@ -689,3 +689,11 @@ html.tema-claro .fab-balao { background: #fff; color: #12243a; border-color: #c9
   .tela-login .baixar-apps { padding-top: 8px; gap: 6px; }
   .tela-login .aviso-lgpd { display: none; }
 }
+/* V.57: logo oficial do CTA na faixa do HUB, com moldura igual à do ARPOL e do mesmo tamanho */
+.hub-hero .hub-cta { width: min(136px, 14vw); border-radius: 22px; box-shadow: 0 0 40px rgba(60,140,255,.45), 0 0 12px rgba(255,190,60,.2); }
+.hub-hero .hub-cta img { display: block; width: 100%; border-radius: 22px; border: 2px solid rgba(110,190,255,.55); }
+.hub-cta .logo-hit { left: 0; top: 0; width: 100%; height: 100%; border-radius: 22px; }
+@media (max-width: 760px) {
+  .hub-hero .hub-cta { width: 23vw; border-radius: 14px; }
+  .hub-hero .hub-cta img, .hub-cta .logo-hit { border-radius: 14px; }
+}
