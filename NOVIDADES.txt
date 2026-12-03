@@ -1,3 +1,3 @@
-CTA V.69
+CTA V.70
 
-Implantação: botão Sincronizar e edição simultânea por vários usuários; correções das abas
+MELICIDADE: verificações de campo lançadas na Lista de Ativos (status, observações e histórico)

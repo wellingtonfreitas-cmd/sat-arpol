@@ -306,6 +306,19 @@ async function aplicarImportacoes() {
       if (a && !String(a.a || '').includes(txt)) a.a = (a.a ? a.a + '\n' : '') + txt;
     }
     if (imp.d0) d.d0 = imp.d0;
+    // verificações lançadas: status (Aprov. / Reprov. / Aprov. com Pendência), histórico nas observações e apontamentos
+    let verif = 0;
+    for (const [tag, v] of Object.entries(imp.status || {})) {
+      const a = d.at.find(x => chaveTag(x.t) === chaveTag(tag));
+      if (!a) { console.warn('[implantação] ativo não encontrado para verificação:', tag); continue; }
+      let ap = String(a.a || '').split('\n').filter(l => !(v.limpar || []).some(pre => l.startsWith(pre))).join('\n').trim();
+      for (const l of v.a || []) if (!ap.includes(l)) ap = (ap ? ap + '\n' : '') + l;
+      a.a = ap;
+      if (v.o && !String(a.o || '').includes(v.o)) a.o = a.o ? a.o + ' ' + v.o : v.o;
+      if (v.v !== undefined) { if (v.v) a.v = v.v; else delete a.v; }
+      verif++;
+    }
+    if (verif) console.log(`[implantação] ${verif} ativos com verificação lançada.`);
     d.importados.push(imp.chave);
     d.rev = Date.now();
     const mud = { dados: d, rev: d.rev, atualizado_por: 'importação de planilhas', atualizado_em: new Date().toISOString() };

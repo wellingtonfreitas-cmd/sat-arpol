@@ -1,0 +1,640 @@
+{
+ "chave": "melicidade-verif-2026-12-03",
+ "projeto": "melicidade",
+ "emp": {},
+ "pav": [],
+ "at": [],
+ "rows": [],
+ "prem": [
+  {
+   "b": "VERIFICAÇÕES LANÇADAS EM 03/12/2026 (RELATÓRIO WHATSAPP 05/10 A 03/12)",
+   "c": null,
+   "d": null
+  },
+  {
+   "b": "CAG – chillers (Bloco A – Térreo no cadastro) e bombas (Bloco B – Cobertura)",
+   "c": "2 chillers e 9 bombas",
+   "d": "BAGP-001 REPROVADO (não parte em manual, desarme; corretiva crítica GUT 125). Chillers 01/02 e demais bombas APROV. C/ PENDÊNCIA (ventilador inibido no Chiller 02 – motores/contator PC 28537/26; TAGs erradas e inversores a parametrizar). Correções feitas: reaperto do quadro das bombas (14/11), rearme de rejeição de carga no QGBT (23/11), alimentação do Chiller 02 (10/11)."
+  },
+  {
+   "b": "Bloco A (CPD)",
+   "c": "4 unidades Hitachi",
+   "d": "UE-SPT-002 (01B) REPROVADO – sem termostato. Demais APROV. C/ PENDÊNCIA – compressor substituído em 02–03/11; ruído no compressor sem reserva (01/12); corretiva PC 28547/26 em andamento."
+  },
+  {
+   "b": "Bloco A (fancoils)",
+   "c": "8 fancoils",
+   "d": "FC-1PV-004 Chuí e FC-1PV-024 Camarim REPROVADOS. FC-1PV-021/022/027 (RJ) APROVADOS após limpeza de filtros Y (10/11). FC-1PV-030/031 (cozinha) APROV. C/ PENDÊNCIA – em campo são do Bloco D."
+  },
+  {
+   "b": "Bloco D",
+   "c": "12 equipamentos",
+   "d": "Cassetes LG UE-1PV-001 a 011 APROV. C/ PENDÊNCIA (preventiva 13–19/11; reverificar após mutirão final). FAN-1PV-003 (refeitório terceiros) APROVADO."
+  },
+  {
+   "b": "Áreas de apoio e externas",
+   "c": "4 equipamentos",
+   "d": "Expedição UE-SPL-1PV-013 e exaustores da cozinha EX-1PV-001 a 003 APROVADOS."
+  },
+  {
+   "b": "Sem vínculo seguro de TAG",
+   "c": "para lançar em campo",
+   "d": "48 cassetes VRV Daikin do mezanino (preventiva 15/11, sem local no cadastro); evaporadoras do Bloco C (C0.22, C1.48, C1.53, C1.42, Maceta 13 – cavaletes, isolamento e válvula GBC); Built-in do Anexo (11 sem acesso a filtros); Botucatu (fancoil 03 A8, fora do cadastro); macetas 1–6 (filtro Y 10/11); ITM Daikin com alarmes F4/U1-04."
+  }
+ ],
+ "status": {
+  "CH-1PV-001": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – em operação; pendente troca de motores dos ventiladores e contator (PC 28537/26).",
+   "a": [
+    "• 10/11: automação da CAG testada – chiller operacional pela automação (reposição de água, segurança por nível baixo, alarmes, status, liga/desliga).",
+    "• Rondas diárias 14/10 a 02/12: chillers em operação (registros no grupo do cliente).",
+    "• Pendente: troca dos motores dos ventiladores e do contator dos chillers 1 e 2 – PC 28537/26 (Matriz GUT 30/11, aguardando o cliente).",
+    "• 02/12: verificar o circuito 4 inibido (sensor / pressão de fluido) – identificar em qual chiller.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "CH-1PV-002": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – operando com ventilador inibido; pendente substituição do motor e contator.",
+   "a": [
+    "• 09/11: encontrado desligado na ronda.",
+    "• 10/11: sem alimentação elétrica na chave principal (cabine da laje) – restabelecido pela elétrica do cliente; 2 chillers em operação às 08:59.",
+    "• 12/11: alarme de ventilação com relé térmico desarmado (reset de manhã, recorrência à tarde); após leitura de corrente, ventilador com falha inibido para manter o chiller operando. Reserva no site: apenas hélices (21 peças), sem motor.",
+    "• 30/11: falha de automação – partido em manual; voltou ao automático às 18:02.",
+    "• Pendente: substituir o motor do ventilador inibido e o contator (PC 28537/26) e testar o ventilador.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "BAGP-001": {
+   "v": "Reprov.",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Reprovado – não parte em manual e desarme recorrente; corretiva crítica pendente (GUT 125).",
+   "a": [
+    "• 13/10: TAG instalada errada nas bombas primárias e secundárias; inversor operando em frequência baixa – conferir parametrização.",
+    "• 14/11: quadro das bombas com cabos soltos – revisão geral e reaperto realizados.",
+    "• 14/11: BAGP-01 não parte em modo manual – revisar todo o comando.",
+    "• 16/11: partiu sem anormalidade no automático, mas desarmou novamente no mesmo dia.",
+    "• Matriz GUT 30/11: manutenção corretiva BAGP 01 – CRÍTICO (GUT 125), prioridade 1, pendente com o Mercado Livre.",
+    "• Histórico: status definido como Reprovado em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "BAGP-002": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – em operação; pendente correção de TAG e parametrização dos inversores.",
+   "a": [
+    "• 13/10: TAG instalada errada nas bombas primárias e secundárias – corrigir a identificação.",
+    "• 13/10: inversores operando em frequência baixa – conferir parametrização.",
+    "• 14/11: quadro das bombas com cabos soltos – revisão geral e reaperto realizados.",
+    "• 23/11: alarme nas bombas por falta de tensão no quadro – disjuntor de rejeição de carga rearmado no QGBT; sistema normalizado.",
+    "• Rondas diárias 14/10 a 02/12: bombas em operação.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "BAGP-003": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – em operação; pendente correção de TAG e parametrização dos inversores.",
+   "a": [
+    "• 13/10: TAG instalada errada nas bombas primárias e secundárias – corrigir a identificação.",
+    "• 13/10: inversores operando em frequência baixa – conferir parametrização.",
+    "• 14/11: quadro das bombas com cabos soltos – revisão geral e reaperto realizados.",
+    "• 23/11: alarme nas bombas por falta de tensão no quadro – disjuntor de rejeição de carga rearmado no QGBT; sistema normalizado.",
+    "• Rondas diárias 14/10 a 02/12: bombas em operação.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "BAGS-001": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – em operação; pendente correção de TAG e parametrização dos inversores.",
+   "a": [
+    "• 13/10: TAG instalada errada nas bombas primárias e secundárias – corrigir a identificação.",
+    "• 13/10: inversores operando em frequência baixa – conferir parametrização.",
+    "• 14/11: quadro das bombas com cabos soltos – revisão geral e reaperto realizados.",
+    "• 23/11: alarme nas bombas por falta de tensão no quadro – disjuntor de rejeição de carga rearmado no QGBT; sistema normalizado.",
+    "• Rondas diárias 14/10 a 02/12: bombas em operação.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "BAGS-002": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – em operação; pendente correção de TAG e parametrização dos inversores.",
+   "a": [
+    "• 13/10: TAG instalada errada nas bombas primárias e secundárias – corrigir a identificação.",
+    "• 13/10: inversores operando em frequência baixa – conferir parametrização.",
+    "• 14/11: quadro das bombas com cabos soltos – revisão geral e reaperto realizados.",
+    "• 23/11: alarme nas bombas por falta de tensão no quadro – disjuntor de rejeição de carga rearmado no QGBT; sistema normalizado.",
+    "• Rondas diárias 14/10 a 02/12: bombas em operação.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "BAGS-003": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – em operação; pendente correção de TAG e parametrização dos inversores.",
+   "a": [
+    "• 13/10: TAG instalada errada nas bombas primárias e secundárias – corrigir a identificação.",
+    "• 13/10: inversores operando em frequência baixa – conferir parametrização.",
+    "• 14/11: quadro das bombas com cabos soltos – revisão geral e reaperto realizados.",
+    "• 23/11: alarme nas bombas por falta de tensão no quadro – disjuntor de rejeição de carga rearmado no QGBT; sistema normalizado.",
+    "• Rondas diárias 14/10 a 02/12: bombas em operação.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "BAGS-004": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – em operação; pendente correção de TAG e parametrização dos inversores.",
+   "a": [
+    "• 13/10: TAG instalada errada nas bombas primárias e secundárias – corrigir a identificação.",
+    "• 13/10: inversores operando em frequência baixa – conferir parametrização.",
+    "• 14/11: quadro das bombas com cabos soltos – revisão geral e reaperto realizados.",
+    "• 23/11: alarme nas bombas por falta de tensão no quadro – disjuntor de rejeição de carga rearmado no QGBT; sistema normalizado.",
+    "• Rondas diárias 14/10 a 02/12: bombas em operação.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "BAGS-005": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – em operação; pendente correção de TAG e parametrização dos inversores.",
+   "a": [
+    "• 13/10: TAG instalada errada nas bombas primárias e secundárias – corrigir a identificação.",
+    "• 13/10: inversores operando em frequência baixa – conferir parametrização.",
+    "• 14/11: quadro das bombas com cabos soltos – revisão geral e reaperto realizados.",
+    "• 23/11: alarme nas bombas por falta de tensão no quadro – disjuntor de rejeição de carga rearmado no QGBT; sistema normalizado.",
+    "• Rondas diárias 14/10 a 02/12: bombas em operação.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "BAGS-006": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – em operação; pendente correção de TAG e parametrização dos inversores.",
+   "a": [
+    "• 13/10: TAG instalada errada nas bombas primárias e secundárias – corrigir a identificação.",
+    "• 13/10: inversores operando em frequência baixa – conferir parametrização.",
+    "• 14/11: quadro das bombas com cabos soltos – revisão geral e reaperto realizados.",
+    "• 23/11: alarme nas bombas por falta de tensão no quadro – disjuntor de rejeição de carga rearmado no QGBT; sistema normalizado.",
+    "• Rondas diárias 14/10 a 02/12: bombas em operação.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "UC-SPT-001": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – em operação; ruído no compressor sem reserva e corretiva PC 28547/26 em andamento.",
+   "a": [
+    "• 13/10: máquina suja, serpentina obstruída e motores obstruindo a serpentina.",
+    "• 21/10: lavagem do condensador UC-A 01 e limpeza do inversor (fotos antes/depois).",
+    "• 01–03/11: compressor travado (parada do CPD) – substituído com recolhimento do fluido, inspeção do filtro secador, teste com N2, vácuo, carga e start-up; CPD normalizado em 03/11 19:41 (identificar em qual condensadora foi a troca).",
+    "• 01/12: compressor com ruído mecânico fora do normal e sem compressor reserva – URGENTE (identificar a unidade).",
+    "• Matriz GUT 30/11: corretiva das máquinas do CPD – PC 28547/26 (ALTO, em andamento); proposta de projeto executivo de climatização do CPD em análise.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "UC-SPT-002": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – em operação; corretiva do CPD (PC 28547/26) em andamento.",
+   "a": [
+    "• 27/10: condensadora UC-B-01 avaliada pela equipe corretiva (levantamento para orçamento).",
+    "• 01–03/11: compressor travado (parada do CPD) – substituído com recolhimento do fluido, inspeção do filtro secador, teste com N2, vácuo, carga e start-up; CPD normalizado em 03/11 19:41 (identificar em qual condensadora foi a troca).",
+    "• 01/12: compressor com ruído mecânico fora do normal e sem compressor reserva – URGENTE (identificar a unidade).",
+    "• Matriz GUT 30/11: corretiva das máquinas do CPD – PC 28547/26 (ALTO, em andamento); proposta de projeto executivo de climatização do CPD em análise.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "UE-SPT-001": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – operando com o termostato do 01B; pendente compra de termostato novo.",
+   "a": [
+    "• 20/10: termostato do equipamento 01A queimado – substituído pelo termostato do 01B (autorizado pelo cliente); acompanhado por mais de 1 h, operando normalmente.",
+    "• 21/10: termostato ajustado para 22 °C; 26/10: ajustado para 20 °C a pedido do cliente.",
+    "• 04/11: CPD com 19 °C ambiente.",
+    "• 15/11: aletas da serpentina corrigidas e evaporadora lavada.",
+    "• Correspondência 01A = UE-SPT-001 pela numeração – conferir a etiqueta em campo.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "UE-SPT-002": {
+   "v": "Reprov.",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Reprovado – sem termostato (cedido ao 01A); aguardando termostato novo.",
+   "a": [
+    "• 20/10: equipamento 01B não estava operando; o termostato dele foi instalado no 01A – fica sem termostato até a compra de um novo.",
+    "• 15/11: aletas da serpentina corrigidas e evaporadora lavada (serviço no CPD).",
+    "• Correspondência 01B = UE-SPT-002 pela numeração – conferir a etiqueta em campo.",
+    "• Histórico: status definido como Reprovado em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "FC-1PV-004": {
+   "v": "Reprov.",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Reprovado – atuador não modula e sensor de insuflamento instalado errado.",
+   "a": [
+    "• 06/11: limpeza do filtro Y (casa de máquinas A8 – fancoil 04, ambiente Chuí) e manutenção do piso da casa A8.",
+    "• 14/11: sensor de retorno OK; sensor de insuflamento instalado errado (pendurado, lendo a temperatura da casa de máquinas); atuador não modula.",
+    "• Correção: reinstalar o sensor de insuflamento no duto e reparar ou substituir o atuador da válvula.",
+    "• Histórico: status definido como Reprovado em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "FC-1PV-021": {
+   "v": "Aprov.",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – filtros Y limpos e registros OK (atende o setor Rio de Janeiro).",
+   "a": [
+    "• 06/11: limpeza dos filtros Y adiada – materiais de terceiros dentro da casa de máquinas A5 (liberada pelo cliente em 09/11).",
+    "• 09/11: cassetes do ambiente RJ (mezanino) com preventiva realizada.",
+    "• 10/11: filtros Y das máquinas que atendem o RJ limpos; registros de entrada e saída OK.",
+    "• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "FC-1PV-022": {
+   "v": "Aprov.",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – filtros Y limpos e registros OK (atende o setor Rio de Janeiro).",
+   "a": [
+    "• 06/11: limpeza dos filtros Y adiada – materiais de terceiros dentro da casa de máquinas A5 (liberada pelo cliente em 09/11).",
+    "• 09/11: cassetes do ambiente RJ (mezanino) com preventiva realizada.",
+    "• 10/11: filtros Y das máquinas que atendem o RJ limpos; registros de entrada e saída OK.",
+    "• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "FC-1PV-027": {
+   "v": "Aprov.",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – filtros Y limpos e registros OK (atende o setor Rio de Janeiro).",
+   "a": [
+    "• 06/11: limpeza dos filtros Y adiada – materiais de terceiros dentro da casa de máquinas A5 (liberada pelo cliente em 09/11).",
+    "• 09/11: cassetes do ambiente RJ (mezanino) com preventiva realizada.",
+    "• 10/11: filtros Y das máquinas que atendem o RJ limpos; registros de entrada e saída OK.",
+    "• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "FC-1PV-024": {
+   "v": "Reprov.",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Reprovado – bandeja vazando, serpentina obstruída, fiação exposta e dreno sem isolamento.",
+   "a": [
+    "• 06/11: filtros saturados, bandeja vazando, serpentina totalmente obstruída; fiação exposta (risco de choque elétrico) e dreno sem isolamento térmico (casa de máquinas acima da recepção da Portaria 1 – Camarim).",
+    "• 02/12: vistoria com o cliente – corretiva dos drenos do fancoil e do built-in do Camarim; cliente pediu orçamento por e-mail.",
+    "• Histórico: status definido como Reprovado em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "FC-1PV-030": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – filtros Y limpos e registros OK; pendente retorno de ar definitivo da lavagem de louças.",
+   "a": [
+    "• 09/11: quadro da casa de máquinas desligado pela obra (fancoils e exaustores do refeitório/cozinha parados) – disjuntor rearmado e operação restabelecida.",
+    "• 16/11: limpeza dos filtros Y dos fancoils FC-CZ-01 e FC-CZ-02 (cozinha); registros em boas condições; um dos filtros Y já estava bom e não precisou de intervenção.",
+    "• 23/11: área de lavagem de louças sem retorno de ar (grelhas condensando) – adaptação provisória com grelhas e abertura do forro; definir retorno de ar definitivo.",
+    "• Em campo os fancoils da cozinha (FC-CZ-01/02) são do Bloco D; o cadastro indica Bloco A – corrigir o pavimento.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "FC-1PV-031": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – filtros Y limpos e registros OK; pendente retorno de ar definitivo da lavagem de louças.",
+   "a": [
+    "• 09/11: quadro da casa de máquinas desligado pela obra (fancoils e exaustores do refeitório/cozinha parados) – disjuntor rearmado e operação restabelecida.",
+    "• 16/11: limpeza dos filtros Y dos fancoils FC-CZ-01 e FC-CZ-02 (cozinha); registros em boas condições; um dos filtros Y já estava bom e não precisou de intervenção.",
+    "• 23/11: área de lavagem de louças sem retorno de ar (grelhas condensando) – adaptação provisória com grelhas e abertura do forro; definir retorno de ar definitivo.",
+    "• Em campo os fancoils da cozinha (FC-CZ-01/02) são do Bloco D; o cadastro indica Bloco A – corrigir o pavimento.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "FAN-1PV-003": {
+   "v": "Aprov.",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – filtro Y limpo.",
+   "a": [
+    "• 12/11: limpeza do filtro Y do refeitório dos terceirizados (fotos antes/depois).",
+    "• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "UE-1PV-001": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – preventiva realizada; reverificar após o mutirão final do setor.",
+   "a": [
+    "• 13/11: manutenção preventiva dos equipamentos LG do Bloco D.",
+    "• 17/11 e 19/11: continuidade da preventiva dos cassetes do Bloco D; novo mutirão previsto para finalizar o setor – reverificar após o mutirão final.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "UE-1PV-002": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – preventiva realizada; reverificar após o mutirão final do setor.",
+   "a": [
+    "• 13/11: manutenção preventiva dos equipamentos LG do Bloco D.",
+    "• 17/11 e 19/11: continuidade da preventiva dos cassetes do Bloco D; novo mutirão previsto para finalizar o setor – reverificar após o mutirão final.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "UE-1PV-003": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – preventiva realizada; reverificar após o mutirão final do setor.",
+   "a": [
+    "• 13/11: manutenção preventiva dos equipamentos LG do Bloco D.",
+    "• 17/11 e 19/11: continuidade da preventiva dos cassetes do Bloco D; novo mutirão previsto para finalizar o setor – reverificar após o mutirão final.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "UE-1PV-004": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – preventiva realizada; reverificar após o mutirão final do setor.",
+   "a": [
+    "• 13/11: manutenção preventiva dos equipamentos LG do Bloco D.",
+    "• 17/11 e 19/11: continuidade da preventiva dos cassetes do Bloco D; novo mutirão previsto para finalizar o setor – reverificar após o mutirão final.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "UE-1PV-005": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – preventiva realizada; reverificar após o mutirão final do setor.",
+   "a": [
+    "• 13/11: manutenção preventiva dos equipamentos LG do Bloco D.",
+    "• 17/11 e 19/11: continuidade da preventiva dos cassetes do Bloco D; novo mutirão previsto para finalizar o setor – reverificar após o mutirão final.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "UE-1PV-006": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – preventiva realizada; reverificar após o mutirão final do setor.",
+   "a": [
+    "• 13/11: manutenção preventiva dos equipamentos LG do Bloco D.",
+    "• 17/11 e 19/11: continuidade da preventiva dos cassetes do Bloco D; novo mutirão previsto para finalizar o setor – reverificar após o mutirão final.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "UE-1PV-007": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – preventiva realizada; reverificar após o mutirão final do setor.",
+   "a": [
+    "• 13/11: manutenção preventiva dos equipamentos LG do Bloco D.",
+    "• 17/11 e 19/11: continuidade da preventiva dos cassetes do Bloco D; novo mutirão previsto para finalizar o setor – reverificar após o mutirão final.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "UE-1PV-008": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – preventiva realizada; reverificar após o mutirão final do setor.",
+   "a": [
+    "• 13/11: manutenção preventiva dos equipamentos LG do Bloco D.",
+    "• 17/11 e 19/11: continuidade da preventiva dos cassetes do Bloco D; novo mutirão previsto para finalizar o setor – reverificar após o mutirão final.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "UE-1PV-009": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – preventiva realizada; reverificar após o mutirão final do setor.",
+   "a": [
+    "• 13/11: manutenção preventiva dos equipamentos LG do Bloco D.",
+    "• 17/11 e 19/11: continuidade da preventiva dos cassetes do Bloco D; novo mutirão previsto para finalizar o setor – reverificar após o mutirão final.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "UE-1PV-010": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – preventiva realizada; reverificar após o mutirão final do setor.",
+   "a": [
+    "• 13/11: manutenção preventiva dos equipamentos LG do Bloco D.",
+    "• 17/11 e 19/11: continuidade da preventiva dos cassetes do Bloco D; novo mutirão previsto para finalizar o setor – reverificar após o mutirão final.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "UE-1PV-011": {
+   "v": "Aprov. com Pendência",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – preventiva realizada; reverificar após o mutirão final do setor.",
+   "a": [
+    "• 13/11: manutenção preventiva dos equipamentos LG do Bloco D.",
+    "• 17/11 e 19/11: continuidade da preventiva dos cassetes do Bloco D; novo mutirão previsto para finalizar o setor – reverificar após o mutirão final.",
+    "• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "UE-SPL-1PV-013": {
+   "v": "Aprov.",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – filtros e máscara limpos.",
+   "a": [
+    "• 14/10: limpeza dos filtros e da máscara do evaporador da expedição.",
+    "• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "EX-1PV-001": {
+   "v": "Aprov.",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – em operação após troca da contatora.",
+   "a": [
+    "• 26/10: disjuntor da sala de controle dos exaustores rearmado e contatora do exaustor da cozinha substituída (com a Orion).",
+    "• 29/10: exaustores da cozinha encontrados desligados na ronda e religados.",
+    "• 09/11: exaustores parados por quadro desligado pela obra – disjuntor rearmado.",
+    "• 30/11: 4 exaustores da cozinha ligados e em operação.",
+    "• Exaustores da cozinha (Sodexo) – vínculo por ambiente; o campo registra 4 exaustores e o cadastro tem 3.",
+    "• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "EX-1PV-002": {
+   "v": "Aprov.",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – em operação após troca da contatora.",
+   "a": [
+    "• 26/10: disjuntor da sala de controle dos exaustores rearmado e contatora do exaustor da cozinha substituída (com a Orion).",
+    "• 29/10: exaustores da cozinha encontrados desligados na ronda e religados.",
+    "• 09/11: exaustores parados por quadro desligado pela obra – disjuntor rearmado.",
+    "• 30/11: 4 exaustores da cozinha ligados e em operação.",
+    "• Exaustores da cozinha (Sodexo) – vínculo por ambiente; o campo registra 4 exaustores e o cadastro tem 3.",
+    "• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "EX-1PV-003": {
+   "v": "Aprov.",
+   "limpar": [
+    "[WhatsApp]",
+    "[GUT 30/11]"
+   ],
+   "o": "03/12/2026 15:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – em operação após troca da contatora.",
+   "a": [
+    "• 26/10: disjuntor da sala de controle dos exaustores rearmado e contatora do exaustor da cozinha substituída (com a Orion).",
+    "• 29/10: exaustores da cozinha encontrados desligados na ronda e religados.",
+    "• 09/11: exaustores parados por quadro desligado pela obra – disjuntor rearmado.",
+    "• 30/11: 4 exaustores da cozinha ligados e em operação.",
+    "• Exaustores da cozinha (Sodexo) – vínculo por ambiente; o campo registra 4 exaustores e o cadastro tem 3.",
+    "• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+   ]
+  },
+  "FC-1PV-003": {
+   "a": [
+    "• A casa A8 tem 2 fancoils de 25 TR (fancoil 03 – Botucatu; fancoil 04 – Chuí). Este cadastro (Chuí, 20 TR) diverge – confirmar em campo se corresponde ao fancoil 03 da Botucatu (14/11: sensores de retorno e insuflamento e atuador com defeito; filtro Y limpo em 06/11)."
+   ]
+  },
+  "FC-1PV-005": {
+   "a": [
+    "• 04/11: manta filtrante instalada na máquina que atende a Cafelândia (corte provisório) – confirmar qual fancoil.",
+    "• 04/11: ajustes de setpoint sem efeito (VAV com funções congeladas) – aguardando visita da Encon."
+   ]
+  },
+  "FC-1PV-006": {
+   "a": [
+    "• 04/11: manta filtrante instalada na máquina que atende a Cafelândia (corte provisório) – confirmar qual fancoil.",
+    "• 04/11: ajustes de setpoint sem efeito (VAV com funções congeladas) – aguardando visita da Encon."
+   ]
+  },
+  "FC-1PV-007": {
+   "a": [
+    "• 04/11: manta filtrante instalada na máquina que atende a Cafelândia (corte provisório) – confirmar qual fancoil.",
+    "• 04/11: ajustes de setpoint sem efeito (VAV com funções congeladas) – aguardando visita da Encon."
+   ]
+  },
+  "FAN-1PV-005": {
+   "a": [
+    "• 06/11 e 02/12: Camarim com fancoil e built-in em condição crítica (drenos, bandeja, fiação) – verificar este fancolete."
+   ]
+  },
+  "UE-SPL-1PV-008": {
+   "a": [
+    "• 23/11: chamado de equipamento desligado no monitoramento – confirmar atendimento e verificar."
+   ]
+  },
+  "VAE-1PV-001": {
+   "a": [
+    "• 13/10: ventilador de ar externo encontrado sem filtro, sem correia e sujo; 15/11: filtro manta instalado na renovação de ar – confirmar qual equipamento."
+   ]
+  },
+  "VAE-1PV-002": {
+   "a": [
+    "• 13/10: ventilador de ar externo encontrado sem filtro, sem correia e sujo; 15/11: filtro manta instalado na renovação de ar – confirmar qual equipamento."
+   ]
+  }
+ }
+}
