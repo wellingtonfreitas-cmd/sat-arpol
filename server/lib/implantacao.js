@@ -326,6 +326,8 @@ async function aplicarImportacoes() {
       a.a = ap;
       if (v.o && !String(a.o || '').includes(v.o)) a.o = a.o ? a.o + ' ' + v.o : v.o;
       if (v.v !== undefined) { if (v.v) a.v = v.v; else delete a.v; }
+      if (v.l) a.l = v.l;
+      if (v.p) a.p = v.p;
       verif++;
     }
     if (verif) console.log(`[implantação] ${verif} ativos com verificação lançada.`);

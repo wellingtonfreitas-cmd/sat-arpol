@@ -1215,8 +1215,13 @@
   const voltarDoModulo = () => {
     const fr = $('#modulo-frame');
     if (origemModulo === 'painel') {
+      // volta direto ao Painel (sem passar pela tela principal); o projeto termina de enviar em segundo plano
       try { fr.contentWindow.postMessage({ type: 'cta-impl:enviar-agora' }, '*'); } catch {}
-      setTimeout(() => { $('#tela-modulo').classList.add('oculto'); fr.src = 'about:blank'; moduloAberto = null; abrirPainel('impl'); }, 400);
+      $('#tela-painel').classList.remove('oculto');
+      $('#tela-modulo').classList.add('oculto');
+      const aberto = fr.src;
+      setTimeout(() => { if (fr.src === aberto && $('#tela-modulo').classList.contains('oculto')) { fr.src = 'about:blank'; moduloAberto = null; } }, 1500);
+      abrirPainel('impl');
       return;
     }
     $('#tela-modulo').classList.add('oculto'); abrirHub();

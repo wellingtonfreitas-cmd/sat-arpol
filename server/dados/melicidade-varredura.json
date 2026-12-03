@@ -1,0 +1,901 @@
+{
+ "chave": "melicidade-varredura-2026-12-03",
+ "projeto": "melicidade",
+ "emp": {},
+ "pav": [],
+ "rows": [],
+ "at": [
+  {
+   "p": "BLOCO B - COBERTURA",
+   "l": "CAG – Casa de bombas",
+   "t": "NC-CAG-QB-01",
+   "d": "QUADRO ELÉTRICO DE ACIONAMENTO DAS BOMBAS DE ÁGUA GELADA",
+   "s": "",
+   "te": "QUADRO ELÉTRICO",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – revisado e reapertado; alimentação normalizada.",
+   "a": "• 23/10: quadros elétricos e inversores precisando de revisão geral (informado ao cliente).\n• 14/11: cabos praticamente soltos – revisão geral e reaperto de todo o quadro; variador (inversor) das bombas verificado.\n• 23/11: quadro sem tensão (alarme nas bombas) – disjuntor de rejeição de carga rearmado no QGBT; normalizado.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO B - COBERTURA",
+   "l": "CAG – Casa de bombas",
+   "t": "NC-CAG-V4V-01",
+   "d": "VÁLVULA DE 4 VIAS (CIRCUITO DE ÁGUA GELADA)",
+   "s": "",
+   "te": "VÁLVULA",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov. com Pendência",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – encontrada aberta direta; definir ação.",
+   "a": "• 14/11: válvula de 4 vias encontrada aberta direta (registro fotográfico do mutirão) – confirmar a qual equipamento pertence e a ação necessária.\n• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO B - COBERTURA",
+   "l": "CAG – Circuito de água gelada",
+   "t": "NC-CAG-AG-01",
+   "d": "CIRCUITO DE ÁGUA GELADA – TRATAMENTO DE ÁGUA",
+   "s": "",
+   "te": "CIRCUITO HIDRÁULICO",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov. com Pendência",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – sem tratamento de água; contratar e registrar o estado atual.",
+   "a": "• 05/11 e 10/11: água muito suja nas limpezas dos filtros Y (indício de falta de tratamento).\n• 06/11: tratamento de água é responsabilidade contratual da Arpol; dificuldade de acesso ao chiller para o tratamento.\n• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - PAVIMENTO A CONFIRMAR",
+   "l": "CPD – Sala do CPD",
+   "t": "NC-CPD-SPL-01",
+   "d": "SPLITS DE APOIO DO CPD",
+   "s": "",
+   "te": "Evaporadora (HIWALL - SPLIT)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov. com Pendência",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – em operação; um split sem controle remoto.",
+   "a": "• 02/11: splits mantendo a temperatura do CPD durante a troca do compressor (com 3 portáteis).\n• 02/11: um dos splits está sem controle remoto – não é possível modular o setpoint.\n• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - PAVIMENTO A CONFIRMAR",
+   "l": "Casa de máquinas A8 – Botucatu (fancoil 03)",
+   "t": "NC-FC-A8-03",
+   "d": "FANCOIL CARRIER 25 TR – BOTUCATU (FANCOIL 03 DA CASA A8)",
+   "s": "",
+   "te": "FANCOIL",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Reprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Reprovado – sensores e atuador com defeito.",
+   "a": "• 06/11: limpeza do filtro Y do fancoil 03 (ambiente Botucatu) e manutenção do piso da casa A8.\n• 14/11: sensor de retorno, sensor de insuflamento e atuador com defeito (atuador não modula).\n• Fancoil não localizado no cadastro – pode corresponder ao FC-1PV-003 (Chuí 20 TR); confirmar em campo.\n• Histórico: status definido como Reprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - PAVIMENTO A CONFIRMAR",
+   "l": "Casa de máquinas A1",
+   "t": "FC-TE-05",
+   "d": "FANCOIL – TAG DE CAMPO FC-TE-05 (CASA A1)",
+   "s": "",
+   "te": "FANCOIL",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – registros OK e filtro Y limpo.",
+   "a": "• 04/11: registros de entrada e saída da tubulação conferidos – OK.\n• 05/11: filtros Y dos fancoils da casa A1 limpos.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - PAVIMENTO A CONFIRMAR",
+   "l": "Casa de máquinas A1",
+   "t": "FC-TE-06",
+   "d": "FANCOIL – TAG DE CAMPO FC-TE-06 (CASA A1)",
+   "s": "",
+   "te": "FANCOIL",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – registros OK e filtro Y limpo.",
+   "a": "• 04/11: registros de entrada e saída da tubulação conferidos – OK.\n• 05/11: filtros Y dos fancoils da casa A1 limpos.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - PAVIMENTO A CONFIRMAR",
+   "l": "Casa de máquinas A1",
+   "t": "FC-TE-21",
+   "d": "FANCOIL – TAG DE CAMPO FC-TE-21 (CASA A1)",
+   "s": "",
+   "te": "FANCOIL",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov. com Pendência",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – registro de entrada espanado.",
+   "a": "• 04/11: registro de entrada girando em falso (haste/manopla espanada) – substituir o registro.\n• 05/11: filtros Y dos fancoils da casa A1 limpos.\n• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - PAVIMENTO A CONFIRMAR",
+   "l": "Casa de máquinas A10",
+   "t": "FC-TE-20",
+   "d": "FANCOIL – TAG DE CAMPO FC-TE-20 (CASA A10)",
+   "s": "",
+   "te": "FANCOIL",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – filtro Y limpo e preventiva realizada.",
+   "a": "• 04/11: no teste não saiu água pelo expurgo com as válvulas abertas – suspeita de filtro Y entupido.\n• 05/11: filtros Y da casa A10 limpos; 14/11: preventiva com tratamento químico de serpentina e bandeja, correias, motor e rolamentos inspecionados.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - PAVIMENTO A CONFIRMAR",
+   "l": "Casa de máquinas (a confirmar)",
+   "t": "FC-TE-23",
+   "d": "FANCOIL – TAG DE CAMPO FC-TE-23",
+   "s": "",
+   "te": "FANCOIL",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – filtro Y limpo.",
+   "a": "• 20/11: limpeza do filtro Y.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - PAVIMENTO A CONFIRMAR",
+   "l": "Casa de máquinas (a confirmar)",
+   "t": "FC-TE-24",
+   "d": "FANCOIL – TAG DE CAMPO FC-TE-24",
+   "s": "",
+   "te": "FANCOIL",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – filtro Y limpo.",
+   "a": "• 20/11: limpeza do filtro Y.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - PAVIMENTO A CONFIRMAR",
+   "l": "Casa de máquinas (a confirmar)",
+   "t": "FC-TE-25",
+   "d": "FANCOIL – TAG DE CAMPO FC-TE-25",
+   "s": "",
+   "te": "FANCOIL",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – filtro Y limpo.",
+   "a": "• 20/11: limpeza do filtro Y.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - PAVIMENTO A CONFIRMAR",
+   "l": "Casa de máquinas A9",
+   "t": "NC-FC-A9-01",
+   "d": "FANCOIL CARRIER 20 TR – CASA A9",
+   "s": "",
+   "te": "FANCOIL",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – filtro Y limpo e preventiva realizada.",
+   "a": "• 05/11: filtro Y limpo.\n• 14/11: preventiva com tratamento químico de serpentina e bandeja; correias, motor e rolamentos inspecionados; quadro reapertado.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - PAVIMENTO A CONFIRMAR",
+   "l": "Casa de máquinas A11",
+   "t": "NC-FC-A11",
+   "d": "FANCOILS DA CASA A11 (3 UNID.: 2×20 TR E 15 TR)",
+   "s": "",
+   "te": "FANCOIL",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov. com Pendência",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – rolamentos danificados.",
+   "a": "• 13/10: rolamentos danificados (ruído) – incluir no levantamento de rolamentos para troca e balanceamento (Matriz GUT item 6).\n• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - MEZANINO",
+   "l": "Mezanino – setor Vitória (VI)",
+   "t": "NC-VRV-VI",
+   "d": "CASSETES VRV DAIKIN – SETOR VITÓRIA (VI)",
+   "s": "",
+   "te": "Evaporadora (VRF - CASSETE)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Agrupa as evaporadoras cassete do setor (TAGs individuais a vincular) · Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – preventiva realizada e operação normal.",
+   "a": "• 15/11: preventiva dos cassetes (48 un. nos 6 setores): reaperto dos quadros, desengordurante, lavagem dos filtros (estavam presos com fita) e limpeza.\n• 18/11, 19/11 e 26/11: ronda – em funcionamento normal mantendo 23 °C.\n• 25/11: sem tensão após oscilação de energia (transformador não religou no QGBT) – normalizado pela elétrica do cliente.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - MEZANINO",
+   "l": "Mezanino – setor Sorriso (SO)",
+   "t": "NC-VRV-SO",
+   "d": "CASSETES VRV DAIKIN – SETOR SORRISO (SO)",
+   "s": "",
+   "te": "Evaporadora (VRF - CASSETE)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Agrupa as evaporadoras cassete do setor (TAGs individuais a vincular) · Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – preventiva realizada e operação normal.",
+   "a": "• 15/11: preventiva dos cassetes (48 un. nos 6 setores): reaperto dos quadros, desengordurante, lavagem dos filtros (estavam presos com fita) e limpeza.\n• 18/11, 19/11 e 26/11: ronda – em funcionamento normal mantendo 23 °C.\n• 25/11: sem tensão após oscilação de energia (transformador não religou no QGBT) – normalizado pela elétrica do cliente.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - MEZANINO",
+   "l": "Mezanino – setor Uruguai (UR)",
+   "t": "NC-VRV-UR",
+   "d": "CASSETES VRV DAIKIN – SETOR URUGUAI (UR)",
+   "s": "",
+   "te": "Evaporadora (VRF - CASSETE)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Agrupa as evaporadoras cassete do setor (TAGs individuais a vincular) · Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – preventiva realizada e operação normal.",
+   "a": "• 15/11: preventiva dos cassetes (48 un. nos 6 setores): reaperto dos quadros, desengordurante, lavagem dos filtros (estavam presos com fita) e limpeza.\n• 18/11, 19/11 e 26/11: ronda – em funcionamento normal mantendo 23 °C.\n• 25/11: sem tensão após oscilação de energia (transformador não religou no QGBT) – normalizado pela elétrica do cliente.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - MEZANINO",
+   "l": "Mezanino – setor São Paulo (SP)",
+   "t": "NC-VRV-SP",
+   "d": "CASSETES VRV DAIKIN – SETOR SÃO PAULO (SP)",
+   "s": "",
+   "te": "Evaporadora (VRF - CASSETE)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Agrupa as evaporadoras cassete do setor (TAGs individuais a vincular) · Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – preventiva realizada e operação normal.",
+   "a": "• 15/11: preventiva dos cassetes (48 un. nos 6 setores): reaperto dos quadros, desengordurante, lavagem dos filtros (estavam presos com fita) e limpeza.\n• 18/11, 19/11 e 26/11: ronda – em funcionamento normal mantendo 23 °C.\n• 25/11: sem tensão após oscilação de energia (transformador não religou no QGBT) – normalizado pela elétrica do cliente.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - MEZANINO",
+   "l": "Mezanino – setor Ouro Preto (OP)",
+   "t": "NC-VRV-OP",
+   "d": "CASSETES VRV DAIKIN – SETOR OURO PRETO (OP)",
+   "s": "",
+   "te": "Evaporadora (VRF - CASSETE)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Agrupa as evaporadoras cassete do setor (TAGs individuais a vincular) · Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – preventiva realizada e operação normal.",
+   "a": "• 10/11: quadro do setor sem energia do geral – restabelecido pela elétrica.\n• 15/11: preventiva dos cassetes (48 un. nos 6 setores): reaperto dos quadros, desengordurante, lavagem dos filtros (estavam presos com fita) e limpeza.\n• 18/11, 19/11 e 26/11: ronda – em funcionamento normal mantendo 23 °C.\n• 25/11: sem tensão após oscilação de energia (transformador não religou no QGBT) – normalizado pela elétrica do cliente.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - MEZANINO",
+   "l": "Mezanino – setor Rio de Janeiro (RJ)",
+   "t": "NC-VRV-RJ",
+   "d": "CASSETES VRV DAIKIN – SETOR RIO DE JANEIRO (RJ)",
+   "s": "",
+   "te": "Evaporadora (VRF - CASSETE)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Agrupa as evaporadoras cassete do setor (TAGs individuais a vincular) · Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – preventiva realizada e operação normal.",
+   "a": "• 09/11: preventiva (limpeza) dos cassetes do RJ.\n• 10/11: quadro do setor sem energia do geral – restabelecido pela elétrica.\n• 15/11: preventiva dos cassetes (48 un. nos 6 setores): reaperto dos quadros, desengordurante, lavagem dos filtros (estavam presos com fita) e limpeza.\n• 18/11, 19/11 e 26/11: ronda – em funcionamento normal mantendo 23 °C.\n• 25/11: sem tensão após oscilação de energia (transformador não religou no QGBT) – normalizado pela elétrica do cliente.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - MEZANINO",
+   "l": "Mezanino – sala técnica (ITM)",
+   "t": "NC-ITM-A-01",
+   "d": "ITM DAIKIN VRV IV – CONTROLE DO MEZANINO (ATENDE 6 SETORES)",
+   "s": "",
+   "te": "CONTROLADOR",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Reprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Reprovado – alarmes críticos F4 e U1-04 ativos.",
+   "a": "• 12/11: temperaturas ajustadas pelo ITM Daikin.\n• 30/11 e 02/12: alarmes críticos permanecem no ITM do Bloco A (códigos F4 e U1-04) – diagnosticar e corrigir.\n• Histórico: status definido como Reprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - MEZANINO",
+   "l": "Mezanino – Sala São Paulo",
+   "t": "NC-VAV-SP",
+   "d": "VAV DA SALA SÃO PAULO",
+   "s": "",
+   "te": "VAV",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov. com Pendência",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – aberta manualmente; validar a automação.",
+   "a": "• 17/11: válvula VAV aberta manualmente para liberar o fluxo de ar e atender a carga térmica da sala.\n• Validar com a Encon (automação das VAVs).\n• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - MEZANINO",
+   "l": "Mezanino – Cafelândia",
+   "t": "NC-VAV-CF",
+   "d": "VAVs DO SETOR CAFELÂNDIA",
+   "s": "",
+   "te": "VAV",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov. com Pendência",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – automação com funções congeladas; aguardando Encon.",
+   "a": "• 04/11: ajustes de setpoint sem efeito – VAVs com funções \"congeladas\" na automação; ajuste manual liberado.\n• 01/12: visita da Encon não ocorreu – reagendar (Matriz GUT item 9).\n• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - PAVIMENTO A CONFIRMAR",
+   "l": "Copa",
+   "t": "NC-COPA-01",
+   "d": "MÁQUINA DA COPA",
+   "s": "",
+   "te": "Evaporadora",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov. com Pendência",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – higienização completa pendente.",
+   "a": "• 26/10: filtro limpo; necessária higienização completa – agendar.\n• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - TÉRREO",
+   "l": "Entrada 1",
+   "t": "NC-DUTO-E1",
+   "d": "DUTO DE AR DA ENTRADA 1",
+   "s": "",
+   "te": "DUTO",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov. com Pendência",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – condensação no duto; avaliar isolamento.",
+   "a": "• 29/10: tubulação suando e pingando – duto próximo à porta pegando ar externo e condensando; ajuste feito, em observação. Avaliar isolamento do duto.\n• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - PAVIMENTO A CONFIRMAR",
+   "l": "Estoque La Pain / copa (casa A2)",
+   "t": "NC-LAPAIN-01",
+   "d": "EQUIPAMENTOS DO ESTOQUE LA PAIN (2 UNID.)",
+   "s": "",
+   "te": "Evaporadora",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro.",
+   "a": "• 05/11: um equipamento parou e o outro soltando água – encaminhado ao técnico; resultado não registrado no grupo (reverificar).\n• 26/11: chamado de calor – temperatura ajustada e rendimento em acompanhamento."
+  },
+  {
+   "p": "BLOCO A - MEZANINO",
+   "l": "Casa de máquinas acima da recepção da Portaria 1 – Camarim",
+   "t": "NC-BI-CAM-01",
+   "d": "MÁQUINA DUTADA (BUILT-IN) DO CAMARIM",
+   "s": "",
+   "te": "Evaporadora (VRF - BUILT-IN)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Reprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Reprovado – bandeja vazando, fiação exposta e dreno sem isolamento.",
+   "a": "• 06/11: bandeja vazando, fiação exposta (risco de choque) e dreno sem isolamento térmico.\n• 02/12: vistoria com o cliente – corretiva dos drenos do fancoil e do built-in do Camarim; orçamento solicitado.\n• Histórico: status definido como Reprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - PAVIMENTO A CONFIRMAR",
+   "l": "Sala América – condensadoras",
+   "t": "NC-UC-AM-01",
+   "d": "CONDENSADORA HITACHI DA SALA AMÉRICA (1)",
+   "s": "",
+   "te": "Condensadora",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – lavada.",
+   "a": "• 02/12: condensadora lavada.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO A - PAVIMENTO A CONFIRMAR",
+   "l": "Sala América – condensadoras",
+   "t": "NC-UC-AM-02",
+   "d": "CONDENSADORA HITACHI DA SALA AMÉRICA (2)",
+   "s": "",
+   "te": "Condensadora",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov. com Pendência",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – lavagem pendente (sem iluminação).",
+   "a": "• 02/12: lavagem não realizada por falta de iluminação no local – reverificar após a lavagem.\n• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO B - 1º ANDAR",
+   "l": "Anexo Bloco B – acima do forro de drywall",
+   "t": "NC-BI-AN",
+   "d": "EVAPORADORAS BUILT-IN DO ANEXO (11 UNID. SEM ACESSO AOS FILTROS)",
+   "s": "",
+   "te": "Evaporadora (VRF - BUILT-IN)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Reprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Reprovado – sem acesso aos filtros (alçapões).",
+   "a": "• 10/11: built-in sem bomba de dreno (drenos por gravidade); máquina com acesso limitado, sem condição de trocar filtro.\n• 11/11: 11 evaporadoras acima do forro sem acesso adequado aos filtros; alçapões com acesso difícil em cima das baias.\n• 12/11: ronda com medição de insuflamento, ambiente e retorno no mezanino do anexo.\n• 22/11: não existem receptores acima do forro na área dos built-in. 03/12: controle Daikin dos built-in localizado e com a Arpol.\n• Matriz GUT item 4: mapeamento dos acessos (Bloco Novo) em andamento.\n• Histórico: status definido como Reprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO C - TÉRREO",
+   "l": "Sala da Orion – controle do Bloco C",
+   "t": "NC-REIRI-C",
+   "d": "REIRI DAIKIN – CONTROLE DO BLOCO C",
+   "s": "",
+   "te": "CONTROLADOR",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – comunicação normal com as evaporadoras.",
+   "a": "• 23/10: Reiri retirado do local pela obra e instalado na sala da Orion; locais com calor.\n• 03/11: comunicação dos Blocos C e D com o Reiri restabelecida com apoio da obra.\n• 16/11: travou após pico de energia – reset e ligação física; evaporadoras reconhecidas. 17/11, 18/11 e 19/11: comunicando normalmente.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO C - TÉRREO",
+   "l": "Sala de rack",
+   "t": "NC-RACK-C",
+   "d": "EVAPORADORA DA SALA DE RACK",
+   "s": "",
+   "te": "Evaporadora (VRF)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – receptor instalado; operando.",
+   "a": "• 23/10: receptor instalado; máquina operando normalmente.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO C - TÉRREO",
+   "l": "Bloco C (local a confirmar)",
+   "t": "NC-EVAP-C-NIV",
+   "d": "EVAPORADORA DESNIVELADA (DRENO)",
+   "s": "",
+   "te": "Evaporadora (VRF)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – nivelada, sem vazamento.",
+   "a": "• 28/10: máquina fora de nível (dreno) – elevado o lado baixo; 29/10: sem vazamento.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO C - TÉRREO",
+   "l": "Sala C0.13",
+   "t": "NC-DR-C013",
+   "d": "DRENO DA EVAPORADORA DA SALA C0.13",
+   "s": "",
+   "te": "DRENO",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro.",
+   "a": "• 30/10: dreno vazando (vídeo) – sem registro de solução no grupo; reverificar."
+  },
+  {
+   "p": "BLOCO C - TÉRREO",
+   "l": "Sala C0.22",
+   "t": "NC-EV-C022",
+   "d": "EVAPORADORAS DA SALA C0.22 (2 UNID.)",
+   "s": "",
+   "te": "Evaporadora (VRF)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – drenos e cavaletes corrigidos.",
+   "a": "• 24/11: vazamento pela bandeja – bombas de dreno paradas na falta de energia e dreno sem caimento (repassado à obra).\n• 28/11: isolamento térmico refeito e altura dos cavaletes ajustada (65–85 cm, Daikin), conferida com trena.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO C - 1º ANDAR",
+   "l": "Sala C1.48",
+   "t": "NC-EV-C148",
+   "d": "EVAPORADORA DA SALA C1.48",
+   "s": "",
+   "te": "Evaporadora (VRF)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – cavalete e isolamento corrigidos.",
+   "a": "• 24/11: desligada após vazamento; 25/11: OK.\n• 28/11: isolamento refeito e altura do cavalete ajustada (usada como referência, 65 cm).\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO C - 1º ANDAR",
+   "l": "Maceta 13",
+   "t": "NC-EV-MAC13",
+   "d": "EVAPORADORA DA MACETA 13",
+   "s": "",
+   "te": "Evaporadora (VRF)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – cavalete corrigido.",
+   "a": "• 26/11: cavalete na mesma altura da saída do dreno (retorno de água).\n• 28/11: desvio de 45° abaixo da viga e isolamento refeito.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO C - 1º ANDAR",
+   "l": "Sala C1.42",
+   "t": "NC-EV-C142",
+   "d": "EVAPORADORA DA SALA C1.42",
+   "s": "",
+   "te": "Evaporadora (VRF)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Reprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Reprovado – cavalete fora da altura e sem acesso para correção.",
+   "a": "• 26/11: dois cavaletes abaixo da altura da rede principal (retorno de água).\n• 28/11: cavalete não ajustado – sem acesso: precisa de andaime, pranchão (tráfego sobre o forro de drywall) e EPIs.\n• Histórico: status definido como Reprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO C - 1º ANDAR",
+   "l": "Sala vizinha à C1.42",
+   "t": "NC-EV-C142V",
+   "d": "EVAPORADORA DA SALA VIZINHA À C1.42",
+   "s": "",
+   "te": "Evaporadora (VRF)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov. com Pendência",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – cavalete fora do padrão.",
+   "a": "• 28/11: altura do cavalete fora do padrão (sem vazamento) – ajustar junto com a C1.42; fazer levantamento de todos os cavaletes do piso superior.\n• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO C - MEZANINO",
+   "l": "Sala C1.53 (mezanino – anexo)",
+   "t": "NC-EV-C153",
+   "d": "EVAPORADORA DA SALA C1.53",
+   "s": "",
+   "te": "Evaporadora (VRF)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – válvula GBC aberta; climatizando.",
+   "a": "• 25/11: sala muito quente (diretoria) – válvula GBC da linha de descarga estava fechada; aberta e equipamento voltou a climatizar.\n• 26/11: revisar todas as válvulas GBC (obra pode ter deixado fechadas).\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO C - TÉRREO",
+   "l": "CCM – Central de Controle e Monitoramento",
+   "t": "NC-EV-CCM",
+   "d": "EVAPORADORAS DO CCM",
+   "s": "",
+   "te": "Evaporadora (VRF)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – programação horária conferida.",
+   "a": "• 13/11: programação horária conferida – equipamentos marcados ligados até 20h; os demais, 24 h.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO C - TÉRREO",
+   "l": "Hall de entrada",
+   "t": "NC-EV-HALLC",
+   "d": "EVAPORADORAS DO HALL DE ENTRADA (2 UNID.)",
+   "s": "",
+   "te": "Evaporadora (VRF)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – em operação.",
+   "a": "• 18/11: cliente testou a automação – uma máquina desligada e outra em 23 °C; ambas colocadas em 21 °C.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO D - PAVIMENTO A CONFIRMAR",
+   "l": "Vestiário",
+   "t": "NC-FC-VEST-D",
+   "d": "FANCOIL DO VESTIÁRIO – BLOCO D",
+   "s": "",
+   "te": "FANCOIL",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov. com Pendência",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – rolamento danificado.",
+   "a": "• 13/10: rolamento danificado (ruído) – incluir no levantamento de rolamentos.\n• 14–15/11: obra desativando máquinas da cozinha/vestiário para instalar 2 AHU Daikin – confirmar se este fancoil foi desativado.\n• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO D - PAVIMENTO A CONFIRMAR",
+   "l": "Salas D003 e D004",
+   "t": "NC-EV-D003",
+   "d": "EVAPORADORAS DAS SALAS D003 E D004",
+   "s": "",
+   "te": "Evaporadora (VRF)",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – em operação.",
+   "a": "• 29/10: ambiente quente – máquinas desligadas foram ligadas e a temperatura ajustada.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "BLOCO D - PAVIMENTO A CONFIRMAR",
+   "l": "Piso superior ao lado do vestiário (área externa)",
+   "t": "NC-EX-VEST-D",
+   "d": "EXAUSTORES E FANCOILS DA ÁREA EXTERNA AO LADO DO VESTIÁRIO",
+   "s": "",
+   "te": "EXAUSTOR",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Reprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Reprovado – condição crítica; preventiva urgente.",
+   "a": "• 02/12: vistoria com o cliente – casas de máquinas obstruídas com material de obra de terceiros; necessária manutenção preventiva na área dos exaustores (crítico, reparo urgente). Cliente pediu orçamento por e-mail.\n• Histórico: status definido como Reprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "ÁREAS DE APOIO E EXTERNAS",
+   "l": "Sala de resíduos",
+   "t": "NC-EV-RES-01",
+   "d": "EVAPORADORA 01 DA SALA DE RESÍDUOS",
+   "s": "",
+   "te": "Evaporadora",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov. com Pendência",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – isolamento aberto.",
+   "a": "• 14/10: filtros e tampas lavados; isolamento das tubulações aberto – refazer.\n• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "ÁREAS DE APOIO E EXTERNAS",
+   "l": "Sala de resíduos",
+   "t": "NC-EV-RES-02",
+   "d": "EVAPORADORA 02 DA SALA DE RESÍDUOS",
+   "s": "",
+   "te": "Evaporadora",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov. com Pendência",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – tubulação sem isolamento e dreno curto.",
+   "a": "• 14/10: filtros e tampas lavados; tubulação de cobre sem isolamento (condensando) e dreno curto (precisa de mangueira cristal); recebeu tampão da bandeja.\n• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "ÁREAS DE APOIO E EXTERNAS",
+   "l": "Sala ADM da limpeza (Viking)",
+   "t": "NC-EV-VIKING",
+   "d": "EVAPORADORA DA SALA ADM DA LIMPEZA (VIKING)",
+   "s": "",
+   "te": "Evaporadora",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – bornes reapertados.",
+   "a": "• 14/10: cabo de sinal solto na borneira do evaporador – reaperto de todos os bornes.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "ÁREAS DE APOIO E EXTERNAS",
+   "l": "Cozinha (antiga casa de máquinas)",
+   "t": "NC-EV-COZ-ANT",
+   "d": "EVAPORADORA DA COZINHA (ANTIGA CASA DE MÁQUINAS)",
+   "s": "",
+   "te": "Evaporadora",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – filtros limpos.",
+   "a": "• 14/10: filtros da evaporadora limpos.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "ÁREAS DE APOIO E EXTERNAS",
+   "l": "Restaurante",
+   "t": "NC-FC-REST",
+   "d": "FANCOIL DO RESTAURANTE",
+   "s": "",
+   "te": "FANCOIL",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov.",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado – limpo e operando.",
+   "a": "• 30/10: limpeza/lavagem do fancoil.\n• 04/11: equipamentos do restaurante operando normalmente.\n• Histórico: status definido como Aprovado em 03/12/2026 com base nos registros de campo acima."
+  },
+  {
+   "p": "ÁREAS DE APOIO E EXTERNAS",
+   "l": "Sistema de supervisão (Encon)",
+   "t": "NC-SUP-ENCON",
+   "d": "SUPERVISÓRIO DE AUTOMAÇÃO (ENCON)",
+   "s": "",
+   "te": "CONTROLADOR",
+   "f": "HVAC",
+   "c": "Arpol",
+   "st": "TAG provisória – a emitir",
+   "v": "Aprov. com Pendência",
+   "r": "Relatório de verificações e implantação 03/12/2026",
+   "o": "Incluído pela varredura do relatório de 03/12/2026 – TAG de campo/provisória: confirmar e vincular ao cadastro. 03/12/2026 16:30 · Verificação lançada pelo relatório de verificações e implantação (WhatsApp 05/10 a 03/12/2026): Não verificado → Aprovado com pendência – sem acesso ao supervisório; aguardando Encon.",
+   "a": "• 09/11: sem acesso ao sistema da Encon – ajustes feitos manualmente.\n• 01/12: visita da Encon não ocorreu – reagendar (Matriz GUT item 9).\n• Histórico: status definido como Aprovado com pendência em 03/12/2026 com base nos registros de campo acima."
+  }
+ ],
+ "prem": [
+  {
+   "b": "VARREDURA FINA DO RELATÓRIO (03/12/2026) – LOCAIS E EQUIPAMENTOS INCLUÍDOS",
+   "c": null,
+   "d": null
+  },
+  {
+   "b": "Localização ajustada",
+   "c": "28 ativos",
+   "d": "CAG – Casa de bombas (BAGP/BAGS), CAG – Chillers, CPD – Sala do CPD, casas de máquinas A5/A8, Camarim, cozinha, expedição, exaustores."
+  },
+  {
+   "b": "Equipamentos incluídos",
+   "c": "51 itens",
+   "d": "Equipamentos e locais do relatório que não existiam na Lista de Ativos, com TAG de campo (FC-TE-xx) ou provisória (NC-…). Confirmar em campo e vincular ao cadastro definitivo."
+  }
+ ],
+ "status": {
+  "CH-1PV-001": {
+   "l": "CAG – Chillers (cabine da laje)"
+  },
+  "CH-1PV-002": {
+   "l": "CAG – Chillers (cabine da laje)"
+  },
+  "BAGP-001": {
+   "l": "CAG – Casa de bombas"
+  },
+  "BAGP-002": {
+   "l": "CAG – Casa de bombas"
+  },
+  "BAGP-003": {
+   "l": "CAG – Casa de bombas"
+  },
+  "BAGS-001": {
+   "l": "CAG – Casa de bombas"
+  },
+  "BAGS-002": {
+   "l": "CAG – Casa de bombas"
+  },
+  "BAGS-003": {
+   "l": "CAG – Casa de bombas"
+  },
+  "BAGS-004": {
+   "l": "CAG – Casa de bombas"
+  },
+  "BAGS-005": {
+   "l": "CAG – Casa de bombas"
+  },
+  "BAGS-006": {
+   "l": "CAG – Casa de bombas"
+  },
+  "UC-SPT-001": {
+   "l": "CPD – Condensadora UC-A 01"
+  },
+  "UC-SPT-002": {
+   "l": "CPD – Condensadora UC-B-01"
+  },
+  "UE-SPT-001": {
+   "l": "CPD – Sala do CPD (equipamento 01A)"
+  },
+  "UE-SPT-002": {
+   "l": "CPD – Sala do CPD (equipamento 01B)"
+  },
+  "FC-1PV-004": {
+   "l": "Casa de máquinas A8 – Chuí (fancoil 04)"
+  },
+  "FC-1PV-003": {
+   "l": "Casa de máquinas A8 – Chuí (confirmar)"
+  },
+  "FC-1PV-021": {
+   "l": "Casa de máquinas A5 – Rio de Janeiro"
+  },
+  "FC-1PV-022": {
+   "l": "Casa de máquinas A5 – Rio de Janeiro"
+  },
+  "FC-1PV-027": {
+   "l": "Casa de máquinas A5 – Rio de Janeiro"
+  },
+  "FC-1PV-024": {
+   "l": "Casa de máquinas acima da recepção da Portaria 1 – Camarim"
+  },
+  "FC-1PV-030": {
+   "l": "Casa de máquinas refeitório/cozinha – Cozinha (FC-CZ-01)"
+  },
+  "FC-1PV-031": {
+   "l": "Casa de máquinas refeitório/cozinha – Cozinha (FC-CZ-02)"
+  },
+  "FAN-1PV-003": {
+   "l": "Refeitório dos terceirizados"
+  },
+  "EX-1PV-001": {
+   "l": "Cozinha – sala de controle dos exaustores"
+  },
+  "EX-1PV-002": {
+   "l": "Cozinha – sala de controle dos exaustores"
+  },
+  "EX-1PV-003": {
+   "l": "Cozinha – sala de controle dos exaustores"
+  },
+  "UE-SPL-1PV-013": {
+   "l": "Portaria – Expedição"
+  },
+  "UE- AHU - 01": {
+   "l": "Bloco Novo – AHU Daikin",
+   "a": [
+    "• 30/11: filtros da AHU com 2 classes de filtragem (G + M) e medidas diferentes das evaporadoras do Bloco Novo – levantamento de medidas para compra pendente."
+   ]
+  },
+  "UE- Ahu - 03": {
+   "l": "Bloco Novo – AHU Daikin",
+   "a": [
+    "• 30/11: filtros da AHU com 2 classes de filtragem (G + M) e medidas diferentes das evaporadoras do Bloco Novo – levantamento de medidas para compra pendente."
+   ]
+  },
+  "UE- Ahu - 04": {
+   "l": "Bloco Novo – AHU Daikin",
+   "a": [
+    "• 30/11: filtros da AHU com 2 classes de filtragem (G + M) e medidas diferentes das evaporadoras do Bloco Novo – levantamento de medidas para compra pendente."
+   ]
+  },
+  "UE- AHU - 05": {
+   "l": "Bloco Novo – AHU Daikin",
+   "a": [
+    "• 30/11: filtros da AHU com 2 classes de filtragem (G + M) e medidas diferentes das evaporadoras do Bloco Novo – levantamento de medidas para compra pendente."
+   ]
+  }
+ }
+}
