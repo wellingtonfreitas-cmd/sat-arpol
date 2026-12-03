@@ -697,3 +697,6 @@ html.tema-claro .fab-balao { background: #fff; color: #12243a; border-color: #c9
   .hub-hero .hub-cta { width: 23vw; border-radius: 14px; }
   .hub-hero .hub-cta img, .hub-cta .logo-hit { border-radius: 14px; }
 }
+/* V.58: janela da missão usa o logo oficial (imagem inteira, com moldura) — fica perfeito no tema claro e no escuro */
+.cta-missao-logo { width: 170px; height: 170px; object-fit: cover; border-radius: 26px; margin: 4px auto 0; display: block;
+  border: 2px solid rgba(110,190,255,.55); box-shadow: 0 0 24px rgba(60,140,255,.45), 0 0 10px rgba(255,190,60,.25); filter: none; }

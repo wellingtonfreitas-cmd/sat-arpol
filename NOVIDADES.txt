@@ -1,3 +1,3 @@
-CTA V.57
+CTA V.58
 
-Logo oficial do CTA também na tela principal do HUB, do mesmo tamanho do ARPOL
+Janela da missão com o logo oficial do CTA (corrige o logo falhado no tema claro)
