@@ -224,4 +224,52 @@ function servir(req, res, proj) {
   res.end(gz ? zlib.gzipSync(bruto) : bruto);
 }
 
-module.exports = { listar, obter, criar, salvar, renomear, apagar, servir, persistente: () => tabelaOk };
+// ---------- importação de planilhas para um projeto (roda uma vez por arquivo, ao iniciar o servidor) ----------
+// server/dados/<projeto>.json traz { chave, emp, pav, at, prem, rows }. Só acrescenta: não apaga nem troca o que já existe.
+const DADOS_DIR = path.join(__dirname, '..', 'dados');
+async function aplicarImportacoes() {
+  let arquivos = [];
+  try { arquivos = fs.readdirSync(DADOS_DIR).filter(f => f.endsWith('.json')); } catch { return; }
+  for (const arq of arquivos) {
+    const imp = JSON.parse(fs.readFileSync(path.join(DADOS_DIR, arq), 'utf8'));
+    const alvo = idDe(arq.replace(/\.json$/, ''));
+    const lista = await listar();
+    let proj = lista.find(p => p.id === alvo || idDe(p.nome) === alvo || idDe(p.nome).includes(alvo));
+    if (!proj) { await criar({ nome: alvo.toUpperCase(), modelo: 'estrutura' }, 'sistema'); proj = { id: alvo }; }
+    const atual = await obter(proj.id);
+    const d = atual && atual.dados ? atual.dados : modelo('estrutura');
+    d.importados = Array.isArray(d.importados) ? d.importados : [];
+    if (d.importados.includes(imp.chave)) continue;
+    // empreendimento: preenche só os campos vazios (a imagem nunca é trocada)
+    d.emp = d.emp && typeof d.emp === 'object' ? d.emp : { nome: '', cliente: '', local: '', img: '' };
+    for (const k of ['nome', 'cliente', 'local']) if (!d.emp[k] && imp.emp && imp.emp[k]) d.emp[k] = imp.emp[k];
+    // pavimentos: acrescenta os que faltam, na ordem da planilha
+    d.pav = Array.isArray(d.pav) ? d.pav : [];
+    const cods = new Set(d.pav.map(x => x[0]));
+    for (const p of imp.pav || []) if (!cods.has(p[0])) { d.pav.push(p); cods.add(p[0]); }
+    // ativos: acrescenta os que ainda não estão na lista (pela TAG)
+    d.at = Array.isArray(d.at) ? d.at : [];
+    const chaveTag = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const tags = new Set(d.at.map(a => chaveTag(a.t)).filter(Boolean));
+    let novos = 0;
+    for (const a of imp.at || []) { const k = chaveTag(a.t); if (k && tags.has(k) && !/repetida/i.test(a.a || '')) continue; d.at.push(a); if (k) tags.add(k); novos++; }
+    // premissas: acrescenta o resumo do mapeamento, as divergências R07 e as pendências
+    d.prem = Array.isArray(d.prem) ? d.prem : [];
+    d.prem.push(...(imp.prem || []));
+    // atividades (fases, chamados e ocorrências): acrescenta as que ainda não existem (pelo id)
+    d.rows = Array.isArray(d.rows) ? d.rows : [];
+    const ids = new Set(d.rows.map(r => r.id));
+    let ativ = 0;
+    for (const r of imp.rows || []) if (r && r.id && !ids.has(r.id)) { d.rows.push(r); ids.add(r.id); ativ++; }
+    d.importados.push(imp.chave);
+    d.rev = Date.now();
+    const mud = { dados: d, rev: d.rev, atualizado_por: 'importação de planilhas', atualizado_em: new Date().toISOString() };
+    await comFallback(async banco => {
+      if (banco) await db.atualizar('implantacoes', `id=eq.${db.q(proj.id)}`, mud);
+      else memoria.set(proj.id, { ...memoria.get(proj.id), ...mud });
+    });
+    console.log(`[implantação] ${arq} importado em "${proj.id}": ${novos} ativos, ${ativ} atividades, ${(imp.pav || []).length} pavimentos, ${(imp.prem || []).length} linhas de premissas.`);
+  }
+}
+
+module.exports = { aplicarImportacoes, listar, obter, criar, salvar, renomear, apagar, servir, persistente: () => tabelaOk };

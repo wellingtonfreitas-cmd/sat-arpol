@@ -1,3 +1,3 @@
-CTA V.61
+CTA V.62
 
-Nome do ícone do app agora é só CTA (Windows e Android)
+Implantação MELICIDADE preenchida: ativos, pavimentos, premissas, chamados e ocorrências

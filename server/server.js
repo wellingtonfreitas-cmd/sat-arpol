@@ -483,5 +483,8 @@ const servidor = http.createServer(async (req, res) => {
 base.carregar().then(async () => {
   auth.criarToken({}, 1); // confere se SAT_SEGREDO está configurado antes de abrir
   await auth.migrarParaBanco().catch(e => console.error('[CTA] migração de usuários falhou:', e.message));
-  servidor.listen(PORTA, () => console.log(`[S.A.T] servidor no ar: http://localhost:${PORTA}`));
+  servidor.listen(PORTA, () => {
+  console.log(`[S.A.T] servidor no ar: http://localhost:${PORTA}`);
+  setTimeout(() => implantacao.aplicarImportacoes().catch(e => console.warn('[implantação] importação falhou:', e.message)), 3000);
+});
 }).catch(e => { console.error('[S.A.T] não iniciou:', e.message); process.exit(1); });
