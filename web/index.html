@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#030a12">
   <title>CTA HUB</title>
-  <link rel="icon" href="assets/hub-icone.jpg">
+  <link rel="icon" href="assets/cta-icone.png">
+  <link rel="apple-touch-icon" href="assets/cta-icone.png">
   <link rel="stylesheet" href="style.css">
   <script>try{if(localStorage.getItem('cta_tema')==='claro')document.documentElement.classList.add('tema-claro')}catch(e){}</script>
 </head>
 <body class="iniciando">
-  <div id="splash" aria-live="polite"><img src="assets/cta-logo.webp" alt="CTA"><div class="splash-giro"></div><div class="splash-txt">Conectando…</div></div>
+  <div id="splash" aria-live="polite"><img src="assets/cta-oficial.jpg" alt="CTA"><div class="splash-giro"></div><div class="splash-txt">Conectando…</div></div>
   <header class="topo">
     <button id="btn-hub" class="btn-hub" title="Voltar ao CTA HUB">
       <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
@@ -68,7 +69,7 @@
   <!-- CTA HUB: tela inicial com os módulos -->
   <div id="tela-hub" class="tela-hub oculto">
     <header class="hub-topo">
-      <img src="assets/cta-logo.webp" class="hub-mini hub-mini-cta" alt="CTA">
+      <img src="assets/cta-icone.jpg" class="hub-mini hub-mini-cta" alt="CTA">
       <div class="marca">
         <div class="sub">Centro Técnico Arpol</div>
       </div>
@@ -249,7 +250,7 @@
   <!-- Tela de login -->
   <div id="tela-login" class="tela-login oculto">
     <form id="form-login" class="cartao-login" autocomplete="on">
-      <img src="assets/hub.jpg" alt="CTA HUB" class="capa-login capa-hub">
+      <img src="assets/cta-oficial.jpg" alt="CTA — Centro Técnico Arpol" class="capa-login capa-hub capa-cta">
       <input id="login-usuario" placeholder="Usuário" autocomplete="username" autocapitalize="none" required>
       <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password" required>
       <div id="campo-servidor" class="oculto" style="width:100%"><input id="login-servidor" placeholder="Endereço do servidor (ex.: https://cta-arpol.onrender.com)" autocapitalize="none" inputmode="url"></div>

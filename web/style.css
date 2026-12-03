@@ -650,3 +650,10 @@ html.tema-claro .fab-balao { background: #fff; color: #12243a; border-color: #c9
 #baixar-windows svg { color: #3aa0ff; } #baixar-android svg { color: #3ddc84; }
 .baixar-btn span { display: flex; flex-direction: column; line-height: 1.2; }
 .baixar-btn b { font-size: 14.5px; } .baixar-btn small { font-size: 11.5px; color: var(--suave); }
+
+/* Logo oficial do CTA (V.54): login, abertura e canto superior esquerdo */
+.capa-login.capa-cta { border-radius: 28px; box-shadow: 0 0 40px rgba(60,150,255,.45), 0 0 14px rgba(255,190,60,.25); }
+#splash img { width: 200px; max-width: 52vw; border-radius: 34px; filter: none; box-shadow: 0 0 50px rgba(60,150,255,.5), 0 0 18px rgba(255,190,60,.3); }
+.hub-mini.hub-mini-cta { width: 44px; height: 44px; padding: 0; object-fit: cover; border-radius: 11px; background: none; filter: none;
+  box-shadow: 0 0 12px rgba(60,150,255,.45); }
+html.tema-claro .hub-mini.hub-mini-cta { background: none; padding: 0; box-shadow: 0 2px 8px rgba(20,60,140,.3); }
