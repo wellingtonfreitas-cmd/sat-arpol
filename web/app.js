@@ -1110,6 +1110,14 @@
     const nLib = projetosHub.filter(p => p.liberado !== false).length;
     $('#hub-cont').textContent = `${nLib} de ${projetosHub.length} liberado${projetosHub.length === 1 ? '' : 's'}`;
     grade.innerHTML = '';
+    // CTA HUB (Painel) é sempre o primeiro cartão
+    const hubCard = document.createElement('button');
+    hubCard.type = 'button'; hubCard.className = 'card-hub card-painel';
+    hubCard.style.setProperty('--cor', '#5ae1ff');
+    hubCard.innerHTML = `<div class="capa"><img src="assets/hub.jpg" alt="" loading="lazy"></div>
+      <div class="t-linha"><div class="t">CTA HUB</div><span class="selo-arpol" title="Arpol"><img src="assets/arpol-selo.webp" alt="Arpol"></span></div><div class="d">Painel: dashboard e aplicações do Centro Técnico Arpol.</div>`;
+    hubCard.addEventListener('click', () => abrirPainel());
+    grade.appendChild(hubCard);
     for (const p of projetosHub) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -1493,8 +1501,6 @@
   const abrirMissao = () => $('#modal-cta').classList.remove('oculto');
   $('#hub-cta').addEventListener('click', abrirMissao);
 
-  $('#hub-logo').addEventListener('click', () => abrirPainel());
-  $('#hub-logo').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirPainel(); } });
   $('#btn-painel-voltar').addEventListener('click', () => { $('#tela-painel').classList.add('oculto'); abrirHub(); });
   document.querySelectorAll('#tela-painel .painel-aba').forEach(b => b.addEventListener('click', () => trocarAbaPainel(b.dataset.pn)));
   $('#btn-impl-novo').addEventListener('click', () => { $('#form-impl').reset(); $('#impl-msg').textContent = ''; $('#modal-impl').classList.remove('oculto'); setTimeout(() => $('#im-nome').focus(), 50); });
