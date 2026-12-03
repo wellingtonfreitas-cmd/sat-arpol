@@ -740,3 +740,18 @@ html.tema-claro .fab-balao { background: #fff; color: #12243a; border-color: #c9
 /* V.65: botão de voltar só com a seta para a esquerda */
 .btn-hub.btn-seta { justify-content: center; width: 38px; height: 34px; padding: 0; border-radius: 10px; }
 .btn-hub.btn-seta svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ===== V.66: títulos com contorno nítido (sem brilho esfumaçado) ===== */
+.marca .nome, .modulo-titulo, .versao-grande, .hub-ola, .hub-secao h3 {
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: geometricPrecision; }
+.marca .nome { font-weight: 800; letter-spacing: 1.6px; }
+/* escuro: preenchimento vivo + contorno claro fino e definido */
+.az, .lj, .versao-grande, .modulo-titulo { text-shadow: none !important; paint-order: stroke fill; -webkit-text-stroke: 2px #eaf6ff; }
+.az { color: #0f9bdc; }
+.lj { color: #ff8a12; }
+.versao-grande { color: #0f9bdc; }
+.modulo-titulo { color: #e8a412; -webkit-text-stroke-width: 1.6px; }
+/* claro: contorno azul-marinho fino e definido */
+html.tema-claro .az, html.tema-claro .lj, html.tema-claro .versao-grande, html.tema-claro .modulo-titulo { -webkit-text-stroke: 2px #062457; }
+html.tema-claro .az, html.tema-claro .versao-grande { color: #22b0ee; }
+html.tema-claro .lj { color: #ff9020; }
