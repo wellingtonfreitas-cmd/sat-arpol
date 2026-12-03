@@ -1,44 +1,6 @@
-# Publica o servidor do S.A.T no Render com um clique (Blueprint).
+# Publica o servidor do CTA HUB no Render com um clique (Blueprint).
 services:
-  - type: web
-    name: sat-arpol
-    runtime: docker
-    plan: free
-    dockerfilePath: ./Dockerfile
-    healthCheckPath: /api/status
-    envVars:
-      - key: ANTHROPIC_API_KEY
-        sync: false
-      - key: ANTHROPIC_MODEL
-        value: claude-sonnet-5-5
-      - key: OPENAI_API_KEY
-        sync: false
-      - key: SAT_SEGREDO
-        generateValue: true
-      - key: SAT_ADMIN_KEY
-        generateValue: true
-      - key: GITHUB_REPO
-        value: wellingtonfreitas-cmd/sat-arpol
-      - key: GITHUB_TOKEN
-        sync: false
-      - key: SUPABASE_URL
-        sync: false
-      - key: SUPABASE_KEY
-        sync: false
-      - key: GOOGLE_SERVICE_ACCOUNT_JSON
-        sync: false
-      - key: MS_TENANT_ID
-        sync: false
-      - key: MS_CLIENT_ID
-        sync: false
-      - key: MS_CLIENT_SECRET
-        sync: false
-      - key: DROPBOX_APP_KEY
-        sync: false
-      - key: DROPBOX_APP_SECRET
-        sync: false
-
-  # Novo endereço oficial: https://cta-arpol.onrender.com (o sat-arpol fica só até todos atualizarem o app)
+  # Endereço oficial: https://cta-arpol.onrender.com
   - type: web
     name: cta-arpol
     runtime: docker
