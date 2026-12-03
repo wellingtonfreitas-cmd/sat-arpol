@@ -1027,12 +1027,12 @@
     document.querySelectorAll('[data-avatar]').forEach(img => { img.src = VOZ === 'f' ? 'assets/avatar-f.png' : 'assets/avatar.png'; });
     document.querySelectorAll('[data-capa]').forEach(img => { img.src = VOZ === 'f' ? 'assets/capa-f.jpg' : 'assets/capa.jpg'; });
     document.body.classList.toggle('tema-f', VOZ === 'f');
-    document.querySelectorAll('.opcao-voz').forEach(b => b.classList.toggle('ativa', b.dataset.voz === VOZ));
+    document.querySelectorAll('.opcao-voz[data-voz]').forEach(b => b.classList.toggle('ativa', b.dataset.voz === VOZ));
     document.querySelectorAll('.conversa-titulo').forEach(el => { el.textContent = VOZ === 'f' ? 'Conversa com a Ona' : 'Conversa com o On'; });
     if (projetosHub.length) desenharHub();
     if (avisar) falar(VOZ === 'f' ? 'Olá! Eu sou a Ona. A partir de agora eu te acompanho.' : 'Olá! Eu sou o On. A partir de agora eu te acompanho.');
   }
-  document.querySelectorAll('.opcao-voz').forEach(b => b.addEventListener('click', () => { pararFala(); aplicarVoz(b.dataset.voz, true); }));
+  document.querySelectorAll('.opcao-voz[data-voz]').forEach(b => b.addEventListener('click', () => { pararFala(); aplicarVoz(b.dataset.voz, true); }));
   aplicarVoz(VOZ);
 
   // ---------- eventos extras ----------
