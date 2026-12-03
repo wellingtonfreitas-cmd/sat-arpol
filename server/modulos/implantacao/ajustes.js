@@ -43,6 +43,66 @@
   });
   window.__ctaAposSinc = function () { atualizarFases(); };
 
+  // ================= BUSCA nas abas Lista de Ativos, Controle Consolidado e Lista Consolidada =================
+  (function () {
+    var css = document.createElement('style');
+    css.textContent = '.ctaBusca{position:sticky;top:0;z-index:20;display:flex;justify-content:flex-end;gap:6px;align-items:center;margin:0 0 8px;padding:6px 0;background:var(--bg,#e8eefb)}' +
+      '.ctaBusca .cx{display:flex;align-items:center;gap:6px;background:#fff;border:2px solid #283890;border-radius:22px;padding:4px 6px 4px 12px;min-width:min(420px,100%)}' +
+      '.ctaBusca input{border:0;outline:none;flex:1;font-size:14px;min-width:0;background:transparent}' +
+      '.ctaBusca .n{font-size:12px;color:#5a6690;white-space:nowrap}.ctaBusca button{padding:3px 9px;border-radius:14px}' +
+      '.ctaHit{outline:3px solid #ffce07 !important;outline-offset:-2px;background:rgba(255,206,7,.22) !important}.ctaHitOn{outline:3px solid #f7941d !important;background:rgba(247,148,29,.32) !important}';
+    document.head.appendChild(css);
+    var ABAS = { v5: 'Lista de Ativos', v9: 'Controle Consolidado', v10: 'Lista Consolidada' };
+    var estado = {};
+    var norm = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' '); };
+    function textoDe(el) {
+      var t = el.textContent || '';
+      el.querySelectorAll('input,textarea,select').forEach(function (i) { t += ' ' + (i.tagName === 'SELECT' ? (i.options[i.selectedIndex] || {}).text || '' : i.value); });
+      return norm(t);
+    }
+    function limpar(sec) { sec.querySelectorAll('.ctaHit,.ctaHitOn').forEach(function (e) { e.classList.remove('ctaHit', 'ctaHitOn'); }); }
+    function buscar(v, ir) {
+      var sec = document.getElementById(v), bar = sec && sec.querySelector('.ctaBusca'); if (!bar) return;
+      var q = norm(bar.querySelector('input').value).trim(), n = bar.querySelector('.n');
+      limpar(sec);
+      if (!q) { estado[v] = { hits: [], i: -1 }; n.textContent = ''; return; }
+      var termos = q.split(' ');
+      var cand = [].slice.call(sec.querySelectorAll('tbody tr, table tr, summary, h2, h3')).filter(function (el) { return !el.closest('.ctaBusca') && !el.querySelector('tr'); });
+      var hits = cand.filter(function (el) { var t = textoDe(el); return termos.every(function (w) { return t.indexOf(w) >= 0; }); });
+      // prefere linhas a títulos quando as duas coisas batem
+      var linhas = hits.filter(function (el) { return el.tagName === 'TR'; });
+      if (linhas.length) hits = linhas;
+      hits.forEach(function (el) { el.classList.add('ctaHit'); var d = el.closest('details'); if (d && !d.open) d.open = true; });
+      estado[v] = { hits: hits, i: -1 };
+      n.textContent = hits.length ? hits.length + ' resultado(s)' : 'Nada encontrado';
+      if (hits.length && ir !== false) mover(v, 1);
+    }
+    function mover(v, passo) {
+      var e = estado[v]; if (!e || !e.hits.length) return;
+      if (e.hits[e.i]) e.hits[e.i].classList.remove('ctaHitOn');
+      e.i = (e.i + passo + e.hits.length) % e.hits.length;
+      var el = e.hits[e.i]; el.classList.add('ctaHitOn');
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      var n = document.querySelector('#' + v + ' .ctaBusca .n'); if (n) n.textContent = (e.i + 1) + ' de ' + e.hits.length;
+    }
+    function montar(v) {
+      var sec = document.getElementById(v); if (!sec || sec.querySelector('.ctaBusca')) return;
+      var bar = document.createElement('div'); bar.className = 'ctaBusca';
+      bar.innerHTML = '<div class="cx"><span>🔎</span><input type="search" placeholder="Buscar em ' + ABAS[v] + ' (ex.: CAG, casa de bombas, BAGP-001, C1.42)"><span class="n"></span>' +
+        '<button type="button" data-b="-1" title="Anterior">▲</button><button type="button" data-b="1" title="Próximo">▼</button></div>';
+      sec.insertBefore(bar, sec.firstChild);
+      var inp = bar.querySelector('input'), t = 0;
+      inp.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { buscar(v); }, 350); });
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); var es = estado[v]; if (es && es.hits.length) mover(v, e.shiftKey ? -1 : 1); else buscar(v); } if (e.key === 'Escape') { inp.value = ''; buscar(v); } });
+      bar.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { mover(v, +b.dataset.b); }); });
+    }
+    Object.keys(ABAS).forEach(montar);
+    // ao voltar para a aba (e depois de redesenhar), refaz a marcação sem pular a tela
+    document.addEventListener('click', function (e) { var v = e.target.dataset && e.target.dataset.v; if (v && ABAS['v' + v]) setTimeout(function () { montar('v' + v); buscar('v' + v, false); }, 60); });
+    var antes = window.__ctaAposSinc;
+    window.__ctaAposSinc = function () { if (antes) antes(); Object.keys(ABAS).forEach(function (v) { if (document.querySelector('#' + v + '.on')) buscar(v, false); }); };
+  })();
+
   if (UACE) return;
 
   // ================= PREMISSAS =================
