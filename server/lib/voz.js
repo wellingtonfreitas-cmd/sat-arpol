@@ -10,8 +10,9 @@ async function transcrever(audio, tipo = 'audio/webm') {
   form.append('file', new Blob([audio], { type: tipo }), `fala.${ext}`);
   form.append('model', process.env.STT_MODEL || 'gpt-4o-transcribe');
   form.append('language', 'pt');
-  // Vocabulário técnico: ajuda a transcrever siglas e marcas corretamente (ex.: VRV e não "BRV")
-  form.append('prompt', process.env.STT_VOCABULARIO || 'Conversa técnica de climatização e refrigeração (HVAC-R) em português do Brasil. Termos comuns: VRV, VRF, Daikin, Midea, LG, Samsung, Gree, Carrier, Springer, Trane, Hitachi, Fujitsu, Elgin, Komeco, condensadora, evaporadora, compressor inverter, split, hi-wall, cassete, piso-teto, duto, chiller, fan coil, self contained, câmara fria, fluido refrigerante R-410A, R-32, R-22, R-134a, R-404A, vácuo, mícrons, manifold, pressostato, válvula de expansão, EEV, capilar, placa eletrônica, sensor, termistor, código de erro, U4, E3, A1, superaquecimento, sub-resfriamento, PMOC, BTU, TR, brasagem, nitrogênio, flangeamento, dreno, Arpol, CTA.');
+  // Vocabulário curto (só siglas difíceis, sem frases e sem marcas): com a lista longa, áudio de ruído
+  // ou silêncio voltava como frases inventadas ("manutenção no sistema VRF da Daikin").
+  form.append('prompt', process.env.STT_VOCABULARIO || 'VRV, VRF, EEV, PMOC, R-410A, R-32, superaquecimento, sub-resfriamento.');
   let r = await fetch('https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST',
     headers: { authorization: `Bearer ${chave}` },
@@ -30,7 +31,18 @@ async function transcrever(audio, tipo = 'audio/webm') {
     if (r.status === 429) throw new Error('muitas transcrições ao mesmo tempo. Aguarde alguns segundos.');
     throw new Error(`falha na transcrição de voz (${r.status}).`);
   }
-  return (await r.json()).text || '';
+  return limparTranscricao((await r.json()).text || '');
+}
+
+// Descarta "transcrições" típicas de ruído/silêncio (frases que o modelo inventa quando não há fala)
+const FANTASMAS = [/legendas? (pela|por) /i, /amara\.org/i, /obrigad[oa] por assistir/i, /inscreva-se/i, /^\W*(obrigad[oa]|tchau)\W*$/i,
+  /^\s*(vrv|vrf|eev|pmoc|r-410a|r-32|superaquecimento|sub-resfriamento)[\s,.]*$/i];
+function limparTranscricao(texto) {
+  const t = String(texto || '').trim();
+  if (!t || FANTASMAS.some(rx => rx.test(t))) return '';
+  // Repetição do próprio vocabulário (sinal de alucinação)
+  if ((t.match(/\b(VRV|VRF|EEV|PMOC|R-410A|R-32)\b/gi) || []).length >= 4) return '';
+  return t;
 }
 
 // Fala (texto → voz): gera um MP3 com voz natural em português (usado no app de Windows)

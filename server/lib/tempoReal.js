@@ -10,7 +10,6 @@ const auth = require('./auth');
 
 const MODELO = process.env.REALTIME_MODEL || 'gpt-realtime-2.1-mini';
 const MODELO_RESERVA = 'gpt-realtime-mini';
-const VOCABULARIO = 'Conversa técnica de climatização e refrigeração (HVAC-R) em português do Brasil. Termos comuns: VRV, VRF, Daikin, Midea, LG, Samsung, Gree, Carrier, Springer, Trane, Hitachi, Fujitsu, Elgin, Komeco, condensadora, evaporadora, compressor inverter, split, hi-wall, cassete, piso-teto, duto, chiller, fan coil, self contained, câmara fria, fluido refrigerante R-410A, R-32, R-22, R-134a, R-404A, vácuo, mícrons, manifold, pressostato, válvula de expansão, EEV, capilar, placa eletrônica, sensor, termistor, código de erro, U4, E3, A1, superaquecimento, sub-resfriamento, PMOC, BTU, TR, brasagem, nitrogênio, flangeamento, dreno, Arpol, CTA.';
 const MODELO_TRANSCRICAO = process.env.REALTIME_TRANSCRICAO || 'gpt-4o-transcribe';
 const VOZ_F = process.env.REALTIME_VOZ_F || 'marin';
 const VOZ_M = process.env.REALTIME_VOZ_M || 'ash';
@@ -23,6 +22,9 @@ Como falar:
 - Respostas CURTAS (2 a 4 frases). Se for um procedimento, diga os passos um de cada vez e pergunte se pode seguir.
 - Nunca leia listas longas, tabelas, símbolos ou links em voz alta.
 - Se não entender (ruído, palavra cortada), peça para repetir.
+- NUNCA invente nem suponha o que o técnico disse. Se o áudio for só ruído, barulho de fundo, silêncio, música ou
+  conversa de outras pessoas ao longe, NÃO responda nada e continue aguardando. Só responda a falas claras dirigidas a você.
+- Não puxe assunto sozinho nem faça perguntas sobre problemas que o técnico não mencionou.
 
 ESTILO DE LINGUAGEM:
 - Por padrão, seja o mais TÉCNICO possível: use a terminologia correta de HVAC-R (superaquecimento, sub-resfriamento,
@@ -135,9 +137,17 @@ async function criarSessao(usuario, { ambiente, voz } = {}) {
       input: {
         // near_field = celular perto da boca; far_field = notebook/microfone distante
         noise_reduction: { type: ambiente === 'far_field' ? 'far_field' : 'near_field' },
-        transcription: { model: MODELO_TRANSCRICAO, language: 'pt', prompt: VOCABULARIO },
-        // eagerness "low": espera o usuário terminar a frase (não corta no meio, o que causava erros de entendimento)
-        turn_detection: { type: 'semantic_vad', eagerness: process.env.REALTIME_ESPERA || 'low' },
+        // Sem "prompt" de vocabulário: com ele, ruído e silêncio viravam frases inventadas
+        // (ex.: "manutenção no sistema VRF da Daikin") que o técnico nunca falou.
+        transcription: { model: MODELO_TRANSCRICAO, language: 'pt' },
+        // Detecção de fala por volume com limiar mais alto: ruído de fundo, ventilador e conversa distante
+        // não contam como fala. Espera 900 ms de silêncio para entender que o técnico terminou.
+        turn_detection: {
+          type: 'server_vad',
+          threshold: Number(process.env.REALTIME_VAD_LIMIAR || 0.65),
+          prefix_padding_ms: 300,
+          silence_duration_ms: Number(process.env.REALTIME_VAD_SILENCIO || 900),
+        },
       },
       output: { voice: VOZ },
     },

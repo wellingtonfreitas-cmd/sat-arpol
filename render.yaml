@@ -12,6 +12,8 @@ services:
         sync: false
       - key: ANTHROPIC_MODEL
         value: claude-sonnet-5-5
+      - key: REALTIME_VAD_LIMIAR   # sensibilidade da conversa por voz (0,5 = mais sensível; 0,8 = ignora mais ruído)
+        value: "0.65"
       - key: OPENAI_API_KEY
         sync: false
       - key: SAT_SEGREDO
