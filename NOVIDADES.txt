@@ -1,3 +1,3 @@
-CTA V.70
+CTA V.71
 
-MELICIDADE: verificações de campo lançadas na Lista de Ativos (status, observações e histórico)
+Controle Consolidado: empresas ML editáveis, iguais nas duas tabelas

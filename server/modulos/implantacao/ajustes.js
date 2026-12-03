@@ -78,6 +78,27 @@
     save(); prem();
   });
 
+  // ================= CONTROLE CONSOLIDADO: nomes das empresas editáveis =================
+  var cssEn = document.createElement('style');
+  cssEn.textContent = '.ccen{outline:none;cursor:text;border-bottom:1px dashed rgba(255,255,255,.6);padding:0 2px;min-width:14px;display:inline-block}.ccb .ccen{border-bottom-color:#9fb0e0}.ccen:focus{background:rgba(255,206,7,.35);border-bottom-style:solid}';
+  document.head.appendChild(cssEn);
+  // clicar no nome edita (não filtra a lista); Enter confirma
+  ['click', 'mousedown'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) { if (e.target.closest && e.target.closest('[data-cen]')) e.stopImmediatePropagation(); }, true);
+  });
+  document.addEventListener('keydown', function (e) { if (e.target.dataset && e.target.dataset.cen != null && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } }, true);
+  document.addEventListener('input', function (e) {
+    var t = e.target; if (!t.dataset || t.dataset.cen == null) return;
+    var k = t.dataset.cen, v = t.textContent.replace(/\s+/g, ' ').trim();
+    S.empn = S.empn || {}; if (v) S.empn[k] = v; else delete S.empn[k];
+    // muda junto em todos os lugares onde o nome aparece
+    document.querySelectorAll('[data-cen]').forEach(function (o) { if (o !== t && o.dataset.cen === k) o.textContent = EN(k); });
+    save();
+  }, true);
+  document.addEventListener('focusout', function (e) {
+    if (e.target.dataset && e.target.dataset.cen != null) setTimeout(function () { if (!(document.activeElement && document.activeElement.dataset && document.activeElement.dataset.cen != null)) { try { ccv(); } catch (x) {} } }, 0);
+  });
+
   // ================= SPARE PARTS: cadastro dos itens =================
   var CAMPOS = [['i', 'Item', 50], ['di', 'Disciplina', 90], ['fa', 'Família de equipamento', 150], ['de', 'Descrição da peça', 220], ['co', 'Código / referência', 130],
     ['fb', 'Fabricante', 100], ['cr', 'Criticidade', 110], ['un', 'Un', 45], ['b', 'Base instalada', 70], ['mi', 'Qtde mínima', 70], ['qr', 'Qtde recomendada', 80], ['pu', 'Preço unit. (R$)', 90], ['ob', 'Observações', 200]];

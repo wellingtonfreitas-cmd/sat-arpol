@@ -197,6 +197,8 @@ function pagina(proj, opc) {
   var CHAVE=${JSON.stringify('cta-impl-' + proj.id)};
   try{ localStorage.removeItem('sb-url'); localStorage.removeItem('sb-key'); }catch(e){}
   try{ localStorage.setItem(CHAVE, ${JSON.stringify(dadosJson)}); }catch(e){}
+  var NOMES=${proj.modelo === 'uace' ? '{}' : JSON.stringify({ CFM: 'ML', Temon: 'ML', Monti: 'ML', 'Automação': 'ML' })};
+  window.EN=function(k){ try{ var n=(typeof S!=="undefined")&&S&&S.empn&&S.empn[k]; if(n!=null&&String(n).trim()) return String(n).trim(); }catch(e){} return NOMES[k]!=null?NOMES[k]:k; };
   var orig=Storage.prototype.setItem;
   Storage.prototype.setItem=function(k,v){ orig.call(this,k,v); if(this===window.localStorage && k===CHAVE && window.__ctaMudou) window.__ctaMudou(); };
 })();</script>`;
@@ -246,6 +248,14 @@ function projetoEditavel(h) {
   trocar('<small>da planilha Rev. 2</small>', '<small>cadastrados no projeto</small>', false);
   // nomes do cliente da UACE nos textos padrão (tarefas sugeridas etc.)
   h = h.replace(/(?<=[\s"'(/·,.+-])(Einstein|HIAE)(?=[\s"')/·,.:+|-])/g, 'Cliente');
+  // Controle Consolidado: nomes das empresas editáveis (padrão "ML" para Civil, Elétrica, Hidráulica e Automação)
+  trocar('<span class="ccchip" style="background:${e[2]}">${e[0]}</span><small>${e[1]}</small>', '<span class="ccchip" style="background:${e[2]}"><span class="ccen" contenteditable="true" title="Clique para editar o nome" data-cen="${esc(e[0])}">${esc(EN(e[0]))}</span></span><small>${e[1]}</small>');
+  trocar('<span class="n"><b>${e[0]}</b><small>${e[1]}</small></span>', '<span class="n"><b class="ccen" contenteditable="true" title="Clique para editar o nome" data-cen="${esc(e[0])}">${esc(EN(e[0]))}</b><small>${e[1]}</small></span>');
+  trocar('${CCF.emp==e[0]?" selected":""}>${e[0]} – ${e[1]}</option>', '${CCF.emp==e[0]?" selected":""}>${esc(EN(e[0]))} – ${e[1]}</option>');
+  trocar('<span class="ccchip" style="background:${e[2]}">${e[0]} ${M[p][e[0]].size}</span>', '<span class="ccchip" style="background:${e[2]}">${esc(EN(e[0]))} ${M[p][e[0]].size}</span>');
+  trocar('<span class="ccchip" style="background:${ce[2]}">${x.e}</span>', '<span class="ccchip" style="background:${ce[2]}">${esc(EN(x.e))}</span>');
+  trocar('CFM – Civil · Temon – Elétrica:', '${esc(EN("CFM"))} – Civil · ${esc(EN("Temon"))} – Elétrica:');
+  trocar('· Monti – Hidráulica · Automação – termostatos', '· ${esc(EN("Monti"))} – Hidráulica · ${esc(EN("Automação"))} – termostatos');
   // nova aba "🏢 Empreendimento"
   trocar('<button data-v="2" class="">Premissas</button></nav>', '<button data-v="2" class="">Premissas</button><button data-v="12">🏢 Empreendimento</button></nav>');
   const i = h.lastIndexOf('</main>');
