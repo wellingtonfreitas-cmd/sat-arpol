@@ -21,6 +21,45 @@
     document.head.appendChild(css);
   })();
 
+  // ================= perfil Cliente: somente visualização =================
+  (function () {
+    var C = window.__ctaSinc || {};
+    if (!C.leitura) return;
+    document.documentElement.classList.add('cta-leitura');
+    var css = document.createElement('style');
+    css.textContent = '.cta-leitura-faixa{position:sticky;top:0;z-index:999;background:#283890;color:#fff;text-align:center;padding:6px 10px;font:600 13px system-ui,sans-serif}' +
+      '.cta-leitura [contenteditable]{cursor:default}';
+    document.head.appendChild(css);
+    var faixa = document.createElement('div'); faixa.className = 'cta-leitura-faixa';
+    faixa.textContent = '👁️ Perfil Cliente — somente visualização: nada pode ser alterado neste projeto.';
+    document.body.insertBefore(faixa, document.body.firstChild);
+    var livre = function (el) { return el.closest && el.closest('.ctaBusca, nav, .ctaLoc, details > summary'); };
+    var EDITA0 = /(\+|➕|🗑|apagar|excluir|remover|adicionar|incluir|nova |novo |salvar alter|importar|limpar|editar|duplicar|restaurar)/i;
+    function esconderBotoes(raiz) {
+      (raiz.querySelectorAll ? raiz : document).querySelectorAll('button, .btn').forEach(function (b) {
+        if (livre(b) || b.id === 'ctaSync') return;
+        if (EDITA0.test((b.textContent || '') + ' ' + (b.title || ''))) b.style.display = 'none';
+      });
+    }
+    function travar(raiz) {
+      esconderBotoes(raiz);
+      (raiz.querySelectorAll ? raiz : document).querySelectorAll('input, textarea, select, [contenteditable="true"], [contenteditable=""]').forEach(function (el) {
+        if (livre(el)) return;
+        if (el.isContentEditable || el.hasAttribute('contenteditable')) { el.setAttribute('contenteditable', 'false'); return; }
+        if (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'radio' || el.type === 'file' || el.type === 'date') el.disabled = true; else el.readOnly = true;
+      });
+    }
+    travar(document);
+    new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) travar(n); }); }); }).observe(document.body, { childList: true, subtree: true });
+    // bloqueia botões de edição (adicionar, apagar, salvar, importar…); navegação, filtros e busca continuam
+    var EDITA = /(\+|➕|🗑|✕|×|apagar|excluir|remover|adicionar|incluir|nova|novo|salvar|importar|limpar|editar|duplicar|restaurar|desbloquear)/i;
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button, .btn, [role=button]');
+      if (!b || livre(b) || b.id === 'ctaSync') return;
+      if (EDITA.test((b.textContent || '') + ' ' + (b.title || ''))) { e.preventDefault(); e.stopPropagation(); alert('Perfil Cliente: somente visualização.'); }
+    }, true);
+  })();
+
   var esc3 = function (v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 
   // ================= FASES do cronograma =================

@@ -128,7 +128,7 @@ async function login(usuario, senha) {
 function publico(u, p) {
   const nivel = perfis.nivelDe(u, p);
   return { usuario: u.usuario, nome: u.nome, papel: u.papel || 'tecnico', nivel, gerencia: GERENCIA.includes(nivel),
-    trocarSenha: !!u.trocar_senha, pedirNome: semNome(u), modulos: modulosDe(u) };
+    somenteLeitura: nivel === 'cliente', trocarSenha: !!u.trocar_senha, pedirNome: semNome(u), modulos: modulosDe(u) };
 }
 const GERENCIA = ['admin', 'gerente', 'coordenador'];
 

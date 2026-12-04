@@ -926,3 +926,5 @@ html.tema-claro .linha-usuario button.destaque, .linha-usuario button.destaque {
 .caixa > .btn-max-janela .ic-rest { display: none; } .caixa.max > .btn-max-janela .ic-rest { display: block; } .caixa.max > .btn-max-janela .ic-max { display: none; }
 .modal .caixa.max { max-width: none !important; width: calc(100vw - 24px) !important; height: calc(100vh - 24px) !important; max-height: none !important; overflow-y: auto; border-radius: 14px; }
 .modal .caixa.max .lista-usuarios { max-height: none; }
+/* V.85 — perfil Cliente: sem CyberBot e sem comando de voz */
+body.perfil-cliente #fab-bot, body.perfil-cliente .linha-opcao:has(#chk-ativar-voz) { display: none !important; }

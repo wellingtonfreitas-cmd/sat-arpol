@@ -129,7 +129,7 @@ const servidor = http.createServer(async (req, res) => {
       // garante as chaves de sincronização e entrega a versão mais nova, com um passe de sincronização (12 h)
       const atual = await implantacao.sincronizar(proj.id, null, p.u);
       const passeSinc = auth.criarToken({ t: 'impl-sinc', p: proj.id, u: p.u }, 12 * 3600);
-      return implantacao.servir(req, res, { ...proj, dados: atual.dados, rev: atual.rev }, { passe: passeSinc, usuario: p.u });
+      return implantacao.servir(req, res, { ...proj, dados: atual.dados, rev: atual.rev }, { passe: passeSinc, usuario: p.u, leitura: !!quem.somenteLeitura });
     }
     // Sincronização do projeto aberto: recebe só o que o usuário mudou e devolve a versão mesclada
     if (rota === '/implantacao/sinc' && req.method === 'POST') {
@@ -142,6 +142,7 @@ const servidor = http.createServer(async (req, res) => {
         if (id !== p.p) return enviar(res, 403, { erro: 'Projeto diferente do autorizado.' });
         const atual = await implantacao.obter(id);
         if (!atual) return enviar(res, 404, { erro: 'Projeto não encontrado.' });
+        if (patch && quem.somenteLeitura) return enviar(res, 403, { erro: 'Perfil Cliente: somente visualização. As alterações não foram salvas.', somenteLeitura: true });
         if (!patch && Number(rev) === Number(atual.rev)) return enviar(res, 200, { igual: true, rev: Number(atual.rev) });
         const r = await implantacao.sincronizar(id, patch || null, p.u);
         return enviar(res, 200, r);
@@ -231,6 +232,13 @@ const servidor = http.createServer(async (req, res) => {
         return enviar(res, 403, { erro: 'Crie sua nova senha para continuar.', trocarSenha: true });
       }
 
+      // ----- Perfil Cliente: só visualização (nada de gravar, apagar ou usar o CyberBot) -----
+      if (usuario.somenteLeitura) {
+        const LEITURA_OK = ['/api/implantacoes/abrir', '/api/hub/abrir'];
+        if (/^\/api\/(videos|chat|conversa\/|avaliar|casos|fala|voz|transcricoes)/.test(rota)) return enviar(res, 403, { erro: 'O perfil Cliente não usa o CyberBot.', semAcesso: true });
+        if (req.method !== 'GET' && !LEITURA_OK.includes(rota)) return enviar(res, 403, { erro: 'Perfil Cliente: somente visualização. Você não pode alterar ou excluir.', somenteLeitura: true });
+      }
+
       // ----- CTA HUB: o CTA CyberBot só para quem tem acesso a ele -----
       if (/^\/api\/(videos|chat|conversa\/|avaliar|casos|fala|voz)/.test(rota) && !auth.podeAbrir(usuario, 'cyberbot')) {
         return enviar(res, 403, { erro: 'Você ainda não tem acesso ao CTA CyberBot. Peça a liberação ao moderador.', semAcesso: true });
@@ -285,7 +293,7 @@ const servidor = http.createServer(async (req, res) => {
           if (rota === '/api/implantacoes' && req.method === 'GET') {
             const lista = (await implantacao.listar()).filter(p => auth.podeProjetoImpl(usuario, p.id));
             return enviar(res, 200, { projetos: lista, persistente: implantacao.persistente(),
-              abas: { geral: verGeral, impl: verImpl }, criar: auth.todosProjetosImpl(usuario), admin: usuario.papel === 'admin' });
+              abas: { geral: verGeral, impl: verImpl }, criar: auth.todosProjetosImpl(usuario) && !usuario.somenteLeitura, leitura: !!usuario.somenteLeitura, admin: usuario.papel === 'admin' });
           }
           if (rota === '/api/implantacoes' && req.method === 'POST') {
             if (!auth.todosProjetosImpl(usuario)) return enviar(res, 403, { erro: 'Somente quem tem acesso a todos os projetos pode criar um novo.' });

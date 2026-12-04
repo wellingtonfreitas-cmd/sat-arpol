@@ -267,7 +267,7 @@ function pagina(proj, opc) {
   var orig=Storage.prototype.setItem;
   Storage.prototype.setItem=function(k,v){ orig.call(this,k,v); if(this===window.localStorage && k===CHAVE && window.__ctaMudou) window.__ctaMudou(); };
 })();</script>`;
-  const sinc = { id: proj.id, passe: (opc && opc.passe) || '', rev: Number(proj.rev) || 0, usuario: (opc && opc.usuario) || '' };
+  const sinc = { id: proj.id, passe: (opc && opc.passe) || '', rev: Number(proj.rev) || 0, usuario: (opc && opc.usuario) || '', leitura: !!(opc && opc.leitura) };
   const fim = `<script>window.__ctaUace=${proj.modelo === 'uace'};window.__ctaSinc=${JSON.stringify(sinc)};</script><script>${fs.readFileSync(MESCLA, 'utf8')}</script><script>${fs.readFileSync(AJUSTES, 'utf8')}</script><script>${fs.readFileSync(COLAB, 'utf8')}</script>`;
   const k = h.lastIndexOf('</body>');
   h = k >= 0 ? h.slice(0, k) + fim + h.slice(k) : h + fim;

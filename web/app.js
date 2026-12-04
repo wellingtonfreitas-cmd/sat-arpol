@@ -854,10 +854,10 @@
   }
 
   // ---------- painel do moderador (cadastros: administrador, gerente e coordenador) ----------
-  let souAdmin = false, souGerencia = false, meuUsuario = '', meuNivel = 'tecnico';
+  let souAdmin = false, souGerencia = false, souCliente = false, meuUsuario = '', meuNivel = 'tecnico';
   let usuariosMod = [], niveisMod = { admin: 'Administrador', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', tecnico: 'Técnico' };
   let projetosImplMod = null; // projetos de implantação para marcar acesso por projeto
-  const ORDEM_NIVEL = ['admin', 'gerente', 'coordenador', 'supervisor', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente'];
+  const ORDEM_NIVEL = ['admin', 'gerente', 'coordenador', 'supervisor', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente', 'cliente'];
   function msgMod(t, erro = false) { const m = $('#mod-msg'); m.textContent = t; m.classList.toggle('erro', erro); }
 
   // Acessos: módulos + "Hub" (com as sub-abas Visão geral e Implantação e, dentro dela, os projetos)
@@ -1563,7 +1563,7 @@
   let painelInfo = { abas: { geral: true, impl: true }, criar: true, admin: false };
   async function abrirPainel(aba) {
     $('#hub-msg').textContent = '';
-    try { const r = await api('/api/implantacoes'); projetosImpl = r.projetos || []; painelInfo = { abas: r.abas || { geral: true, impl: true }, criar: r.criar !== false, admin: !!r.admin }; }
+    try { const r = await api('/api/implantacoes'); projetosImpl = r.projetos || []; painelInfo = { abas: r.abas || { geral: true, impl: true }, criar: r.criar !== false, leitura: !!r.leitura, admin: !!r.admin }; }
     catch (e) { $('#hub-msg').textContent = e.message; return; }
     $('#tela-painel').classList.remove('oculto');
     document.querySelector('#tela-painel .painel-aba[data-pn="geral"]').classList.toggle('oculto', !painelInfo.abas.geral);
@@ -1593,7 +1593,7 @@
         <div class="tr"><i style="width:${r.pct}%"></i></div>
         <div class="nums"><div><b>${r.atividades}</b><span>Atividades</span></div><div><b>${r.pct}%</b><span>Concluído</span></div><div><b>${r.atrasadas}</b><span>Atrasadas</span></div><div><b>${r.ativos}</b><span>Ativos</span></div></div>
         <div class="rod">Atualizado ${fmtData(p.atualizado_em)}${p.atualizado_por && p.atualizado_por !== 'sistema' ? ' por ' + esc(p.atualizado_por) : ''}${painelInfo.admin ? ` · <a href="#" data-hist="${esc(p.id)}" class="link-hist">🕘 Versões</a>` : ''}</div>
-        <div class="acoes"><button class="btn-primario" data-abrir="${esc(p.id)}">Abrir projeto</button><button class="btn-sec btn-lixeira" data-apg="${esc(p.id)}" title="Excluir projeto" aria-label="Excluir projeto">🗑️</button></div></div>`; }).join('') || '<p class="pn-sub">Nenhum projeto liberado para você.</p>';
+        <div class="acoes"><button class="btn-primario" data-abrir="${esc(p.id)}">Abrir projeto</button>${painelInfo.leitura ? '' : `<button class="btn-sec btn-lixeira" data-apg="${esc(p.id)}" title="Excluir projeto" aria-label="Excluir projeto">🗑️</button>`}</div></div>`; }).join('') || '<p class="pn-sub">Nenhum projeto liberado para você.</p>';
     $('#pn-lista').querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => abrirImpl(b.dataset.abrir));
     $('#pn-lista').querySelectorAll('[data-apg]').forEach(b => b.onclick = () => apagarImpl(b.dataset.apg));
     $('#pn-lista').querySelectorAll('[data-hist]').forEach(b => b.onclick = e => { e.preventDefault(); versoesImpl(b.dataset.hist); });
@@ -1915,7 +1915,7 @@
       && ['#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team'].every(id => $(id).classList.contains('oculto'));
   }
   function atualizarFab() {
-    const pode = AS.ok && cyberbotLiberado() && !(RT.ativo && !RT.flutuante) && !DT.ativo && document.body.dataset.logado === 'sim';
+    const pode = AS.ok && !souCliente && cyberbotLiberado() && !(RT.ativo && !RT.flutuante) && !DT.ativo && document.body.dataset.logado === 'sim';
     const visivel = pode && (!FABX.dispensado || naTelaPrincipal());
     fab.classList.toggle('oculto', !visivel);
     fab.classList.toggle('apagado', FABX.dispensado);
@@ -2197,7 +2197,7 @@
   document.querySelectorAll('#modal-sobre .cfg-aba').forEach(b => b.addEventListener('click', () => abaCfg(b.dataset.cfg)));
 
   function iniciarAssistente() {
-    AS.ok = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+    AS.ok = !souCliente && !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder); // perfil Cliente: sem CyberBot
     document.body.dataset.logado = 'sim';
     atualizarFab(); retomarAtivacao();
     setTimeout(sincronizarTranscricoes, 4000);
@@ -2663,6 +2663,8 @@
     if (u.pedirNome) { abrirNome(true); return; }   // moderador informa o próprio nome antes de começar
     souAdmin = u.papel === 'admin'; meuUsuario = u.usuario; meuNivel = u.nivel || (souAdmin ? 'admin' : 'tecnico');
     souGerencia = souAdmin || !!u.gerencia;
+    souCliente = !!u.somenteLeitura || meuNivel === 'cliente';
+    document.body.classList.toggle('perfil-cliente', souCliente);
     $('#usuario-logado').textContent = `Conectado como ${u.nome || u.usuario} · ${niveisMod[meuNivel] || 'Técnico'}`;
     $('#btn-moderador').classList.toggle('oculto', !souGerencia);
     $('#btn-moderador').textContent = souAdmin ? '🛡️ Painel do moderador' : '🛡️ Cadastros de usuários';

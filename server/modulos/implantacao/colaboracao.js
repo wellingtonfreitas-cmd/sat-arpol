@@ -18,6 +18,7 @@
   var btn = document.createElement('button');
   btn.id = 'ctaSync'; btn.type = 'button'; btn.title = 'Envia suas alterações e busca as dos outros usuários agora';
   btn.innerHTML = '🔄 Sincronizar';
+  if (C.leitura) btn.title = 'Busca as atualizações mais recentes (perfil Cliente: somente visualização)';
   btn.style.cssText = 'margin-left:8px;background:#ffce07;color:#14213d;font-weight:700';
   if (st && st.parentNode) st.parentNode.insertBefore(btn, st.nextSibling);
   var status = function (t, erro) { if (st) { st.textContent = t; st.style.color = erro ? '#ff9b9b' : '#ffce07'; } };
@@ -54,6 +55,13 @@
     if (enviando) { deNovo = true; return Promise.resolve(); }
     enviando = true; clearTimeout(timer);
     var patch = M.diff(base, S);
+    if (patch && C.leitura) { // perfil Cliente: desfaz qualquer alteração local, nada é enviado
+      Object.keys(S).forEach(function (k) { delete S[k]; }); Object.assign(S, clone(base));
+      try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) {}
+      if (!editando()) redesenhar();
+      status('👁️ Somente visualização', true);
+      patch = null;
+    }
     if (patch) status('Salvando…');
     var enviado = clone(S);
     return fetch('/implantacao/sinc', {
