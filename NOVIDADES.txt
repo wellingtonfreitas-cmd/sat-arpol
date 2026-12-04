@@ -1,3 +1,3 @@
-CTA V.79
+CTA V.80
 
-Tela principal: a contagem de módulos agora inclui o cartão CTA HUB (ex.: 5 de 5 liberados).
+Cadastros: novas funções Mecânico Especialista, Mecânico, 1/2 Oficial e Assistente (mesmo acesso do técnico e contam como equipe no CTA Team). Bolinha verde ao lado do nome de quem já fez o primeiro acesso (cinza: ainda não acessou).

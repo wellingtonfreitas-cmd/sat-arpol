@@ -857,7 +857,7 @@
   let souAdmin = false, souGerencia = false, meuUsuario = '', meuNivel = 'tecnico';
   let usuariosMod = [], niveisMod = { admin: 'Administrador', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', tecnico: 'Técnico' };
   let projetosImplMod = null; // projetos de implantação para marcar acesso por projeto
-  const ORDEM_NIVEL = ['admin', 'gerente', 'coordenador', 'supervisor', 'tecnico'];
+  const ORDEM_NIVEL = ['admin', 'gerente', 'coordenador', 'supervisor', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente'];
   function msgMod(t, erro = false) { const m = $('#mod-msg'); m.textContent = t; m.classList.toggle('erro', erro); }
 
   // Acessos: módulos + "Hub" (com as sub-abas Visão geral e Implantação e, dentro dela, os projetos)
@@ -938,7 +938,10 @@
       const l = document.createElement('div');
       l.className = 'linha-usuario cad' + (u.ativo ? '' : ' inativo') + (u.bloqueado ? ' bloq' : '');
       const chefe = u.superior ? usuariosMod.find(x => x.usuario.toLowerCase() === u.superior.toLowerCase()) : null;
-      l.innerHTML = `<div class="info"><b>${esc(u.nome || u.usuario)}</b>
+      const ponto = u.acessou
+        ? `<span class="ponto-acesso on" title="Já acessou o CTA${u.ultimoAcesso ? ' · último acesso ' + fmtDataMod(u.ultimoAcesso) : ''}"></span>`
+        : '<span class="ponto-acesso" title="Ainda não fez o primeiro acesso"></span>';
+      l.innerHTML = `<div class="info"><b>${ponto}${esc(u.nome || u.usuario)}</b>
         <span class="papel ${u.nivel === 'admin' ? 'admin' : ''}">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))}${u.ativo ? '' : ' · desativado'}${u.bloqueado ? ' · 🔒 bloqueado' : ''}${u.pedido ? ' · pediu nova senha' : ''}${chefe ? ' · chefe: ' + esc(chefe.nome || chefe.usuario) : ''}</span></div>
         ${mexe ? `<button data-a="senha">Senha</button><button data-a="restaurar" title="Volta a senha para 123456 e pede uma nova no próximo acesso">Restaurar senha</button>` : ''}
         ${mexe && !eu ? `<button data-a="${u.ativo ? 'desativar' : 'ativar'}">${u.ativo ? 'Desativar' : 'Ativar'}</button><button data-a="excluir" class="perigo">Excluir</button>` : ''}
@@ -1005,7 +1008,10 @@
     for (const u of lista) {
       const l = document.createElement('div'); l.className = 'linha-usuario bloq';
       const quando = u.bloqueado ? (u.bloqueadoEm ? ' em ' + fmtDataMod(u.bloqueadoEm) : '') : '';
-      l.innerHTML = `<div class="info"><b>${esc(u.nome || u.usuario)}</b><span class="papel">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${u.bloqueado ? '🔒 bloqueado após 10 tentativas' + quando : '🔑 pediu nova senha em ' + fmtDataMod(u.pedido)}</span></div>
+      const ponto = u.acessou
+        ? `<span class="ponto-acesso on" title="Já acessou o CTA${u.ultimoAcesso ? ' · último acesso ' + fmtDataMod(u.ultimoAcesso) : ''}"></span>`
+        : '<span class="ponto-acesso" title="Ainda não fez o primeiro acesso"></span>';
+      l.innerHTML = `<div class="info"><b>${ponto}${esc(u.nome || u.usuario)}</b><span class="papel">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${u.bloqueado ? '🔒 bloqueado após 10 tentativas' + quando : '🔑 pediu nova senha em ' + fmtDataMod(u.pedido)}</span></div>
         ${u.bloqueado ? '<button data-a="desbloquear">Desbloquear usuário</button>' : '<button data-a="dispensar">Dispensar pedido</button>'}
         <button data-a="restaurar" class="destaque">Restaurar senha padrão</button>`;
       l.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
@@ -2318,6 +2324,7 @@
   const tmAdmin = () => TM.dados.eu.nivel === 'admin';
   const tmContratosDe = sup => (TM.dados.contratos || []).filter(c => tmK(c.supervisor) === tmK(sup));
   const tmNivel = n => (TM.dados.niveis || {})[n] || n;
+  const tmCampo = n => (TM.dados.campo || ['tecnico']).includes(n);
   function desenharTeam() {
     const d = TM.dados, abas = d.abas || [];
     $('#tm-sub').textContent = `${d.eu.nome || d.eu.usuario} · ${tmNivel(d.eu.nivel)}`;
@@ -2360,11 +2367,11 @@
       return `<div class="tm-card pessoa"><div class="tm-t">👷 ${esc(p.nome)}</div><div class="tm-l">${esc(p.usuario)} · ${esc(tmNivel(p.nivel))}</div><div class="tm-l"><b>Contratos:</b></div><div class="tm-chips">${chipsNomes(cts, 'sem contrato')}</div></div>`; };
     let html = '';
     for (const s of sups) {
-      const eq = tmFilhos(s.usuario).filter(p => p.nivel === 'tecnico');
+      const eq = tmFilhos(s.usuario).filter(p => tmCampo(p.nivel));
       html += `${tmAdmin() ? `<h4 class="tm-grupo">Supervisor: ${esc(s.nome || s.usuario)}</h4>` : ''}` + (eq.length ? `<div class="tm-grade">${eq.map(card).join('')}</div>` : `<div class="tm-vazio">Nenhum técnico tem ${tmAdmin() ? 'este supervisor' : 'você'} como chefe imediato. O administrador define isso em <b>Painel do moderador › Cadastros</b>.</div>`);
     }
     if (tmAdmin()) {
-      const soltos = d.pessoas.filter(p => p.nivel === 'tecnico' && !sups.some(s => tmK(s.usuario) === tmK(p.superior)));
+      const soltos = d.pessoas.filter(p => tmCampo(p.nivel) && !sups.some(s => tmK(s.usuario) === tmK(p.superior)));
       if (soltos.length) html += `<h4 class="tm-grupo">Técnicos sem supervisor</h4><div class="tm-grade">${soltos.map(card).join('')}</div>`;
       if (!sups.length && !soltos.length) html = '<div class="tm-vazio">Nenhum técnico cadastrado.</div>';
     }
@@ -2377,14 +2384,14 @@
     if (!lista.length) return `<div class="tm-vazio">Nenhum ${titulo} ${tmAdmin() ? 'cadastrado' : 'tem você como chefe imediato'}. O administrador define isso em <b>Painel do moderador › Cadastros</b>.</div>`;
     return '<div class="tm-grade">' + lista.map(p => {
       if (nivel === 'supervisor') {
-        const cts = tmContratosDe(p.usuario), eq = tmFilhos(p.usuario, 'tecnico');
+        const cts = tmContratosDe(p.usuario), eq = tmFilhos(p.usuario).filter(x => tmCampo(x.nivel));
         return `<div class="tm-card pessoa"><div class="tm-t">🧑‍🔧 ${esc(p.nome)}</div><div class="tm-l">${esc(p.usuario)}${tmAdmin() && p.superior ? ' · coordenador: ' + esc(tmNome(p.superior)) : ''}</div>
           <div class="tm-nums"><div><b>${cts.length}</b><span>Contratos</span></div><div><b>${eq.length}</b><span>Técnicos</span></div></div>
           <div class="tm-l"><b>Contratos:</b></div><div class="tm-chips">${chipsNomes(cts.map(c => c.nome), 'nenhum')}</div>
           <div class="tm-l"><b>Equipe:</b></div><div class="tm-chips">${chipsNomes(eq.map(x => x.nome), 'nenhum técnico')}</div></div>`;
       }
       const sups = tmFilhos(p.usuario, 'supervisor');
-      const cts = sups.flatMap(s => tmContratosDe(s.usuario)), tec = sups.flatMap(s => tmFilhos(s.usuario, 'tecnico'));
+      const cts = sups.flatMap(s => tmContratosDe(s.usuario)), tec = sups.flatMap(s => tmFilhos(s.usuario).filter(x => tmCampo(x.nivel)));
       return `<div class="tm-card pessoa"><div class="tm-t">🧭 ${esc(p.nome)}</div><div class="tm-l">${esc(p.usuario)}${tmAdmin() && p.superior ? ' · gerente: ' + esc(tmNome(p.superior)) : ''}</div>
         <div class="tm-nums"><div><b>${sups.length}</b><span>Supervisores</span></div><div><b>${cts.length}</b><span>Contratos</span></div><div><b>${tec.length}</b><span>Técnicos</span></div></div>
         <div class="tm-l"><b>Supervisores:</b></div><div class="tm-chips">${chipsNomes(sups.map(x => x.nome), 'nenhum')}</div></div>`;
@@ -2394,13 +2401,13 @@
     const d = TM.dados, c = id ? d.contratos.find(x => x.id === id) : { nome: '', cliente: '', local: '', supervisor: d.eu.nivel === 'supervisor' ? d.eu.usuario : '', tecnicos: [], obs: '' };
     if (!c) return;
     const sups = tmAdmin() ? d.pessoas.filter(p => p.nivel === 'supervisor') : d.pessoas.filter(p => p.nivel === 'supervisor');
-    const tecs = d.pessoas.filter(p => p.nivel === 'tecnico');
+    const tecs = d.pessoas.filter(p => tmCampo(p.nivel));
     const extra = `<div class="form-mod tm-form">
       <input id="tc-nome" class="campo-largo" placeholder="Nome do contrato (ex.: Campus Melicidade)" maxlength="80" value="${esc(c.nome)}">
       <input id="tc-cliente" placeholder="Cliente" maxlength="80" value="${esc(c.cliente || '')}">
       <input id="tc-local" placeholder="Local / cidade" maxlength="120" value="${esc(c.local || '')}">
       ${d.eu.nivel === 'supervisor' ? '' : `<select id="tc-sup" class="campo-largo"><option value="">Supervisor responsável…</option>${sups.map(p => `<option value="${esc(p.usuario)}" ${tmK(p.usuario) === tmK(c.supervisor) ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select>`}
-      <div class="campo-largo rotulo-acessos">Técnicos alocados</div>
+      <div class="campo-largo rotulo-acessos">Equipe alocada (técnicos, mecânicos, 1/2 oficiais, assistentes)</div>
       <div class="campo-largo tm-tecs">${tecs.length ? tecs.map(p => `<label class="chip-mod ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'marcado' : ''}"><input type="checkbox" value="${esc(p.usuario)}" ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('') : '<span class="tm-nada">Nenhum técnico na sua equipe ainda.</span>'}</div>
       <textarea id="tc-obs" class="campo-largo" rows="2" maxlength="400" placeholder="Observações (opcional)">${esc(c.obs || '')}</textarea></div>`;
     await dialogo({ titulo: id ? '✏️ Editar contrato' : '📄 Novo contrato', extra, botoes: [['nao', 'Cancelar'], ['sim', 'Salvar', 'primario']],

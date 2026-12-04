@@ -3,7 +3,7 @@
 const auth = require('./auth');
 const perfis = require('./perfis');
 
-const ABAS = { admin: ['supervisao', 'coordenacao', 'gerencia'], gerente: ['gerencia'], coordenador: ['coordenacao'], supervisor: ['supervisao'], tecnico: [] };
+const ABAS = { admin: ['supervisao', 'coordenacao', 'gerencia'], gerente: ['gerencia'], coordenador: ['coordenacao'], supervisor: ['supervisao'] };
 const k = s => String(s || '').toLowerCase();
 
 async function pessoas() {
@@ -29,6 +29,7 @@ async function visao(usuario) {
   return {
     eu: { usuario: usuario.usuario, nome: usuario.nome, nivel: usuario.nivel },
     abas: ABAS[usuario.nivel] || [],
+    campo: perfis.CAMPO,
     niveis: perfis.ROTULO,
     pessoas: visiveis,
     contratos: contratos.filter(c => admin || vis.has(k(c.supervisor))),

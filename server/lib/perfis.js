@@ -6,8 +6,11 @@ const path = require('path');
 const db = require('./db');
 
 const DATA = process.env.SAT_DATA_DIR || path.join(__dirname, '..', 'data');
-const NIVEIS = ['admin', 'gerente', 'coordenador', 'supervisor', 'tecnico'];
-const ROTULO = { admin: 'Administrador', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', tecnico: 'Técnico' };
+// Equipe de campo: técnico e as funções abaixo têm o mesmo acesso (não gerenciam cadastros)
+const CAMPO = ['tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente'];
+const NIVEIS = ['admin', 'gerente', 'coordenador', 'supervisor', ...CAMPO];
+const ROTULO = { admin: 'Administrador', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', tecnico: 'Técnico',
+  'mecanico-especialista': 'Mecânico Especialista', mecanico: 'Mecânico', 'meio-oficial': '1/2 Oficial', assistente: 'Assistente' };
 
 function criarLoja(chave, vazio) {
   const arq = path.join(DATA, `${chave}.json`);
@@ -59,4 +62,4 @@ function apagarPerfil(login) { return perfis.alterar(d => { delete (d.u || {})[c
 // Nível da conta: "admin" vem da coluna papel; os demais ficam no perfil
 const nivelDe = (u, p) => (u && u.papel === 'admin') ? 'admin' : (NIVEIS.includes(p && p.nivel) && p.nivel !== 'admin' ? p.nivel : 'tecnico');
 
-module.exports = { NIVEIS, ROTULO, perfil, todosPerfis, mudarPerfil, apagarPerfil, nivelDe, team, chaveU };
+module.exports = { CAMPO, NIVEIS, ROTULO, perfil, todosPerfis, mudarPerfil, apagarPerfil, nivelDe, team, chaveU };

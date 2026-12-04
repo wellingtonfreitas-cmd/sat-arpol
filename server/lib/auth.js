@@ -118,7 +118,9 @@ async function login(usuario, senha) {
     const resta = MAX_TENTATIVAS - n;
     throw erro(resta <= 3 ? `Usuário ou senha incorretos. Restam ${resta} tentativa${resta > 1 ? 's' : ''} antes do bloqueio.` : 'Usuário ou senha incorretos.');
   }
-  if (p.tentativas) await perfis.mudarPerfil(u.usuario, q => { q.tentativas = 0; });
+  // registra o acesso (bolinha verde em Cadastros) e zera as tentativas erradas
+  const agora = new Date().toISOString();
+  await perfis.mudarPerfil(u.usuario, q => { q.tentativas = 0; if (!q.primeiroAcesso) q.primeiroAcesso = agora; q.ultimoAcesso = agora; }).catch(e => console.warn('[CTA] registro de acesso:', e.message));
   return { token: criarToken({ u: u.usuario, t: 'login', s: p.sessao || 0 }, DIAS_TOKEN * 86400), ...publico(u, p) };
 }
 
@@ -301,7 +303,9 @@ async function listarPublico() {
   return (await usuarios()).map(({ senha, ...u }) => {
     const p = pf[u.usuario.toLowerCase()] || {};
     return { ...u, papel: u.papel || 'tecnico', nivel: perfis.nivelDe(u, p), superior: p.superior || '', bloqueado: !!p.bloqueado, bloqueadoEm: p.bloqueadoEm || null,
-      tentativas: p.tentativas || 0, pedido: p.pedido || null, excluido: !!p.excluido, modulos: modulosDe(u) };
+      tentativas: p.tentativas || 0, pedido: p.pedido || null, excluido: !!p.excluido, modulos: modulosDe(u),
+      // já fez o primeiro acesso: registrado no login (V.80) ou, para contas antigas, já trocou a senha inicial
+      acessou: !!p.primeiroAcesso || !u.trocar_senha, primeiroAcesso: p.primeiroAcesso || null, ultimoAcesso: p.ultimoAcesso || null };
   }).filter(u => !u.excluido);
 }
 
