@@ -1,3 +1,3 @@
-CTA V.77
+CTA V.78
 
-Cadastro de usuário sem campo de senha (senha padrão 123456, troca obrigatória no primeiro acesso). Ao concluir o cadastro ou restaurar a senha, o CTA mostra o cartão de acesso com QR Code, link, usuário e senha para compartilhar (WhatsApp, copiar texto ou imagem). QR Code padrão de acesso ao CTA nas Configurações, no painel de cadastros e na tela de entrada.
+Tela principal: novo fundo do quadro de boas-vindas (anel dourado e cidade digital), com o logo do CTA no centro do anel — no computador e no celular.
