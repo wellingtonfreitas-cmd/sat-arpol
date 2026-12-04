@@ -2632,6 +2632,15 @@
   $('#btn-qr-acesso-mod').addEventListener('click', () => cartaoAcesso({}));
   $('#link-qr-login').addEventListener('click', e => { e.preventDefault(); cartaoAcesso({}); });
 
+  // ---------- Configurações: baixar o software (Windows) e o app (Android) ----------
+  const baseDownload = () => linkAcesso();
+  $('#cfg-baixar-windows').addEventListener('click', () => abrirLink(baseDownload() + '/baixar/windows'));
+  $('#cfg-baixar-android').addEventListener('click', () => abrirLink(baseDownload() + '/baixar/android'));
+  $('#cfg-baixar-pagina').addEventListener('click', () => abrirLink(baseDownload() + '/baixar'));
+  $('#btn-menu').addEventListener('click', () => {
+    fetch(baseDownload() + '/baixar/versao').then(r => r.json()).then(v => { if (v.rotulo) $('#cfg-baixar-versao').textContent = '· ' + v.rotulo; }).catch(() => {});
+  });
+
   // ---------- início ----------
   function iniciar(u) {
     usuarioAtual = u;

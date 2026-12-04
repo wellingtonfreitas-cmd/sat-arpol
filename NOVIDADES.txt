@@ -1,3 +1,3 @@
-CTA V.80
+CTA V.81
 
-Cadastros: novas funções Mecânico Especialista, Mecânico, 1/2 Oficial e Assistente (mesmo acesso do técnico e contam como equipe no CTA Team). Bolinha verde ao lado do nome de quem já fez o primeiro acesso (cinza: ainda não acessou).
+Configurações: nova área 'Baixar o CTA' com o software para Windows e o app para Android. (Inclui a V.80: funções Mecânico, Mecânico Especialista, 1/2 Oficial e Assistente; bolinha verde em Cadastros para quem já fez o primeiro acesso.)
