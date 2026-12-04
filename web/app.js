@@ -969,7 +969,7 @@
         const acao = b.dataset.a, quem = u.nome || u.usuario;
         if (acao === 'restaurar') {
           if (await dialogo({ titulo: 'Restaurar senha', texto: `A senha de <b>${esc(quem)}</b> volta a ser <b>123456</b> e ele(a) cria uma nova no próximo acesso. Os aparelhos conectados saem da conta. Continuar?`, botoes: [['nao', 'Não'], ['sim', 'Sim, restaurar', 'primario']] }) === 'sim')
-            acaoUsuario({ acao: 'restaurar', usuario: u.usuario }, `Senha de ${quem} restaurada para 123456.`);
+            { if (await acaoUsuario({ acao: 'restaurar', usuario: u.usuario }, `Senha de ${quem} restaurada para 123456.`)) cartaoAcesso({ usuario: u.usuario, nome: u.nome, titulo: '🔑 Senha restaurada' }); }
           return;
         }
         if (acao === 'excluir') {
@@ -1010,7 +1010,8 @@
         <button data-a="restaurar" class="destaque">Restaurar senha padrão</button>`;
       l.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
         const a = b.dataset.a, quem = u.nome || u.usuario;
-        acaoUsuario({ acao: a, usuario: u.usuario }, a === 'restaurar' ? `Senha de ${quem} restaurada para 123456 (conta desbloqueada).` : a === 'desbloquear' ? `${quem} desbloqueado(a).` : 'Pedido dispensado.');
+        acaoUsuario({ acao: a, usuario: u.usuario }, a === 'restaurar' ? `Senha de ${quem} restaurada para 123456 (conta desbloqueada).` : a === 'desbloquear' ? `${quem} desbloqueado(a).` : 'Pedido dispensado.')
+          .then(ok => { if (ok && a === 'restaurar') cartaoAcesso({ usuario: u.usuario, nome: u.nome, titulo: '🔑 Senha restaurada' }); });
       }));
       box.appendChild(l);
     }
@@ -1163,9 +1164,9 @@
   }
   $('#form-novo-usuario').addEventListener('submit', async e => {
     e.preventDefault();
-    const feito = await acaoUsuario({ acao: 'adicionar', usuario: $('#nu-usuario').value.trim(), nome: $('#nu-nome').value.trim(),
-      senha: $('#nu-senha').value, nivel: $('#nu-papel').value, superior: $('#nu-superior').value, modulos: marcadosEm($('#nu-modulos')) }, 'Usuário adicionado. Ele(a) cria a própria senha no primeiro acesso.');
-    if (feito) { e.target.reset(); desenharChipsNovo(); preencherNovo(); }
+    const novo = { usuario: $('#nu-usuario').value.trim(), nome: $('#nu-nome').value.trim() };
+    const feito = await acaoUsuario({ acao: 'adicionar', ...novo, nivel: $('#nu-papel').value, superior: $('#nu-superior').value, modulos: marcadosEm($('#nu-modulos')) }, 'Usuário adicionado com a senha padrão 123456.');
+    if (feito) { e.target.reset(); desenharChipsNovo(); preencherNovo(); cartaoAcesso({ ...novo, titulo: '✅ Cadastro concluído' }); }
   });
   $('#btn-recarregar').addEventListener('click', async () => {
     try { const r = await api('/api/moderador/recarregar', { method: 'POST' });
@@ -2546,6 +2547,81 @@
   }
   { const obs = new MutationObserver(() => atualizarFab());
     ['#tela-hub', '#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team'].forEach(id => obs.observe($(id), { attributes: true, attributeFilter: ['class'] })); }
+
+  // ---------- QR Code de acesso e cartão "usuário + senha padrão" para compartilhar ----------
+  const SENHA_PADRAO = '123456';
+  const linkAcesso = () => (API || (location.protocol.startsWith('http') ? location.origin : '') || 'https://cta-arpol.onrender.com').replace(/\/$/, '');
+  function qrSvg(texto, px) { const n = CTAQR.matriz(texto).length; return CTAQR.svg(texto, Math.max(3, Math.floor(px / (n + 8))), 4); }
+  // Imagem (PNG) para mandar no WhatsApp / salvar: logo CTA, QR Code, link e, se houver, usuário e senha
+  async function imagemAcesso(c) {
+    const W = 1080, H = c.usuario ? 1500 : 1240, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    const fundo = g.createLinearGradient(0, 0, 0, H); fundo.addColorStop(0, '#0f3d86'); fundo.addColorStop(1, '#030a1c'); g.fillStyle = fundo; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#ffce07'; g.fillRect(0, H - 22, W, 22);
+    const img = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
+    const logo = await img('assets/cta-oficial.jpg');
+    if (logo) { g.save(); g.beginPath(); g.roundRect(W / 2 - 130, 50, 260, 260, 34); g.clip(); g.drawImage(logo, W / 2 - 130, 50, 260, 260); g.restore(); }
+    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 54px "Segoe UI", Roboto, sans-serif'; g.fillText('CTA HUB', W / 2, 380);
+    g.fillStyle = '#9fc3f0'; g.font = '30px "Segoe UI", Roboto, sans-serif'; g.fillText('Centro Técnico Arpol', W / 2, 424);
+    const link = linkAcesso(), m = CTAQR.matriz(link), n = m.length, lado = 520, mod = Math.floor(lado / (n + 8)), tam = mod * (n + 8), x0 = (W - tam) / 2, y0 = 470;
+    g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x0 - 10, y0 - 10, tam + 20, tam + 20, 26); g.fill();
+    g.fillStyle = '#0b2350'; m.forEach((linha, y) => linha.forEach((v, x) => { if (v) g.fillRect(x0 + (x + 4) * mod, y0 + (y + 4) * mod, mod, mod); }));
+    let y = y0 + tam + 70;
+    g.fillStyle = '#ffce07'; g.font = 'bold 32px "Segoe UI", Roboto, sans-serif'; g.fillText('Aponte a câmera para acessar', W / 2, y);
+    g.fillStyle = '#fff'; g.font = '30px "Segoe UI", Roboto, sans-serif'; g.fillText(link.replace(/^https?:\/\//, ''), W / 2, y += 48);
+    if (c.usuario) {
+      y += 50; g.fillStyle = 'rgba(255,255,255,.1)'; g.beginPath(); g.roundRect(140, y, W - 280, 210, 24); g.fill();
+      g.textAlign = 'left'; g.fillStyle = '#9fc3f0'; g.font = '30px "Segoe UI", Roboto, sans-serif';
+      g.fillText('Usuário', 190, y + 70); g.fillText('Senha', 190, y + 150);
+      g.fillStyle = '#fff'; g.font = 'bold 44px "Segoe UI", Roboto, sans-serif';
+      g.fillText(c.usuario, 380, y + 72); g.fillText(SENHA_PADRAO, 380, y + 152);
+      g.textAlign = 'center'; g.fillStyle = '#cfe0f6'; g.font = '26px "Segoe UI", Roboto, sans-serif';
+      g.fillText('No primeiro acesso o CTA pede para você criar a sua senha pessoal.', W / 2, y + 260);
+    }
+    return new Promise(ok => cv.toBlob(ok, 'image/png'));
+  }
+  const textoAcesso = c => c.usuario
+    ? `*CTA HUB · Centro Técnico Arpol*\n${c.nome ? `Olá, ${c.nome.split(/\s+/)[0]}! ` : ''}Seu acesso ao CTA:\n\n🔗 Link: ${linkAcesso()}\n👤 Usuário: ${c.usuario}\n🔑 Senha: ${SENHA_PADRAO}\n\nNo primeiro acesso o CTA pede para você criar a sua senha pessoal. O app para Windows e Android pode ser baixado na tela de entrada.`
+    : `*CTA HUB · Centro Técnico Arpol*\nAcesse o CTA pelo link: ${linkAcesso()}`;
+  async function compartilharAcesso(c, modo) {
+    const texto = textoAcesso(c), nomeArq = c.usuario ? `CTA-acesso-${nomeSeguro(c.usuario)}.png` : 'CTA-QR-Code-acesso.png';
+    if (modo === 'copiar') { try { await navigator.clipboard.writeText(texto); return 'Texto copiado. É só colar na conversa.'; } catch { return 'Não foi possível copiar neste aparelho.'; } }
+    if (modo === 'whatsapp') { abrirLink('https://wa.me/?text=' + encodeURIComponent(texto)); return ''; }
+    const blob = await imagemAcesso(c);
+    if (NATIVO && cap?.Plugins?.Filesystem && cap?.Plugins?.Share) {
+      const b64 = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
+      const w = await cap.Plugins.Filesystem.writeFile({ path: nomeArq, data: b64, directory: 'CACHE' });
+      await cap.Plugins.Share.share({ title: 'Acesso ao CTA', text: texto, files: [w.uri], dialogTitle: 'Compartilhar acesso' }); return '';
+    }
+    const arq = new File([blob], nomeArq, { type: 'image/png' });
+    if (modo === 'compartilhar' && navigator.canShare?.({ files: [arq] })) { try { await navigator.share({ title: 'Acesso ao CTA', text: texto, files: [arq] }); return ''; } catch (e) { if (e.name === 'AbortError') return ''; } }
+    if (modo === 'compartilhar' && navigator.share) { try { await navigator.share({ title: 'Acesso ao CTA', text: texto }); return ''; } catch (e) { if (e.name === 'AbortError') return ''; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(arq); a.download = nomeArq; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
+    return modo === 'compartilhar' ? 'Imagem salva: anexe no WhatsApp ou e-mail. O texto também pode ser copiado.' : `Imagem salva: ${nomeArq}`;
+  }
+  function cartaoAcesso(c) {
+    const comUsuario = !!c.usuario;
+    const extra = `<div class="acesso-cartao">
+        <div class="acesso-qr">${qrSvg(linkAcesso(), 220)}</div>
+        <div class="acesso-link">${esc(linkAcesso())}</div>
+        ${comUsuario ? `<div class="acesso-dados"><div><span>Nome</span><b>${esc(c.nome || c.usuario)}</b></div><div><span>Usuário</span><b>${esc(c.usuario)}</b></div><div><span>Senha</span><b>${SENHA_PADRAO}</b></div></div>
+        <p class="texto-ajuda">No primeiro acesso o CTA pede para criar a senha pessoal.</p>` : '<p class="texto-ajuda">QR Code padrão: aponte a câmera do celular para abrir o CTA. O app para Windows e Android pode ser baixado na tela de entrada.</p>'}
+        <div class="acesso-botoes">
+          <button type="button" class="btn-primario" data-ac="compartilhar">📤 Compartilhar</button>
+          <button type="button" class="btn-sec" data-ac="whatsapp">💬 WhatsApp</button>
+          <button type="button" class="btn-sec" data-ac="copiar">📋 Copiar texto</button>
+          <button type="button" class="btn-sec" data-ac="imagem">🖼️ Salvar imagem</button>
+        </div><div class="mod-msg acesso-msg"></div></div>`;
+    dialogo({ titulo: c.titulo || '📱 QR Code de acesso ao CTA', extra, botoes: [['ok', 'Fechar', 'primario']],
+      aoAbrir: () => $('#dlg-extra').querySelectorAll('[data-ac]').forEach(b => b.addEventListener('click', async () => {
+        const msg = $('#dlg-extra .acesso-msg'); msg.textContent = '';
+        try { msg.textContent = await compartilharAcesso(c, b.dataset.ac); } catch (e) { msg.textContent = e.message; }
+      })) });
+  }
+  $('#btn-qr-acesso').addEventListener('click', () => { $('#modal-sobre').classList.add('oculto'); cartaoAcesso({}); });
+  $('#btn-qr-acesso-mod').addEventListener('click', () => cartaoAcesso({}));
+  $('#link-qr-login').addEventListener('click', e => { e.preventDefault(); cartaoAcesso({}); });
 
   // ---------- início ----------
   function iniciar(u) {

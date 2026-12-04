@@ -1,3 +1,3 @@
-CTA V.76
+CTA V.77
 
-Acessos e cadastros: níveis Administrador, Gerente, Coordenador, Supervisor e Técnico; acesso ao Hub por aba e por projeto; abas Cadastros e Bloqueados; restaurar senha padrão; 'Esqueci minha senha'; bloqueio após 10 senhas erradas. Tela principal: tela cheia, maximizar e engrenagem; X no botão flutuante; menu Arpol em linha; editar o layout dos cartões. Painel: lixeira com confirmação e senha de administrador; versões guardadas dos projetos. CTA Team: Supervisão, Coordenação e Gerência. Backup automático dos projetos no aparelho. Correções de segurança, cache e telas do celular.
+Cadastro de usuário sem campo de senha (senha padrão 123456, troca obrigatória no primeiro acesso). Ao concluir o cadastro ou restaurar a senha, o CTA mostra o cartão de acesso com QR Code, link, usuário e senha para compartilhar (WhatsApp, copiar texto ou imagem). QR Code padrão de acesso ao CTA nas Configurações, no painel de cadastros e na tela de entrada.

@@ -237,10 +237,11 @@ async function gerenciar(dados, quem) {
         const pa = await perfis.perfil(alvo.usuario);
         if (!pa.excluido) throw new Error('Esse usuário já existe.');
       }
-      validarSenha(senha);
+      const senhaIni = senha ? String(senha) : SENHA_PADRAO; // sem senha informada: senha padrão (troca obrigatória no 1º acesso)
+      validarSenha(senhaIni);
       const nivel = validarNivel(nivelPedido);
       const sup = superiorOk(dados.superior);
-      u = { usuario: usuario.trim(), nome: String(nome || usuario).trim().slice(0, 60), senha: hashSenha(String(senha)), papel: nivel === 'admin' ? 'admin' : 'tecnico', ativo: true, trocar_senha: true, modulos: limparModulos(modulos) };
+      u = { usuario: usuario.trim(), nome: String(nome || usuario).trim().slice(0, 60), senha: hashSenha(senhaIni), papel: nivel === 'admin' ? 'admin' : 'tecnico', ativo: true, trocar_senha: true, modulos: limparModulos(modulos) };
       mudarPerfil = p => { for (const k of Object.keys(p)) delete p[k]; p.nivel = nivel; if (sup) p.superior = sup; p.criadoPor = quemObj.usuario; p.criadoEm = new Date().toISOString(); };
       break;
     }

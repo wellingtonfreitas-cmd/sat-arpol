@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=76">
+  <link rel="stylesheet" href="style.css?v=77">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -304,7 +304,7 @@
         </div>
       </div>
       <div class="aviso-lgpd">As conversas são registradas para melhorar o atendimento técnico. <a href="#" id="link-privacidade">Privacidade</a></div>
-      <div class="versao-rodape"><span data-versao></span> · <a href="#" id="link-servidor" class="link-servidor">Servidor</a></div>
+      <div class="versao-rodape"><span data-versao></span> · <a href="#" id="link-qr-login" class="link-servidor">QR Code de acesso</a> · <a href="#" id="link-servidor" class="link-servidor">Servidor</a></div>
     </form>
   </div>
 
@@ -356,6 +356,7 @@
       <button id="btn-verificar" class="btn-primario">Verificar atualizações</button>
       <button id="btn-atualizar" class="btn-primario laranja oculto">Atualizar agora</button>
       <button id="btn-moderador" class="btn-sec destaque oculto">🛡️ Painel do moderador</button>
+      <button id="btn-qr-acesso" class="btn-sec">📱 QR Code de acesso ao CTA</button>
       <button id="btn-meu-nome" class="btn-sec">✏️ Como quero ser chamado</button>
       <button id="btn-trocar-senha" class="btn-sec">🔑 Trocar minha senha</button>
       <button id="btn-sair" class="btn-sec">Sair da conta</button>
@@ -430,10 +431,10 @@
       </section>
       <section class="painel-mod ativo" id="mod-usuarios">
         <form id="form-novo-usuario" class="form-mod" autocomplete="off">
-          <div class="rotulo-mod">Adicionar usuário</div>
+          <div class="rotulo-mod linha-titulo-mod">Adicionar usuário <button type="button" id="btn-qr-acesso-mod" class="btn-mini">📱 QR Code de acesso</button></div>
+          <div class="campo-largo texto-ajuda nu-aviso">A senha inicial é a padrão <b>123456</b>. No primeiro acesso a pessoa cria a senha pessoal.</div>
           <input id="nu-usuario" placeholder="Usuário (login)" required>
           <input id="nu-nome" placeholder="Nome completo">
-          <input id="nu-senha" placeholder="Senha (mín. 6)" required>
           <select id="nu-papel" title="Nível de acesso"><option value="tecnico">Técnico</option><option value="supervisor">Supervisor</option><option value="coordenador">Coordenador</option><option value="gerente">Gerente</option><option value="admin">Administrador</option></select>
           <select id="nu-superior" class="campo-largo" title="Chefe imediato (hierarquia do CTA Team)"><option value="">Chefe imediato (opcional — usado no CTA Team)</option></select>
           <div class="campo-largo acessos-novo">
@@ -568,10 +569,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=76"></script>
+  <script src="versao.js?v=77"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=76"></script>
+  <script src="app.js?v=77"></script>
 </body>
 </html>

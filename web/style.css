@@ -882,3 +882,16 @@ html.tema-claro .tm-card { background: #fff; box-shadow: 0 2px 10px rgba(20,60,1
 .bkp-cfg .texto-ajuda { margin: 4px 0 8px; font-size: 12.5px; }
 html.tema-claro .linha-usuario button.perigo, .linha-usuario button.perigo { background: #fde3df; color: #b3261e; border: 1px solid #f3b6ad; }
 html.tema-claro .linha-usuario button.destaque, .linha-usuario button.destaque { background: #1b74c4; color: #fff; }
+/* V.76.1 — QR Code de acesso e cartão de cadastro */
+.acesso-cartao { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.acesso-qr { background: #fff; padding: 10px; border-radius: 16px; box-shadow: 0 4px 16px rgba(10,40,90,.18); line-height: 0; }
+.acesso-qr svg { width: 220px; height: 220px; }
+.acesso-link { font-weight: 700; color: var(--azul-esc); word-break: break-all; text-align: center; }
+.acesso-dados { width: 100%; display: grid; gap: 6px; border: 1px solid var(--borda); border-radius: 12px; padding: 10px 14px; }
+.acesso-dados div { display: flex; justify-content: space-between; gap: 10px; } .acesso-dados span { color: var(--suave); font-size: 13px; } .acesso-dados b { font-size: 16px; }
+.acesso-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.acesso-botoes .btn-primario { grid-column: 1 / -1; }
+.acesso-botoes button { padding: 10px; }
+.acesso-cartao .texto-ajuda { margin: 0; text-align: center; font-size: 12.5px; }
+.linha-titulo-mod { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; grid-column: 1 / -1; }
+.nu-aviso { margin: 0; font-size: 12.5px; }
