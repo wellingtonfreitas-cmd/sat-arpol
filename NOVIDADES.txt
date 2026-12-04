@@ -1,3 +1,3 @@
-CTA V.81
+CTA V.82
 
-Configurações: nova área 'Baixar o CTA' com o software para Windows e o app para Android. (Inclui a V.80: funções Mecânico, Mecânico Especialista, 1/2 Oficial e Assistente; bolinha verde em Cadastros para quem já fez o primeiro acesso.)
+Painel do moderador: o botão 'Recarregar manuais e vídeos' fica só na aba Base.

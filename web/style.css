@@ -918,3 +918,4 @@ html.tema-claro .linha-usuario button.destaque, .linha-usuario button.destaque {
 .cfg-baixar-versao { font-weight: 400; color: var(--suave); font-size: 12px; }
 .cfg-baixar-pagina { background: none; border: none; padding: 6px 0 0; cursor: pointer; font-size: 13px; }
 @media (max-width: 420px) { .cfg-baixar .baixar-botoes { grid-template-columns: 1fr; } }
+.btn-recarregar-base { width: 100%; margin-top: 12px; }
