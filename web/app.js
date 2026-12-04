@@ -564,7 +564,8 @@
           try { RT.dc?.readyState === 'open' && RT.dc.send(JSON.stringify({ type: 'response.cancel' })); } catch {}
           desativarBot(); break;
         }
-        if (t) { legenda('usuario', t); adicionar('usuario', t); historico.push({ role: 'user', content: t }); registrarFala('user', t); }
+        // botão flutuante: conversa só por voz — o texto serve só para reconhecer comandos, não aparece nem é registrado
+        if (t && !RT.flutuante) { legenda('usuario', t); adicionar('usuario', t); historico.push({ role: 'user', content: t }); registrarFala('user', t); }
         // Reserva: se o modelo não chamar a ferramenta, o próprio app reconhece "por favor, registrar dados"
         if (t && RX_REGISTRAR.test(semAcento(t)) && RX_POR_FAVOR.test(semAcento(t))) setTimeout(() => { if (!DT.ativo && RT.ativo) abrirDitado(); }, 1500);
         break;
@@ -578,6 +579,7 @@
         RT.ultimaAtividade = Date.now(); estadoConversa('Pode falar…', 'ouvindo'); break;
       case 'response.output_audio_transcript.delta':
       case 'response.audio_transcript.delta':
+        if (RT.flutuante) break;
         if (!RT.legendaSat) RT.legendaSat = legenda('sat', ' ');
         RT.legendaSat.textContent += ev.delta || '';
         RT.legendaSat.scrollIntoView({ block: 'end' });
@@ -585,6 +587,7 @@
       case 'response.output_audio_transcript.done':
       case 'response.audio_transcript.done': {
         // Na tela, o nome do assistente aparece escrito em russo
+        if (RT.flutuante) { RT.legendaSat = null; break; }
         const t = (ev.transcript || RT.legendaSat?.textContent || '').trim();
         if (RT.legendaSat) RT.legendaSat.textContent = t; else legenda('sat', t);
         RT.legendaSat = null;
