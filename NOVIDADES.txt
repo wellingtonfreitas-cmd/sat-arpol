@@ -1,3 +1,3 @@
-CTA V.87
+CTA V.88
 
-Nível Cliente: nas Configurações aparece só a opção Aparência (e Sair da conta), com o logo do CTA, e a versão é mostrada como CTA V2.0.
+Cadastros: contador de acessos de cada usuário (ex.: 35 acessos), bolinha verde quando está online (apagada quando offline) e ✓ verde de verificado para quem já fez o primeiro acesso.

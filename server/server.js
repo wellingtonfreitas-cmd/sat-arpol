@@ -66,6 +66,8 @@ const CORS = {
   'access-control-allow-methods': 'GET, POST, OPTIONS',
 };
 
+const vistos = new Map(); // usuário → último sinal do app (memória)
+const ONLINE_MS = 150_000;
 const SEGURANCA = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
 function enviar(res, status, obj) {
   if (obj && obj.erro) obj.erro = ocultarSegredos(obj.erro);
@@ -138,6 +140,7 @@ const servidor = http.createServer(async (req, res) => {
       if (!p || p.t !== 'impl-sinc') return enviar(res, 401, { erro: 'Acesso expirado. Abra o projeto de novo pelo painel.' });
       const quem = await auth.usuarioPorLogin(p.u);
       if (!quem || !auth.podeProjetoImpl(quem, p.p)) return enviar(res, 403, { erro: 'Seu acesso a este projeto foi encerrado. Fale com o administrador.' });
+      vistos.set(quem.usuario.toLowerCase(), Date.now());
       try {
         const { id, rev, patch } = await lerJson(req, 30_000_000);
         if (id !== p.p) return enviar(res, 403, { erro: 'Projeto diferente do autorizado.' });
@@ -217,7 +220,10 @@ const servidor = http.createServer(async (req, res) => {
       if (!usuario) return enviar(res, 401, { erro: 'Sessão expirada. Faça login novamente.', login: true });
       if (excedeu(contagem, usuario.usuario, 60)) return enviar(res, 429, { erro: 'Muitas solicitações. Aguarde um minuto.' });
 
-      if (rota === '/api/eu') return enviar(res, 200, usuario);
+      // quem está com o CTA aberto agora (bolinha "online" em Cadastros): atualizado a cada pedido do app
+      vistos.set(usuario.usuario.toLowerCase(), Date.now());
+      if (rota === '/api/ping') { if (url.searchParams.get('saindo')) vistos.delete(usuario.usuario.toLowerCase()); return enviar(res, 200, { ok: true }); }
+      if (rota === '/api/eu') { auth.registrarAcesso(usuario.usuario, false); return enviar(res, 200, usuario); }
       if (rota === '/api/minha-senha' && req.method === 'POST') {
         const { nova, atual } = await lerJson(req, 2000);
         try { const token = await auth.trocarPropriaSenha(usuario.usuario, nova, atual); return enviar(res, 200, { ok: true, token }); }
@@ -350,13 +356,14 @@ const servidor = http.createServer(async (req, res) => {
       if (rota.startsWith('/api/moderador/')) {
         // Cadastros: administrador, gerente e coordenador. O resto do painel: só administrador.
         if (rota === '/api/moderador/usuarios' && usuario.gerencia) {
-          if (req.method === 'GET') return enviar(res, 200, { usuarios: await auth.listarPublico(), niveis: perfis.ROTULO, eu: { usuario: usuario.usuario, nivel: usuario.nivel } });
+          const comOnline = l => l.map(x => ({ ...x, online: Date.now() - (vistos.get(x.usuario.toLowerCase()) || 0) < ONLINE_MS }));
+          if (req.method === 'GET') return enviar(res, 200, { usuarios: comOnline(await auth.listarPublico()), niveis: perfis.ROTULO, eu: { usuario: usuario.usuario, nivel: usuario.nivel } });
           if (req.method === 'POST') {
             try {
               const dados = await lerJson(req, 5000);
               const lista = await auth.gerenciar(dados, usuario);
               console.log(`[CTA] ${usuario.usuario} (${usuario.nivel}) cadastros: ${dados.acao} ${dados.usuario || ''}`);
-              return enviar(res, 200, { usuarios: lista });
+              return enviar(res, 200, { usuarios: comOnline(lista) });
             } catch (e) { return enviar(res, 400, { erro: e.message }); }
           }
         }

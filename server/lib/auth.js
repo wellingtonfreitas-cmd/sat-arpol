@@ -118,9 +118,8 @@ async function login(usuario, senha) {
     const resta = MAX_TENTATIVAS - n;
     throw erro(resta <= 3 ? `Usuário ou senha incorretos. Restam ${resta} tentativa${resta > 1 ? 's' : ''} antes do bloqueio.` : 'Usuário ou senha incorretos.');
   }
-  // registra o acesso (bolinha verde em Cadastros) e zera as tentativas erradas
-  const agora = new Date().toISOString();
-  await perfis.mudarPerfil(u.usuario, q => { q.tentativas = 0; if (!q.primeiroAcesso) q.primeiroAcesso = agora; q.ultimoAcesso = agora; }).catch(e => console.warn('[CTA] registro de acesso:', e.message));
+  // registra o acesso (✓ verificado e contador de acessos em Cadastros) e zera as tentativas erradas
+  await registrarAcesso(u.usuario, true);
   return { token: criarToken({ u: u.usuario, t: 'login', s: p.sessao || 0 }, DIAS_TOKEN * 86400), ...publico(u, p) };
 }
 
@@ -146,6 +145,17 @@ async function usuarioDaRequisicao(req) {
   const d = lerToken(tok);
   if (!d || d.t !== 'login') return null;
   return usuarioPorLogin(d.u, d.s || 0);
+}
+
+// Conta os acessos: cada login e cada abertura do CTA (o mesmo aparelho reaberto em menos de 30 min não conta de novo)
+async function registrarAcesso(login, forcar) {
+  const agora = Date.now();
+  await perfis.mudarPerfil(login, q => {
+    const ult = q.ultimoAcesso ? Date.parse(q.ultimoAcesso) : 0;
+    if (forcar || !ult || agora - ult > 30 * 60_000) q.acessos = (q.acessos || 0) + 1;
+    if (!q.primeiroAcesso) q.primeiroAcesso = new Date(agora).toISOString();
+    q.ultimoAcesso = new Date(agora).toISOString(); q.tentativas = 0;
+  }).catch(e => console.warn('[CTA] registro de acesso:', e.message));
 }
 
 // "Esqueci minha senha": registra o pedido para o administrador (resposta sempre igual, para não revelar contas)
@@ -305,8 +315,8 @@ async function listarPublico() {
     return { ...u, papel: u.papel || 'tecnico', nivel: perfis.nivelDe(u, p), superior: p.superior || '', bloqueado: !!p.bloqueado, bloqueadoEm: p.bloqueadoEm || null,
       tentativas: p.tentativas || 0, pedido: p.pedido || null, excluido: !!p.excluido, modulos: modulosDe(u),
       // já fez o primeiro acesso: registrado no login (V.80) ou, para contas antigas, já trocou a senha inicial
-      acessou: !!p.primeiroAcesso || !u.trocar_senha, primeiroAcesso: p.primeiroAcesso || null, ultimoAcesso: p.ultimoAcesso || null };
+      acessou: !!p.primeiroAcesso || !u.trocar_senha, primeiroAcesso: p.primeiroAcesso || null, ultimoAcesso: p.ultimoAcesso || null, acessos: p.acessos || 0 };
   }).filter(u => !u.excluido);
 }
 
-module.exports = { SENHA_PADRAO, GERENCIA, usuarioPorLogin, pedirRestauracao, senhaDeAdmin, podeHub, podeAbaHub, todosProjetosImpl, podeProjetoImpl, podeAbrir, definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };
+module.exports = { registrarAcesso, SENHA_PADRAO, GERENCIA, usuarioPorLogin, pedirRestauracao, senhaDeAdmin, podeHub, podeAbaHub, todosProjetosImpl, podeProjetoImpl, podeAbrir, definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };

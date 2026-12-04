@@ -76,6 +76,7 @@
   }
 
   function sair(msg) {
+    if (token) { try { fetch(API + '/api/ping?saindo=1', { headers: { authorization: 'Bearer ' + token }, keepalive: true }).catch(() => {}); } catch {} }
     alternarConversa(false);
     document.body.dataset.logado = 'nao'; if (DT.ativo) cancelarDitado(); fecharMic(); atualizarFab();
     if (RT.ativo) encerrarTempoReal();
@@ -959,11 +960,9 @@
       const l = document.createElement('div');
       l.className = 'linha-usuario cad' + (u.ativo ? '' : ' inativo') + (u.bloqueado ? ' bloq' : '');
       const chefe = u.superior ? usuariosMod.find(x => x.usuario.toLowerCase() === u.superior.toLowerCase()) : null;
-      const ponto = u.acessou
-        ? `<span class="ponto-acesso on" title="Já acessou o CTA${u.ultimoAcesso ? ' · último acesso ' + fmtDataMod(u.ultimoAcesso) : ''}"></span>`
-        : '<span class="ponto-acesso" title="Ainda não fez o primeiro acesso"></span>';
-      l.innerHTML = `<div class="info"><b>${ponto}${esc(u.nome || u.usuario)}</b>
-        <span class="papel ${u.nivel === 'admin' ? 'admin' : ''}">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))}${u.ativo ? '' : ' · desativado'}${u.bloqueado ? ' · 🔒 bloqueado' : ''}${u.pedido ? ' · pediu nova senha' : ''}${chefe ? ' · chefe: ' + esc(chefe.nome || chefe.usuario) : ''}</span></div>
+      const ponto = seloAcesso(u);
+      l.innerHTML = `<div class="info"><b>${ponto}</b>
+        <span class="papel ${u.nivel === 'admin' ? 'admin' : ''}">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${contaAcessos(u)}${u.ativo ? '' : ' · desativado'}${u.bloqueado ? ' · 🔒 bloqueado' : ''}${u.pedido ? ' · pediu nova senha' : ''}${chefe ? ' · chefe: ' + esc(chefe.nome || chefe.usuario) : ''}</span></div>
         ${mexe ? `<button data-a="senha">Senha</button><button data-a="restaurar" title="Volta a senha para 123456 e pede uma nova no próximo acesso">Restaurar senha</button>` : ''}
         ${mexe && !eu ? `<button data-a="${u.ativo ? 'desativar' : 'ativar'}">${u.ativo ? 'Desativar' : 'Ativar'}</button><button data-a="excluir" class="perigo">Excluir</button>` : ''}
         ${mexe && !eu ? `<div class="cad-campos"><label>Nível <select data-c="nivel">${opcoesNivel(u.nivel)}</select></label><label>Chefe imediato <select data-c="superior">${opcoesChefe(u)}</select></label></div>` : ''}
@@ -1017,6 +1016,19 @@
     desenharBloqueados();
     preencherNovo();
   }
+  // Cadastros: bolinha online/offline, nome, ✓ verificado (já fez o primeiro acesso) e contador de acessos
+  function seloAcesso(u) {
+    const on = `<span class="ponto-online ${u.online ? 'on' : ''}" title="${u.online ? 'Online agora' : 'Offline' + (u.ultimoAcesso ? ' · último acesso ' + fmtDataMod(u.ultimoAcesso) : '')}"></span>`;
+    const ver = u.acessou ? `<span class="selo-verificado" title="Verificado: já fez o primeiro acesso${u.primeiroAcesso ? ' em ' + fmtDataMod(u.primeiroAcesso) : ''}">✓</span>` : '';
+    return `${on}${esc(u.nome || u.usuario)}${ver}`;
+  }
+  const contaAcessos = u => { const n = u.acessos || 0; return `<span class="n-acessos" title="${u.ultimoAcesso ? 'Último acesso: ' + fmtDataMod(u.ultimoAcesso) : 'Nenhum acesso ainda'}">${n} acesso${n === 1 ? '' : 's'}</span>`; };
+  // com o painel aberto, atualiza online/acessos a cada 30 s
+  setInterval(async () => {
+    if ($('#modal-moderador').classList.contains('oculto') || !souGerencia || document.hidden) return;
+    if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#modal-moderador input, #modal-moderador select')) return;
+    try { const r = await api('/api/moderador/usuarios'); usuariosMod = r.usuarios; desenharUsuarios(); } catch {}
+  }, 30_000);
   const semAcentoMod = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
   $('#cad-busca').addEventListener('input', () => desenharUsuarios());
 
@@ -1029,10 +1041,8 @@
     for (const u of lista) {
       const l = document.createElement('div'); l.className = 'linha-usuario bloq';
       const quando = u.bloqueado ? (u.bloqueadoEm ? ' em ' + fmtDataMod(u.bloqueadoEm) : '') : '';
-      const ponto = u.acessou
-        ? `<span class="ponto-acesso on" title="Já acessou o CTA${u.ultimoAcesso ? ' · último acesso ' + fmtDataMod(u.ultimoAcesso) : ''}"></span>`
-        : '<span class="ponto-acesso" title="Ainda não fez o primeiro acesso"></span>';
-      l.innerHTML = `<div class="info"><b>${ponto}${esc(u.nome || u.usuario)}</b><span class="papel">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${u.bloqueado ? '🔒 bloqueado após 10 tentativas' + quando : '🔑 pediu nova senha em ' + fmtDataMod(u.pedido)}</span></div>
+      const ponto = seloAcesso(u);
+      l.innerHTML = `<div class="info"><b>${ponto}</b><span class="papel">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${u.bloqueado ? '🔒 bloqueado após 10 tentativas' + quando : '🔑 pediu nova senha em ' + fmtDataMod(u.pedido)}</span></div>
         ${u.bloqueado ? '<button data-a="desbloquear">Desbloquear usuário</button>' : '<button data-a="dispensar">Dispensar pedido</button>'}
         <button data-a="restaurar" class="destaque">Restaurar senha padrão</button>`;
       l.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
@@ -2684,6 +2694,7 @@
     if (u.pedirNome) { abrirNome(true); return; }   // moderador informa o próprio nome antes de começar
     souAdmin = u.papel === 'admin'; meuUsuario = u.usuario; meuNivel = u.nivel || (souAdmin ? 'admin' : 'tecnico');
     souGerencia = souAdmin || !!u.gerencia;
+    if (!window.__ctaPing) window.__ctaPing = setInterval(() => { if (token && !document.hidden) api('/api/ping').catch(() => {}); }, 60_000);
     souCliente = !!u.somenteLeitura || meuNivel === 'cliente';
     document.body.classList.toggle('perfil-cliente', souCliente);
     // Cliente: nas Configurações aparece o logo do CTA no lugar do CyberBot

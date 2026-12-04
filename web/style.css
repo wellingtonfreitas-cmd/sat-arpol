@@ -936,3 +936,8 @@ body.perfil-cliente #modal-sobre .cfg-abas, body.perfil-cliente #modal-sobre #cf
 body.perfil-cliente #modal-sobre #cfg-geral > *:not(.escolha-tema):not(#btn-sair),
 body.perfil-cliente #selo-atualizacao, body.perfil-cliente #selo-atualizacao-hub { display: none !important; }
 body.perfil-cliente #modal-sobre #cfg-trans { display: none !important; }
+/* V.88 — Cadastros: online/offline, ✓ verificado e contador de acessos */
+.ponto-online { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #b8c2d0; margin-right: 6px; vertical-align: 1px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.ponto-online.on { background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.22); }
+.selo-verificado { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #16a34a; color: #fff; font-size: 11px; font-weight: 800; margin-left: 6px; vertical-align: 1px; line-height: 1; }
+.n-acessos { font-weight: 600; color: var(--azul-esc); }
