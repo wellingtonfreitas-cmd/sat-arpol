@@ -188,7 +188,7 @@ const servidor = http.createServer(async (req, res) => {
 
     if (rota.startsWith('/api/')) {
       // ----- Rotas abertas -----
-      if (rota === '/api/status') return enviar(res, 200, { ok: true, nome: 'S.A.T', versao: VERSAO_SERVIDOR, banco: db.ativo, base: base.resumo() });
+      if (rota === '/api/status') return enviar(res, 200, { ok: true, nome: 'S.A.T', versao: VERSAO_SERVIDOR, banco: db.ativo, perfis: perfis.estado(), base: base.resumo() });
 
       if (rota === '/api/login' && req.method === 'POST') {
         if (excedeu(tentativas, ip, 30)) return enviar(res, 429, { erro: 'Muitas tentativas deste aparelho. Aguarde 10 minutos.' });
@@ -568,6 +568,7 @@ base.carregar().then(async () => {
   await auth.migrarParaBanco().catch(e => console.error('[CTA] migração de usuários falhou:', e.message));
   servidor.listen(PORTA, () => {
   console.log(`[S.A.T] servidor no ar: http://localhost:${PORTA}`);
+  setTimeout(() => { perfis.perfil('').catch(() => {}); perfis.team.ler().catch(() => {}); }, 1500);
   setTimeout(() => implantacao.aplicarImportacoes().catch(e => console.warn('[implantação] importação falhou:', e.message)), 3000);
 });
 }).catch(e => { console.error('[S.A.T] não iniciou:', e.message); process.exit(1); });

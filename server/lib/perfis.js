@@ -12,33 +12,54 @@ const NIVEIS = ['admin', 'gerente', 'coordenador', 'supervisor', ...CAMPO];
 const ROTULO = { admin: 'Administrador', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', tecnico: 'Técnico',
   'mecanico-especialista': 'Mecânico Especialista', mecanico: 'Mecânico', 'meio-oficial': '1/2 Oficial', assistente: 'Assistente' };
 
+// Onde guardar: 1) tabela "conexoes"; 2) se ela não existir, uma linha da tabela "implantacoes" (sempre existe);
+// 3) sem banco, arquivo local. O arquivo do servidor do Render é apagado a cada publicação, então só serve sem banco.
+const estadoLojas = {};
 function criarLoja(chave, vazio) {
   const arq = path.join(DATA, `${chave}.json`);
-  let cache = null, quando = 0, tabelaOk = db.ativo, fila = Promise.resolve();
-  const lerArquivo = () => { try { return JSON.parse(fs.readFileSync(arq, 'utf8')); } catch { return vazio(); } };
+  const idLinha = `__cta-${chave}`;
+  let cache = null, quando = 0, modo = db.ativo ? 'conexoes' : 'arquivo', fila = Promise.resolve();
+  const lerArquivo = () => { try { return JSON.parse(fs.readFileSync(arq, 'utf8')); } catch { return null; } };
   const gravarArquivo = d => { try { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(arq, JSON.stringify(d, null, 1)); } catch (e) { console.warn(`[${chave}] não gravei o arquivo:`, e.message); } };
+  const faltaTabela = e => /42P01|PGRST205|Could not find the table|does not exist/i.test(e.message);
+  estadoLojas[chave] = () => modo;
 
+  // leitura direto da fonte (lança erro se o banco falhar: nunca gravar por cima com dados vazios)
+  async function lerFonte() {
+    if (modo === 'conexoes') {
+      try { const [l] = await db.selecionar('conexoes', `select=dados&provedor=eq.${chave}`); return (l && l.dados) || null; }
+      catch (e) { if (!faltaTabela(e)) throw e; modo = 'implantacoes'; console.warn(`[${chave}] tabela "conexoes" não existe; guardando na tabela "implantacoes".`); }
+    }
+    if (modo === 'implantacoes') {
+      const [l] = await db.selecionar('implantacoes', `select=dados&id=eq.${idLinha}`);
+      return (l && l.dados) || null;
+    }
+    return lerArquivo();
+  }
+  async function gravarFonte(d) {
+    if (modo === 'conexoes') return db.inserir('conexoes', [{ provedor: chave, dados: d, atualizado_em: new Date().toISOString() }], { upsert: true, retornar: false });
+    if (modo === 'implantacoes') return db.inserir('implantacoes', [{ id: idLinha, nome: `CTA · ${chave}`, modelo: 'sistema', dados: d, rev: Date.now(), criado_por: 'sistema', atualizado_por: 'sistema', atualizado_em: new Date().toISOString() }], { upsert: true, retornar: false });
+    gravarArquivo(d);
+  }
   async function ler() {
     if (cache && Date.now() - quando < 30_000) return cache;
-    if (tabelaOk) {
-      try {
-        const [l] = await db.selecionar('conexoes', `select=dados&provedor=eq.${chave}`);
-        cache = (l && l.dados) || vazio(); quando = Date.now(); return cache;
-      } catch (e) {
-        if (/conexoes|42P01|PGRST205/.test(e.message)) { tabelaOk = false; console.warn(`[${chave}] tabela "conexoes" indisponível; usando arquivo local.`); }
-        else { console.warn(`[${chave}] leitura falhou (${e.message.slice(0, 120)}); seguindo com a última cópia.`); return cache || vazio(); }
-      }
+    try {
+      let d = await lerFonte();
+      if (!d) { const velho = lerArquivo(); if (velho && modo !== 'arquivo') { await gravarFonte(velho).catch(() => {}); console.log(`[${chave}] dados do arquivo local levados para o banco.`); } d = velho || vazio(); }
+      cache = d; quando = Date.now(); return cache;
+    } catch (e) {
+      console.warn(`[${chave}] leitura falhou (${String(e.message).slice(0, 120)}); usando a última cópia.`);
+      return cache || vazio();
     }
-    cache = cache || lerArquivo(); quando = Date.now(); return cache;
   }
-  // Alterações em fila: uma de cada vez, sempre sobre a versão mais nova
+  // Alterações em fila, sempre sobre a versão mais nova lida do banco (se a leitura falhar, não grava)
   function alterar(fn) {
     const prox = fila.catch(() => {}).then(async () => {
-      quando = 0;
-      const d = JSON.parse(JSON.stringify(await ler()));
+      let atual = await lerFonte();
+      if (!atual) atual = cache || lerArquivo() || vazio();
+      const d = JSON.parse(JSON.stringify(atual));
       const r = await fn(d);
-      if (tabelaOk) await db.inserir('conexoes', [{ provedor: chave, dados: d, atualizado_em: new Date().toISOString() }], { upsert: true, retornar: false });
-      else gravarArquivo(d);
+      await gravarFonte(d);
       cache = d; quando = Date.now();
       return r;
     });
@@ -62,4 +83,4 @@ function apagarPerfil(login) { return perfis.alterar(d => { delete (d.u || {})[c
 // Nível da conta: "admin" vem da coluna papel; os demais ficam no perfil
 const nivelDe = (u, p) => (u && u.papel === 'admin') ? 'admin' : (NIVEIS.includes(p && p.nivel) && p.nivel !== 'admin' ? p.nivel : 'tecnico');
 
-module.exports = { CAMPO, NIVEIS, ROTULO, perfil, todosPerfis, mudarPerfil, apagarPerfil, nivelDe, team, chaveU };
+module.exports = { estado: () => Object.fromEntries(Object.entries(estadoLojas).map(([k, f]) => [k, f()])), CAMPO, NIVEIS, ROTULO, perfil, todosPerfis, mudarPerfil, apagarPerfil, nivelDe, team, chaveU };

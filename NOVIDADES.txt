@@ -1,3 +1,3 @@
-CTA V.83
+CTA V.84
 
-Janelas do Painel do moderador, Configurações e demais: novo botão Maximizar/Restaurar ao lado do × (o CTA lembra a escolha).
+Correção: o nível escolhido no cadastro (Gerente, Coordenador, Supervisor, Mecânico…) voltava para Técnico depois de uma atualização do servidor. Agora fica guardado no banco de dados.

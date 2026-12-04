@@ -75,14 +75,14 @@ function resumo(dados) {
 }
 
 // Linhas especiais na mesma tabela: cópias do histórico (modelo "historico") e projetos excluídos (modelo "excluido")
-const ESPECIAL = new Set(['historico', 'excluido']);
+const ESPECIAL = new Set(['historico', 'excluido', 'sistema']);
 const resumos = new Map(); // id → { rev, resumo }: evita baixar os dados de todos os projetos a cada listagem
 async function listar() {
   return comFallback(async banco => {
     await garantirUACE();
     let linhas;
     if (banco) {
-      linhas = await db.selecionar('implantacoes', `select=${COLS}&or=(modelo.is.null,modelo.not.in.(historico,excluido))&order=criado_em.asc`);
+      linhas = await db.selecionar('implantacoes', `select=${COLS}&or=(modelo.is.null,modelo.not.in.(historico,excluido,sistema))&order=criado_em.asc`);
       const faltam = linhas.filter(l => { const c = resumos.get(l.id); return !c || Number(c.rev) !== Number(l.rev); });
       if (faltam.length) {
         const ds = await db.selecionar('implantacoes', `select=id,rev,dados&id=in.(${faltam.map(l => '"' + String(l.id).replace(/"/g, '') + '"').join(',')})`);
