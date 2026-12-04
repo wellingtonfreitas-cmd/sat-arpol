@@ -2641,6 +2641,20 @@
     fetch(baseDownload() + '/baixar/versao').then(r => r.json()).then(v => { if (v.rotulo) $('#cfg-baixar-versao').textContent = '· ' + v.rotulo; }).catch(() => {});
   });
 
+  // ---------- janelas (Painel do moderador, Configurações…): botão maximizar ao lado do × ----------
+  document.querySelectorAll('.modal > .caixa > button.fechar[data-fechar]').forEach(fx => {
+    const caixa = fx.parentElement, modal = caixa.parentElement;
+    if (!modal.id || modal.id === 'modal-video') return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn-max-janela';
+    b.innerHTML = '<svg viewBox="0 0 24 24" class="ic-max"><rect x="4" y="4" width="16" height="16" rx="2"/></svg><svg viewBox="0 0 24 24" class="ic-rest"><rect x="4" y="8" width="12" height="12" rx="2"/><path d="M8 8V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-3"/></svg>';
+    const chave = 'cta_max:' + modal.id;
+    const aplicar = on => { caixa.classList.toggle('max', on); b.title = on ? 'Restaurar o tamanho da janela' : 'Maximizar a janela'; b.setAttribute('aria-label', b.title); };
+    aplicar(guardar.ler(chave) === '1');
+    b.addEventListener('click', ev => { ev.stopPropagation(); const on = !caixa.classList.contains('max'); aplicar(on); guardar.salvar(chave, on ? '1' : null); });
+    fx.before(b);
+  });
+
   // ---------- início ----------
   function iniciar(u) {
     usuarioAtual = u;

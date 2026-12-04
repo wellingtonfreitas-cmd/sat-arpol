@@ -1,3 +1,3 @@
-CTA V.82
+CTA V.83
 
-Painel do moderador: o botão 'Recarregar manuais e vídeos' fica só na aba Base.
+Janelas do Painel do moderador, Configurações e demais: novo botão Maximizar/Restaurar ao lado do × (o CTA lembra a escolha).

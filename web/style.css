@@ -919,3 +919,10 @@ html.tema-claro .linha-usuario button.destaque, .linha-usuario button.destaque {
 .cfg-baixar-pagina { background: none; border: none; padding: 6px 0 0; cursor: pointer; font-size: 13px; }
 @media (max-width: 420px) { .cfg-baixar .baixar-botoes { grid-template-columns: 1fr; } }
 .btn-recarregar-base { width: 100%; margin-top: 12px; }
+/* V.83 — maximizar as janelas (Painel do moderador, Configurações…) */
+.caixa > .btn-max-janela { position: absolute; top: 12px; right: 48px; width: 26px; height: 26px; padding: 0; border: none; background: none; color: var(--suave); cursor: pointer; display: grid; place-items: center; border-radius: 6px; z-index: 2; }
+.caixa > .btn-max-janela:hover { color: var(--azul-esc); background: rgba(27,143,196,.1); }
+.caixa > .btn-max-janela svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.caixa > .btn-max-janela .ic-rest { display: none; } .caixa.max > .btn-max-janela .ic-rest { display: block; } .caixa.max > .btn-max-janela .ic-max { display: none; }
+.modal .caixa.max { max-width: none !important; width: calc(100vw - 24px) !important; height: calc(100vh - 24px) !important; max-height: none !important; overflow-y: auto; border-radius: 14px; }
+.modal .caixa.max .lista-usuarios { max-height: none; }
