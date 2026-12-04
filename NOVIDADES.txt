@@ -1,3 +1,3 @@
-CTA V.90
+CTA V.91
 
-Cadastros: cada usuário aparece só pelo nome; as opções (senha, nível, chefe imediato, acessos…) ficam recolhidas e abrem no botão do canto da linha.
+Botão flutuante do CyberBot: a conversa é só por voz, sem mostrar a transcrição do que é falado.

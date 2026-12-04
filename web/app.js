@@ -472,7 +472,7 @@
     const div = document.createElement('div');
     div.className = quem === 'usuario' ? 'fala-usuario' : 'fala-sat';
     div.textContent = texto;
-    if (RT.flutuante && quem !== 'usuario' && texto.trim()) mostrarBalao(texto);
+    // botão flutuante: a conversa é só por voz, sem transcrever o que o CyberBot fala
     $('#conversa-legenda').appendChild(div);
     div.scrollIntoView({ block: 'end' });
     return div;
@@ -580,7 +580,6 @@
       case 'response.audio_transcript.delta':
         if (!RT.legendaSat) RT.legendaSat = legenda('sat', ' ');
         RT.legendaSat.textContent += ev.delta || '';
-        if (RT.flutuante) mostrarBalao(RT.legendaSat.textContent, true);
         RT.legendaSat.scrollIntoView({ block: 'end' });
         break;
       case 'response.output_audio_transcript.done':
