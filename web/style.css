@@ -985,3 +985,15 @@ html.tema-claro .fb-card, html.tema-claro .fb-kpis div { background: #fff; box-s
 .hub-secao { flex-wrap: wrap; row-gap: 6px; }
 .hub-secao::after { content: ''; order: 4; flex-basis: 100%; height: 0; }
 .hub-filtro { order: 5; margin-left: 0; }
+/* V.90 — Cadastros: só o nome; opções recolhidas, abertas pelo canto da linha */
+.linha-usuario.cad { display: block; padding: 0; }
+.linha-usuario.cad .cad-cab { display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; user-select: none; }
+.linha-usuario.cad .cad-cab > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linha-usuario.cad .cad-tg { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--borda); background: transparent; color: var(--suave); display: grid; place-items: center; cursor: pointer; padding: 0; flex: none; }
+.linha-usuario.cad .cad-tg svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.linha-usuario.cad.aberto .cad-tg { color: var(--azul-esc); border-color: var(--azul-esc); }
+.linha-usuario.cad.aberto .cad-tg svg { transform: rotate(180deg); }
+.linha-usuario.cad .cad-det { display: none; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 12px 12px; border-top: 1px dashed var(--borda); padding-top: 10px; }
+.linha-usuario.cad.aberto .cad-det { display: flex; }
+.linha-usuario.cad .cad-det .info { flex-basis: 100%; }
+.linha-usuario.cad .cad-cab:hover { background: rgba(27,143,196,.05); border-radius: 12px; }

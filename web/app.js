@@ -947,6 +947,7 @@
     $('#nu-superior').innerHTML = opcoesChefe(null).replace('— sem chefe imediato —', 'Chefe imediato (opcional — usado no CTA Team)');
   }
 
+  const CAD_ABERTOS = new Set();
   function desenharUsuarios(lista) {
     if (lista) usuariosMod = lista;
     const q = semAcentoMod($('#cad-busca').value);
@@ -1010,6 +1011,15 @@
         ok.addEventListener('click', enviarSenha);
         campo.addEventListener('keydown', ev => { if (ev.key === 'Enter') enviarSenha(); });
       }));
+      // só o nome aparece; as opções ficam recolhidas e abrem no canto da linha
+      { const cab = document.createElement('div'), det = document.createElement('div'), tg = document.createElement('button');
+        cab.className = 'cad-cab'; det.className = 'cad-det';
+        const nome = l.querySelector('.info > b'); while (l.firstChild) det.appendChild(l.firstChild); cab.appendChild(nome);
+        tg.type = 'button'; tg.className = 'cad-tg'; tg.title = 'Mostrar opções'; tg.setAttribute('aria-label', 'Mostrar opções de ' + (u.nome || u.usuario)); tg.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+        cab.appendChild(tg); l.append(cab, det);
+        const abrir = on => { l.classList.toggle('aberto', on); tg.title = on ? 'Recolher opções' : 'Mostrar opções'; if (on) CAD_ABERTOS.add(u.usuario); else CAD_ABERTOS.delete(u.usuario); };
+        abrir(CAD_ABERTOS.has(u.usuario));
+        cab.addEventListener('click', () => abrir(!l.classList.contains('aberto'))); }
       box.appendChild(l);
     }
     if (!n) box.innerHTML = '<div class="vazio">Nenhum cadastro encontrado.</div>';
