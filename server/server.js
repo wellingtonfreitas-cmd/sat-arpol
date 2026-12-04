@@ -129,7 +129,8 @@ const servidor = http.createServer(async (req, res) => {
       // garante as chaves de sincronização e entrega a versão mais nova, com um passe de sincronização (12 h)
       const atual = await implantacao.sincronizar(proj.id, null, p.u);
       const passeSinc = auth.criarToken({ t: 'impl-sinc', p: proj.id, u: p.u }, 12 * 3600);
-      return implantacao.servir(req, res, { ...proj, dados: atual.dados, rev: atual.rev }, { passe: passeSinc, usuario: p.u, leitura: !!quem.somenteLeitura });
+      return implantacao.servir(req, res, { ...proj, dados: atual.dados, rev: atual.rev }, { passe: passeSinc, usuario: p.u, leitura: !!quem.somenteLeitura,
+        abas: quem.modulos.filter(m => m.startsWith(('aba-' + proj.id + '-').slice(0, 40))).map(m => Number(m.split('-').pop())).filter(n => Number.isInteger(n)) });
     }
     // Sincronização do projeto aberto: recebe só o que o usuário mudou e devolve a versão mesclada
     if (rota === '/implantacao/sinc' && req.method === 'POST') {

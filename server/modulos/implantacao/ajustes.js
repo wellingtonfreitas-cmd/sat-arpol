@@ -21,6 +21,27 @@
     document.head.appendChild(css);
   })();
 
+  // ================= abas liberadas para este usuário (escolhidas no cadastro; nenhuma = todas) =================
+  (function () {
+    var C = window.__ctaSinc || {}, ok = (C.abas || []).map(String);
+    if (!ok.length) return;
+    var pode = function (v) { return ok.indexOf(String(v)) >= 0; };
+    var css = document.createElement('style');
+    css.textContent = ok.length ? 'nav button[data-v]{display:none}' + ok.map(function (v) { return 'nav button[data-v="' + v + '"]'; }).join(',') + '{display:inline-block}' : '';
+    document.head.appendChild(css);
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('nav button[data-v]');
+      if (b && !pode(b.dataset.v)) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    var abrirPrimeira = function () {
+      var on = document.querySelector('nav button.on');
+      if (on && pode(on.dataset.v)) return;
+      var b = document.querySelector('nav button[data-v="' + ok[0] + '"]') || [].find.call(document.querySelectorAll('nav button[data-v]'), function (x) { return pode(x.dataset.v); });
+      if (b) b.click();
+    };
+    abrirPrimeira(); setTimeout(abrirPrimeira, 300); setTimeout(abrirPrimeira, 1500);
+  })();
+
   // ================= perfil Cliente: somente visualização =================
   (function () {
     var C = window.__ctaSinc || {};

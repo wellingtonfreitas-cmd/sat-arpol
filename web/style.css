@@ -928,3 +928,6 @@ html.tema-claro .linha-usuario button.destaque, .linha-usuario button.destaque {
 .modal .caixa.max .lista-usuarios { max-height: none; }
 /* V.85 — perfil Cliente: sem CyberBot e sem comando de voz */
 body.perfil-cliente #fab-bot, body.perfil-cliente .linha-opcao:has(#chk-ativar-voz) { display: none !important; }
+.acessos-sub.nivel3 { margin-left: 46px; border-left-color: #00897b; background: rgba(0,137,123,.07); }
+.acessos-sub.nivel3 small { font-size: 10px; }
+.chip-mod.chip-aba { font-size: 11.5px; padding: 3px 8px; }

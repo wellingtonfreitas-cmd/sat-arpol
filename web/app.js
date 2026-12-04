@@ -866,7 +866,10 @@
     if (s.has('implantacao')) { s.delete('implantacao'); ['hub', 'hub-visao', 'hub-impl', 'impl-todos'].forEach(x => s.add(x)); }
     return s;
   }
-  function chipsModulos(marcadosLista, aoMudar) {
+  // Abas dos projetos de implantação (o nível Cliente pode ter só algumas)
+  const ABAS_IMPL = [[0, 'Dashboard'], [1, 'Cronograma'], [3, 'Painel por marco'], [4, 'Ações'], [5, 'Lista de Ativos'], [6, 'Painel Req. Normativos'],
+    [7, 'Dashboard Verificações'], [8, 'Dashboard por Pavimento'], [9, 'Controle Consolidado'], [10, 'Lista Consolidada'], [11, 'Spare Parts'], [2, 'Premissas'], [12, 'Empreendimento']];
+  function chipsModulos(marcadosLista, aoMudar, opc = {}) {
     const marcados = normalizarAcessos(marcadosLista);
     const raiz = document.createElement('div'); raiz.className = 'acessos-arvore';
     const chip = (valor, nome, extra = '') => {
@@ -888,6 +891,14 @@
     sub2.appendChild(chip('impl-todos', 'Todos (inclusive novos)', 'chip-todos'));
     for (const pj of projetosImplMod || []) sub2.appendChild(chip(('impl-' + pj.id).slice(0, 40), pj.nome));
     raiz.append(sub, sub2);
+    // Cliente: escolher as abas de cada projeto liberado (nenhuma marcada = todas)
+    const subsAbas = [];
+    if (opc.cliente) for (const pj of projetosImplMod || []) {
+      const s3 = document.createElement('div'); s3.className = 'acessos-sub nivel3'; s3.dataset.proj = pj.id;
+      s3.innerHTML = `<span class="rot-sub">Abas de ${esc(pj.nome)} <small>(nenhuma marcada = todas)</small>:</span>`;
+      for (const [v, nome] of ABAS_IMPL) s3.appendChild(chip(`aba-${pj.id}-${v}`.slice(0, 40), nome, 'chip-aba'));
+      subsAbas.push(s3); raiz.appendChild(s3);
+    }
     const cb = v => raiz.querySelector(`input[value="${v}"]`);
     const atualizar = () => {
       raiz.querySelectorAll('.chip-mod').forEach(c => c.classList.toggle('marcado', c.querySelector('input').checked));
@@ -895,6 +906,10 @@
       sub2.classList.toggle('oculto', !cb('hub').checked || !cb('hub-impl').checked);
       const todos = cb('impl-todos').checked;
       sub2.querySelectorAll('input:not([value="impl-todos"])').forEach(i => { i.disabled = todos; i.closest('.chip-mod').classList.toggle('desligado', todos); });
+      for (const s3 of subsAbas) {
+        const proj = cb(('impl-' + s3.dataset.proj).slice(0, 40));
+        s3.classList.toggle('oculto', !cb('hub').checked || !cb('hub-impl').checked || !(todos || (proj && proj.checked)));
+      }
     };
     raiz.addEventListener('change', ev => {
       const v = ev.target.value;
@@ -908,7 +923,11 @@
     return raiz;
   }
   const marcadosEm = el => [...el.querySelectorAll('.chip-mod input:checked')].filter(i => !i.disabled || i.value === 'impl-todos').map(i => i.value);
-  function desenharChipsNovo() { const box = $('#nu-modulos'); box.innerHTML = ''; box.appendChild(chipsModulos([])); }
+  function desenharChipsNovo() {
+    const box = $('#nu-modulos'), antes = box.firstChild ? marcadosEm(box) : [];
+    box.innerHTML = ''; box.appendChild(chipsModulos(antes, null, { cliente: $('#nu-papel').value === 'cliente' }));
+  }
+  $('#nu-papel').addEventListener('change', desenharChipsNovo);
 
   const nomeNivel = n => niveisMod[n] || n;
   const podeMexer = u => souAdmin || (u.nivel !== 'admin');
@@ -961,7 +980,7 @@
               usuariosMod = r.usuarios; msgMod(`Acessos de ${u.nome || u.usuario} salvos.`);
             } catch (e) { msgMod(e.message, true); }
           }, 500);
-        }));
+        }, { cliente: u.nivel === 'cliente' }));
       }
       l.querySelectorAll('select[data-c]').forEach(sel => sel.addEventListener('change', () => {
         const c = sel.dataset.c;

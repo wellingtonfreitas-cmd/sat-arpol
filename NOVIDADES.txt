@@ -1,3 +1,3 @@
-CTA V.85
+CTA V.86
 
-Novo nível de usuário: Cliente — vê só o que for liberado, não altera nem exclui nada (projetos ficam em modo somente visualização) e não tem o botão flutuante nem o CyberBot.
+Nível Cliente: no cadastro dá para escolher quais abas de cada projeto de implantação (ex.: MELICIDADE) ele vê; nenhuma marcada = todas.
