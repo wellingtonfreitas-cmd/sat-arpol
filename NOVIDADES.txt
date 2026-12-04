@@ -1,3 +1,3 @@
-CTA V.86
+CTA V.87
 
-Nível Cliente: no cadastro dá para escolher quais abas de cada projeto de implantação (ex.: MELICIDADE) ele vê; nenhuma marcada = todas.
+Nível Cliente: nas Configurações aparece só a opção Aparência (e Sair da conta), com o logo do CTA, e a versão é mostrada como CTA V2.0.

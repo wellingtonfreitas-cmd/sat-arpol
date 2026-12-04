@@ -86,6 +86,7 @@
     $('#tela-modulo').classList.add('oculto'); $('#modulo-frame').src = 'about:blank'; moduloAberto = null;
     $('#tela-painel').classList.add('oculto'); $('#tela-supply').classList.add('oculto'); $('#tela-team').classList.add('oculto');
     LAYOUT.editando = false; $('#hub-layout-barra').classList.add('oculto'); $('#hub-grade').classList.remove('editando');
+    souCliente = false; document.body.classList.remove('perfil-cliente'); document.querySelectorAll('[data-versao]').forEach(el => { el.textContent = rotulo(VERSAO); });
     mostrarLogin(msg || '');
   }
 
@@ -855,7 +856,8 @@
 
   // ---------- painel do moderador (cadastros: administrador, gerente e coordenador) ----------
   let souAdmin = false, souGerencia = false, souCliente = false, meuUsuario = '', meuNivel = 'tecnico';
-  let usuariosMod = [], niveisMod = { admin: 'Administrador', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', tecnico: 'Técnico' };
+  let usuariosMod = [], niveisMod = { admin: 'Administrador', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', tecnico: 'Técnico',
+    'mecanico-especialista': 'Mecânico Especialista', mecanico: 'Mecânico', 'meio-oficial': '1/2 Oficial', assistente: 'Assistente', cliente: 'Cliente' };
   let projetosImplMod = null; // projetos de implantação para marcar acesso por projeto
   const ORDEM_NIVEL = ['admin', 'gerente', 'coordenador', 'supervisor', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente', 'cliente'];
   function msgMod(t, erro = false) { const m = $('#mod-msg'); m.textContent = t; m.classList.toggle('erro', erro); }
@@ -2684,6 +2686,10 @@
     souGerencia = souAdmin || !!u.gerencia;
     souCliente = !!u.somenteLeitura || meuNivel === 'cliente';
     document.body.classList.toggle('perfil-cliente', souCliente);
+    // Cliente: nas Configurações aparece o logo do CTA no lugar do CyberBot
+    { const im = $('#modal-sobre .logo-login'); if (souCliente) { im.removeAttribute('data-avatar'); im.src = 'assets/cta-oficial.jpg'; } else if (!im.hasAttribute('data-avatar')) { im.setAttribute('data-avatar', ''); im.src = 'assets/avatar.png'; } }
+    // Cliente: a versão aparece sempre como "CTA V2.0"
+    document.querySelectorAll('[data-versao]').forEach(el => { el.textContent = souCliente ? 'CTA V2.0' : rotulo(VERSAO); });
     $('#usuario-logado').textContent = `Conectado como ${u.nome || u.usuario} · ${niveisMod[meuNivel] || 'Técnico'}`;
     $('#btn-moderador').classList.toggle('oculto', !souGerencia);
     $('#btn-moderador').textContent = souAdmin ? '🛡️ Painel do moderador' : '🛡️ Cadastros de usuários';
