@@ -15,6 +15,10 @@ if (cmp(versao, atual) <= 0) { console.error(`A nova versão precisa ser maior q
 
 fs.writeFileSync('web/versao.js', fs.readFileSync('web/versao.js', 'utf8').replace(/'[\d.]+'/, `'${versao}'`));
 
+// número da versão nos endereços dos arquivos da web: o navegador busca os arquivos novos logo após publicar
+const idx = fs.readFileSync('web/index.html', 'utf8').replace(/\?v=[\d.]+/g, `?v=${versao}`);
+fs.writeFileSync('web/index.html', idx);
+
 const semver = (versao.split('.').concat(['0', '0'])).slice(0, 3).join('.');
 const pkg = JSON.parse(fs.readFileSync('desktop/package.json', 'utf8'));
 pkg.version = semver;

@@ -22,6 +22,13 @@ const ocultarSegredos = t => String(t)
   .replace(/sb_(secret|publishable)_[\w-]+/g, '[chave oculta]')
   .replace(/\b(sk-[\w-]{8,}|sk-ant-[\w-]+|github_pat_\w+|gh[pousr]_\w+|eyJ[\w-]{20,}\.[\w.-]+)/g, '[chave oculta]');
 
+// Nenhuma chamada externa fica presa para sempre (banco, IA, voz, GitHub, nuvens): 2 min no máximo
+if (typeof globalThis.fetch === 'function' && !globalThis.fetch.__ctaTempo) {
+  const fetchOriginal = globalThis.fetch;
+  globalThis.fetch = (url, op = {}) => fetchOriginal(url, op.signal ? op : { ...op, signal: AbortSignal.timeout(Number(process.env.SAT_TEMPO_EXTERNO_MS) || 120_000) });
+  globalThis.fetch.__ctaTempo = true;
+}
+
 const base = require('./lib/conhecimento');
 const auth = require('./lib/auth');
 const yt = require('./lib/youtube');
@@ -36,6 +43,9 @@ const projetos = require('./lib/projetos');
 const modulos = require('./lib/modulos');
 const implantacao = require('./lib/implantacao');
 const supply = require('./lib/supply');
+const team = require('./lib/team');
+const perfis = require('./lib/perfis');
+const crypto = require('crypto');
 
 const PORTA = Number(process.env.PORT || 8787);
 // Versão do servidor (mesma do app), para conferir se o Render publicou a última atualização
@@ -56,9 +66,10 @@ const CORS = {
   'access-control-allow-methods': 'GET, POST, OPTIONS',
 };
 
+const SEGURANCA = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
 function enviar(res, status, obj) {
   if (obj && obj.erro) obj.erro = ocultarSegredos(obj.erro);
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...CORS });
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...SEGURANCA, ...CORS });
   res.end(JSON.stringify(obj));
 }
 
@@ -70,14 +81,20 @@ function lerCorpo(req, max = 15 * 1024 * 1024) {
     req.on('error', erro);
   });
 }
-const lerJson = async (req, max = 200_000) => JSON.parse((await lerCorpo(req, max)).toString('utf8') || '{}');
+const lerJson = async (req, max = 200_000) => {
+  const txt = (await lerCorpo(req, max)).toString('utf8') || '{}';
+  try { return JSON.parse(txt); } catch { throw Object.assign(new Error('Dados enviados em formato inválido.'), { status: 400 }); }
+};
+const iguais = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || '')); return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y); };
 
 const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
 const servidor = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const rota = url.pathname;
-  const ip = req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
+  // IP real: o que a borda do Render/Cloudflare informa (o primeiro item do X-Forwarded-For pode ser forjado pelo cliente)
+  const xff = String(req.headers['x-forwarded-for'] || '').split(',').map(x => x.trim()).filter(Boolean);
+  const ip = req.headers['cf-connecting-ip'] || req.headers['true-client-ip'] || xff[xff.length - 1] || req.socket.remoteAddress;
 
   if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
 
@@ -103,7 +120,8 @@ const servidor = http.createServer(async (req, res) => {
     // Projeto de implantação (painel do CTA HUB), aberto com o passe curto do /api/implantacoes/abrir
     if (rota === '/implantacao/projeto') {
       let p = null; try { p = auth.lerToken(url.searchParams.get('passe')); } catch {}
-      const proj = p && p.t === 'impl' ? await implantacao.obter(p.p) : null;
+      const quem = p && p.t === 'impl' ? await auth.usuarioPorLogin(p.u) : null;
+      const proj = quem && auth.podeProjetoImpl(quem, p.p) ? await implantacao.obter(p.p) : null;
       if (!proj) {
         res.writeHead(403, { 'content-type': 'text/html; charset=utf-8' });
         return res.end('<body style="background:#050a18;color:#ccd;font-family:sans-serif;display:grid;place-items:center;height:100vh">Acesso expirado. Volte ao painel do CTA HUB e abra o projeto novamente.</body>');
@@ -117,6 +135,8 @@ const servidor = http.createServer(async (req, res) => {
     if (rota === '/implantacao/sinc' && req.method === 'POST') {
       let p = null; try { p = auth.lerToken(req.headers['x-passe']); } catch {}
       if (!p || p.t !== 'impl-sinc') return enviar(res, 401, { erro: 'Acesso expirado. Abra o projeto de novo pelo painel.' });
+      const quem = await auth.usuarioPorLogin(p.u);
+      if (!quem || !auth.podeProjetoImpl(quem, p.p)) return enviar(res, 403, { erro: 'Seu acesso a este projeto foi encerrado. Fale com o administrador.' });
       try {
         const { id, rev, patch } = await lerJson(req, 30_000_000);
         if (id !== p.p) return enviar(res, 403, { erro: 'Projeto diferente do autorizado.' });
@@ -171,26 +191,34 @@ const servidor = http.createServer(async (req, res) => {
       if (rota === '/api/status') return enviar(res, 200, { ok: true, nome: 'S.A.T', versao: VERSAO_SERVIDOR, banco: db.ativo, base: base.resumo() });
 
       if (rota === '/api/login' && req.method === 'POST') {
-        if (excedeu(tentativas, ip, 8)) return enviar(res, 429, { erro: 'Muitas tentativas. Aguarde 10 minutos.' });
+        if (excedeu(tentativas, ip, 30)) return enviar(res, 429, { erro: 'Muitas tentativas deste aparelho. Aguarde 10 minutos.' });
         const { usuario, senha } = await lerJson(req, 5000);
-        const r = await auth.login(usuario, senha);
-        return r ? enviar(res, 200, r) : enviar(res, 401, { erro: 'Usuário ou senha incorretos.' });
+        try { return enviar(res, 200, await auth.login(usuario, senha)); }
+        catch (e) { if (!e.status) throw e; return enviar(res, e.status, { erro: e.message, bloqueado: !!e.bloqueado }); }
+      }
+      // "Esqueci minha senha": avisa o administrador (aba Bloqueados) — a resposta é sempre a mesma
+      if (rota === '/api/esqueci-senha' && req.method === 'POST') {
+        if (excedeu(tentativas, 'esqueci:' + ip, 5)) return enviar(res, 429, { erro: 'Muitos pedidos. Aguarde 10 minutos.' });
+        const { usuario } = await lerJson(req, 2000);
+        if (!String(usuario || '').trim()) return enviar(res, 400, { erro: 'Digite o seu usuário (login) e toque de novo em "Esqueci minha senha".' });
+        await auth.pedirRestauracao(usuario).catch(e => console.warn('[CTA] pedido de senha:', e.message));
+        return enviar(res, 200, { ok: true, msg: 'Pedido enviado ao administrador. Quando ele restaurar, entre com a senha padrão que ele informar e crie uma nova senha.' });
       }
 
       if (rota === '/api/admin/recarregar' && req.method === 'POST') {
-        if (!ADMIN_KEY || req.headers['x-admin-key'] !== ADMIN_KEY) return enviar(res, 403, { erro: 'Acesso negado' });
+        if (!ADMIN_KEY || !iguais(req.headers['x-admin-key'], ADMIN_KEY)) return enviar(res, 403, { erro: 'Acesso negado' });
         return enviar(res, 200, { ok: true, base: await base.carregar() });
       }
 
       // ----- Daqui para baixo, só usuários logados -----
       const usuario = await auth.usuarioDaRequisicao(req);
       if (!usuario) return enviar(res, 401, { erro: 'Sessão expirada. Faça login novamente.', login: true });
-      if (rota !== '/api/implantacoes/salvar' && excedeu(contagem, usuario.usuario, 40)) return enviar(res, 429, { erro: 'Muitas solicitações. Aguarde um minuto.' });
+      if (excedeu(contagem, usuario.usuario, 60)) return enviar(res, 429, { erro: 'Muitas solicitações. Aguarde um minuto.' });
 
       if (rota === '/api/eu') return enviar(res, 200, usuario);
       if (rota === '/api/minha-senha' && req.method === 'POST') {
         const { nova, atual } = await lerJson(req, 2000);
-        try { await auth.trocarPropriaSenha(usuario.usuario, nova, atual); return enviar(res, 200, { ok: true }); }
+        try { const token = await auth.trocarPropriaSenha(usuario.usuario, nova, atual); return enviar(res, 200, { ok: true, token }); }
         catch (e) { return enviar(res, 400, { erro: e.message }); }
       }
       if (rota === '/api/meu-nome' && req.method === 'POST') {
@@ -248,31 +276,59 @@ const servidor = http.createServer(async (req, res) => {
         return enviar(res, 404, { erro: 'Rota não encontrada' });
       }
 
-      // ----- Painel do CTA HUB · Implantação (moderador ou quem tem o acesso "implantacao") -----
+      // ----- Painel do CTA HUB (Visão geral e Implantação): acesso por sub-aba e por projeto -----
       if (rota.startsWith('/api/implantacoes')) {
-        if (!auth.podeAbrir(usuario, 'implantacao')) return enviar(res, 403, { erro: 'Você ainda não tem acesso ao painel de Implantação. Peça a liberação ao moderador.' });
+        const verGeral = auth.podeAbaHub(usuario, 'visao'), verImpl = auth.podeAbaHub(usuario, 'impl');
+        if (!verGeral && !verImpl) return enviar(res, 403, { erro: 'Você ainda não tem acesso ao Painel do CTA HUB. Peça a liberação ao administrador.' });
+        const exigirProjeto = id => { if (!auth.podeProjetoImpl(usuario, id)) throw Object.assign(new Error('Você não tem acesso a este projeto.'), { status: 403 }); };
         try {
-          if (rota === '/api/implantacoes' && req.method === 'GET') return enviar(res, 200, { projetos: await implantacao.listar(), persistente: implantacao.persistente() });
-          if (rota === '/api/implantacoes' && req.method === 'POST') return enviar(res, 200, await implantacao.criar(await lerJson(req, 5000), usuario.usuario));
+          if (rota === '/api/implantacoes' && req.method === 'GET') {
+            const lista = (await implantacao.listar()).filter(p => auth.podeProjetoImpl(usuario, p.id));
+            return enviar(res, 200, { projetos: lista, persistente: implantacao.persistente(),
+              abas: { geral: verGeral, impl: verImpl }, criar: auth.todosProjetosImpl(usuario), admin: usuario.papel === 'admin' });
+          }
+          if (rota === '/api/implantacoes' && req.method === 'POST') {
+            if (!auth.todosProjetosImpl(usuario)) return enviar(res, 403, { erro: 'Somente quem tem acesso a todos os projetos pode criar um novo.' });
+            return enviar(res, 200, await implantacao.criar(await lerJson(req, 5000), usuario.usuario));
+          }
           if (rota === '/api/implantacoes/abrir' && req.method === 'POST') {
             const { id } = await lerJson(req, 1000);
+            if (!verImpl) return enviar(res, 403, { erro: 'Você não tem acesso à aba Implantação.' });
+            exigirProjeto(id);
             const proj = await implantacao.obter(id);
             if (!proj) return enviar(res, 404, { erro: 'Projeto não encontrado.' });
             const passe = auth.criarToken({ t: 'impl', p: proj.id, u: usuario.usuario }, 10 * 60);
             return enviar(res, 200, { url: `/implantacao/projeto?passe=${encodeURIComponent(passe)}`, nome: proj.nome });
           }
-          if (rota === '/api/implantacoes/salvar' && req.method === 'POST') {
-            const { id, dados } = await lerJson(req, 30_000_000);
-            return enviar(res, 200, await implantacao.salvar(id, typeof dados === 'string' ? JSON.parse(dados) : dados, usuario.usuario));
-          }
           if (usuario.papel === 'admin' && rota === '/api/implantacoes/renomear' && req.method === 'POST') { const { id, nome } = await lerJson(req, 2000); await implantacao.renomear(id, nome); return enviar(res, 200, { ok: true }); }
-          if (usuario.papel === 'admin' && rota === '/api/implantacoes/apagar' && req.method === 'POST') { const { id } = await lerJson(req, 1000); await implantacao.apagar(id); return enviar(res, 200, { ok: true }); }
-        } catch (e) { return enviar(res, e.conflito ? 409 : 400, { erro: e.message, conflito: !!e.conflito }); }
+          // Excluir: qualquer pessoa com acesso ao projeto, confirmando com a senha de um administrador
+          if (rota === '/api/implantacoes/apagar' && req.method === 'POST') {
+            const { id, senha } = await lerJson(req, 2000);
+            exigirProjeto(id);
+            if (excedeu(tentativas, 'apagar:' + usuario.usuario, 5)) return enviar(res, 429, { erro: 'Muitas tentativas. Aguarde 10 minutos.' });
+            if (!(await auth.senhaDeAdmin(senha))) return enviar(res, 403, { erro: 'Senha de administrador incorreta.' });
+            await implantacao.apagar(id, usuario.usuario);
+            console.log(`[CTA] projeto de implantação "${id}" excluído por ${usuario.usuario}`);
+            return enviar(res, 200, { ok: true });
+          }
+          if (usuario.papel === 'admin' && rota === '/api/implantacoes/historico' && req.method === 'GET') return enviar(res, 200, { copias: await implantacao.historico(url.searchParams.get('id') || '') });
+          if (usuario.papel === 'admin' && rota === '/api/implantacoes/restaurar' && req.method === 'POST') { const { id, hid } = await lerJson(req, 2000); return enviar(res, 200, await implantacao.restaurar(id, hid, usuario.usuario)); }
+        } catch (e) { return enviar(res, e.status || (e.conflito ? 409 : 400), { erro: e.message, conflito: !!e.conflito }); }
+        return enviar(res, 404, { erro: 'Rota não encontrada' });
+      }
+
+      // ----- CTA Team: Supervisão / Coordenação / Gerência -----
+      if (rota.startsWith('/api/team')) {
+        if (!auth.podeAbrir(usuario, 'field')) return enviar(res, 403, { erro: 'Você ainda não tem acesso ao CTA Team. Peça a liberação ao administrador.' });
+        try {
+          if (rota === '/api/team' && req.method === 'GET') return enviar(res, 200, await team.visao(usuario));
+          if (rota === '/api/team/contrato' && req.method === 'POST') return enviar(res, 200, await team.contrato(await lerJson(req, 20_000), usuario));
+        } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
         return enviar(res, 404, { erro: 'Rota não encontrada' });
       }
 
       // ----- CTA HUB: módulos -----
-      if (rota === '/api/hub/projetos' && req.method === 'GET') return enviar(res, 200, { projetos: await projetos.listar(usuario) });
+      if (rota === '/api/hub/projetos' && req.method === 'GET') return enviar(res, 200, { projetos: await projetos.listar(usuario), hub: auth.podeHub(usuario), abasHub: { geral: auth.podeAbaHub(usuario, 'visao'), impl: auth.podeAbaHub(usuario, 'impl') } });
       if (rota === '/api/hub/abrir' && req.method === 'POST') {
         const { chave } = await lerJson(req, 1000);
         if (!auth.podeAbrir(usuario, chave)) return enviar(res, 403, { erro: 'Você ainda não tem acesso a este módulo. Peça a liberação ao moderador.' });
@@ -283,7 +339,19 @@ const servidor = http.createServer(async (req, res) => {
 
       // ----- Moderador (papel admin) -----
       if (rota.startsWith('/api/moderador/')) {
-        if (usuario.papel !== 'admin') return enviar(res, 403, { erro: 'Somente o moderador pode fazer isso.' });
+        // Cadastros: administrador, gerente e coordenador. O resto do painel: só administrador.
+        if (rota === '/api/moderador/usuarios' && usuario.gerencia) {
+          if (req.method === 'GET') return enviar(res, 200, { usuarios: await auth.listarPublico(), niveis: perfis.ROTULO, eu: { usuario: usuario.usuario, nivel: usuario.nivel } });
+          if (req.method === 'POST') {
+            try {
+              const dados = await lerJson(req, 5000);
+              const lista = await auth.gerenciar(dados, usuario);
+              console.log(`[CTA] ${usuario.usuario} (${usuario.nivel}) cadastros: ${dados.acao} ${dados.usuario || ''}`);
+              return enviar(res, 200, { usuarios: lista });
+            } catch (e) { return enviar(res, 400, { erro: e.message }); }
+          }
+        }
+        if (usuario.papel !== 'admin') return enviar(res, 403, { erro: 'Somente o administrador pode fazer isso.' });
         if (rota === '/api/moderador/projetos' && req.method === 'POST') {
           try { return enviar(res, 200, { ok: true, projeto: await projetos.salvar(await lerJson(req, 5000), usuario.usuario), persistente: projetos.persistente() }); }
           catch (e) { return enviar(res, 400, { erro: e.message }); }
@@ -291,14 +359,6 @@ const servidor = http.createServer(async (req, res) => {
         if (rota === '/api/moderador/projetos/apagar' && req.method === 'POST') {
           try { await projetos.apagar((await lerJson(req, 2000)).chave); return enviar(res, 200, { ok: true }); }
           catch (e) { return enviar(res, 400, { erro: e.message }); }
-        }
-        if (rota === '/api/moderador/usuarios' && req.method === 'GET') return enviar(res, 200, { usuarios: await auth.listarPublico() });
-        if (rota === '/api/moderador/usuarios' && req.method === 'POST') {
-          try {
-            const lista = await auth.gerenciar(await lerJson(req, 5000), usuario.usuario);
-            console.log(`[S.A.T] moderador ${usuario.usuario} alterou usuários`);
-            return enviar(res, 200, { usuarios: lista });
-          } catch (e) { return enviar(res, 400, { erro: e.message }); }
         }
         if (rota === '/api/moderador/recarregar' && req.method === 'POST') return enviar(res, 200, { base: await base.carregar() });
 
@@ -443,7 +503,7 @@ const servidor = http.createServer(async (req, res) => {
       if (rota === '/api/avaliar' && req.method === 'POST') {
         const { id, avaliacao, comentario } = await lerJson(req, 5000);
         if (!db.ativo || !id) return enviar(res, 200, { ok: false });
-        await db.atualizar('mensagens', `id=eq.${Number(id)}`, { avaliacao: avaliacao > 0 ? 1 : -1, comentario: comentario ? String(comentario).slice(0, 1000) : null });
+        await db.atualizar('mensagens', `id=eq.${Number(id)}&usuario=eq.${db.q(usuario.usuario)}`, { avaliacao: avaliacao > 0 ? 1 : -1, comentario: comentario ? String(comentario).slice(0, 1000) : null });
         return enviar(res, 200, { ok: true });
       }
       if (rota === '/api/casos' && req.method === 'POST') {
@@ -486,14 +546,20 @@ const servidor = http.createServer(async (req, res) => {
 
     // ----- Versão web (opcional): abre o S.A.T direto no navegador pelo endereço do servidor -----
     const arquivo = path.normalize(path.join(WEB, rota === '/' ? 'index.html' : rota));
-    if (!arquivo.startsWith(WEB) || !fs.existsSync(arquivo) || fs.statSync(arquivo).isDirectory()) {
+    if (!arquivo.startsWith(WEB + path.sep) && arquivo !== WEB || !fs.existsSync(arquivo) || fs.statSync(arquivo).isDirectory()) {
       res.writeHead(404); return res.end('Não encontrado');
     }
-    res.writeHead(200, { 'content-type': TIPOS[path.extname(arquivo)] || 'application/octet-stream' });
+    // Sempre confere com o servidor se o arquivo mudou (304 quando não mudou): a versão nova aparece logo após publicar
+    const st = fs.statSync(arquivo), modificado = st.mtime.toUTCString();
+    const ext = path.extname(arquivo).toLowerCase();
+    const cab = { 'content-type': TIPOS[ext] || 'application/octet-stream', 'last-modified': modificado, ...SEGURANCA,
+      'cache-control': ['.html', '.js', '.css', '.json'].includes(ext) || rota === '/' ? 'no-cache' : 'public, max-age=86400' };
+    if (req.headers['if-modified-since'] === modificado) { res.writeHead(304, cab); return res.end(); }
+    res.writeHead(200, cab);
     fs.createReadStream(arquivo).pipe(res);
   } catch (e) {
     console.error('[CTA]', ocultarSegredos(e.message));
-    if (!res.headersSent) enviar(res, 500, { erro: e.message }); else res.end();
+    if (!res.headersSent) enviar(res, e.status || 500, { erro: e.status ? e.message : 'Erro interno no servidor: ' + e.message }); else res.end();
   }
 });
 

@@ -74,10 +74,23 @@ function resumo(dados) {
   };
 }
 
+// Linhas especiais na mesma tabela: cópias do histórico (modelo "historico") e projetos excluídos (modelo "excluido")
+const ESPECIAL = new Set(['historico', 'excluido']);
+const resumos = new Map(); // id → { rev, resumo }: evita baixar os dados de todos os projetos a cada listagem
 async function listar() {
   return comFallback(async banco => {
     await garantirUACE();
-    const linhas = banco ? await db.selecionar('implantacoes', `select=${COLS},dados&order=criado_em.asc`) : [...memoria.values()];
+    let linhas;
+    if (banco) {
+      linhas = await db.selecionar('implantacoes', `select=${COLS}&or=(modelo.is.null,modelo.not.in.(historico,excluido))&order=criado_em.asc`);
+      const faltam = linhas.filter(l => { const c = resumos.get(l.id); return !c || Number(c.rev) !== Number(l.rev); });
+      if (faltam.length) {
+        const ds = await db.selecionar('implantacoes', `select=id,rev,dados&id=in.(${faltam.map(l => '"' + String(l.id).replace(/"/g, '') + '"').join(',')})`);
+        for (const d of ds) resumos.set(d.id, { rev: d.rev, resumo: resumo(d.dados) });
+      }
+      return linhas.map(l => ({ ...l, resumo: (resumos.get(l.id) || {}).resumo || resumo(null) }));
+    }
+    linhas = [...memoria.values()].filter(l => !ESPECIAL.has(l.modelo));
     return linhas.map(l => { const { dados, ...resto } = l; return { ...resto, resumo: resumo(dados) }; });
   });
 }
@@ -85,9 +98,8 @@ async function listar() {
 async function obter(id) {
   return comFallback(async banco => {
     await garantirUACE();
-    if (!banco) return memoria.get(id) || null;
-    const [l] = await db.selecionar('implantacoes', `select=*&id=eq.${db.q(id)}`);
-    return l || null;
+    const l = banco ? (await db.selecionar('implantacoes', `select=*&id=eq.${db.q(id)}`))[0] : memoria.get(id);
+    return l && !ESPECIAL.has(l.modelo) ? l : null;
   });
 }
 
@@ -109,20 +121,6 @@ async function criar({ nome, modelo: tipo }, autor) {
   });
 }
 
-async function salvar(id, dados, autor) {
-  if (!dados || !Array.isArray(dados.rows)) throw new Error('Dados inválidos.');
-  const atual = await obter(id);
-  if (!atual) throw new Error('Projeto não encontrado.');
-  const rev = Number(dados.rev) || Date.now();
-  if (Number(atual.rev) > rev) { const e = new Error('Outra pessoa salvou uma versão mais nova deste projeto. Feche e abra o projeto de novo.'); e.conflito = true; throw e; }
-  const mud = { dados, rev, atualizado_por: autor, atualizado_em: new Date().toISOString() };
-  return comFallback(async banco => {
-    if (banco) await db.atualizar('implantacoes', `id=eq.${db.q(id)}`, mud);
-    else memoria.set(id, { ...memoria.get(id), ...mud });
-    return { ok: true, rev };
-  });
-}
-
 // ---------- sincronização colaborativa: aplica só o que o usuário mudou sobre a versão mais nova ----------
 const filas = new Map();
 function emFila(id, fn) {
@@ -138,6 +136,8 @@ async function sincronizar(id, patch, autor) {
     const dados = atual.dados && typeof atual.dados === 'object' ? atual.dados : modelo('estrutura');
     const chaves = mesclar.garantirChaves(dados);
     if (!patch && !chaves) return { dados, rev: Number(atual.rev) || dados.rev || 0, por: atual.atualizado_por, em: atual.atualizado_em };
+    if (patch && db.ativo && !tabelaOk) throw new Error('Banco de dados indisponível: as alterações não seriam guardadas. Tente de novo em alguns minutos.');
+    if (patch) await guardarCopia(atual, 'auto');
     if (patch) mesclar.aplicar(dados, patch);
     if (!Array.isArray(dados.rows)) throw new Error('Dados inválidos.');
     const rev = Math.max(Date.now(), (Number(atual.rev) || 0) + 1);
@@ -160,9 +160,74 @@ async function renomear(id, nome) {
   });
 }
 
-async function apagar(id) {
-  if (id === 'uace') throw new Error('O projeto UACE é a base dos modelos e não pode ser apagado.');
-  return comFallback(async banco => { if (banco) await db.apagar('implantacoes', `id=eq.${db.q(id)}`); else memoria.delete(id); });
+// ---------- histórico: cópias do projeto (a cada 30 min de edição, antes de excluir e antes de restaurar) ----------
+const MAX_COPIAS = 40;
+const ultimaCopia = new Map();
+async function guardarCopia(atual, motivo, autor) {
+  if (!atual || !atual.dados) return;
+  if (motivo === 'auto') {
+    const ult = ultimaCopia.get(atual.id) || 0;
+    if (Date.now() - ult < 30 * 60_000) return;
+  }
+  ultimaCopia.set(atual.id, Date.now());
+  const agora = new Date().toISOString();
+  const linha = { id: `${atual.id}~h~${Date.now()}`, nome: atual.nome, modelo: 'historico', dados: atual.dados, rev: Number(atual.rev) || 0,
+    criado_por: autor || atual.atualizado_por || 'sistema', atualizado_por: motivo };
+  try {
+    await comFallback(async banco => {
+      if (banco) {
+        await db.inserir('implantacoes', [linha], { retornar: false });
+        const antigas = await db.selecionar('implantacoes', `select=id&modelo=eq.historico&id=like.${encodeURIComponent(atual.id + '~h~')}*&order=criado_em.desc`);
+        const sobra = antigas.slice(MAX_COPIAS).map(x => x.id);
+        if (sobra.length) await db.apagar('implantacoes', `id=in.(${sobra.map(i => '"' + i + '"').join(',')})`);
+      } else {
+        memoria.set(linha.id, { ...linha, criado_em: agora, atualizado_em: agora });
+        const minhas = [...memoria.keys()].filter(k => k.startsWith(atual.id + '~h~')).sort().reverse();
+        minhas.slice(MAX_COPIAS).forEach(k => memoria.delete(k));
+      }
+    });
+  } catch (e) { console.warn('[implantação] não guardei a cópia do histórico:', e.message); }
+}
+async function historico(id) {
+  return comFallback(async banco => {
+    const linhas = banco
+      ? await db.selecionar('implantacoes', `select=id,rev,criado_por,atualizado_por,criado_em&modelo=eq.historico&id=like.${encodeURIComponent(id + '~h~')}*&order=criado_em.desc`)
+      : [...memoria.values()].filter(l => l.modelo === 'historico' && l.id.startsWith(id + '~h~')).sort((a, b) => b.id.localeCompare(a.id));
+    const MOT = { auto: 'Cópia automática', excluir: 'Antes de excluir', restaurar: 'Antes de restaurar' };
+    return linhas.map(l => ({ hid: l.id, em: l.criado_em, por: l.criado_por, motivo: MOT[l.atualizado_por] || l.atualizado_por }));
+  });
+}
+async function restaurar(id, hid, autor) {
+  if (!String(hid).startsWith(id + '~h~')) throw new Error('Cópia de outro projeto.');
+  return emFila(id, async () => {
+    const atual = await obter(id);
+    if (!atual) throw new Error('Projeto não encontrado.');
+    const c = await comFallback(async banco => banco ? (await db.selecionar('implantacoes', `select=dados&id=eq.${db.q(hid)}`))[0] : memoria.get(hid));
+    if (!c || !c.dados) throw new Error('Cópia não encontrada.');
+    await guardarCopia(atual, 'restaurar', autor);
+    const rev = Math.max(Date.now(), (Number(atual.rev) || 0) + 1);
+    const dados = { ...c.dados, rev };
+    const mud = { dados, rev, atualizado_por: autor, atualizado_em: new Date().toISOString() };
+    await comFallback(async banco => { if (banco) await db.atualizar('implantacoes', `id=eq.${db.q(id)}`, mud); else memoria.set(id, { ...memoria.get(id), ...mud }); });
+    return { ok: true, rev };
+  });
+}
+
+// Excluir: guarda uma cópia antes. O UACE (base dos modelos) só sai da lista; os outros são apagados.
+async function apagar(id, autor) {
+  return emFila(id, async () => {
+    const atual = await obter(id);
+    if (!atual) throw new Error('Projeto não encontrado.');
+    await guardarCopia(atual, 'excluir', autor);
+    resumos.delete(id);
+    return comFallback(async banco => {
+      if (id === 'uace') {
+        if (banco) await db.atualizar('implantacoes', `id=eq.uace`, { modelo: 'excluido', atualizado_por: autor || 'sistema', atualizado_em: new Date().toISOString() });
+        else memoria.set('uace', { ...memoria.get('uace'), modelo: 'excluido' });
+      } else if (banco) await db.apagar('implantacoes', `id=eq.${db.q(id)}`);
+      else memoria.delete(id);
+    });
+  });
 }
 
 // ---------- página do projeto (o arquivo original, ajustado para o projeto e ligado ao HUB) ----------
@@ -354,4 +419,4 @@ async function aplicarImportacoes() {
   }
 }
 
-module.exports = { sincronizar, aplicarImportacoes, listar, obter, criar, salvar, renomear, apagar, servir, persistente: () => tabelaOk };
+module.exports = { historico, restaurar, sincronizar, aplicarImportacoes, listar, obter, criar, renomear, apagar, servir, persistente: () => tabelaOk };

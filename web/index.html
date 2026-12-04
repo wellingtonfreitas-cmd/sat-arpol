@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=76">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -72,9 +72,13 @@
       <div class="marca">
         <div class="sub">Centro Técnico Arpol</div>
       </div>
+      <div class="janela-botoes">
+        <button id="btn-maximizar" class="btn-janela oculto" type="button" title="Maximizar / restaurar a janela" aria-label="Maximizar"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></button>
+        <button id="btn-tela-cheia" class="btn-janela" type="button" title="Tela cheia (F11)" aria-label="Tela cheia"><svg viewBox="0 0 24 24" class="ic-entrar"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg viewBox="0 0 24 24" class="ic-sair"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
+      </div>
       <span id="status-hub" class="status" title="Conectando…"></span>
-      <button id="btn-menu-hub" class="btn-menu" title="Conta e atualizações">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+      <button id="btn-menu-hub" class="btn-menu" title="Configurações" aria-label="Configurações">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         <span id="selo-atualizacao-hub" class="selo oculto"></span>
       </button>
     </header>
@@ -87,25 +91,25 @@
         </div>
         <div class="hub-arpol"><img src="assets/arpol-selo.webp" alt="ARPOL"><button type="button" class="logo-hit" id="hub-arpol" title="Site da Arpol" aria-label="Site da Arpol"></button></div>
       <div id="menu-arpol" class="menu-arpol oculto" role="menu">
-        <div class="ma-topo"><img src="assets/arpol-logo.png" alt="ARPOL"></div>
         <button class="ma-item" data-url="https://arpolar.com.br/">Home</button>
         <button class="ma-item" data-url="https://arpolar.com.br/?page_id=77">Arpol</button>
-        <button class="ma-item ma-grupo" data-grupo="fazemos">O que fazemos <i>▾</i></button>
+        <div class="ma-g"><button class="ma-item ma-grupo" data-grupo="fazemos">O que fazemos <i>▾</i></button>
         <div class="ma-sub" data-de="fazemos">
           <button class="ma-item" data-url="https://arpolar.com.br/?page_id=83">Clientes</button>
           <button class="ma-item" data-url="https://arpolar.com.br/?page_id=85">Obras</button>
-        </div>
+        </div></div>
         <button class="ma-item" data-url="https://arpolar.com.br/?page_id=81">Soluções</button>
         <button class="ma-item" data-url="https://arpolar.com.br/?page_id=81">Contato</button>
-        <button class="ma-item ma-grupo" data-grupo="acoes">Ações Arpol <i>▾</i></button>
+        <div class="ma-g"><button class="ma-item ma-grupo" data-grupo="acoes">Ações Arpol <i>▾</i></button>
         <div class="ma-sub" data-de="acoes">
           <button class="ma-item" data-url="https://arpolar.com.br/?page_id=211">Relatório de Transparência Salarial</button>
           <button class="ma-item" data-url="https://arpolar.com.br/?page_id=172">Política de Privacidade</button>
-        </div>
+        </div></div>
         <button class="ma-item" data-url="http://sistema.tecbusiness.com.br/arpolar/"><svg viewBox="0 0 24 24" class="ma-cad"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor" stroke="none"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Área Restrita</button>
       </div>
       </section>
       <div class="hub-secao"><h3>Módulos</h3><span id="hub-cont" class="hub-cont"></span><button id="btn-hub-usuarios" class="btn-hub hub-admin oculto">🛡️ Usuários e acessos</button></div>
+      <div id="hub-layout-barra" class="hub-layout-barra oculto"><span>✋ Arraste os cartões para a posição que quiser.</span><button type="button" id="hub-layout-padrao" class="btn-sec">Ordem padrão</button><button type="button" id="hub-layout-ok" class="btn-primario">Concluir</button></div>
       <div id="hub-grade" class="hub-grade"></div>
       <div id="hub-msg" class="mod-msg"></div>
       <footer class="hub-rodape">Centro Técnico Arpol · <span data-versao></span></footer>
@@ -186,6 +190,37 @@
     </div>
   </div>
 
+  <!-- CTA TEAM · Supervisão / Coordenação / Gerência -->
+  <div id="tela-team" class="tela-supply tela-team oculto">
+    <div class="painel-topo">
+      <button id="btn-team-voltar" class="btn-hub btn-seta" title="Voltar" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
+      <img src="assets/projeto-team.jpg" class="hub-mini" alt="">
+      <div class="marca"><div class="nome"><span class="lj">CTA</span> <span class="az">TEAM</span></div><div class="sub" id="tm-sub">Equipes e contratos</div></div>
+    </div>
+    <nav class="painel-abas" id="tm-abas">
+      <button class="painel-aba tm-aba" data-tm="supervisao">🧑‍🔧 Supervisão</button>
+      <button class="painel-aba tm-aba" data-tm="coordenacao">🧭 Coordenação</button>
+      <button class="painel-aba tm-aba" data-tm="gerencia">🏢 Gerência</button>
+    </nav>
+    <div class="painel-corpo">
+      <div id="tm-sub-abas" class="tm-sub-abas"></div>
+      <div id="tm-conteudo" class="tm-conteudo"></div>
+      <div id="tm-msg" class="mod-msg"></div>
+    </div>
+  </div>
+
+  <!-- Janela de confirmação / senha (funciona igual no Windows, Android e navegador) -->
+  <div id="modal-dlg" class="modal oculto">
+    <div class="caixa dlg-caixa">
+      <h3 id="dlg-titulo" class="titulo-mod"></h3>
+      <div id="dlg-texto" class="texto-ajuda"></div>
+      <div id="dlg-extra"></div>
+      <input id="dlg-senha" type="password" class="oculto" placeholder="Senha" autocomplete="off">
+      <div id="dlg-botoes" class="dlg-botoes"></div>
+      <div id="dlg-msg" class="mod-msg"></div>
+    </div>
+  </div>
+
   <!-- Novo projeto de implantação -->
   <div id="modal-impl" class="modal oculto">
     <div class="caixa">
@@ -253,6 +288,7 @@
       <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password" required>
       <div id="campo-servidor" class="oculto" style="width:100%"><input id="login-servidor" placeholder="Endereço do servidor (ex.: https://cta-arpol.onrender.com)" autocapitalize="none" inputmode="url"></div>
       <button type="submit" class="btn-primario">Entrar</button>
+      <a href="#" id="link-esqueci" class="link-esqueci">Esqueci minha senha</a>
       <div id="login-erro" class="erro-login"></div>
       <div id="baixar-apps" class="baixar-apps oculto">
         <div class="baixar-rot">Baixar o app <span id="baixar-versao"></span></div>
@@ -306,6 +342,11 @@
           <button type="button" class="opcao-voz" data-tema="claro">☀️ Claro</button>
         </div>
       </div>
+      <div class="escolha-voz bkp-cfg" id="bkp-cfg">
+        <div class="rotulo-voz">💾 Backup dos projetos neste aparelho</div>
+        <div id="bkp-info" class="texto-ajuda">Cada projeto de implantação que você altera é salvo automaticamente neste aparelho.</div>
+        <div class="opcoes-voz"><button type="button" id="bkp-pasta" class="opcao-voz">📁 Escolher pasta</button><button type="button" id="bkp-abrir" class="opcao-voz oculto">📂 Abrir pasta</button></div>
+      </div>
       <label class="linha-opcao"><input type="checkbox" id="chk-ativar-voz"> <span>🎙️ Comando de voz: <b>“CyberBot ativar”</b> para chamar e <b>“CyberBot desativar”</b> para encerrar</span></label>
       <div id="area-atualizacao" class="area-atualizacao">
         <div id="atualizacao-msg">Toque em verificar para procurar novas versões.</div>
@@ -324,7 +365,7 @@
 
   <!-- Assistente flutuante (CyberBot) -->
   <button id="fab-bot" class="fab-bot oculto" type="button" aria-label="Conversar com o CyberBot" title="Conversar com o CyberBot (ou diga “CyberBot ativar”)">
-    <img src="assets/avatar.png" data-avatar alt=""><i class="fab-escuta" aria-hidden="true"></i>
+    <img src="assets/avatar.png" data-avatar alt=""><i class="fab-escuta" aria-hidden="true"></i><span class="fab-x" title="Tirar o botão da tela" aria-label="Fechar">×</span>
   </button>
 
   <div id="fab-balao" class="fab-balao oculto" aria-live="polite"></div>
@@ -372,19 +413,29 @@
       <h3 class="titulo-mod">🛡️ Painel do moderador</h3>
       <nav class="abas-mod">
         <button class="aba-mod ativa" data-mod="usuarios">Usuários</button>
-        <button class="aba-mod" data-mod="conteudos">Base</button>
-        <button class="aba-mod" data-mod="casos">Casos <span id="selo-casos" class="selo-num oculto"></span></button>
-        <button class="aba-mod" data-mod="resumo">Resumo</button>
+        <button class="aba-mod" data-mod="cadastros">Cadastros</button>
+        <button class="aba-mod" data-mod="bloqueados">Bloqueados <span id="selo-bloq" class="selo-num oculto"></span></button>
+        <button class="aba-mod so-admin" data-mod="conteudos">Base</button>
+        <button class="aba-mod so-admin" data-mod="casos">Casos <span id="selo-casos" class="selo-num oculto"></span></button>
+        <button class="aba-mod so-admin" data-mod="resumo">Resumo</button>
       </nav>
 
-      <section class="painel-mod ativo" id="mod-usuarios">
+      <section class="painel-mod" id="mod-cadastros">
+        <input id="cad-busca" class="cad-busca" placeholder="Buscar por nome, login ou nível…">
         <div id="lista-usuarios" class="lista-usuarios"></div>
+      </section>
+      <section class="painel-mod" id="mod-bloqueados">
+        <p class="texto-ajuda">Contas bloqueadas após 10 tentativas com senha errada e pedidos de “Esqueci minha senha”. Ao restaurar, a senha volta a ser <b>123456</b> e a pessoa cria uma nova no primeiro acesso.</p>
+        <div id="lista-bloqueados" class="lista-usuarios"></div>
+      </section>
+      <section class="painel-mod ativo" id="mod-usuarios">
         <form id="form-novo-usuario" class="form-mod" autocomplete="off">
           <div class="rotulo-mod">Adicionar usuário</div>
           <input id="nu-usuario" placeholder="Usuário (login)" required>
           <input id="nu-nome" placeholder="Nome completo">
           <input id="nu-senha" placeholder="Senha (mín. 6)" required>
-          <select id="nu-papel"><option value="tecnico">Técnico</option><option value="admin">Moderador</option></select>
+          <select id="nu-papel" title="Nível de acesso"><option value="tecnico">Técnico</option><option value="supervisor">Supervisor</option><option value="coordenador">Coordenador</option><option value="gerente">Gerente</option><option value="admin">Administrador</option></select>
+          <select id="nu-superior" class="campo-largo" title="Chefe imediato (hierarquia do CTA Team)"><option value="">Chefe imediato (opcional — usado no CTA Team)</option></select>
           <div class="campo-largo acessos-novo">
             <div class="rotulo-acessos">Módulos que este usuário pode abrir</div>
             <div id="nu-modulos" class="chips-modulos"></div>
@@ -433,7 +484,7 @@
       </section>
 
       <div id="mod-msg" class="mod-msg"></div>
-      <button id="btn-recarregar" class="btn-sec">Recarregar manuais e vídeos</button>
+      <button id="btn-recarregar" class="btn-sec so-admin">Recarregar manuais e vídeos</button>
     </div>
   </div>
 
@@ -517,10 +568,10 @@
     </div>
   </div>
 
-  <script src="versao.js"></script>
+  <script src="versao.js?v=76"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=76"></script>
 </body>
 </html>

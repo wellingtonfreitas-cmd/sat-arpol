@@ -37,15 +37,16 @@ function criarToken(conteudo, segundos) {
 
 function lerToken(token) {
   if (!token || !token.includes('.')) return null;
-  const [corpo, ass] = token.split('.');
+  const [corpo, ass = ''] = String(token).split('.');
   const esperado = assinar(corpo);
   if (ass.length !== esperado.length || !crypto.timingSafeEqual(Buffer.from(ass), Buffer.from(esperado))) return null;
-  const dados = JSON.parse(Buffer.from(corpo, 'base64url').toString());
-  return dados.exp > Date.now() / 1000 ? dados : null;
+  let dados; try { dados = JSON.parse(Buffer.from(corpo, 'base64url').toString()); } catch { return null; }
+  return dados && dados.exp > Date.now() / 1000 ? dados : null;
 }
 
 // ---------------- usuários: banco (Supabase) ou arquivo local ----------------
 const db = require('./db');
+const perfis = require('./perfis');
 let cache = { quando: 0, lista: null };
 
 async function usuarios() {
@@ -95,20 +96,79 @@ async function migrarParaBanco() {
 
 const acharUsuario = (lista, nome) => lista.find(x => x.usuario.toLowerCase() === String(nome || '').trim().toLowerCase());
 
+const MAX_TENTATIVAS = 10;
+const SENHA_PADRAO = '123456';
+
+// Login: conta bloqueada após 10 senhas erradas seguidas (só o administrador/gerente/coordenador desbloqueia)
 async function login(usuario, senha) {
   const u = acharUsuario(await usuarios(), usuario);
-  if (!u || !u.ativo || !senhaConfere(String(senha || ''), u.senha)) return null;
-  return { token: criarToken({ u: u.usuario, t: 'login' }, DIAS_TOKEN * 86400), usuario: u.usuario, nome: u.nome, papel: u.papel || 'tecnico', trocarSenha: !!u.trocar_senha, pedirNome: semNome(u), modulos: modulosDe(u) };
+  const erro = (m, extra = {}) => Object.assign(new Error(m), { status: 401, ...extra });
+  if (!u) throw erro('Usuário ou senha incorretos.');
+  const p = await perfis.perfil(u.usuario);
+  if (p.excluido) throw erro('Usuário ou senha incorretos.');
+  if (p.bloqueado) throw erro('Acesso bloqueado após 10 tentativas com senha errada. Peça ao administrador para desbloquear.', { status: 423, bloqueado: true });
+  if (!u.ativo) throw erro('Esta conta está desativada. Fale com o administrador.');
+  if (!senhaConfere(String(senha || ''), u.senha)) {
+    const n = await perfis.mudarPerfil(u.usuario, q => {
+      q.tentativas = (q.tentativas || 0) + 1;
+      if (q.tentativas >= MAX_TENTATIVAS) { q.bloqueado = true; q.bloqueadoEm = new Date().toISOString(); }
+      return q.tentativas;
+    });
+    if (n >= MAX_TENTATIVAS) throw erro('Acesso bloqueado após 10 tentativas com senha errada. O administrador foi avisado.', { status: 423, bloqueado: true });
+    const resta = MAX_TENTATIVAS - n;
+    throw erro(resta <= 3 ? `Usuário ou senha incorretos. Restam ${resta} tentativa${resta > 1 ? 's' : ''} antes do bloqueio.` : 'Usuário ou senha incorretos.');
+  }
+  if (p.tentativas) await perfis.mudarPerfil(u.usuario, q => { q.tentativas = 0; });
+  return { token: criarToken({ u: u.usuario, t: 'login', s: p.sessao || 0 }, DIAS_TOKEN * 86400), ...publico(u, p) };
 }
 
-// Confere o token da requisição e se o usuário continua ativo (desativar bloqueia em até 30 s)
+// Dados da sessão que o app usa
+function publico(u, p) {
+  const nivel = perfis.nivelDe(u, p);
+  return { usuario: u.usuario, nome: u.nome, papel: u.papel || 'tecnico', nivel, gerencia: GERENCIA.includes(nivel),
+    trocarSenha: !!u.trocar_senha, pedirNome: semNome(u), modulos: modulosDe(u) };
+}
+const GERENCIA = ['admin', 'gerente', 'coordenador'];
+
+// Confere o token, se a conta continua ativa e se a sessão não foi encerrada (troca/restauração de senha, bloqueio)
+async function usuarioPorLogin(login, sessao) {
+  const u = acharUsuario(await usuarios(), login);
+  if (!u || !u.ativo) return null;
+  const p = await perfis.perfil(u.usuario);
+  if (p.excluido || p.bloqueado) return null;
+  if (sessao !== undefined && (Number(sessao) || 0) !== (p.sessao || 0)) return null;
+  return publico(u, p);
+}
 async function usuarioDaRequisicao(req) {
   const tok = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   const d = lerToken(tok);
   if (!d || d.t !== 'login') return null;
-  const u = (await usuarios()).find(x => x.usuario === d.u);
-  return u && u.ativo ? { usuario: u.usuario, nome: u.nome, papel: u.papel || 'tecnico', trocarSenha: !!u.trocar_senha, pedirNome: semNome(u), modulos: modulosDe(u) } : null;
+  return usuarioPorLogin(d.u, d.s || 0);
 }
+
+// "Esqueci minha senha": registra o pedido para o administrador (resposta sempre igual, para não revelar contas)
+async function pedirRestauracao(login) {
+  const u = acharUsuario(await usuarios(), login);
+  if (!u) return;
+  await perfis.mudarPerfil(u.usuario, p => { p.pedido = new Date().toISOString(); });
+}
+
+// Senha de qualquer administrador ativo (para confirmar exclusões)
+async function senhaDeAdmin(senha) {
+  if (!senha) return false;
+  for (const u of await usuarios()) {
+    if (u.papel === 'admin' && u.ativo && senhaConfere(String(senha), u.senha)) return true;
+  }
+  return false;
+}
+
+// Acesso ao Hub (Painel): sub-abas e projetos de implantação. "implantacao" é o acesso antigo (vale tudo).
+const tem = (u, k) => u.modulos.includes('*') || u.modulos.includes(k);
+const hubTotal = u => tem(u, 'implantacao');
+const podeHub = u => hubTotal(u) || tem(u, 'hub');
+const podeAbaHub = (u, aba) => hubTotal(u) || (tem(u, 'hub') && tem(u, 'hub-' + aba));
+const todosProjetosImpl = u => hubTotal(u) || (podeAbaHub(u, 'impl') && tem(u, 'impl-todos'));
+const podeProjetoImpl = (u, id) => todosProjetosImpl(u) || (podeAbaHub(u, 'impl') && tem(u, ('impl-' + id).slice(0, 40)));
 
 // Módulos do CTA HUB que a pessoa pode abrir. Moderador: todos ('*').
 // Contas criadas antes do HUB (sem lista definida) continuam com o CTA CyberBot.
@@ -116,7 +176,7 @@ function modulosDe(u) {
   if ((u.papel || 'tecnico') === 'admin') return ['*'];
   return Array.isArray(u.modulos) ? u.modulos : ['cyberbot'];
 }
-const podeAbrir = (usuario, chave) => usuario.modulos.includes('*') || usuario.modulos.includes(chave);
+const podeAbrir = (usuario, chave) => chave === 'hub' ? podeHub(usuario) : (usuario.modulos.includes('*') || usuario.modulos.includes(chave));
 const limparModulos = m => [...new Set((Array.isArray(m) ? m : []).map(x => String(x).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40)).filter(Boolean))];
 
 // Moderador que ainda não informou o próprio nome (ex.: conta "Administrador")
@@ -145,37 +205,103 @@ async function trocarPropriaSenha(usuario, nova, atual) {
   if (senhaConfere(String(nova), u.senha)) throw new Error('A nova senha precisa ser diferente da atual.');
   u.senha = hashSenha(String(nova)); u.trocar_senha = false;
   await salvarUsuario(u);
+  // encerra as sessões abertas em outros aparelhos e devolve um login novo para este
+  const s = await perfis.mudarPerfil(u.usuario, p => { p.sessao = (p.sessao || 0) + 1; delete p.pedido; return p.sessao; });
+  return criarToken({ u: u.usuario, t: 'login', s }, DIAS_TOKEN * 86400);
 }
 
-// Ações do moderador sobre as contas
-async function gerenciar({ acao, usuario, senha, nome, papel, modulos }, quem) {
-  const alvo = acharUsuario(await usuarios(), usuario);
+// Ações sobre as contas. Administrador: tudo. Gerente e coordenador: cadastros, exclusão, restauração de senha
+// e níveis abaixo de administrador; não mexem em contas de administrador.
+async function gerenciar(dados, quem) {
+  const { acao, usuario, senha, nome, modulos } = dados || {};
+  const quemObj = typeof quem === 'string' ? { usuario: quem, nivel: 'admin' } : quem;
+  const souAdmin = quemObj.nivel === 'admin';
+  if (!GERENCIA.includes(quemObj.nivel)) throw new Error('Sem permissão para gerenciar cadastros.');
+  const lista = await usuarios();
+  const alvo = acharUsuario(lista, usuario);
   const exigir = c => { if (!c) throw new Error('Usuário não encontrado.'); return { ...c }; };
   const validarSenha = s => { if (!s || String(s).length < 6) throw new Error('A senha precisa ter pelo menos 6 caracteres.'); };
-  let u;
+  const nivelPedido = String(dados.nivel || (dados.papel === 'admin' ? 'admin' : '') || 'tecnico');
+  const validarNivel = n => {
+    if (!perfis.NIVEIS.includes(n)) throw new Error('Nível inválido.');
+    if (n === 'admin' && !souAdmin) throw new Error('Somente um administrador pode criar ou promover administradores.');
+    return n;
+  };
+  if (alvo && alvo.papel === 'admin' && !souAdmin) throw new Error('Somente um administrador pode alterar a conta de outro administrador.');
+  const superiorOk = s => { s = String(s || '').trim(); if (!s) return ''; const x = acharUsuario(lista, s); if (!x) throw new Error('Chefe imediato não encontrado.'); return x.usuario; };
+  let u, mudarPerfil = null, encerrarSessao = false;
   switch (acao) {
-    case 'adicionar':
+    case 'adicionar': {
       if (!usuario || !/^[\w.@-]{3,40}$/.test(usuario)) throw new Error('Usuário inválido (use letras, números, ponto ou traço).');
-      if (alvo) throw new Error('Esse usuário já existe.');
+      if (alvo) {
+        const pa = await perfis.perfil(alvo.usuario);
+        if (!pa.excluido) throw new Error('Esse usuário já existe.');
+      }
       validarSenha(senha);
-      u = { usuario: usuario.trim(), nome: nome || usuario, senha: hashSenha(String(senha)), papel: papel === 'admin' ? 'admin' : 'tecnico', ativo: true, trocar_senha: true, modulos: limparModulos(modulos) };
+      const nivel = validarNivel(nivelPedido);
+      const sup = superiorOk(dados.superior);
+      u = { usuario: usuario.trim(), nome: String(nome || usuario).trim().slice(0, 60), senha: hashSenha(String(senha)), papel: nivel === 'admin' ? 'admin' : 'tecnico', ativo: true, trocar_senha: true, modulos: limparModulos(modulos) };
+      mudarPerfil = p => { for (const k of Object.keys(p)) delete p[k]; p.nivel = nivel; if (sup) p.superior = sup; p.criadoPor = quemObj.usuario; p.criadoEm = new Date().toISOString(); };
       break;
+    }
     case 'modulos': u = exigir(alvo); u.modulos = limparModulos(modulos); break;
-    case 'senha': validarSenha(senha); u = exigir(alvo); u.senha = hashSenha(String(senha)); u.trocar_senha = u.usuario !== quem; break;
+    case 'senha': validarSenha(senha); u = exigir(alvo); u.senha = hashSenha(String(senha)); u.trocar_senha = u.usuario !== quemObj.usuario; encerrarSessao = u.usuario !== quemObj.usuario; mudarPerfil = p => { delete p.pedido; }; break;
+    case 'restaurar':
+      u = exigir(alvo); u.senha = hashSenha(SENHA_PADRAO); u.trocar_senha = true; u.ativo = true; encerrarSessao = true;
+      mudarPerfil = p => { p.bloqueado = false; p.tentativas = 0; delete p.pedido; delete p.bloqueadoEm; p.restauradoEm = new Date().toISOString(); p.restauradoPor = quemObj.usuario; };
+      break;
+    case 'desbloquear':
+      u = exigir(alvo);
+      mudarPerfil = p => { p.bloqueado = false; p.tentativas = 0; delete p.bloqueadoEm; };
+      break;
+    case 'dispensar': u = exigir(alvo); mudarPerfil = p => { delete p.pedido; }; break;
     case 'desativar':
       u = exigir(alvo);
-      if (u.usuario === quem) throw new Error('Você não pode desativar a sua própria conta.');
-      u.ativo = false; break;
+      if (u.usuario === quemObj.usuario) throw new Error('Você não pode desativar a sua própria conta.');
+      u.ativo = false; encerrarSessao = true; break;
     case 'ativar': u = exigir(alvo); u.ativo = true; break;
-    case 'papel':
+    case 'papel': case 'nivel': {
       u = exigir(alvo);
-      if (u.usuario === quem) throw new Error('Você não pode mudar o seu próprio papel.');
-      u.papel = papel === 'admin' ? 'admin' : 'tecnico'; break;
+      if (u.usuario === quemObj.usuario) throw new Error('Você não pode mudar o seu próprio nível.');
+      const nivel = validarNivel(nivelPedido);
+      u.papel = nivel === 'admin' ? 'admin' : 'tecnico';
+      mudarPerfil = p => { p.nivel = nivel; };
+      break;
+    }
+    case 'superior': {
+      u = exigir(alvo);
+      const sup = superiorOk(dados.superior);
+      if (sup && sup.toLowerCase() === u.usuario.toLowerCase()) throw new Error('A pessoa não pode ser chefe dela mesma.');
+      mudarPerfil = p => { if (sup) p.superior = sup; else delete p.superior; };
+      break;
+    }
+    case 'excluir': {
+      u = exigir(alvo);
+      if (u.usuario === quemObj.usuario) throw new Error('Você não pode excluir a sua própria conta.');
+      if (u.papel === 'admin' && lista.filter(x => x.papel === 'admin' && x.ativo).length <= 1) throw new Error('Não é possível excluir o único administrador.');
+      let apagou = false;
+      if (db.ativo) { try { await db.apagar('usuarios', `usuario=eq.${db.q(u.usuario)}`); apagou = true; } catch (e) { console.warn('[CTA] não apaguei a linha do usuário, desativando:', e.message); } }
+      else { salvarUsuarios(lerUsuarios().filter(x => x.usuario !== u.usuario)); apagou = true; }
+      cache = { quando: 0, lista: null };
+      if (apagou) await perfis.apagarPerfil(u.usuario);
+      else { u.ativo = false; await salvarUsuario(u); await perfis.mudarPerfil(u.usuario, p => { p.excluido = true; p.sessao = (p.sessao || 0) + 1; }); }
+      // quem tinha essa pessoa como chefe fica sem chefe
+      for (const [k, p] of Object.entries(await perfis.todosPerfis())) if (p.superior && p.superior.toLowerCase() === u.usuario.toLowerCase()) await perfis.mudarPerfil(k, q => { delete q.superior; });
+      return listarPublico();
+    }
     default: throw new Error('Ação desconhecida.');
   }
   await salvarUsuario(u);
+  if (mudarPerfil || encerrarSessao) await perfis.mudarPerfil(u.usuario, p => { if (mudarPerfil) mudarPerfil(p); if (encerrarSessao) p.sessao = (p.sessao || 0) + 1; });
   return listarPublico();
 }
-const listarPublico = async () => (await usuarios()).map(({ senha, ...u }) => ({ ...u, papel: u.papel || 'tecnico', modulos: modulosDe(u) }));
+async function listarPublico() {
+  const pf = await perfis.todosPerfis();
+  return (await usuarios()).map(({ senha, ...u }) => {
+    const p = pf[u.usuario.toLowerCase()] || {};
+    return { ...u, papel: u.papel || 'tecnico', nivel: perfis.nivelDe(u, p), superior: p.superior || '', bloqueado: !!p.bloqueado, bloqueadoEm: p.bloqueadoEm || null,
+      tentativas: p.tentativas || 0, pedido: p.pedido || null, excluido: !!p.excluido, modulos: modulosDe(u) };
+  }).filter(u => !u.excluido);
+}
 
-module.exports = { podeAbrir, definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };
+module.exports = { SENHA_PADRAO, GERENCIA, usuarioPorLogin, pedirRestauracao, senhaDeAdmin, podeHub, podeAbaHub, todosProjetosImpl, podeProjetoImpl, podeAbrir, definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };

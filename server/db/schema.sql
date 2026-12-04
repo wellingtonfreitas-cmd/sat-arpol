@@ -255,3 +255,13 @@ create table if not exists ferramentas_mov (
 );
 alter table ferramentas_mov enable row level security;
 create index if not exists ferramentas_mov_codigo on ferramentas_mov (codigo, em desc);
+
+-- ---------------------------------------------------------------------
+-- 10) CTA V.76 — níveis de acesso, bloqueio de senha, CTA Team e histórico
+-- Nada a executar: os dados novos usam tabelas que já existem.
+--   • conexoes (provedor = 'perfis'): nível (gerente/coordenador/supervisor), chefe imediato,
+--     bloqueio após 10 tentativas, pedidos de "esqueci minha senha" e sessões
+--   • conexoes (provedor = 'team'): contratos do CTA Team
+--   • implantacoes (modelo = 'historico'): cópias de segurança dos projetos (40 por projeto)
+--   • implantacoes (modelo = 'excluido'): o UACE excluído pelo painel (sai da lista, a base dos modelos continua)
+-- ---------------------------------------------------------------------

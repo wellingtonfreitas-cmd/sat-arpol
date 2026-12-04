@@ -10,3 +10,5 @@ mobile/android/
 !mobile/assinatura/upload.keystore
 ANDROID_KEYSTORE_BASE64.txt
 server/data/usuarios.json.bak
+server/data/perfis.json
+server/data/team.json

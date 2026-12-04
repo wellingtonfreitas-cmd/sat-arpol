@@ -1,3 +1,3 @@
-CTA V.75
+CTA V.76
 
-Busca: novo comando "localidade" no Controle Consolidado, Lista Consolidada e Lista de Ativos — junta numa só lista todas as linhas que citam um lugar (cidades, estados, países e espaços como Mezanino, Camarim, CAG), com filtros por localidade e clique para abrir a linha na aba de origem.
+Acessos e cadastros: níveis Administrador, Gerente, Coordenador, Supervisor e Técnico; acesso ao Hub por aba e por projeto; abas Cadastros e Bloqueados; restaurar senha padrão; 'Esqueci minha senha'; bloqueio após 10 senhas erradas. Tela principal: tela cheia, maximizar e engrenagem; X no botão flutuante; menu Arpol em linha; editar o layout dos cartões. Painel: lixeira com confirmação e senha de administrador; versões guardadas dos projetos. CTA Team: Supervisão, Coordenação e Gerência. Backup automático dos projetos no aparelho. Correções de segurança, cache e telas do celular.

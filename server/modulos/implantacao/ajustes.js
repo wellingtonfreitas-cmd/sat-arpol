@@ -6,6 +6,21 @@
 (function () {
   'use strict';
   var UACE = !!window.__ctaUace;
+  // ================= celular: nenhuma aba fica mais larga que a tela (só as tabelas rolam de lado) =================
+  (function () {
+    var css = document.createElement('style');
+    css.textContent = '@media (max-width:760px){' +
+      'html,body{max-width:100%}' +
+      '#v2 .pr{grid-template-columns:minmax(0,1fr) minmax(0,44%)!important}#v2 .pr>*{min-width:0;max-width:100%}' +
+      '.mk .ar{grid-template-columns:repeat(2,minmax(0,1fr))!important}.mk .ar>*{min-width:0;max-width:100%}' +
+      '#v4 summary{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto!important}#v4 summary>*{min-width:0;overflow:hidden;text-overflow:ellipsis}' +
+      '.ccg{grid-template-columns:minmax(0,1fr)!important}.ccg>*{min-width:0;max-width:100%;overflow-x:auto}' +
+      '.v .sc,.v .ch{max-width:100%;overflow-x:auto}.v table:not(.atb){max-width:100%}' +
+      '.v{max-width:100%;overflow-wrap:anywhere}' +
+      '}';
+    document.head.appendChild(css);
+  })();
+
   var esc3 = function (v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 
   // ================= FASES do cronograma =================

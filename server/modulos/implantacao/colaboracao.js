@@ -69,17 +69,23 @@
       rev = j.rev || rev;
       if (outros) { if (editando()) pendenteTela = true; else redesenhar(); }
       ultimaOk = Date.now();
+      if (patch) backup(false);
       var quem = outros && j.por && j.por !== C.usuario ? ' · com alterações de ' + j.por : '';
       status('✓ Sincronizado ' + hora() + quem);
       if (manual && !outros && !patch) status('✓ Tudo sincronizado ' + hora() + ' — nenhuma alteração nova');
     }).catch(function (e) {
       erroSeguido++;
+      if (patch) backup(true); // sem conexão: a cópia no aparelho guarda o que ainda não foi enviado
       status('⚠ ' + (e.message || 'Sem conexão') + ' — suas alterações ficam guardadas e serão enviadas', true);
       if (/expirad|passe/i.test(e.message || '')) status('⚠ Acesso expirado: volte ao painel e abra o projeto de novo (suas alterações não enviadas ficam guardadas neste aparelho).', true);
     }).finally(function () {
       enviando = false;
       if (deNovo) { deNovo = false; agendar(300); }
     });
+  }
+  // Backup no aparelho de quem alterou (o HUB grava na pasta Documentos › CTA HUB › Backups)
+  function backup(agora) {
+    try { if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'cta-impl:backup', id: C.id, dados: clone(S), agora: !!agora }, '*'); } catch (e) {}
   }
   function agendar(ms) { clearTimeout(timer); timer = setTimeout(function () { sincronizar(false); }, ms == null ? 1500 : ms); }
 

@@ -15,6 +15,11 @@ jobs:
       versao: ${{ steps.v.outputs.versao }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Testes automáticos (se algum falhar, a versão não é publicada)
+        working-directory: server
+        run: npm test
       - id: v
         run: echo "versao=$(grep -oE "'[0-9.]+'" web/versao.js | tr -d "'")" >> "$GITHUB_OUTPUT"
 

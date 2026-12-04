@@ -84,7 +84,8 @@
     $('#modal-sobre').classList.add('oculto');
     $('#tela-hub').classList.add('oculto');
     $('#tela-modulo').classList.add('oculto'); $('#modulo-frame').src = 'about:blank'; moduloAberto = null;
-    $('#tela-painel').classList.add('oculto'); $('#tela-supply').classList.add('oculto');
+    $('#tela-painel').classList.add('oculto'); $('#tela-supply').classList.add('oculto'); $('#tela-team').classList.add('oculto');
+    LAYOUT.editando = false; $('#hub-layout-barra').classList.add('oculto'); $('#hub-grade').classList.remove('editando');
     mostrarLogin(msg || '');
   }
 
@@ -742,7 +743,8 @@
     const nova = $('#senha-nova').value, conf = $('#senha-confirma').value;
     if (nova !== conf) { $('#senha-msg').textContent = 'As senhas não são iguais.'; return; }
     try {
-      await api('/api/minha-senha', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nova, atual: $('#senha-atual').value }) });
+      const rs = await api('/api/minha-senha', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nova, atual: $('#senha-atual').value }) });
+      if (rs.token) { token = rs.token; guardar.salvar('sat_token', token); } // os outros aparelhos saem da conta; este continua
       $('#senha-msg').textContent = 'Senha salva!';
       const eraObrigatoria = senhaObrigatoria; senhaObrigatoria = false;
       setTimeout(() => { $('#modal-senha').classList.add('oculto'); if (eraObrigatoria) api('/api/eu').then(iniciar).catch(() => {}); }, 900);
@@ -770,7 +772,7 @@
       const eraObrigatorio = nomeObrigatorio; nomeObrigatorio = false;
       const u = { ...(usuarioAtual || {}), nome: r.nome, pedirNome: false };
       if (eraObrigatorio) iniciar(u);
-      else { NOME = r.nome.split(/\s+/)[0]; usuarioAtual = u; $('#hub-ola').textContent = `Olá, ${NOME}!`; $('#usuario-logado').textContent = `Conectado como ${r.nome}${souAdmin ? ' · Moderador' : ''}`; }
+      else { NOME = r.nome.split(/\s+/)[0]; usuarioAtual = u; $('#hub-ola').textContent = `Olá, ${NOME}!`; $('#usuario-logado').textContent = `Conectado como ${r.nome} · ${niveisMod[meuNivel] || 'Técnico'}`; }
     } catch (err) { $('#nome-msg').textContent = err.message; }
   });
   $('#btn-meu-nome').addEventListener('click', () => abrirNome(false));
@@ -851,57 +853,134 @@
     } finally { botao.disabled = false; }
   }
 
-  // ---------- painel do moderador ----------
-  let souAdmin = false, meuUsuario = '';
+  // ---------- painel do moderador (cadastros: administrador, gerente e coordenador) ----------
+  let souAdmin = false, souGerencia = false, meuUsuario = '', meuNivel = 'tecnico';
+  let usuariosMod = [], niveisMod = { admin: 'Administrador', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', tecnico: 'Técnico' };
+  let projetosImplMod = null; // projetos de implantação para marcar acesso por projeto
+  const ORDEM_NIVEL = ['admin', 'gerente', 'coordenador', 'supervisor', 'tecnico'];
   function msgMod(t, erro = false) { const m = $('#mod-msg'); m.textContent = t; m.classList.toggle('erro', erro); }
 
-  // Chips de módulos (marcar o que o usuário pode abrir)
-  function chipsModulos(marcados, aoMudar) {
-    const frag = document.createDocumentFragment();
-    for (const p of projetosHub.concat([{ chave: 'implantacao', nome: 'Painel · Implantação' }])) {
-      const c = document.createElement('label');
-      c.className = 'chip-mod' + (marcados.includes(p.chave) ? ' marcado' : '');
-      c.innerHTML = `<input type="checkbox" value="${esc(p.chave)}" ${marcados.includes(p.chave) ? 'checked' : ''}> ${esc(p.nome.replace(/^CTA\s+/i, ''))}`;
-      const cb = c.querySelector('input');
-      cb.addEventListener('change', () => { c.classList.toggle('marcado', cb.checked); aoMudar && aoMudar(); });
-      frag.appendChild(c);
-    }
-    return frag;
+  // Acessos: módulos + "Hub" (com as sub-abas Visão geral e Implantação e, dentro dela, os projetos)
+  function normalizarAcessos(m) {
+    const s = new Set(m || []);
+    if (s.has('implantacao')) { s.delete('implantacao'); ['hub', 'hub-visao', 'hub-impl', 'impl-todos'].forEach(x => s.add(x)); }
+    return s;
   }
-  const marcadosEm = el => [...el.querySelectorAll('.chip-mod input:checked')].map(i => i.value);
+  function chipsModulos(marcadosLista, aoMudar) {
+    const marcados = normalizarAcessos(marcadosLista);
+    const raiz = document.createElement('div'); raiz.className = 'acessos-arvore';
+    const chip = (valor, nome, extra = '') => {
+      const c = document.createElement('label');
+      c.className = 'chip-mod ' + extra + (marcados.has(valor) ? ' marcado' : '');
+      c.innerHTML = `<input type="checkbox" value="${esc(valor)}" ${marcados.has(valor) ? 'checked' : ''}> ${esc(nome)}`;
+      return c;
+    };
+    const linha = document.createElement('div'); linha.className = 'acessos-linha';
+    for (const p of projetosHub) linha.appendChild(chip(p.chave, p.nome.replace(/^CTA\s+/i, '')));
+    const cHub = chip('hub', 'Hub', 'chip-hub'); linha.appendChild(cHub);
+    raiz.appendChild(linha);
+    const sub = document.createElement('div'); sub.className = 'acessos-sub';
+    sub.innerHTML = '<span class="rot-sub">Abas do Hub:</span>';
+    const cVisao = chip('hub-visao', '📊 Visão geral'), cImpl = chip('hub-impl', '🏗️ Implantação');
+    sub.append(cVisao, cImpl);
+    const sub2 = document.createElement('div'); sub2.className = 'acessos-sub nivel2';
+    sub2.innerHTML = '<span class="rot-sub">Projetos:</span>';
+    sub2.appendChild(chip('impl-todos', 'Todos (inclusive novos)', 'chip-todos'));
+    for (const pj of projetosImplMod || []) sub2.appendChild(chip(('impl-' + pj.id).slice(0, 40), pj.nome));
+    raiz.append(sub, sub2);
+    const cb = v => raiz.querySelector(`input[value="${v}"]`);
+    const atualizar = () => {
+      raiz.querySelectorAll('.chip-mod').forEach(c => c.classList.toggle('marcado', c.querySelector('input').checked));
+      sub.classList.toggle('oculto', !cb('hub').checked);
+      sub2.classList.toggle('oculto', !cb('hub').checked || !cb('hub-impl').checked);
+      const todos = cb('impl-todos').checked;
+      sub2.querySelectorAll('input:not([value="impl-todos"])').forEach(i => { i.disabled = todos; i.closest('.chip-mod').classList.toggle('desligado', todos); });
+    };
+    raiz.addEventListener('change', ev => {
+      const v = ev.target.value;
+      if (v === 'hub' && ev.target.checked && !cb('hub-visao').checked && !cb('hub-impl').checked) { cb('hub-visao').checked = true; cb('hub-impl').checked = true; cb('impl-todos').checked = true; }
+      if (v === 'hub' && !ev.target.checked) sub.querySelectorAll('input').forEach(i => { i.checked = false; });
+      if (v === 'hub' && !ev.target.checked || v === 'hub-impl' && !ev.target.checked) sub2.querySelectorAll('input').forEach(i => { i.checked = false; });
+      if (v === 'hub-impl' && ev.target.checked && ![...sub2.querySelectorAll('input')].some(i => i.checked)) cb('impl-todos').checked = true;
+      atualizar(); aoMudar && aoMudar();
+    });
+    atualizar();
+    return raiz;
+  }
+  const marcadosEm = el => [...el.querySelectorAll('.chip-mod input:checked')].filter(i => !i.disabled || i.value === 'impl-todos').map(i => i.value);
   function desenharChipsNovo() { const box = $('#nu-modulos'); box.innerHTML = ''; box.appendChild(chipsModulos([])); }
 
+  const nomeNivel = n => niveisMod[n] || n;
+  const podeMexer = u => souAdmin || (u.nivel !== 'admin');
+  function opcoesNivel(atual) {
+    return ORDEM_NIVEL.filter(n => souAdmin || n !== 'admin').map(n => `<option value="${n}" ${n === atual ? 'selected' : ''}>${esc(nomeNivel(n))}</option>`).join('');
+  }
+  function opcoesChefe(u) {
+    const cand = usuariosMod.filter(x => x.usuario !== (u && u.usuario) && x.ativo);
+    return `<option value="">— sem chefe imediato —</option>` + cand.map(x => `<option value="${esc(x.usuario)}" ${u && x.usuario.toLowerCase() === String(u.superior || '').toLowerCase() ? 'selected' : ''}>${esc(x.nome || x.usuario)} · ${esc(nomeNivel(x.nivel))}</option>`).join('');
+  }
+  function preencherNovo() {
+    const sel = $('#nu-papel'); const atual = sel.value;
+    sel.innerHTML = opcoesNivel(atual || 'tecnico');
+    $('#nu-superior').innerHTML = opcoesChefe(null).replace('— sem chefe imediato —', 'Chefe imediato (opcional — usado no CTA Team)');
+  }
+
   function desenharUsuarios(lista) {
+    if (lista) usuariosMod = lista;
+    const q = semAcentoMod($('#cad-busca').value);
     const box = $('#lista-usuarios'); box.innerHTML = '';
-    for (const u of lista) {
+    const ordem = [...usuariosMod].sort((a, b) => ORDEM_NIVEL.indexOf(a.nivel) - ORDEM_NIVEL.indexOf(b.nivel) || String(a.nome || a.usuario).localeCompare(String(b.nome || b.usuario), 'pt-BR'));
+    let n = 0;
+    for (const u of ordem) {
+      if (q && !semAcentoMod(`${u.nome} ${u.usuario} ${nomeNivel(u.nivel)}`).includes(q)) continue;
+      n++;
+      const mexe = podeMexer(u), eu = u.usuario === meuUsuario;
       const l = document.createElement('div');
-      l.className = 'linha-usuario' + (u.ativo ? '' : ' inativo');
+      l.className = 'linha-usuario cad' + (u.ativo ? '' : ' inativo') + (u.bloqueado ? ' bloq' : '');
+      const chefe = u.superior ? usuariosMod.find(x => x.usuario.toLowerCase() === u.superior.toLowerCase()) : null;
       l.innerHTML = `<div class="info"><b>${esc(u.nome || u.usuario)}</b>
-        <span class="papel ${u.papel}">${esc(u.usuario)} · ${u.papel === 'admin' ? 'Moderador' : 'Técnico'}${u.ativo ? '' : ' · desativado'}</span></div>
-        <button data-a="senha">Senha</button>
-        ${u.usuario === meuUsuario ? '' : `<button data-a="${u.ativo ? 'desativar' : 'ativar'}">${u.ativo ? 'Desativar' : 'Ativar'}</button>`}
+        <span class="papel ${u.nivel === 'admin' ? 'admin' : ''}">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))}${u.ativo ? '' : ' · desativado'}${u.bloqueado ? ' · 🔒 bloqueado' : ''}${u.pedido ? ' · pediu nova senha' : ''}${chefe ? ' · chefe: ' + esc(chefe.nome || chefe.usuario) : ''}</span></div>
+        ${mexe ? `<button data-a="senha">Senha</button><button data-a="restaurar" title="Volta a senha para 123456 e pede uma nova no próximo acesso">Restaurar senha</button>` : ''}
+        ${mexe && !eu ? `<button data-a="${u.ativo ? 'desativar' : 'ativar'}">${u.ativo ? 'Desativar' : 'Ativar'}</button><button data-a="excluir" class="perigo">Excluir</button>` : ''}
+        ${mexe && !eu ? `<div class="cad-campos"><label>Nível <select data-c="nivel">${opcoesNivel(u.nivel)}</select></label><label>Chefe imediato <select data-c="superior">${opcoesChefe(u)}</select></label></div>` : ''}
         <div class="acessos"><span class="rot">Acesso:</span></div>`;
       const acessos = l.querySelector('.acessos');
-      if (u.papel === 'admin') acessos.insertAdjacentHTML('beforeend', '<span class="todos">todos os módulos (moderador)</span>');
+      if (u.nivel === 'admin') acessos.insertAdjacentHTML('beforeend', '<span class="todos">todos os módulos (administrador)</span>');
+      else if (!mexe) acessos.insertAdjacentHTML('beforeend', '<span class="todos">—</span>');
       else {
         let espera;
         acessos.appendChild(chipsModulos(u.modulos || [], () => {
           clearTimeout(espera);
           espera = setTimeout(async () => {
             try {
-              await api('/api/moderador/usuarios', { method: 'POST', headers: { 'content-type': 'application/json' },
+              const r = await api('/api/moderador/usuarios', { method: 'POST', headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({ acao: 'modulos', usuario: u.usuario, modulos: marcadosEm(acessos) }) });
-              msgMod(`Acessos de ${u.nome || u.usuario} salvos.`);
+              usuariosMod = r.usuarios; msgMod(`Acessos de ${u.nome || u.usuario} salvos.`);
             } catch (e) { msgMod(e.message, true); }
           }, 500);
         }));
       }
-      l.querySelectorAll('button').forEach(b => b.addEventListener('click', async () => {
-        const acao = b.dataset.a;
+      l.querySelectorAll('select[data-c]').forEach(sel => sel.addEventListener('change', () => {
+        const c = sel.dataset.c;
+        acaoUsuario(c === 'nivel' ? { acao: 'nivel', usuario: u.usuario, nivel: sel.value } : { acao: 'superior', usuario: u.usuario, superior: sel.value },
+          c === 'nivel' ? `Nível de ${u.nome || u.usuario}: ${nomeNivel(sel.value)}.` : 'Chefe imediato salvo.');
+      }));
+      l.querySelectorAll('button[data-a]').forEach(b => b.addEventListener('click', async () => {
+        const acao = b.dataset.a, quem = u.nome || u.usuario;
+        if (acao === 'restaurar') {
+          if (await dialogo({ titulo: 'Restaurar senha', texto: `A senha de <b>${esc(quem)}</b> volta a ser <b>123456</b> e ele(a) cria uma nova no próximo acesso. Os aparelhos conectados saem da conta. Continuar?`, botoes: [['nao', 'Não'], ['sim', 'Sim, restaurar', 'primario']] }) === 'sim')
+            acaoUsuario({ acao: 'restaurar', usuario: u.usuario }, `Senha de ${quem} restaurada para 123456.`);
+          return;
+        }
+        if (acao === 'excluir') {
+          if (await dialogo({ titulo: 'Excluir cadastro', texto: `Tem certeza que quer excluir o cadastro de <b>${esc(quem)}</b> (${esc(u.usuario)})? Esta ação não pode ser desfeita.`, botoes: [['nao', 'Não'], ['sim', 'Sim, excluir', 'perigo']] }) === 'sim')
+            acaoUsuario({ acao: 'excluir', usuario: u.usuario }, `Cadastro de ${quem} excluído.`);
+          return;
+        }
         if (acao !== 'senha') return acaoUsuario({ acao, usuario: u.usuario }, 'Usuário atualizado.');
         // Troca de senha inline (o Windows/Electron não tem janela "prompt")
         const campo = document.createElement('input');
-        campo.placeholder = 'Nova senha'; campo.style.cssText = 'width:110px;padding:6px;border-radius:8px;border:1px solid #12324a;background:#020818;color:#dceef8';
+        campo.placeholder = 'Nova senha'; campo.className = 'campo-inline';
         const ok = document.createElement('button'); ok.textContent = 'OK';
         b.replaceWith(campo); campo.after(ok); campo.focus();
         const enviarSenha = () => acaoUsuario({ acao: 'senha', usuario: u.usuario, senha: campo.value }, `Senha de ${u.usuario} alterada.`);
@@ -910,7 +989,33 @@
       }));
       box.appendChild(l);
     }
+    if (!n) box.innerHTML = '<div class="vazio">Nenhum cadastro encontrado.</div>';
+    desenharBloqueados();
+    preencherNovo();
   }
+  const semAcentoMod = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+  $('#cad-busca').addEventListener('input', () => desenharUsuarios());
+
+  // Aba "Bloqueados": contas bloqueadas por senha errada e pedidos de "Esqueci minha senha"
+  function desenharBloqueados() {
+    const box = $('#lista-bloqueados'); box.innerHTML = '';
+    const lista = usuariosMod.filter(u => (u.bloqueado || u.pedido) && podeMexer(u));
+    const selo = $('#selo-bloq'); selo.textContent = lista.length; selo.classList.toggle('oculto', !lista.length);
+    if (!lista.length) { box.innerHTML = '<div class="vazio">Nenhuma conta bloqueada e nenhum pedido de senha. 👍</div>'; return; }
+    for (const u of lista) {
+      const l = document.createElement('div'); l.className = 'linha-usuario bloq';
+      const quando = u.bloqueado ? (u.bloqueadoEm ? ' em ' + fmtDataMod(u.bloqueadoEm) : '') : '';
+      l.innerHTML = `<div class="info"><b>${esc(u.nome || u.usuario)}</b><span class="papel">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${u.bloqueado ? '🔒 bloqueado após 10 tentativas' + quando : '🔑 pediu nova senha em ' + fmtDataMod(u.pedido)}</span></div>
+        ${u.bloqueado ? '<button data-a="desbloquear">Desbloquear usuário</button>' : '<button data-a="dispensar">Dispensar pedido</button>'}
+        <button data-a="restaurar" class="destaque">Restaurar senha padrão</button>`;
+      l.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+        const a = b.dataset.a, quem = u.nome || u.usuario;
+        acaoUsuario({ acao: a, usuario: u.usuario }, a === 'restaurar' ? `Senha de ${quem} restaurada para 123456 (conta desbloqueada).` : a === 'desbloquear' ? `${quem} desbloqueado(a).` : 'Pedido dispensado.');
+      }));
+      box.appendChild(l);
+    }
+  }
+  const fmtDataMod = s => { try { return new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); } catch { return ''; } };
 
   async function acaoUsuario(dados, ok) {
     try {
@@ -919,19 +1024,25 @@
     } catch (e) { msgMod(e.message, true); return false; }
   }
 
-  async function abrirModerador() {
+  async function abrirModerador(aba) {
     $('#modal-sobre').classList.add('oculto');
     $('#modal-moderador').classList.remove('oculto');
+    document.querySelectorAll('#modal-moderador .so-admin').forEach(el => el.classList.toggle('oculto', !souAdmin));
+    $('#modal-moderador .titulo-mod').textContent = souAdmin ? '🛡️ Painel do moderador' : '🛡️ Cadastros de usuários';
+    const atual = document.querySelector('.aba-mod.ativa');
+    if (aba || (atual && atual.classList.contains('oculto'))) document.querySelector(`.aba-mod[data-mod="${aba || 'usuarios'}"]`).click();
     msgMod('Carregando…');
     try {
       if (!projetosHub.length || projetosHub.some(p => p.liberado === undefined)) projetosHub = (await api('/api/hub/projetos')).projetos || projetosHub;
-      desenharChipsNovo();
-      desenharUsuarios((await api('/api/moderador/usuarios')).usuarios); msgMod('');
+      if (!projetosImplMod) { try { projetosImplMod = (await api('/api/implantacoes')).projetos || []; } catch { projetosImplMod = []; } }
+      const r = await api('/api/moderador/usuarios');
+      if (r.niveis) niveisMod = r.niveis;
+      usuariosMod = r.usuarios;
+      desenharChipsNovo(); desenharUsuarios(); msgMod('');
     }
     catch (e) { msgMod(e.message, true); }
   }
 
-  $('#btn-moderador').addEventListener('click', abrirModerador);
 
   document.querySelectorAll('.aba-mod').forEach(b => b.addEventListener('click', () => {
     document.querySelectorAll('.aba-mod').forEach(x => x.classList.toggle('ativa', x === b));
@@ -941,6 +1052,7 @@
     if (b.dataset.mod === 'casos') carregarCasos();
     if (b.dataset.mod === 'resumo') carregarResumo();
   }));
+  $('#btn-moderador').addEventListener('click', () => abrirModerador());
 
   const ICONE = { manual: '📄', video: '🎬', audio: '🎙️', nota: '📝', caso: '✅' };
   const STATUS = { pronto: 'pronto', processando: 'processando…', erro: 'erro' };
@@ -1052,8 +1164,8 @@
   $('#form-novo-usuario').addEventListener('submit', async e => {
     e.preventDefault();
     const feito = await acaoUsuario({ acao: 'adicionar', usuario: $('#nu-usuario').value.trim(), nome: $('#nu-nome').value.trim(),
-      senha: $('#nu-senha').value, papel: $('#nu-papel').value, modulos: marcadosEm($('#nu-modulos')) }, 'Usuário adicionado.');
-    if (feito) { e.target.reset(); desenharChipsNovo(); }
+      senha: $('#nu-senha').value, nivel: $('#nu-papel').value, superior: $('#nu-superior').value, modulos: marcadosEm($('#nu-modulos')) }, 'Usuário adicionado. Ele(a) cria a própria senha no primeiro acesso.');
+    if (feito) { e.target.reset(); desenharChipsNovo(); preencherNovo(); }
   });
   $('#btn-recarregar').addEventListener('click', async () => {
     try { const r = await api('/api/moderador/recarregar', { method: 'POST' });
@@ -1078,13 +1190,28 @@
 
   // ---------- eventos extras ----------
   $('#form-login').addEventListener('submit', entrar);
+  // "Esqueci minha senha": pede ao administrador a restauração (aparece na aba Bloqueados do painel)
+  $('#link-esqueci').addEventListener('click', async e => {
+    e.preventDefault();
+    const usuario = $('#login-usuario').value.trim(), msg = $('#login-erro');
+    msg.classList.remove('ok');
+    if (!usuario) { msg.textContent = 'Digite o seu usuário (login) acima e toque de novo em "Esqueci minha senha".'; $('#login-usuario').focus(); return; }
+    const end = $('#login-servidor').value.trim().replace(/\/$/, '');
+    if (end) { API = /^https?:\/\//i.test(end) ? end : 'https://' + end; guardar.salvar('sat_servidor', API); }
+    try {
+      const r = await fetch(API + '/api/esqueci-senha', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ usuario }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.erro || 'Não foi possível enviar o pedido.');
+      msg.textContent = '✅ ' + d.msg; msg.classList.add('ok');
+    } catch (err) { msg.textContent = /fetch|network/i.test(err.message) ? 'Sem conexão com o servidor.' : err.message; }
+  });
   $('#link-privacidade').addEventListener('click', e => { e.preventDefault(); abrirLink((API || location.origin) + '/privacidade.html'); });
   $('#link-servidor').addEventListener('click', e => { e.preventDefault(); $('#campo-servidor').classList.toggle('oculto'); });
   // "Painel do moderador" só aparece nas configurações abertas a partir da tela principal (HUB)
   function ajustarBotaoModerador() {
     const naPrincipal = !$('#tela-hub').classList.contains('oculto')
-      && ['#tela-painel', '#tela-supply', '#tela-modulo'].every(id => $(id).classList.contains('oculto'));
-    $('#btn-moderador').classList.toggle('oculto', !(souAdmin && naPrincipal));
+      && ['#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team'].every(id => $(id).classList.contains('oculto'));
+    $('#btn-moderador').classList.toggle('oculto', !(souGerencia && naPrincipal));
   }
   $('#btn-menu').addEventListener('click', () => { ajustarBotaoModerador(); $('#modal-sobre').classList.remove('oculto'); if (!novaVersao) verificarAtualizacao(true); });
   $('#btn-verificar').addEventListener('click', () => verificarAtualizacao(true));
@@ -1112,11 +1239,13 @@
     grade.innerHTML = '';
     // CTA HUB (Painel) é sempre o primeiro cartão
     const hubCard = document.createElement('button');
-    hubCard.type = 'button'; hubCard.className = 'card-hub card-painel';
+    hubCard.type = 'button'; hubCard.className = 'card-hub card-painel' + (HUB.ok ? '' : ' bloqueado');
+    hubCard.dataset.chave = 'hub';
     hubCard.style.setProperty('--cor', '#5ae1ff');
     hubCard.innerHTML = `<div class="capa"><img src="assets/hub.jpg" alt="" loading="lazy"></div>
-      <div class="t-linha"><div class="t">CTA HUB</div><span class="selo-arpol" title="Arpol"><img src="assets/arpol-selo.webp" alt="Arpol"></span></div><div class="d">Painel: dashboard e aplicações do Centro Técnico Arpol.</div>`;
-    hubCard.addEventListener('click', () => abrirPainel());
+      ${HUB.ok ? '' : '<span class="cadeado" title="Sem acesso">🔒</span>'}
+      <div class="t-linha"><div class="t">CTA HUB</div><span class="selo-arpol" title="Arpol"><img src="assets/arpol-selo.webp" alt="Arpol"></span></div><div class="d">${HUB.ok ? 'Painel: dashboard e aplicações do Centro Técnico Arpol.' : 'Acesso não liberado'}</div>`;
+    hubCard.addEventListener('click', () => { if (LAYOUT.editando) return; if (!HUB.ok) { $('#hub-msg').textContent = 'Você ainda não tem acesso ao Hub. Peça a liberação ao administrador.'; return; } abrirPainel(); });
     grade.appendChild(hubCard);
     for (const p of projetosHub) {
       const b = document.createElement('button');
@@ -1127,10 +1256,19 @@
         ${p.status !== 'ativo' ? `<span class="selo-status ${p.status}">${ROTULO_STATUS[p.status]}</span>` : ''}
         ${p.liberado === false ? '<span class="cadeado" title="Sem acesso">🔒</span>' : ''}
         <div class="t-linha"><div class="t">${esc(p.nome)}</div><span class="selo-arpol" title="Arpol"><img src="assets/arpol-selo.webp" alt="Arpol"></span></div><div class="d">${p.liberado === false ? 'Acesso não liberado' : esc(p.descricao || '')}</div>`;
-      b.addEventListener('click', () => abrirProjeto(p));
+      b.dataset.chave = p.chave;
+      b.addEventListener('click', () => { if (!LAYOUT.editando) abrirProjeto(p); });
       grade.appendChild(b);
     }
-    $('#btn-hub-usuarios').classList.toggle('oculto', !souAdmin);
+    // cantinho de cada cartão: liga/desliga a edição do layout
+    grade.querySelectorAll('.card-hub[data-chave]').forEach(c => {
+      const k = document.createElement('span');
+      k.className = 'card-canto'; k.title = 'Editar layout: arrastar os cartões'; k.setAttribute('role', 'button'); k.setAttribute('aria-label', 'Editar layout');
+      k.addEventListener('click', ev => { ev.stopPropagation(); alternarLayout(); });
+      c.appendChild(k);
+    });
+    aplicarOrdemCartoes(grade);
+    $('#btn-hub-usuarios').classList.toggle('oculto', !souGerencia);
     if (souAdmin) {
       const n = document.createElement('button');
       n.type = 'button'; n.className = 'card-hub card-novo';
@@ -1142,7 +1280,9 @@
 
   async function carregarHub() {
     try {
-      projetosHub = (await api('/api/hub/projetos')).projetos || [];
+      const rh = await api('/api/hub/projetos');
+      projetosHub = rh.projetos || [];
+      HUB.ok = rh.hub !== false; HUB.abas = rh.abasHub || { geral: HUB.ok, impl: HUB.ok };
       $('#hub-msg').textContent = '';
     } catch (e) {
       if (!projetosHub.length) projetosHub = [{ chave: 'cyberbot', nome: 'CTA CyberBot', descricao: 'Assistente técnico HVAC-R com On e Ona.', status: 'ativo', cor: '#5ae1ff' }];
@@ -1160,6 +1300,7 @@
 
   function abrirProjeto(p) {
     if (p.chave === 'supply' && p.liberado !== false) return abrirSupply();
+    if (p.chave === 'field' && p.liberado !== false) return abrirTeam();
     if (p.app && p.liberado !== false) return abrirModulo(p);
     if (p.chave === 'cyberbot' && p.liberado !== false) { $('#tela-hub').classList.add('oculto'); setTimeout(() => $('#texto').focus(), 50); return; }
     projetoAberto = p;
@@ -1214,6 +1355,7 @@
   let origemModulo = 'hub';
   const voltarDoModulo = () => {
     const fr = $('#modulo-frame');
+    if (BKP.pendente) salvarBackup(BKP.pendente, true);
     if (origemModulo === 'painel') {
       // volta direto ao Painel (sem passar pela tela principal); o projeto termina de enviar em segundo plano
       try { fr.contentWindow.postMessage({ type: 'cta-impl:enviar-agora' }, '*'); } catch {}
@@ -1409,12 +1551,18 @@
   // ---------- Painel do CTA HUB (logo): Visão geral + Implantação ----------
   let projetosImpl = [], implAberto = null;
   const fmtData = s => { try { return new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); } catch { return ''; } };
+  let painelInfo = { abas: { geral: true, impl: true }, criar: true, admin: false };
   async function abrirPainel(aba) {
     $('#hub-msg').textContent = '';
-    try { projetosImpl = (await api('/api/implantacoes')).projetos || []; }
+    try { const r = await api('/api/implantacoes'); projetosImpl = r.projetos || []; painelInfo = { abas: r.abas || { geral: true, impl: true }, criar: r.criar !== false, admin: !!r.admin }; }
     catch (e) { $('#hub-msg').textContent = e.message; return; }
     $('#tela-painel').classList.remove('oculto');
-    if (aba) trocarAbaPainel(aba);
+    document.querySelector('#tela-painel .painel-aba[data-pn="geral"]').classList.toggle('oculto', !painelInfo.abas.geral);
+    document.querySelector('#tela-painel .painel-aba[data-pn="impl"]').classList.toggle('oculto', !painelInfo.abas.impl);
+    $('#btn-impl-novo').classList.toggle('oculto', !painelInfo.criar);
+    const ativa = document.querySelector('#tela-painel .painel-aba.ativa');
+    if (aba && painelInfo.abas[aba === 'impl' ? 'impl' : 'geral']) trocarAbaPainel(aba);
+    else if (!ativa || ativa.classList.contains('oculto')) trocarAbaPainel(painelInfo.abas.geral ? 'geral' : 'impl');
     desenharPainel();
   }
   function trocarAbaPainel(aba) {
@@ -1430,16 +1578,16 @@
     $('#pn-barras').innerHTML = projetosImpl.map(p => { const r = p.resumo, t = r.atividades || 1;
       return `<div class="barra-proj" data-id="${esc(p.id)}"><div class="nm">${esc(p.nome)}</div><div class="tr" title="Concluído ${r.concluidas} · Em andamento ${r.andamento} · Aguardando ${r.aguardando} · A iniciar ${r.iniciar}">
         <i style="width:${r.concluidas / t * 100}%;background:#33e08a"></i><i style="width:${r.andamento / t * 100}%;background:#ffce07"></i><i style="width:${r.aguardando / t * 100}%;background:#f7941d"></i></div><div class="pc">${r.pct}%</div></div>`; }).join('') || '<p class="pn-sub">Nenhum projeto ainda.</p>';
-    $('#pn-barras').querySelectorAll('.barra-proj').forEach(b => b.onclick = () => abrirImpl(b.dataset.id));
+    $('#pn-barras').querySelectorAll('.barra-proj').forEach(b => b.onclick = () => { if (painelInfo.abas.impl) abrirImpl(b.dataset.id); });
     $('#pn-lista').innerHTML = projetosImpl.map(p => { const r = p.resumo;
       return `<div class="proj-impl"><div class="cab"><div class="nm">${esc(p.nome)}</div></div>
         <div class="tr"><i style="width:${r.pct}%"></i></div>
         <div class="nums"><div><b>${r.atividades}</b><span>Atividades</span></div><div><b>${r.pct}%</b><span>Concluído</span></div><div><b>${r.atrasadas}</b><span>Atrasadas</span></div><div><b>${r.ativos}</b><span>Ativos</span></div></div>
-        <div class="rod">Atualizado ${fmtData(p.atualizado_em)}${p.atualizado_por && p.atualizado_por !== 'sistema' ? ' por ' + esc(p.atualizado_por) : ''}</div>
-        <div class="acoes"><button class="btn-primario" data-abrir="${esc(p.id)}">Abrir projeto</button>${souAdmin && p.id !== 'uace' ? `<button class="btn-sec" data-ren="${esc(p.id)}" title="Renomear">✏️</button><button class="btn-sec" data-apg="${esc(p.id)}" title="Apagar">🗑️</button>` : ''}</div></div>`; }).join('');
+        <div class="rod">Atualizado ${fmtData(p.atualizado_em)}${p.atualizado_por && p.atualizado_por !== 'sistema' ? ' por ' + esc(p.atualizado_por) : ''}${painelInfo.admin ? ` · <a href="#" data-hist="${esc(p.id)}" class="link-hist">🕘 Versões</a>` : ''}</div>
+        <div class="acoes"><button class="btn-primario" data-abrir="${esc(p.id)}">Abrir projeto</button><button class="btn-sec btn-lixeira" data-apg="${esc(p.id)}" title="Excluir projeto" aria-label="Excluir projeto">🗑️</button></div></div>`; }).join('') || '<p class="pn-sub">Nenhum projeto liberado para você.</p>';
     $('#pn-lista').querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => abrirImpl(b.dataset.abrir));
-    $('#pn-lista').querySelectorAll('[data-ren]').forEach(b => b.onclick = () => renomearImpl(b));
-    $('#pn-lista').querySelectorAll('[data-apg]').forEach(b => b.onclick = () => apagarImpl(b));
+    $('#pn-lista').querySelectorAll('[data-apg]').forEach(b => b.onclick = () => apagarImpl(b.dataset.apg));
+    $('#pn-lista').querySelectorAll('[data-hist]').forEach(b => b.onclick = e => { e.preventDefault(); versoesImpl(b.dataset.hist); });
   }
   async function abrirImpl(id) {
     $('#pn-msg').textContent = '';
@@ -1455,30 +1603,35 @@
       $('#tela-modulo').classList.remove('oculto');
     } catch (e) { $('#pn-msg').textContent = e.message; }
   }
-  // O projeto aberto pede para salvar → grava no servidor com a sessão do HUB
-  let salvandoImpl = Promise.resolve();
-  window.addEventListener('message', ev => {
-    const d = ev.data || {};
-    if (d.type !== 'cta-impl:salvar' || ev.source !== $('#modulo-frame').contentWindow || d.id !== implAberto) return;
-    const avisar = (texto, erro) => { $('#modulo-status').textContent = texto; $('#modulo-status').style.color = erro ? '#ff9b8c' : '#ffce07';
-      try { ev.source.postMessage({ type: 'cta-impl:status', texto, erro }, '*'); } catch {} };
-    avisar('Salvando…');
-    salvandoImpl = salvandoImpl.then(() => api('/api/implantacoes/salvar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: d.id, dados: d.dados }) })
-      .then(() => avisar('✓ Salvo no CTA HUB ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })))
-      .catch(e => avisar('⚠ ' + e.message, true)));
-  });
-  function renomearImpl(b) {
-    const p = projetosImpl.find(x => x.id === b.dataset.ren); if (!p) return;
-    const campo = document.createElement('input'); campo.value = p.nome; campo.style.cssText = 'flex:1;min-width:0;padding:8px;border-radius:10px;border:1px solid #12324a;background:#020818;color:#dceef8';
-    const ok = document.createElement('button'); ok.className = 'btn-sec'; ok.textContent = 'OK';
-    const acoes = b.parentElement; acoes.innerHTML = ''; acoes.append(campo, ok); campo.focus();
-    const enviar = async () => { try { await api('/api/implantacoes/renomear', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: p.id, nome: campo.value }) }); abrirPainel(); } catch (e) { $('#pn-msg').textContent = e.message; } };
-    ok.onclick = enviar; campo.onkeydown = e => { if (e.key === 'Enter') enviar(); };
+  // Excluir projeto: "Tem certeza?" (Sim/Não) e depois a senha de um administrador
+  async function apagarImpl(id) {
+    const p = projetosImpl.find(x => x.id === id); if (!p) return;
+    const r1 = await dialogo({ titulo: '🗑️ Excluir projeto', texto: `Tem certeza que quer excluir o projeto <b>${esc(p.nome)}</b>?`, botoes: [['nao', 'Não'], ['sim', 'Sim', 'perigo']] });
+    if (r1 !== 'sim') return;
+    await dialogo({ titulo: 'Senha de administrador', texto: `Para excluir <b>${esc(p.nome)}</b>, digite a senha de um administrador.`, senha: true,
+      botoes: [['nao', 'Cancelar'], ['sim', 'Excluir', 'perigo']],
+      aoConfirmar: async senha => {
+        await api('/api/implantacoes/apagar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, senha }) });
+        $('#pn-msg').textContent = `Projeto ${p.nome} excluído. Uma cópia de segurança ficou guardada no servidor.`;
+        abrirPainel();
+      } });
   }
-  async function apagarImpl(b) {
-    if (b.dataset.confirmar !== '1') { b.dataset.confirmar = '1'; b.textContent = 'Apagar?'; setTimeout(() => { b.dataset.confirmar = ''; b.textContent = '🗑️'; }, 4000); return; }
-    try { await api('/api/implantacoes/apagar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: b.dataset.apg }) }); abrirPainel(); }
-    catch (e) { $('#pn-msg').textContent = e.message; }
+  // Versões guardadas no servidor (cópia a cada 30 min de edição, antes de excluir e antes de restaurar)
+  async function versoesImpl(id) {
+    const p = projetosImpl.find(x => x.id === id); if (!p) return;
+    let copias = [];
+    try { copias = (await api('/api/implantacoes/historico?id=' + encodeURIComponent(id))).copias || []; }
+    catch (e) { $('#pn-msg').textContent = e.message; return; }
+    const lista = copias.length ? '<div class="hist-lista">' + copias.map(c => `<label class="hist-item"><input type="radio" name="hist" value="${esc(c.hid)}"><span><b>${fmtData(c.em)}</b><small>${esc(c.motivo || '')}${c.por ? ' · ' + esc(c.por) : ''}</small></span></label>`).join('') + '</div>' : '<p class="texto-ajuda">Ainda não há cópias guardadas deste projeto. Elas são criadas automaticamente durante a edição.</p>';
+    await dialogo({ titulo: `🕘 Versões · ${esc(p.nome)}`, texto: 'Escolha uma versão para restaurar. A versão atual é guardada antes, então dá para voltar atrás.', extra: lista,
+      botoes: copias.length ? [['nao', 'Fechar'], ['sim', 'Restaurar versão', 'primario']] : [['nao', 'Fechar']],
+      aoConfirmar: async () => {
+        const esc1 = document.querySelector('#dlg-extra input[name=hist]:checked');
+        if (!esc1) throw new Error('Escolha uma versão da lista.');
+        await api('/api/implantacoes/restaurar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, hid: esc1.value }) });
+        $('#pn-msg').textContent = `Versão restaurada em ${p.nome}.`;
+        abrirPainel();
+      } });
   }
   // Logo ARPOL: menu com as páginas do site da Arpol (abre no navegador)
   const menuArpol = $('#menu-arpol');
@@ -1552,7 +1705,7 @@
   // Tema claro é o padrão de instalação; o escuro só se o usuário escolher
   aplicarTema(guardar.ler('cta_tema') === 'escuro' ? 'escuro' : 'claro');
   $('#btn-menu-hub').addEventListener('click', () => $('#btn-menu').click());
-  $('#btn-hub-usuarios').addEventListener('click', () => { document.querySelector('.aba-mod[data-mod="usuarios"]').click(); abrirModerador(); });
+  $('#btn-hub-usuarios').addEventListener('click', () => abrirModerador('cadastros'));
 
   // =====================================================================
   // Assistente flutuante, ativação por voz ("CyberBot ativar") e transcrições
@@ -1714,7 +1867,7 @@
       $('#menu-arpol')?.classList.add('oculto');
       if (!$('#tela-modulo').classList.contains('oculto')) { $('#tela-modulo').classList.add('oculto'); }
       $('#tela-supply').classList.add('oculto'); clearInterval(SP.timer);
-      $('#tela-painel').classList.add('oculto');
+      $('#tela-painel').classList.add('oculto'); $('#tela-team').classList.add('oculto');
     };
     if (['hub', 'inicio', 'principal', 'voltar', 'fechar'].includes(d)) { fecharTudo(); abrirHub(); return { ok: true, aberto: 'tela principal do CTA HUB' }; }
     if (['configuracoes', 'configuracao', 'ajustes'].includes(d) || d === 'transcricoes') {
@@ -1735,7 +1888,7 @@
     fecharTudo(); abrirHub();
     if (p.chave === 'cyberbot') { $('#tela-hub').classList.add('oculto'); return { ok: true, aberto: p.nome }; }
     await abrirProjeto(p);
-    return { ok: true, aberto: p.nome, observacao: p.status === 'desenvolvimento' && !p.app ? 'módulo ainda em desenvolvimento' : undefined };
+    return { ok: true, aberto: p.nome, observacao: p.status === 'desenvolvimento' && !p.app && p.chave !== 'field' ? 'módulo ainda em desenvolvimento' : undefined };
   }
 
   function abrirConversaVoz() {
@@ -1747,22 +1900,38 @@
 
   // ---------- botão flutuante ----------
   const fab = $('#fab-bot');
+  const FABX = { dispensado: guardar.ler('cta_fab_dispensado') === '1' };
+  function naTelaPrincipal() {
+    return !$('#tela-hub').classList.contains('oculto')
+      && ['#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team'].every(id => $(id).classList.contains('oculto'));
+  }
   function atualizarFab() {
-    const visivel = AS.ok && cyberbotLiberado() && !(RT.ativo && !RT.flutuante) && !DT.ativo && document.body.dataset.logado === 'sim';
+    const pode = AS.ok && cyberbotLiberado() && !(RT.ativo && !RT.flutuante) && !DT.ativo && document.body.dataset.logado === 'sim';
+    const visivel = pode && (!FABX.dispensado || naTelaPrincipal());
     fab.classList.toggle('oculto', !visivel);
+    fab.classList.toggle('apagado', FABX.dispensado);
     fab.classList.toggle('escutando', AS.rodando && !FLUT.ligado);
     fab.classList.toggle('conversando', FLUT.ligado);
     fab.title = FLUT.ligado ? 'Conversando com o CyberBot · toque para parar'
       : AS.rodando ? 'Conversar com o CyberBot · ouvindo “CyberBot ativar”' : 'Conversar com o CyberBot';
+    if (FABX.dispensado) fab.title = 'Toque para trazer o CyberBot de volta às telas';
   }
   function posicionarFab() {
     let p = null; try { p = JSON.parse(guardar.ler('cta_fab_pos') || 'null'); } catch {}
+    if (FABX.dispensado) p = null;
     if (p && p.x >= 0 && p.y >= 0) { fab.style.left = `calc(${p.x * 100}vw - ${p.x * 46}px)`; fab.style.top = `calc(${p.y * 100}vh - ${p.y * 46}px)`; }
     else { fab.style.left = ''; fab.style.top = ''; } // padrão (CSS): ao lado do logo CTA
   }
   (() => {
     let ini = null, moveu = false;
-    fab.addEventListener('pointerdown', e => { ini = { x: e.clientX, y: e.clientY, l: fab.offsetLeft, t: fab.offsetTop }; moveu = false; fab.setPointerCapture(e.pointerId); });
+    fab.addEventListener('pointerdown', e => {
+      if (e.target.closest('.fab-x') || FABX.dispensado) { ini = null; return; }
+      ini = { x: e.clientX, y: e.clientY, l: fab.offsetLeft, t: fab.offsetTop }; moveu = false; fab.setPointerCapture(e.pointerId);
+    });
+    fab.addEventListener('click', e => {
+      if (e.target.closest('.fab-x')) { e.preventDefault(); e.stopPropagation(); dispensarFab(true); return; }
+      if (FABX.dispensado) { e.preventDefault(); dispensarFab(false); }
+    });
     fab.addEventListener('pointermove', e => {
       if (!ini) return;
       const dx = e.clientX - ini.x, dy = e.clientY - ini.y;
@@ -2025,15 +2194,370 @@
     setTimeout(sincronizarTranscricoes, 4000);
   }
 
+  // =====================================================================
+  // V.76 — janela de confirmação, layout dos cartões, CTA Team, backup no aparelho, tela cheia
+  // =====================================================================
+  const HUB = { ok: true, abas: { geral: true, impl: true } };
+
+  // ---------- janela de confirmação / senha (igual em Windows, Android e navegador) ----------
+  let dlgFila = Promise.resolve();
+  function dialogo(op) {
+    const prox = dlgFila.then(() => new Promise(ok => {
+      const m = $('#modal-dlg'), campo = $('#dlg-senha'), msg = $('#dlg-msg');
+      $('#dlg-titulo').innerHTML = op.titulo || '';
+      $('#dlg-texto').innerHTML = op.texto || '';
+      $('#dlg-extra').innerHTML = op.extra || '';
+      campo.value = ''; campo.classList.toggle('oculto', !op.senha); msg.textContent = '';
+      const box = $('#dlg-botoes'); box.innerHTML = '';
+      const fechar = v => { m.classList.add('oculto'); document.removeEventListener('keydown', tecla); ok(v); };
+      const tecla = ev => { if (ev.key === 'Escape') fechar('nao'); if (ev.key === 'Enter' && op.senha && document.activeElement === campo) box.querySelector('[data-v="sim"]')?.click(); };
+      for (const [v, rot, cls] of op.botoes || [['ok', 'OK', 'primario']]) {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.v = v; b.textContent = rot;
+        b.className = cls === 'primario' ? 'btn-primario' : cls === 'perigo' ? 'btn-primario perigo' : 'btn-sec';
+        b.addEventListener('click', async () => {
+          if (v === 'sim' && op.aoConfirmar) {
+            if (op.senha && !campo.value) { msg.textContent = 'Digite a senha.'; campo.focus(); return; }
+            box.querySelectorAll('button').forEach(x => { x.disabled = true; });
+            try { await op.aoConfirmar(campo.value); fechar('sim'); }
+            catch (e) { msg.textContent = e.message; campo.value = ''; box.querySelectorAll('button').forEach(x => { x.disabled = false; }); if (op.senha) campo.focus(); }
+            return;
+          }
+          fechar(v);
+        });
+        box.appendChild(b);
+      }
+      document.addEventListener('keydown', tecla);
+      m.classList.remove('oculto');
+      setTimeout(() => (op.senha ? campo : box.lastElementChild)?.focus(), 60);
+      if (op.aoAbrir) op.aoAbrir();
+    }));
+    dlgFila = prox.catch(() => {});
+    return prox;
+  }
+
+  // ---------- layout dos cartões: o cantinho de cada cartão liga a edição; arrastar reorganiza ----------
+  const LAYOUT = { editando: false };
+  const chaveOrdem = () => 'cta_ordem_cartoes:' + (meuUsuario || '').toLowerCase();
+  function aplicarOrdemCartoes(grade) {
+    let ordem = []; try { ordem = JSON.parse(guardar.ler(chaveOrdem()) || '[]'); } catch {}
+    if (!ordem.length) return;
+    const cards = [...grade.querySelectorAll('.card-hub[data-chave]')];
+    const pos = k => { const i = ordem.indexOf(k); return i < 0 ? 1000 + cards.findIndex(c => c.dataset.chave === k) : i; };
+    const novo = grade.querySelector('.card-novo');
+    cards.sort((a, b) => pos(a.dataset.chave) - pos(b.dataset.chave)).forEach(c => grade.insertBefore(c, novo || null));
+  }
+  function salvarOrdem() {
+    guardar.salvar(chaveOrdem(), JSON.stringify([...$('#hub-grade').querySelectorAll('.card-hub[data-chave]')].map(c => c.dataset.chave)));
+  }
+  function alternarLayout(ligar = !LAYOUT.editando) {
+    LAYOUT.editando = ligar;
+    $('#hub-grade').classList.toggle('editando', ligar);
+    $('#hub-layout-barra').classList.toggle('oculto', !ligar);
+    if (!ligar) salvarOrdem();
+  }
+  $('#hub-layout-ok').addEventListener('click', () => alternarLayout(false));
+  $('#hub-layout-padrao').addEventListener('click', () => { guardar.salvar(chaveOrdem(), null); desenharHub(); alternarLayout(true); });
+  (() => {
+    const grade = $('#hub-grade');
+    let arr = null;
+    grade.addEventListener('pointerdown', ev => {
+      if (!LAYOUT.editando || ev.button > 0 || ev.target.closest('.card-canto')) return;
+      const card = ev.target.closest('.card-hub[data-chave]'); if (!card) return;
+      ev.preventDefault();
+      arr = { card, x0: ev.clientX, y0: ev.clientY, id: ev.pointerId };
+      card.classList.add('arrastando-card'); grade.setPointerCapture(ev.pointerId);
+    });
+    grade.addEventListener('pointermove', ev => {
+      if (!arr || ev.pointerId !== arr.id) return;
+      arr.card.style.transform = `translate(${ev.clientX - arr.x0}px, ${ev.clientY - arr.y0}px) scale(1.04)`;
+      arr.card.style.pointerEvents = 'none';
+      const alvo = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.card-hub[data-chave]');
+      arr.card.style.pointerEvents = '';
+      if (!alvo || alvo === arr.card) return;
+      const r = alvo.getBoundingClientRect();
+      const antes = ev.clientX < r.left + r.width / 2;
+      const ref = antes ? alvo : alvo.nextElementSibling;
+      if (ref !== arr.card && ref !== arr.card.nextElementSibling || (antes && alvo !== arr.card.nextElementSibling)) {
+        const a0 = arr.card.getBoundingClientRect();
+        grade.insertBefore(arr.card, ref);
+        const a1 = arr.card.getBoundingClientRect();
+        arr.x0 += a1.left - a0.left; arr.y0 += a1.top - a0.top;
+        arr.card.style.transform = `translate(${ev.clientX - arr.x0}px, ${ev.clientY - arr.y0}px) scale(1.04)`;
+      }
+    });
+    const soltar = ev => {
+      if (!arr || (ev && ev.pointerId !== arr.id)) return;
+      arr.card.classList.remove('arrastando-card'); arr.card.style.transform = '';
+      arr = null; salvarOrdem();
+    };
+    grade.addEventListener('pointerup', soltar);
+    grade.addEventListener('pointercancel', soltar);
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && LAYOUT.editando) alternarLayout(false); });
+  })();
+
+  // ---------- CTA TEAM ----------
+  const TM = { dados: null, aba: null, sub: {} };
+  const SUBS = { supervisao: [['contratos', '📄 Contratos'], ['equipe', '👷 Equipe']], coordenacao: [['supervisores', '🧑‍🔧 Supervisores']], gerencia: [['coordenacao', '🧭 Coordenação']] };
+  async function abrirTeam() {
+    $('#hub-msg').textContent = '';
+    $('#tela-team').classList.remove('oculto');
+    $('#tm-conteudo').innerHTML = '<div class="vazio">Carregando…</div>';
+    await carregarTeam();
+  }
+  async function carregarTeam() {
+    try { TM.dados = await api('/api/team'); $('#tm-msg').textContent = ''; desenharTeam(); }
+    catch (e) { $('#tm-conteudo').innerHTML = ''; $('#tm-msg').textContent = e.message; }
+  }
+  const tmK = s => String(s || '').toLowerCase();
+  const tmPessoa = login => (TM.dados.pessoas || []).find(p => tmK(p.usuario) === tmK(login));
+  const tmNome = login => { const p = tmPessoa(login); return p ? (p.nome || p.usuario) : (login || '—'); };
+  const tmFilhos = (login, nivel) => (TM.dados.pessoas || []).filter(p => tmK(p.superior) === tmK(login) && (!nivel || p.nivel === nivel));
+  const tmAdmin = () => TM.dados.eu.nivel === 'admin';
+  const tmContratosDe = sup => (TM.dados.contratos || []).filter(c => tmK(c.supervisor) === tmK(sup));
+  const tmNivel = n => (TM.dados.niveis || {})[n] || n;
+  function desenharTeam() {
+    const d = TM.dados, abas = d.abas || [];
+    $('#tm-sub').textContent = `${d.eu.nome || d.eu.usuario} · ${tmNivel(d.eu.nivel)}`;
+    document.querySelectorAll('#tm-abas .tm-aba').forEach(b => b.classList.toggle('oculto', !abas.includes(b.dataset.tm)));
+    $('#tm-abas').classList.toggle('oculto', !abas.length);
+    if (!abas.length) {
+      $('#tm-sub-abas').innerHTML = '';
+      $('#tm-conteudo').innerHTML = `<div class="tm-vazio">O CTA Team mostra as áreas de <b>Supervisão</b>, <b>Coordenação</b> e <b>Gerência</b>.<br>Seu cadastro é de <b>${esc(tmNivel(d.eu.nivel))}</b>. Se precisar de acesso, fale com o administrador.</div>`;
+      return;
+    }
+    if (!abas.includes(TM.aba)) TM.aba = abas[0];
+    document.querySelectorAll('#tm-abas .tm-aba').forEach(b => b.classList.toggle('ativa', b.dataset.tm === TM.aba));
+    const subs = SUBS[TM.aba];
+    if (!subs.some(s => s[0] === TM.sub[TM.aba])) TM.sub[TM.aba] = subs[0][0];
+    $('#tm-sub-abas').innerHTML = subs.map(([k, r]) => `<button type="button" class="tm-sub ${TM.sub[TM.aba] === k ? 'ativa' : ''}" data-sub="${k}">${r}</button>`).join('');
+    const sub = TM.sub[TM.aba], box = $('#tm-conteudo');
+    if (sub === 'contratos') box.innerHTML = htmlContratos();
+    else if (sub === 'equipe') box.innerHTML = htmlEquipe();
+    else if (sub === 'supervisores') box.innerHTML = htmlPessoasNivel('supervisor');
+    else box.innerHTML = htmlPessoasNivel('coordenador');
+  }
+  const chipsNomes = (lista, vazio) => lista.length ? lista.map(n => `<span class="tm-chip">${esc(n)}</span>`).join('') : `<span class="tm-nada">${vazio}</span>`;
+  function htmlContratos() {
+    const d = TM.dados, eu = d.eu.usuario;
+    const lista = tmAdmin() ? d.contratos : d.contratos.filter(c => tmK(c.supervisor) === tmK(eu));
+    const pode = ['admin', 'supervisor', 'coordenador', 'gerente'].includes(d.eu.nivel);
+    return `<div class="tm-barra"><span class="tm-cont">${lista.length} contrato${lista.length === 1 ? '' : 's'}${tmAdmin() ? ' (todos)' : ' sob sua supervisão'}</span>${pode ? '<button type="button" class="btn-primario" data-tm-novo>+ Novo contrato</button>' : ''}</div>` +
+      (lista.length ? '<div class="tm-grade">' + lista.map(c => `<div class="tm-card"><div class="tm-t">📄 ${esc(c.nome)}</div>
+        <div class="tm-l">${c.cliente ? '<b>Cliente:</b> ' + esc(c.cliente) : ''}${c.local ? `<br><b>Local:</b> ${esc(c.local)}` : ''}</div>
+        <div class="tm-l"><b>Supervisor:</b> ${esc(tmNome(c.supervisor))}</div>
+        <div class="tm-l"><b>Equipe (${c.tecnicos.length}):</b></div><div class="tm-chips">${chipsNomes(c.tecnicos.map(tmNome), 'nenhum técnico alocado')}</div>
+        ${c.obs ? `<div class="tm-obs">${esc(c.obs)}</div>` : ''}
+        ${pode ? `<div class="tm-acoes"><button type="button" class="btn-sec" data-tm-editar="${esc(c.id)}">✏️ Editar</button><button type="button" class="btn-sec" data-tm-apagar="${esc(c.id)}">🗑️</button></div>` : ''}</div>`).join('') + '</div>'
+        : '<div class="tm-vazio">Nenhum contrato cadastrado ainda. Toque em <b>+ Novo contrato</b>.</div>');
+  }
+  function htmlEquipe() {
+    const d = TM.dados;
+    const sups = tmAdmin() ? d.pessoas.filter(p => p.nivel === 'supervisor') : [d.eu];
+    const card = p => { const cts = d.contratos.filter(c => c.tecnicos.some(t => tmK(t) === tmK(p.usuario))).map(c => c.nome);
+      return `<div class="tm-card pessoa"><div class="tm-t">👷 ${esc(p.nome)}</div><div class="tm-l">${esc(p.usuario)} · ${esc(tmNivel(p.nivel))}</div><div class="tm-l"><b>Contratos:</b></div><div class="tm-chips">${chipsNomes(cts, 'sem contrato')}</div></div>`; };
+    let html = '';
+    for (const s of sups) {
+      const eq = tmFilhos(s.usuario).filter(p => p.nivel === 'tecnico');
+      html += `${tmAdmin() ? `<h4 class="tm-grupo">Supervisor: ${esc(s.nome || s.usuario)}</h4>` : ''}` + (eq.length ? `<div class="tm-grade">${eq.map(card).join('')}</div>` : `<div class="tm-vazio">Nenhum técnico tem ${tmAdmin() ? 'este supervisor' : 'você'} como chefe imediato. O administrador define isso em <b>Painel do moderador › Cadastros</b>.</div>`);
+    }
+    if (tmAdmin()) {
+      const soltos = d.pessoas.filter(p => p.nivel === 'tecnico' && !sups.some(s => tmK(s.usuario) === tmK(p.superior)));
+      if (soltos.length) html += `<h4 class="tm-grupo">Técnicos sem supervisor</h4><div class="tm-grade">${soltos.map(card).join('')}</div>`;
+      if (!sups.length && !soltos.length) html = '<div class="tm-vazio">Nenhum técnico cadastrado.</div>';
+    }
+    return html;
+  }
+  function htmlPessoasNivel(nivel) {
+    const d = TM.dados;
+    const lista = tmAdmin() ? d.pessoas.filter(p => p.nivel === nivel) : tmFilhos(d.eu.usuario, nivel);
+    const titulo = nivel === 'supervisor' ? 'supervisor' : 'coordenador';
+    if (!lista.length) return `<div class="tm-vazio">Nenhum ${titulo} ${tmAdmin() ? 'cadastrado' : 'tem você como chefe imediato'}. O administrador define isso em <b>Painel do moderador › Cadastros</b>.</div>`;
+    return '<div class="tm-grade">' + lista.map(p => {
+      if (nivel === 'supervisor') {
+        const cts = tmContratosDe(p.usuario), eq = tmFilhos(p.usuario, 'tecnico');
+        return `<div class="tm-card pessoa"><div class="tm-t">🧑‍🔧 ${esc(p.nome)}</div><div class="tm-l">${esc(p.usuario)}${tmAdmin() && p.superior ? ' · coordenador: ' + esc(tmNome(p.superior)) : ''}</div>
+          <div class="tm-nums"><div><b>${cts.length}</b><span>Contratos</span></div><div><b>${eq.length}</b><span>Técnicos</span></div></div>
+          <div class="tm-l"><b>Contratos:</b></div><div class="tm-chips">${chipsNomes(cts.map(c => c.nome), 'nenhum')}</div>
+          <div class="tm-l"><b>Equipe:</b></div><div class="tm-chips">${chipsNomes(eq.map(x => x.nome), 'nenhum técnico')}</div></div>`;
+      }
+      const sups = tmFilhos(p.usuario, 'supervisor');
+      const cts = sups.flatMap(s => tmContratosDe(s.usuario)), tec = sups.flatMap(s => tmFilhos(s.usuario, 'tecnico'));
+      return `<div class="tm-card pessoa"><div class="tm-t">🧭 ${esc(p.nome)}</div><div class="tm-l">${esc(p.usuario)}${tmAdmin() && p.superior ? ' · gerente: ' + esc(tmNome(p.superior)) : ''}</div>
+        <div class="tm-nums"><div><b>${sups.length}</b><span>Supervisores</span></div><div><b>${cts.length}</b><span>Contratos</span></div><div><b>${tec.length}</b><span>Técnicos</span></div></div>
+        <div class="tm-l"><b>Supervisores:</b></div><div class="tm-chips">${chipsNomes(sups.map(x => x.nome), 'nenhum')}</div></div>`;
+    }).join('') + '</div>';
+  }
+  async function editarContrato(id) {
+    const d = TM.dados, c = id ? d.contratos.find(x => x.id === id) : { nome: '', cliente: '', local: '', supervisor: d.eu.nivel === 'supervisor' ? d.eu.usuario : '', tecnicos: [], obs: '' };
+    if (!c) return;
+    const sups = tmAdmin() ? d.pessoas.filter(p => p.nivel === 'supervisor') : d.pessoas.filter(p => p.nivel === 'supervisor');
+    const tecs = d.pessoas.filter(p => p.nivel === 'tecnico');
+    const extra = `<div class="form-mod tm-form">
+      <input id="tc-nome" class="campo-largo" placeholder="Nome do contrato (ex.: Campus Melicidade)" maxlength="80" value="${esc(c.nome)}">
+      <input id="tc-cliente" placeholder="Cliente" maxlength="80" value="${esc(c.cliente || '')}">
+      <input id="tc-local" placeholder="Local / cidade" maxlength="120" value="${esc(c.local || '')}">
+      ${d.eu.nivel === 'supervisor' ? '' : `<select id="tc-sup" class="campo-largo"><option value="">Supervisor responsável…</option>${sups.map(p => `<option value="${esc(p.usuario)}" ${tmK(p.usuario) === tmK(c.supervisor) ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select>`}
+      <div class="campo-largo rotulo-acessos">Técnicos alocados</div>
+      <div class="campo-largo tm-tecs">${tecs.length ? tecs.map(p => `<label class="chip-mod ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'marcado' : ''}"><input type="checkbox" value="${esc(p.usuario)}" ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('') : '<span class="tm-nada">Nenhum técnico na sua equipe ainda.</span>'}</div>
+      <textarea id="tc-obs" class="campo-largo" rows="2" maxlength="400" placeholder="Observações (opcional)">${esc(c.obs || '')}</textarea></div>`;
+    await dialogo({ titulo: id ? '✏️ Editar contrato' : '📄 Novo contrato', extra, botoes: [['nao', 'Cancelar'], ['sim', 'Salvar', 'primario']],
+      aoAbrir: () => { $('#dlg-extra').querySelectorAll('.tm-tecs input').forEach(i => i.addEventListener('change', () => i.closest('.chip-mod').classList.toggle('marcado', i.checked))); setTimeout(() => $('#tc-nome').focus(), 80); },
+      aoConfirmar: async () => {
+        const contrato = { id: c.id, nome: $('#tc-nome').value, cliente: $('#tc-cliente').value, local: $('#tc-local').value, obs: $('#tc-obs').value,
+          supervisor: $('#tc-sup') ? $('#tc-sup').value : d.eu.usuario, tecnicos: [...$('#dlg-extra').querySelectorAll('.tm-tecs input:checked')].map(i => i.value) };
+        TM.dados = await api('/api/team/contrato', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'salvar', contrato }) });
+        desenharTeam(); $('#tm-msg').textContent = 'Contrato salvo.';
+      } });
+  }
+  async function apagarContrato(id) {
+    const c = TM.dados.contratos.find(x => x.id === id); if (!c) return;
+    if (await dialogo({ titulo: 'Excluir contrato', texto: `Tem certeza que quer excluir o contrato <b>${esc(c.nome)}</b>?`, botoes: [['nao', 'Não'], ['sim', 'Sim, excluir', 'perigo']] }) !== 'sim') return;
+    try { TM.dados = await api('/api/team/contrato', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'apagar', contrato: { id } }) }); desenharTeam(); $('#tm-msg').textContent = 'Contrato excluído.'; }
+    catch (e) { $('#tm-msg').textContent = e.message; }
+  }
+  $('#tela-team').addEventListener('click', ev => {
+    const t = ev.target;
+    const aba = t.closest('.tm-aba'); if (aba) { TM.aba = aba.dataset.tm; desenharTeam(); return; }
+    const sub = t.closest('.tm-sub'); if (sub) { TM.sub[TM.aba] = sub.dataset.sub; desenharTeam(); return; }
+    if (t.closest('[data-tm-novo]')) return editarContrato(null);
+    const ed = t.closest('[data-tm-editar]'); if (ed) return editarContrato(ed.dataset.tmEditar);
+    const ap = t.closest('[data-tm-apagar]'); if (ap) return apagarContrato(ap.dataset.tmApagar);
+  });
+  $('#btn-team-voltar').addEventListener('click', () => { $('#tela-team').classList.add('oculto'); abrirHub(); });
+
+  // ---------- backup automático dos projetos neste aparelho ----------
+  const BKP = { ultimo: {}, dir: null, permissao: false, pendente: null };
+  const nomeSeguro = t => String(t || 'projeto').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'projeto';
+  const carimbo = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}`; };
+  const idb = (modo, fn) => new Promise((ok, erro) => {
+    const r = indexedDB.open('cta-backup', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('h');
+    r.onerror = () => erro(r.error);
+    r.onsuccess = () => { const tx = r.result.transaction('h', modo); const q = fn(tx.objectStore('h')); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => erro(tx.error); };
+  });
+  async function pastaWeb(pedir) {
+    if (!window.showDirectoryPicker) return null;
+    if (!BKP.dir) { try { BKP.dir = await idb('readonly', st => st.get('pasta')); } catch {} }
+    if (!BKP.dir) return null;
+    try {
+      let st = await BKP.dir.queryPermission({ mode: 'readwrite' });
+      if (st !== 'granted' && pedir) st = await BKP.dir.requestPermission({ mode: 'readwrite' });
+      BKP.permissao = st === 'granted';
+    } catch { BKP.permissao = false; }
+    return BKP.permissao ? BKP.dir : null;
+  }
+  function onde() {
+    if (window.satDesktop?.salvarBackup) return 'Documentos › CTA HUB › Backups';
+    if (NATIVO) return 'Documentos › CTA HUB › Backups (no celular)';
+    return BKP.dir ? `a pasta “${BKP.dir.name}” que você escolheu` : '';
+  }
+  function statusBackup(texto, erro) {
+    const st = $('#modulo-status'); if (!st) return;
+    st.textContent = texto; st.style.color = erro ? '#ff9b8c' : '#7fe3a8'; st.title = onde();
+  }
+  async function salvarBackup(d, forcar) {
+    if (!d || !d.id || !d.dados) return;
+    const agora = Date.now();
+    if (!forcar && BKP.ultimo[d.id] && agora - BKP.ultimo[d.id] < 120_000) { BKP.pendente = d; return; }
+    BKP.ultimo[d.id] = agora; BKP.pendente = null;
+    const pasta = nomeSeguro(d.nome || d.id), arquivo = `${pasta}_${carimbo()}.json`;
+    const conteudo = JSON.stringify({ tipo: 'CTA-implantacao-backup', versao: 1, projeto: d.id, nome: d.nome, salvoEm: new Date().toISOString(), por: meuUsuario, dados: d.dados });
+    try {
+      if (window.satDesktop?.salvarBackup) {
+        await window.satDesktop.salvarBackup({ pasta, arquivo, conteudo });
+      } else if (NATIVO && cap?.Plugins?.Filesystem) {
+        await cap.Plugins.Filesystem.writeFile({ path: `CTA HUB/Backups/${pasta}/${arquivo}`, data: conteudo, directory: 'DOCUMENTS', encoding: 'utf8', recursive: true });
+      } else {
+        const dir = await pastaWeb(false);
+        if (!dir) { statusBackup(window.showDirectoryPicker ? '💾 Backup: escolha a pasta em ⚙ Configurações' : '', true); return; }
+        const sub = await dir.getDirectoryHandle(pasta, { create: true });
+        const fh = await sub.getFileHandle(arquivo, { create: true });
+        const w = await fh.createWritable(); await w.write(conteudo); await w.close();
+      }
+      statusBackup('💾 Backup salvo ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+    } catch (e) { statusBackup('⚠ Backup não salvo: ' + e.message, true); }
+  }
+  window.addEventListener('message', ev => {
+    const d = ev.data || {};
+    if (d.type !== 'cta-impl:backup' || ev.source !== $('#modulo-frame').contentWindow || d.id !== implAberto) return;
+    const pj = projetosImpl.find(x => x.id === d.id);
+    salvarBackup({ ...d, nome: (pj && pj.nome) || d.id }, !!d.agora);
+  });
+  // ao sair do projeto, grava o que ficou pendente
+  setInterval(() => { if (BKP.pendente) salvarBackup(BKP.pendente, true); }, 60_000);
+  function prepararCfgBackup() {
+    const info = $('#bkp-info');
+    if (window.satDesktop?.salvarBackup) {
+      info.textContent = 'Cada projeto de implantação que você altera é salvo automaticamente em Documentos › CTA HUB › Backups (uma cópia a cada 2 minutos de edição; as 100 mais novas de cada projeto ficam guardadas).';
+      $('#bkp-pasta').classList.add('oculto'); $('#bkp-abrir').classList.toggle('oculto', !window.satDesktop.abrirBackups);
+    } else if (NATIVO) {
+      info.textContent = 'Cada projeto de implantação que você altera é salvo automaticamente em Documentos › CTA HUB › Backups deste celular.';
+      $('#bkp-pasta').classList.add('oculto'); $('#bkp-abrir').classList.add('oculto');
+    } else if (window.showDirectoryPicker) {
+      pastaWeb(false).then(() => { info.textContent = BKP.dir ? `Backup automático ligado: ${onde()}. Uma cópia a cada 2 minutos de edição.` : 'Escolha uma pasta do computador para guardar automaticamente uma cópia de cada projeto de implantação que você alterar.'; });
+      $('#bkp-pasta').classList.remove('oculto'); $('#bkp-abrir').classList.add('oculto');
+    } else {
+      info.textContent = 'Este navegador não permite salvar em uma pasta automaticamente. Use o app do Windows (backup automático em Documentos) ou o Chrome/Edge no computador.';
+      $('#bkp-pasta').classList.add('oculto'); $('#bkp-abrir').classList.add('oculto');
+    }
+  }
+  $('#bkp-pasta').addEventListener('click', async () => {
+    try {
+      const dir = await window.showDirectoryPicker({ id: 'cta-backup', mode: 'readwrite' });
+      BKP.dir = dir; BKP.permissao = true;
+      await idb('readwrite', st => st.put(dir, 'pasta'));
+      prepararCfgBackup();
+    } catch (e) { if (e.name !== 'AbortError') $('#bkp-info').textContent = 'Não foi possível usar essa pasta: ' + e.message; }
+  });
+  $('#bkp-abrir').addEventListener('click', () => window.satDesktop?.abrirBackups?.());
+  $('#btn-menu').addEventListener('click', prepararCfgBackup);
+  // no navegador, a permissão da pasta precisa ser renovada com um toque após reabrir
+  $('#modulo-status').addEventListener('click', async () => { if (!window.satDesktop && !NATIVO && BKP.dir && !BKP.permissao) { await pastaWeb(true); if (BKP.pendente) salvarBackup(BKP.pendente, true); } });
+
+  // ---------- tela cheia e maximizar ----------
+  const JAN = { desk: !!(window.satDesktop && window.satDesktop.janela) };
+  function telaCheiaAtiva() { return JAN.desk ? !!JAN.cheia : !!document.fullscreenElement; }
+  function atualizarBotoesJanela() {
+    $('#btn-tela-cheia').classList.toggle('ativo', telaCheiaAtiva());
+    $('#btn-tela-cheia').title = telaCheiaAtiva() ? 'Sair da tela cheia (Esc)' : 'Tela cheia (F11)';
+    $('#btn-maximizar').classList.toggle('oculto', !JAN.desk || telaCheiaAtiva());
+    $('#btn-maximizar').classList.toggle('ativo', !!JAN.max);
+    $('#btn-maximizar').title = JAN.max ? 'Restaurar o tamanho da janela' : 'Maximizar a janela';
+  }
+  async function estadoJanela(acao) {
+    try { const st = await window.satDesktop.janela(acao); JAN.cheia = st.telaCheia; JAN.max = st.maximizada; } catch {}
+    atualizarBotoesJanela();
+  }
+  $('#btn-tela-cheia').addEventListener('click', async () => {
+    if (JAN.desk) return estadoJanela('telaCheia');
+    try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch {}
+  });
+  $('#btn-maximizar').addEventListener('click', () => estadoJanela('maximizar'));
+  document.addEventListener('fullscreenchange', atualizarBotoesJanela);
+  if (JAN.desk) { estadoJanela('estado'); window.satDesktop.aoMudarJanela?.(st => { JAN.cheia = st.telaCheia; JAN.max = st.maximizada; atualizarBotoesJanela(); }); }
+  else if (NATIVO || !document.documentElement.requestFullscreen) $('#btn-tela-cheia').classList.add('oculto');
+  atualizarBotoesJanela();
+
+  // ---------- botão flutuante: "×" tira da tela; na tela principal ele fica apagado no lugar padrão ----------
+  function dispensarFab(sim) {
+    FABX.dispensado = sim; guardar.salvar('cta_fab_dispensado', sim ? '1' : null);
+    if (sim) { guardar.salvar('cta_fab_pos', null); if (FLUT.ligado) desligarFlutuante(); }
+    posicionarFab(); atualizarFab();
+  }
+  { const obs = new MutationObserver(() => atualizarFab());
+    ['#tela-hub', '#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team'].forEach(id => obs.observe($(id), { attributes: true, attributeFilter: ['class'] })); }
+
   // ---------- início ----------
   function iniciar(u) {
     usuarioAtual = u;
     NOME = u.pedirNome ? '' : (String(u.nome || u.usuario || '').trim().split(/\s+/)[0] || '');
     if (u.trocarSenha) { abrirSenha(true); return; }
     if (u.pedirNome) { abrirNome(true); return; }   // moderador informa o próprio nome antes de começar
-    souAdmin = u.papel === 'admin'; meuUsuario = u.usuario;
-    $('#usuario-logado').textContent = `Conectado como ${u.nome || u.usuario}${souAdmin ? ' · Moderador' : ''}`;
-    $('#btn-moderador').classList.toggle('oculto', !souAdmin);
+    souAdmin = u.papel === 'admin'; meuUsuario = u.usuario; meuNivel = u.nivel || (souAdmin ? 'admin' : 'tecnico');
+    souGerencia = souAdmin || !!u.gerencia;
+    $('#usuario-logado').textContent = `Conectado como ${u.nome || u.usuario} · ${niveisMod[meuNivel] || 'Técnico'}`;
+    $('#btn-moderador').classList.toggle('oculto', !souGerencia);
+    $('#btn-moderador').textContent = souAdmin ? '🛡️ Painel do moderador' : '🛡️ Cadastros de usuários';
     abrirHub();
     iniciarAssistente();
     if (iniciado) return;

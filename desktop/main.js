@@ -9,6 +9,11 @@ const { spawn } = require('child_process');
 app.setPath('userData', path.join(app.getPath('appData'), 'CTA CYBER BOT'));
 
 let janela;
+// Preferência de janela (tela cheia ou não) guardada entre uma abertura e outra
+const ARQ_JANELA = () => path.join(app.getPath('userData'), 'janela.json');
+const lerJanela = () => { try { return JSON.parse(fs.readFileSync(ARQ_JANELA(), 'utf8')); } catch { return { telaCheia: false }; } };
+const gravarJanela = d => { try { fs.writeFileSync(ARQ_JANELA(), JSON.stringify(d)); } catch {} };
+const estadoJanela = () => ({ telaCheia: !!janela?.isFullScreen(), maximizada: !!janela?.isMaximized() });
 
 function criarJanela() {
   janela = new BrowserWindow({
@@ -20,10 +25,15 @@ function criarJanela() {
     icon: path.join(__dirname, 'build', 'icon.ico'),
     backgroundColor: '#030a12',
     autoHideMenuBar: true,
-    fullscreen: true,          // abre em tela cheia (Esc sai, F11 alterna)
-    maximizable: false,        // duplo clique na barra de título não muda mais o tamanho da janela
+    show: false,
+    fullscreen: !!lerJanela().telaCheia,   // abre como ficou da última vez (Esc sai, F11 alterna)
+    maximizable: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required', preload: path.join(__dirname, 'preload.js') },
   });
+
+  janela.once('ready-to-show', () => { if (!janela.isFullScreen()) janela.maximize(); janela.show(); });
+  const avisar = () => { janela?.webContents.send('sat:janela', estadoJanela()); gravarJanela({ telaCheia: !!janela?.isFullScreen() }); };
+  ['enter-full-screen', 'leave-full-screen', 'maximize', 'unmaximize'].forEach(ev => janela.on(ev, avisar));
 
   // Libera o microfone para a conversa por voz
   session.defaultSession.setPermissionRequestHandler((_wc, permissao, ok) => ok(['media', 'fullscreen'].includes(permissao)));
@@ -31,7 +41,8 @@ function criarJanela() {
 
   // Links externos abrem no navegador; links do YouTube vindos do player interno são bloqueados
   const tratarLink = url => {
-    if (!/youtube\.com|youtu\.be|youtube-nocookie\.com/i.test(url)) shell.openExternal(url);
+    // só endereços da web (http/https); outros tipos de link são ignorados por segurança
+    if (/^https?:\/\//i.test(url) && !/youtube\.com|youtu\.be|youtube-nocookie\.com/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   };
   janela.webContents.setWindowOpenHandler(({ url }) => tratarLink(url));
@@ -72,6 +83,30 @@ ipcMain.handle('sat:atualizar', async (_e, { url, token }) => {
   setTimeout(() => app.quit(), 800);
   return true;
 });
+
+// Tela cheia / maximizar (botões no topo do CTA HUB)
+ipcMain.handle('sat:janela', (_e, acao) => {
+  if (!janela) return {};
+  if (acao === 'telaCheia') janela.setFullScreen(!janela.isFullScreen());
+  else if (acao === 'maximizar') { if (janela.isMaximized()) janela.unmaximize(); else janela.maximize(); }
+  return estadoJanela();
+});
+
+// Backup automático dos projetos de implantação: Documentos\CTA HUB\Backups\<projeto>\ (guarda os 100 mais novos)
+const PASTA_BACKUP = () => path.join(app.getPath('documents'), 'CTA HUB', 'Backups');
+const nomeLimpo = t => String(t || '').replace(/[^\w.\- ]+/g, '_').replace(/^[ ._]+|[ ._]+$/g, '').slice(0, 80) || 'projeto';
+ipcMain.handle('sat:backup', async (_e, { pasta, arquivo, conteudo }) => {
+  if (typeof conteudo !== 'string' || conteudo.length > 60 * 1024 * 1024) throw new Error('Backup inválido');
+  const dir = path.join(PASTA_BACKUP(), nomeLimpo(pasta));
+  await fs.promises.mkdir(dir, { recursive: true });
+  const nome = nomeLimpo(arquivo).replace(/\.json$/i, '') + '.json';
+  const destino = path.join(dir, nome);
+  await fs.promises.writeFile(destino, conteudo, 'utf8');
+  const lista = (await fs.promises.readdir(dir)).filter(f => f.endsWith('.json')).sort();
+  for (const velho of lista.slice(0, Math.max(0, lista.length - 100))) await fs.promises.unlink(path.join(dir, velho)).catch(() => {});
+  return { caminho: destino };
+});
+ipcMain.handle('sat:abrir-backups', async () => { await fs.promises.mkdir(PASTA_BACKUP(), { recursive: true }); return shell.openPath(PASTA_BACKUP()); });
 
 app.whenReady().then(criarJanela);
 app.on('window-all-closed', () => app.quit());
