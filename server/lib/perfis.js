@@ -23,7 +23,7 @@ function criarLoja(chave, vazio) {
         cache = (l && l.dados) || vazio(); quando = Date.now(); return cache;
       } catch (e) {
         if (/conexoes|42P01|PGRST205/.test(e.message)) { tabelaOk = false; console.warn(`[${chave}] tabela "conexoes" indisponível; usando arquivo local.`); }
-        else if (cache) return cache; else throw e;
+        else { console.warn(`[${chave}] leitura falhou (${e.message.slice(0, 120)}); seguindo com a última cópia.`); return cache || vazio(); }
       }
     }
     cache = cache || lerArquivo(); quando = Date.now(); return cache;
