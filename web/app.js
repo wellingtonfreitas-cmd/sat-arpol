@@ -1235,8 +1235,10 @@
 
   function desenharHub() {
     const grade = $('#hub-grade');
-    const nLib = projetosHub.filter(p => p.liberado !== false).length;
-    $('#hub-cont').textContent = `${nLib} de ${projetosHub.length} liberado${projetosHub.length === 1 ? '' : 's'}`;
+    // conta todos os cartões de módulo, inclusive o CTA HUB (o "Novo projeto" não entra)
+    const total = projetosHub.length + 1;
+    const nLib = projetosHub.filter(p => p.liberado !== false).length + (HUB.ok ? 1 : 0);
+    $('#hub-cont').textContent = `${nLib} de ${total} liberado${nLib === 1 ? '' : 's'}`;
     grade.innerHTML = '';
     // CTA HUB (Painel) é sempre o primeiro cartão
     const hubCard = document.createElement('button');

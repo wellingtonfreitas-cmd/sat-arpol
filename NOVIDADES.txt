@@ -1,4 +1,3 @@
-CTA V.78
+CTA V.79
 
-Tela principal: novo fundo do quadro de boas-vindas (anel dourado e cidade digital), com o logo do CTA no centro do anel — no computador e no celular.
-O nome do sistema passa a ser CTA; CTA HUB agora é só o cartão do Painel (como CTA Supply, CTA Screen…). Backups dos projetos em Documentos › CTA › Backups.
+Tela principal: a contagem de módulos agora inclui o cartão CTA HUB (ex.: 5 de 5 liberados).
