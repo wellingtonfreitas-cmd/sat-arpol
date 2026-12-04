@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#020818">
-  <title>Baixar o CTA HUB</title>
-  <meta property="og:title" content="CTA HUB — Centro Técnico Arpol">
+  <title>Baixar o CTA</title>
+  <meta property="og:title" content="CTA — Centro Técnico Arpol">
   <meta property="og:description" content="Baixe o assistente técnico da Arpol para celular Android ou computador Windows.">
   <meta property="og:image" content="/assets/hub.jpg">
   <link rel="icon" href="/assets/avatar.png">
@@ -33,8 +33,8 @@
 </head>
 <body>
 <main>
-  <img class="capa" src="/assets/hub.jpg" alt="CTA HUB">
-  <h1>Instale o CTA HUB</h1>
+  <img class="capa" src="/assets/hub.jpg" alt="CTA">
+  <h1>Instale o CTA</h1>
   <p class="sub">Assistente técnico da Arpol: atendimento, manuais e vídeos com conversa por voz.</p>
   <div class="versao" id="versao"></div>
 
@@ -63,12 +63,12 @@
       <li>Clique em <b>Baixar para Windows</b> e aguarde o download.</li>
       <li>Abra o arquivo o <b>instalador (.exe)</b>.</li>
       <li>Se aparecer “O Windows protegeu o computador”, clique em <b>Mais informações → Executar assim mesmo</b>.</li>
-      <li>Siga o instalador. O atalho <b>CTA HUB</b> aparece na área de trabalho.</li>
+      <li>Siga o instalador. O atalho <b>CTA</b> aparece na área de trabalho.</li>
       <li>Entre com o usuário e a senha que você recebeu.</li>
     </ol>
   </details>
 
-  <p class="aviso">O acesso ao CTA HUB é exclusivo para usuários cadastrados pela Arpol.<br>
+  <p class="aviso">O acesso ao CTA é exclusivo para usuários cadastrados pela Arpol.<br>
     Precisa de acesso? Fale com o administrador do sistema.<br>
     <a href="/privacidade.html" style="color:var(--suave)">Política de Privacidade</a></p>
 </main>
@@ -80,7 +80,7 @@
   if (android) { a.classList.add('destaque'); w.classList.add('sec'); document.getElementById('ajuda-android').open = true; }
   else if (windows) { w.classList.add('destaque'); a.classList.add('sec'); a.parentNode.insertBefore(w, a); document.getElementById('ajuda-windows').open = true; }
   else if (/iPhone|iPad|Mac/i.test(ua)) {
-    document.getElementById('versao').textContent = 'Por enquanto o CTA HUB está disponível só para Android e Windows.';
+    document.getElementById('versao').textContent = 'Por enquanto o CTA está disponível só para Android e Windows.';
   }
   fetch('/baixar/versao').then(r => r.json()).then(d => {
     if (d.rotulo && !/iPhone|iPad|Mac/i.test(ua)) document.getElementById('versao').textContent = 'Versão atual: ' + d.rotulo;

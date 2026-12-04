@@ -252,7 +252,7 @@ function pagina(proj, opc) {
     h = h.replace(/(?<=[\s_(·])UACE(?=[\s_)<·.,:"\\-])/g, sigla);
     h = projetoEditavel(h);
   }
-  h = h.replace('<span id="sv">Salvo neste navegador</span>', '<span id="sv">Salvo no CTA HUB</span>');
+  h = h.replace('<span id="sv">Salvo neste navegador</span>', '<span id="sv">Salvo no CTA</span>');
   // correções do arquivo original: mensagem com ${...} sem template e porcentagens "NaN%" quando o total é zero
   h = h.split(`'<p class="note">Nenhuma reprovação ou pendência registrada \${f.all?"no edifício":"neste pavimento"}.</p>'`).join('`<p class="note">Nenhuma reprovação ou pendência registrada ${f.all?"no edifício":"neste pavimento"}.</p>`');
   h = h.split('${Math.round(alloc/tot*100)}%').join('${tot?Math.round(alloc/tot*100):0}%').split('${Math.round(gen/tot*100)}%').join('${tot?Math.round(gen/tot*100):0}%')

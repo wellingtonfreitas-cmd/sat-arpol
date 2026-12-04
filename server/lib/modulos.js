@@ -15,7 +15,7 @@ const PONTE = `<script>/* CTA HUB · ponte */(function(){
   if (cruzado) { try { delete window.showSaveFilePicker; delete window.showOpenFilePicker; } catch (e) {} }
   window.addEventListener('load', function(){
     var b = document.getElementById('bHub');
-    if (b) { b.title = 'Voltar ao CTA HUB'; b.onclick = function(ev){ ev.preventDefault(); window.parent.postMessage({ type: 'cta-modulo:voltar-hub' }, '*'); }; }
+    if (b) { b.title = 'Voltar ao CTA'; b.onclick = function(ev){ ev.preventDefault(); window.parent.postMessage({ type: 'cta-modulo:voltar-hub' }, '*'); }; }
   });
 })();</script>`;
 

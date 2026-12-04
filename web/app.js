@@ -1,4 +1,4 @@
-/* CTA HUB (com o módulo CTA CyberBot) | app (mesmo código no Windows, Android e navegador) */
+/* CTA (Centro Técnico Arpol) | app (mesmo código no Windows, Android e navegador) */
 (() => {
   const CFG = window.SAT_CONFIG;
   const $ = s => document.querySelector(s);
@@ -101,7 +101,7 @@
         body: JSON.stringify({ usuario: $('#login-usuario').value, senha: $('#login-senha').value }),
       });
       if (!(r.headers.get('content-type') || '').includes('application/json'))
-        throw new Error('Esse endereço não é um servidor do CTA HUB. Confira o campo "Servidor".');
+        throw new Error('Esse endereço não é um servidor do CTA. Confira o campo "Servidor".');
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.erro || 'Não foi possível entrar.');
       if (!d.token) throw new Error('Resposta inválida do servidor. Confira o campo "Servidor".');
@@ -832,7 +832,7 @@
         window.satDesktop.aoProgredir(({ pct }) => progresso(pct));
         progresso(0);
         await window.satDesktop.atualizar(API + novaVersao.windows, token);
-        $('#atualizacao-msg').textContent = 'Instalando… o CTA HUB vai fechar e abrir de novo sozinho.';
+        $('#atualizacao-msg').textContent = 'Instalando… o CTA vai fechar e abrir de novo sozinho.';
       } else if (p === 'android') {
         const A = cap.Plugins.AtualizadorApk;
         const ouvinte = await A.addListener('progresso', d => progresso(d.pct));
@@ -848,7 +848,7 @@
       const m = String(e.message || e);
       $('#barra').classList.add('oculto');
       $('#atualizacao-msg').textContent = m.includes('PERMISSAO_INSTALAR')
-        ? 'Permita "Instalar apps desconhecidos" para o CTA HUB na tela que abriu, volte e toque em Atualizar novamente.'
+        ? 'Permita "Instalar apps desconhecidos" para o CTA na tela que abriu, volte e toque em Atualizar novamente.'
         : 'Falha na atualização: ' + m;
     } finally { botao.disabled = false; }
   }
@@ -1273,7 +1273,7 @@
     if (souAdmin) {
       const n = document.createElement('button');
       n.type = 'button'; n.className = 'card-hub card-novo';
-      n.innerHTML = '<div class="mais">+</div><div class="t">Novo projeto</div><div class="d">Criar um módulo no CTA HUB</div>';
+      n.innerHTML = '<div class="mais">+</div><div class="t">Novo projeto</div><div class="d">Criar um módulo no CTA</div>';
       n.addEventListener('click', () => editarProjeto(null));
       grade.appendChild(n);
     }
@@ -1312,10 +1312,10 @@
     if (p.liberado === false) { st.className = 'selo-status bloqueado'; st.textContent = '🔒 Sem acesso'; }
     else { st.className = 'selo-status ' + p.status; st.textContent = ROTULO_STATUS[p.status]; }
     $('#projeto-desc').textContent = p.liberado === false
-      ? 'Você ainda não tem acesso a este módulo. Peça a liberação ao moderador do CTA HUB.'
+      ? 'Você ainda não tem acesso a este módulo. Peça a liberação ao administrador do CTA.'
       : p.status === 'ativo'
       ? (p.descricao || '') + ' O conteúdo deste módulo ainda está sendo preparado.'
-      : (p.descricao && p.descricao !== 'Módulo em desenvolvimento.' ? p.descricao + ' ' : '') + 'Este módulo está em desenvolvimento e logo estará disponível no CTA HUB.';
+      : (p.descricao && p.descricao !== 'Módulo em desenvolvimento.' ? p.descricao + ' ' : '') + 'Este módulo está em desenvolvimento e logo estará disponível no CTA.';
     $('#projeto-editar').classList.toggle('oculto', !souAdmin);
     $('#projeto-ver').classList.remove('oculto'); $('#form-projeto').classList.add('oculto'); $('#projeto-msg').textContent = '';
     $('#modal-projeto').classList.remove('oculto');
@@ -1870,7 +1870,7 @@
       $('#tela-supply').classList.add('oculto'); clearInterval(SP.timer);
       $('#tela-painel').classList.add('oculto'); $('#tela-team').classList.add('oculto');
     };
-    if (['hub', 'inicio', 'principal', 'voltar', 'fechar'].includes(d)) { fecharTudo(); abrirHub(); return { ok: true, aberto: 'tela principal do CTA HUB' }; }
+    if (['hub', 'inicio', 'principal', 'voltar', 'fechar'].includes(d)) { fecharTudo(); abrirHub(); return { ok: true, aberto: 'tela principal do CTA' }; }
     if (['configuracoes', 'configuracao', 'ajustes'].includes(d) || d === 'transcricoes') {
       fecharTudo(); ajustarBotaoModerador(); $('#modal-sobre').classList.remove('oculto'); abaCfg(d === 'transcricoes' ? 'trans' : 'geral');
       return { ok: true, aberto: d === 'transcricoes' ? 'Configurações, aba Transcrições' : 'Configurações' };
@@ -1884,7 +1884,7 @@
     const chave = NOMES_DESTINO[d] || d;
     const p = projetosHub.find(x => x.chave === chave) || projetosHub.find(x => semAcento(x.nome).replace(/^cta\s*/, '') === d)
       || projetosHub.find(x => semAcento(x.nome).includes(d));
-    if (!p) return { ok: false, motivo: `não existe aplicação "${destino || nome}" no CTA HUB. Disponíveis: ${projetosHub.map(x => x.nome).join(', ')}` };
+    if (!p) return { ok: false, motivo: `não existe aplicação "${destino || nome}" no CTA. Disponíveis: ${projetosHub.map(x => x.nome).join(', ')}` };
     if (p.liberado === false) return { ok: false, motivo: `o usuário não tem acesso ao ${p.nome}; o moderador precisa liberar` };
     fecharTudo(); abrirHub();
     if (p.chave === 'cyberbot') { $('#tela-hub').classList.add('oculto'); return { ok: true, aberto: p.nome }; }
@@ -2448,8 +2448,8 @@
     return BKP.permissao ? BKP.dir : null;
   }
   function onde() {
-    if (window.satDesktop?.salvarBackup) return 'Documentos › CTA HUB › Backups';
-    if (NATIVO) return 'Documentos › CTA HUB › Backups (no celular)';
+    if (window.satDesktop?.salvarBackup) return 'Documentos › CTA › Backups';
+    if (NATIVO) return 'Documentos › CTA › Backups (no celular)';
     return BKP.dir ? `a pasta “${BKP.dir.name}” que você escolheu` : '';
   }
   function statusBackup(texto, erro) {
@@ -2467,7 +2467,7 @@
       if (window.satDesktop?.salvarBackup) {
         await window.satDesktop.salvarBackup({ pasta, arquivo, conteudo });
       } else if (NATIVO && cap?.Plugins?.Filesystem) {
-        await cap.Plugins.Filesystem.writeFile({ path: `CTA HUB/Backups/${pasta}/${arquivo}`, data: conteudo, directory: 'DOCUMENTS', encoding: 'utf8', recursive: true });
+        await cap.Plugins.Filesystem.writeFile({ path: `CTA/Backups/${pasta}/${arquivo}`, data: conteudo, directory: 'DOCUMENTS', encoding: 'utf8', recursive: true });
       } else {
         const dir = await pastaWeb(false);
         if (!dir) { statusBackup(window.showDirectoryPicker ? '💾 Backup: escolha a pasta em ⚙ Configurações' : '', true); return; }
@@ -2489,10 +2489,10 @@
   function prepararCfgBackup() {
     const info = $('#bkp-info');
     if (window.satDesktop?.salvarBackup) {
-      info.textContent = 'Cada projeto de implantação que você altera é salvo automaticamente em Documentos › CTA HUB › Backups (uma cópia a cada 2 minutos de edição; as 100 mais novas de cada projeto ficam guardadas).';
+      info.textContent = 'Cada projeto de implantação que você altera é salvo automaticamente em Documentos › CTA › Backups (uma cópia a cada 2 minutos de edição; as 100 mais novas de cada projeto ficam guardadas).';
       $('#bkp-pasta').classList.add('oculto'); $('#bkp-abrir').classList.toggle('oculto', !window.satDesktop.abrirBackups);
     } else if (NATIVO) {
-      info.textContent = 'Cada projeto de implantação que você altera é salvo automaticamente em Documentos › CTA HUB › Backups deste celular.';
+      info.textContent = 'Cada projeto de implantação que você altera é salvo automaticamente em Documentos › CTA › Backups deste celular.';
       $('#bkp-pasta').classList.add('oculto'); $('#bkp-abrir').classList.add('oculto');
     } else if (window.showDirectoryPicker) {
       pastaWeb(false).then(() => { info.textContent = BKP.dir ? `Backup automático ligado: ${onde()}. Uma cópia a cada 2 minutos de edição.` : 'Escolha uma pasta do computador para guardar automaticamente uma cópia de cada projeto de implantação que você alterar.'; });
@@ -2561,7 +2561,7 @@
     const img = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
     const logo = await img('assets/cta-oficial.jpg');
     if (logo) { g.save(); g.beginPath(); g.roundRect(W / 2 - 130, 50, 260, 260, 34); g.clip(); g.drawImage(logo, W / 2 - 130, 50, 260, 260); g.restore(); }
-    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 54px "Segoe UI", Roboto, sans-serif'; g.fillText('CTA HUB', W / 2, 380);
+    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 54px "Segoe UI", Roboto, sans-serif'; g.fillText('CTA', W / 2, 380);
     g.fillStyle = '#9fc3f0'; g.font = '30px "Segoe UI", Roboto, sans-serif'; g.fillText('Centro Técnico Arpol', W / 2, 424);
     const link = linkAcesso(), m = CTAQR.matriz(link), n = m.length, lado = 520, mod = Math.floor(lado / (n + 8)), tam = mod * (n + 8), x0 = (W - tam) / 2, y0 = 470;
     g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x0 - 10, y0 - 10, tam + 20, tam + 20, 26); g.fill();
@@ -2581,8 +2581,8 @@
     return new Promise(ok => cv.toBlob(ok, 'image/png'));
   }
   const textoAcesso = c => c.usuario
-    ? `*CTA HUB · Centro Técnico Arpol*\n${c.nome ? `Olá, ${c.nome.split(/\s+/)[0]}! ` : ''}Seu acesso ao CTA:\n\n🔗 Link: ${linkAcesso()}\n👤 Usuário: ${c.usuario}\n🔑 Senha: ${SENHA_PADRAO}\n\nNo primeiro acesso o CTA pede para você criar a sua senha pessoal. O app para Windows e Android pode ser baixado na tela de entrada.`
-    : `*CTA HUB · Centro Técnico Arpol*\nAcesse o CTA pelo link: ${linkAcesso()}`;
+    ? `*CTA · Centro Técnico Arpol*\n${c.nome ? `Olá, ${c.nome.split(/\s+/)[0]}! ` : ''}Seu acesso ao CTA:\n\n🔗 Link: ${linkAcesso()}\n👤 Usuário: ${c.usuario}\n🔑 Senha: ${SENHA_PADRAO}\n\nNo primeiro acesso o CTA pede para você criar a sua senha pessoal. O app para Windows e Android pode ser baixado na tela de entrada.`
+    : `*CTA · Centro Técnico Arpol*\nAcesse o CTA pelo link: ${linkAcesso()}`;
   async function compartilharAcesso(c, modo) {
     const texto = textoAcesso(c), nomeArq = c.usuario ? `CTA-acesso-${nomeSeguro(c.usuario)}.png` : 'CTA-QR-Code-acesso.png';
     if (modo === 'copiar') { try { await navigator.clipboard.writeText(texto); return 'Texto copiado. É só colar na conversa.'; } catch { return 'Não foi possível copiar neste aparelho.'; } }

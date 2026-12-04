@@ -152,7 +152,7 @@ const servidor = http.createServer(async (req, res) => {
       let p = null; try { p = auth.lerToken(url.searchParams.get('passe')); } catch {}
       if (!p || p.t !== 'modulo' || p.m !== mMod[1]) {
         res.writeHead(403, { 'content-type': 'text/html; charset=utf-8' });
-        return res.end('<body style="background:#050a18;color:#ccd;font-family:sans-serif;display:grid;place-items:center;height:100vh">Acesso expirado. Volte ao CTA HUB e abra o módulo novamente.</body>');
+        return res.end('<body style="background:#050a18;color:#ccd;font-family:sans-serif;display:grid;place-items:center;height:100vh">Acesso expirado. Volte ao CTA e abra o módulo novamente.</body>');
       }
       return modulos.servir(req, res, mMod[1]);
     }

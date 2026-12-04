@@ -83,7 +83,7 @@
       if (deNovo) { deNovo = false; agendar(300); }
     });
   }
-  // Backup no aparelho de quem alterou (o HUB grava na pasta Documentos › CTA HUB › Backups)
+  // Backup no aparelho de quem alterou (o CTA grava na pasta Documentos › CTA › Backups)
   function backup(agora) {
     try { if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'cta-impl:backup', id: C.id, dados: clone(S), agora: !!agora }, '*'); } catch (e) {}
   }

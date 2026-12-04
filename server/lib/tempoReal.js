@@ -92,7 +92,7 @@ const FERRAMENTAS = [
   {
     type: 'function',
     name: 'abrir_aplicacao',
-    description: 'Abre uma aplicação ou tela do CTA HUB no aparelho do técnico.',
+    description: 'Abre uma aplicação ou tela do CTA no aparelho do técnico.',
     parameters: {
       type: 'object',
       properties: {

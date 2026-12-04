@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const { spawn } = require('child_process');
 
-// O app passou a se chamar CTA HUB: mantém a pasta de dados antiga para ninguém perder o login
+// O app se chama CTA: mantém a pasta de dados antiga para ninguém perder o login
 app.setPath('userData', path.join(app.getPath('appData'), 'CTA CYBER BOT'));
 
 let janela;
@@ -84,7 +84,7 @@ ipcMain.handle('sat:atualizar', async (_e, { url, token }) => {
   return true;
 });
 
-// Tela cheia / maximizar (botões no topo do CTA HUB)
+// Tela cheia / maximizar (botões no topo da tela principal do CTA)
 ipcMain.handle('sat:janela', (_e, acao) => {
   if (!janela) return {};
   if (acao === 'telaCheia') janela.setFullScreen(!janela.isFullScreen());
@@ -92,8 +92,8 @@ ipcMain.handle('sat:janela', (_e, acao) => {
   return estadoJanela();
 });
 
-// Backup automático dos projetos de implantação: Documentos\CTA HUB\Backups\<projeto>\ (guarda os 100 mais novos)
-const PASTA_BACKUP = () => path.join(app.getPath('documents'), 'CTA HUB', 'Backups');
+// Backup automático dos projetos de implantação: Documentos\CTA\Backups\<projeto>\ (guarda os 100 mais novos)
+const PASTA_BACKUP = () => path.join(app.getPath('documents'), 'CTA', 'Backups');
 const nomeLimpo = t => String(t || '').replace(/[^\w.\- ]+/g, '_').replace(/^[ ._]+|[ ._]+$/g, '').slice(0, 80) || 'projeto';
 ipcMain.handle('sat:backup', async (_e, { pasta, arquivo, conteudo }) => {
   if (typeof conteudo !== 'string' || conteudo.length > 60 * 1024 * 1024) throw new Error('Backup inválido');
