@@ -10,6 +10,7 @@ const PADRAO = [
   { chave: 'cyberbot', nome: 'CTA CyberBot', descricao: 'Assistente técnico HVAC-R com On e Ona: conversa por voz, manuais e vídeos.', icone: '🤖', imagem: 'assets/projeto-cyberbot.jpg', cor: '#5ae1ff', status: 'ativo', ordem: 1, fixo: true },
   { chave: 'screen', nome: 'CTA Screen', descricao: 'Apresentações e relatórios técnicos: Relatório Técnico, Relatório Mensal, PowerPoint e PDF.', icone: '🖥️', imagem: 'assets/projeto-screen.jpg', cor: '#ffb020', status: 'ativo', ordem: 2, fixo: true },
   { chave: 'field', nome: 'CTA Team', descricao: 'Supervisão, coordenação e gerência: contratos, equipes e hierarquia.', icone: '👥', imagem: 'assets/projeto-team.jpg', cor: '#ff6b3d', status: 'ativo', ordem: 4, fixo: true },
+  { chave: 'feedback', nome: 'CTA Feedback', descricao: 'Opiniões e sugestões de melhoria do CTA: envie a sua, apoie as dos colegas e acompanhe as respostas.', icone: '💬', imagem: 'assets/projeto-feedback.jpg', cor: '#4fc3ff', status: 'ativo', ordem: 5, fixo: true },
   { chave: 'supply', nome: 'CTA Supply', descricao: 'Ferramentas em estoque, com quem está cada uma e transferência por QR Code.', icone: '📦', imagem: 'assets/projeto-supply.jpg', cor: '#33e08a', status: 'ativo', ordem: 3, fixo: true },
 ];
 

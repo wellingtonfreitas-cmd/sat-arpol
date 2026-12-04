@@ -44,6 +44,7 @@ const modulos = require('./lib/modulos');
 const implantacao = require('./lib/implantacao');
 const supply = require('./lib/supply');
 const team = require('./lib/team');
+const feedback = require('./lib/feedback');
 const perfis = require('./lib/perfis');
 const crypto = require('crypto');
 
@@ -241,7 +242,7 @@ const servidor = http.createServer(async (req, res) => {
 
       // ----- Perfil Cliente: só visualização (nada de gravar, apagar ou usar o CyberBot) -----
       if (usuario.somenteLeitura) {
-        const LEITURA_OK = ['/api/implantacoes/abrir', '/api/hub/abrir'];
+        const LEITURA_OK = ['/api/implantacoes/abrir', '/api/hub/abrir', '/api/feedback']; // o cliente pode dar opinião
         if (/^\/api\/(videos|chat|conversa\/|avaliar|casos|fala|voz|transcricoes)/.test(rota)) return enviar(res, 403, { erro: 'O perfil Cliente não usa o CyberBot.', semAcesso: true });
         if (req.method !== 'GET' && !LEITURA_OK.includes(rota)) return enviar(res, 403, { erro: 'Perfil Cliente: somente visualização. Você não pode alterar ou excluir.', somenteLeitura: true });
       }
@@ -330,6 +331,19 @@ const servidor = http.createServer(async (req, res) => {
           if (usuario.papel === 'admin' && rota === '/api/implantacoes/restaurar' && req.method === 'POST') { const { id, hid } = await lerJson(req, 2000); return enviar(res, 200, await implantacao.restaurar(id, hid, usuario.usuario)); }
         } catch (e) { return enviar(res, e.status || (e.conflito ? 409 : 400), { erro: e.message, conflito: !!e.conflito }); }
         return enviar(res, 404, { erro: 'Rota não encontrada' });
+      }
+
+      // ----- CTA Feedback: opiniões e sugestões de melhoria -----
+      if (rota === '/api/feedback') {
+        if (!auth.podeAbrir(usuario, 'feedback')) return enviar(res, 403, { erro: 'Você ainda não tem acesso ao CTA Feedback. Peça a liberação ao administrador.' });
+        try {
+          if (req.method === 'GET') return enviar(res, 200, await feedback.listar(usuario));
+          if (req.method === 'POST') {
+            const d = await lerJson(req, 20_000);
+            if (usuario.somenteLeitura && !['enviar', 'apoiar'].includes(d.acao)) return enviar(res, 403, { erro: 'Perfil Cliente: você pode enviar e apoiar feedbacks.' });
+            return enviar(res, 200, await feedback.acao(d, usuario));
+          }
+        } catch (e) { return enviar(res, 400, { erro: e.message }); }
       }
 
       // ----- CTA Team: Supervisão / Coordenação / Gerência -----

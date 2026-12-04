@@ -85,7 +85,7 @@
     $('#modal-sobre').classList.add('oculto');
     $('#tela-hub').classList.add('oculto');
     $('#tela-modulo').classList.add('oculto'); $('#modulo-frame').src = 'about:blank'; moduloAberto = null;
-    $('#tela-painel').classList.add('oculto'); $('#tela-supply').classList.add('oculto'); $('#tela-team').classList.add('oculto');
+    $('#tela-painel').classList.add('oculto'); $('#tela-supply').classList.add('oculto'); $('#tela-team').classList.add('oculto'); $('#tela-feedback').classList.add('oculto');
     LAYOUT.editando = false; $('#hub-layout-barra').classList.add('oculto'); $('#hub-grade').classList.remove('editando');
     souCliente = false; document.body.classList.remove('perfil-cliente'); document.querySelectorAll('[data-versao]').forEach(el => { el.textContent = rotulo(VERSAO); });
     mostrarLogin(msg || '');
@@ -1248,7 +1248,7 @@
   // "Painel do moderador" só aparece nas configurações abertas a partir da tela principal (HUB)
   function ajustarBotaoModerador() {
     const naPrincipal = !$('#tela-hub').classList.contains('oculto')
-      && ['#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team'].every(id => $(id).classList.contains('oculto'));
+      && ['#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team', '#tela-feedback'].every(id => $(id).classList.contains('oculto'));
     $('#btn-moderador').classList.toggle('oculto', !(souGerencia && naPrincipal));
   }
   $('#btn-menu').addEventListener('click', () => { ajustarBotaoModerador(); $('#modal-sobre').classList.remove('oculto'); if (!novaVersao) verificarAtualizacao(true); });
@@ -1308,6 +1308,7 @@
       c.appendChild(k);
     });
     aplicarOrdemCartoes(grade);
+    aplicarFiltroHub();
     $('#btn-hub-usuarios').classList.toggle('oculto', !souGerencia);
     if (souAdmin) {
       const n = document.createElement('button');
@@ -1341,6 +1342,7 @@
   function abrirProjeto(p) {
     if (p.chave === 'supply' && p.liberado !== false) return abrirSupply();
     if (p.chave === 'field' && p.liberado !== false) return abrirTeam();
+    if (p.chave === 'feedback' && p.liberado !== false) return abrirFeedback();
     if (p.app && p.liberado !== false) return abrirModulo(p);
     if (p.chave === 'cyberbot' && p.liberado !== false) { $('#tela-hub').classList.add('oculto'); setTimeout(() => $('#texto').focus(), 50); return; }
     projetoAberto = p;
@@ -1907,7 +1909,7 @@
       $('#menu-arpol')?.classList.add('oculto');
       if (!$('#tela-modulo').classList.contains('oculto')) { $('#tela-modulo').classList.add('oculto'); }
       $('#tela-supply').classList.add('oculto'); clearInterval(SP.timer);
-      $('#tela-painel').classList.add('oculto'); $('#tela-team').classList.add('oculto');
+      $('#tela-painel').classList.add('oculto'); $('#tela-team').classList.add('oculto'); $('#tela-feedback').classList.add('oculto');
     };
     if (['hub', 'inicio', 'principal', 'voltar', 'fechar'].includes(d)) { fecharTudo(); abrirHub(); return { ok: true, aberto: 'tela principal do CTA' }; }
     if (['configuracoes', 'configuracao', 'ajustes'].includes(d) || d === 'transcricoes') {
@@ -1943,7 +1945,7 @@
   const FABX = { dispensado: guardar.ler('cta_fab_dispensado') === '1' };
   function naTelaPrincipal() {
     return !$('#tela-hub').classList.contains('oculto')
-      && ['#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team'].every(id => $(id).classList.contains('oculto'));
+      && ['#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team', '#tela-feedback'].every(id => $(id).classList.contains('oculto'));
   }
   function atualizarFab() {
     const pode = AS.ok && !souCliente && cyberbotLiberado() && !(RT.ativo && !RT.flutuante) && !DT.ativo && document.body.dataset.logado === 'sim';
@@ -2586,7 +2588,7 @@
     posicionarFab(); atualizarFab();
   }
   { const obs = new MutationObserver(() => atualizarFab());
-    ['#tela-hub', '#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team'].forEach(id => obs.observe($(id), { attributes: true, attributeFilter: ['class'] })); }
+    ['#tela-hub', '#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team', '#tela-feedback'].forEach(id => obs.observe($(id), { attributes: true, attributeFilter: ['class'] })); }
 
   // ---------- QR Code de acesso e cartão "usuário + senha padrão" para compartilhar ----------
   const SENHA_PADRAO = '123456';
@@ -2684,6 +2686,103 @@
     aplicar(guardar.ler(chave) === '1');
     b.addEventListener('click', ev => { ev.stopPropagation(); const on = !caixa.classList.contains('max'); aplicar(on); guardar.salvar(chave, on ? '1' : null); });
     fx.before(b);
+  });
+
+  // ---------- CTA FEEDBACK: opiniões e sugestões de melhoria ----------
+  const FB = { dados: null, aba: 'enviar', nota: 0 };
+  const FB_ST_COR = { novo: '#1b74c4', analise: '#e08a00', planejado: '#7b5cff', concluido: '#16a34a', recusado: '#8a94a6' };
+  const FB_TIPO_IC = { sugestao: '💡', opiniao: '💬', problema: '🐞' };
+  async function abrirFeedback() {
+    $('#hub-msg').textContent = '';
+    $('#tela-feedback').classList.remove('oculto');
+    await carregarFeedback();
+    abaFeedback(FB.aba);
+  }
+  async function carregarFeedback() {
+    try {
+      FB.dados = await api('/api/feedback');
+      const d = FB.dados, op = (sel, obj, todos) => { const el = $(sel), v = el.value; el.innerHTML = (todos ? `<option value="">${todos}</option>` : '') + Object.entries(obj).map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join(''); el.value = v; };
+      op('#fb-area', Object.fromEntries(d.areas.map(a => [a, a])));
+      op('#fb-f-tipo', d.tipos, 'Todos os tipos'); op('#fb-f-status', d.status, 'Todos os status');
+      op('#fb-f-area', Object.fromEntries(d.areas.map(a => [a, a])), 'Todas as áreas');
+      $('#fb-msg').textContent = '';
+      if (FB.aba !== 'enviar') desenharFeedback();
+    } catch (e) { $('#fb-msg').textContent = e.message; }
+  }
+  function abaFeedback(aba) {
+    FB.aba = aba;
+    document.querySelectorAll('#fb-abas .fb-aba').forEach(b => b.classList.toggle('ativa', b.dataset.fb === aba));
+    $('#fb-enviar').classList.toggle('oculto', aba !== 'enviar');
+    $('#fb-lista').classList.toggle('oculto', aba === 'enviar');
+    if (aba !== 'enviar') desenharFeedback();
+  }
+  const estrelas = n => n ? '<span class="fb-nota">' + '★'.repeat(n) + '<i>' + '★'.repeat(5 - n) + '</i></span>' : '';
+  function desenharFeedback() {
+    const d = FB.dados; if (!d) return;
+    let lista = FB.aba === 'meus' ? d.itens.filter(f => f.meu) : d.itens;
+    const ft = $('#fb-f-tipo').value, fs = $('#fb-f-status').value, fa = $('#fb-f-area').value;
+    if (ft) lista = lista.filter(f => f.tipo === ft);
+    if (fs) lista = lista.filter(f => f.status === fs);
+    if (fa) lista = lista.filter(f => f.area === fa);
+    if ($('#fb-f-ordem').value === 'apoiados') lista = [...lista].sort((a, b) => b.apoios - a.apoios || b.criadoEm.localeCompare(a.criadoEm));
+    const notas = d.itens.filter(f => f.nota), media = notas.length ? (notas.reduce((s, f) => s + f.nota, 0) / notas.length).toFixed(1).replace('.', ',') : '—';
+    const cont = st => d.itens.filter(f => f.status === st).length;
+    $('#fb-kpis').innerHTML = [[d.itens.length, 'Feedbacks'], [d.itens.filter(f => f.tipo === 'sugestao').length, 'Sugestões'], [cont('analise') + cont('planejado'), 'Em andamento'], [cont('concluido'), 'Concluídos'], [media + (notas.length ? ' ★' : ''), 'Nota média']]
+      .map(([n, r]) => `<div><b>${n}</b><span>${r}</span></div>`).join('');
+    const box = $('#fb-itens');
+    if (!lista.length) { box.innerHTML = `<div class="tm-vazio">${FB.aba === 'meus' ? 'Você ainda não enviou feedback. Use a aba <b>✍️ Enviar</b>.' : 'Nenhum feedback com esses filtros.'}</div>`; return; }
+    box.innerHTML = lista.map(f => `<div class="fb-card" data-id="${esc(f.id)}">
+      <div class="fb-topo"><span class="fb-tipo-b">${FB_TIPO_IC[f.tipo] || ''} ${esc(d.tipos[f.tipo] || f.tipo)}</span><span class="fb-area-b">${esc(f.area)}</span>
+        <span class="fb-st" style="background:${FB_ST_COR[f.status] || '#888'}">${esc(d.status[f.status] || f.status)}</span></div>
+      <div class="fb-tit">${esc(f.titulo)}</div>
+      <div class="fb-txt">${esc(f.texto).replace(/\n/g, '<br>')}</div>
+      <div class="fb-rodape"><span>${f.autor ? esc(f.autor) : '🙈 Anônimo'}${f.anonimo && f.autor ? ' (anônimo p/ colegas)' : ''} · ${fmtData(f.criadoEm)}</span>${estrelas(f.nota)}
+        <button type="button" class="fb-apoio ${f.apoiei ? 'on' : ''}" data-fb-apoiar title="${f.apoiei ? 'Retirar apoio' : 'Apoiar'}">👍 ${f.apoios}</button>
+        ${f.meu || d.gestor ? '<button type="button" class="fb-apagar" data-fb-apagar title="Apagar">🗑️</button>' : ''}</div>
+      ${f.resposta ? `<div class="fb-resp"><b>Resposta${f.respostaPor ? ' de ' + esc(f.respostaPor) : ''}:</b> ${esc(f.resposta).replace(/\n/g, '<br>')}</div>` : ''}
+      ${d.gestor ? `<div class="fb-gestor"><select data-fb-st>${Object.entries(d.status).map(([k, n]) => `<option value="${k}" ${k === f.status ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+        <textarea data-fb-resp rows="2" maxlength="2000" placeholder="Responder (todos verão)">${esc(f.resposta)}</textarea><button type="button" class="btn-primario" data-fb-salvar>Salvar</button></div>` : ''}
+    </div>`).join('');
+  }
+  async function acaoFeedback(dados, ok) {
+    try { FB.dados = await api('/api/feedback', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(dados) }); desenharFeedback(); $('#fb-msg').textContent = ok || ''; return true; }
+    catch (e) { $('#fb-msg').textContent = e.message; return false; }
+  }
+  $('#fb-estrelas').addEventListener('click', e => {
+    const b = e.target.closest('button[data-n]'); if (!b) return;
+    FB.nota = FB.nota === +b.dataset.n ? 0 : +b.dataset.n;
+    $('#fb-estrelas').querySelectorAll('button').forEach(x => x.classList.toggle('on', +x.dataset.n <= FB.nota));
+  });
+  $('#form-fb').addEventListener('submit', async e => {
+    e.preventDefault();
+    const ok = await acaoFeedback({ acao: 'enviar', tipo: document.querySelector('input[name="fb-tipo"]:checked').value, area: $('#fb-area').value,
+      titulo: $('#fb-titulo').value, texto: $('#fb-texto').value, nota: FB.nota, anonimo: $('#fb-anonimo').checked }, '✅ Obrigado! Seu feedback foi enviado.');
+    if (ok) { $('#fb-titulo').value = ''; $('#fb-texto').value = ''; $('#fb-anonimo').checked = false; FB.nota = 0; $('#fb-estrelas').querySelectorAll('button').forEach(x => x.classList.remove('on')); abaFeedback('meus'); $('#fb-msg').textContent = '✅ Obrigado! Seu feedback foi enviado.'; }
+  });
+  ['#fb-f-tipo', '#fb-f-status', '#fb-f-area', '#fb-f-ordem'].forEach(s => $(s).addEventListener('change', desenharFeedback));
+  $('#tela-feedback').addEventListener('click', async e => {
+    const aba = e.target.closest('.fb-aba'); if (aba) return abaFeedback(aba.dataset.fb);
+    const card = e.target.closest('.fb-card'); if (!card) return;
+    const id = card.dataset.id;
+    if (e.target.closest('[data-fb-apoiar]')) return acaoFeedback({ acao: 'apoiar', id });
+    if (e.target.closest('[data-fb-salvar]')) return acaoFeedback({ acao: 'responder', id, status: card.querySelector('[data-fb-st]').value, resposta: card.querySelector('[data-fb-resp]').value }, 'Resposta salva.');
+    if (e.target.closest('[data-fb-apagar]')) {
+      if (await dialogo({ titulo: 'Apagar feedback', texto: 'Tem certeza que quer apagar este feedback?', botoes: [['nao', 'Não'], ['sim', 'Sim, apagar', 'perigo']] }) === 'sim') acaoFeedback({ acao: 'apagar', id }, 'Feedback apagado.');
+    }
+  });
+  $('#btn-fb-voltar').addEventListener('click', () => { $('#tela-feedback').classList.add('oculto'); abrirHub(); });
+
+  // ---------- tela principal: mostrar todos os módulos ou só os liberados para o usuário ----------
+  const chaveFiltroHub = () => 'cta_filtro_mod:' + (meuUsuario || '').toLowerCase();
+  function aplicarFiltroHub() {
+    const modo = guardar.ler(chaveFiltroHub()) === 'liberados' ? 'liberados' : 'todos';
+    $('#hub-filtro').querySelectorAll('input').forEach(i => { i.checked = i.value === modo; });
+    $('#hub-grade').querySelectorAll('.card-hub[data-chave]').forEach(c => c.classList.toggle('oculto-filtro', modo === 'liberados' && c.classList.contains('bloqueado')));
+  }
+  $('#hub-filtro').addEventListener('change', e => {
+    const v = e.target.checked ? e.target.value : (e.target.value === 'todos' ? 'liberados' : 'todos');
+    guardar.salvar(chaveFiltroHub(), v === 'liberados' ? 'liberados' : null);
+    aplicarFiltroHub();
   });
 
   // ---------- início ----------

@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=88">
+  <link rel="stylesheet" href="style.css?v=89">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -108,7 +108,7 @@
         <button class="ma-item" data-url="http://sistema.tecbusiness.com.br/arpolar/"><svg viewBox="0 0 24 24" class="ma-cad"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor" stroke="none"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Área Restrita</button>
       </div>
       </section>
-      <div class="hub-secao"><h3>Módulos</h3><span id="hub-cont" class="hub-cont"></span><button id="btn-hub-usuarios" class="btn-hub hub-admin oculto">🛡️ Usuários e acessos</button></div>
+      <div class="hub-secao"><h3>Módulos</h3><span id="hub-cont" class="hub-cont"></span><span class="hub-filtro" id="hub-filtro" role="group" aria-label="Mostrar módulos"><label><input type="checkbox" value="todos" checked> Todos</label><label><input type="checkbox" value="liberados"> Liberados</label></span><button id="btn-hub-usuarios" class="btn-hub hub-admin oculto">🛡️ Usuários e acessos</button></div>
       <div id="hub-layout-barra" class="hub-layout-barra oculto"><span>✋ Arraste os cartões para a posição que quiser.</span><button type="button" id="hub-layout-padrao" class="btn-sec">Ordem padrão</button><button type="button" id="hub-layout-ok" class="btn-primario">Concluir</button></div>
       <div id="hub-grade" class="hub-grade"></div>
       <div id="hub-msg" class="mod-msg"></div>
@@ -206,6 +206,51 @@
       <div id="tm-sub-abas" class="tm-sub-abas"></div>
       <div id="tm-conteudo" class="tm-conteudo"></div>
       <div id="tm-msg" class="mod-msg"></div>
+    </div>
+  </div>
+
+  <!-- CTA FEEDBACK · opiniões e sugestões de melhoria -->
+  <div id="tela-feedback" class="tela-supply tela-feedback oculto">
+    <div class="painel-topo">
+      <button id="btn-fb-voltar" class="btn-hub btn-seta" title="Voltar" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
+      <img src="assets/projeto-feedback.jpg" class="hub-mini" alt="">
+      <div class="marca"><div class="nome"><span class="lj">CTA</span> <span class="az">FEEDBACK</span></div><div class="sub">Opiniões e sugestões de melhoria</div></div>
+    </div>
+    <nav class="painel-abas" id="fb-abas">
+      <button class="painel-aba fb-aba ativa" data-fb="enviar">✍️ Enviar</button>
+      <button class="painel-aba fb-aba" data-fb="mural">📋 Mural</button>
+      <button class="painel-aba fb-aba" data-fb="meus">🙋 Meus</button>
+    </nav>
+    <div class="painel-corpo">
+      <section id="fb-enviar" class="fb-pn">
+        <form id="form-fb" class="fb-form" autocomplete="off">
+          <div class="fb-rot">O que você quer enviar?</div>
+          <div class="fb-tipos">
+            <label class="fb-tipo"><input type="radio" name="fb-tipo" value="sugestao" checked><span>💡 Sugestão de melhoria</span></label>
+            <label class="fb-tipo"><input type="radio" name="fb-tipo" value="opiniao"><span>💬 Opinião</span></label>
+            <label class="fb-tipo"><input type="radio" name="fb-tipo" value="problema"><span>🐞 Problema / erro</span></label>
+          </div>
+          <div class="fb-linha">
+            <label class="fb-campo"><span class="fb-rot">Sobre</span><select id="fb-area"></select></label>
+            <div class="fb-campo"><span class="fb-rot">Sua nota para o CTA <small>(opcional)</small></span><div class="fb-estrelas" id="fb-estrelas"><button type="button" data-n="1">★</button><button type="button" data-n="2">★</button><button type="button" data-n="3">★</button><button type="button" data-n="4">★</button><button type="button" data-n="5">★</button></div></div>
+          </div>
+          <input id="fb-titulo" maxlength="120" placeholder="Título (ex.: Filtro por data na Lista de Ativos)">
+          <textarea id="fb-texto" rows="5" maxlength="3000" placeholder="Conte com detalhes: o que acontece hoje, o que poderia melhorar e por quê."></textarea>
+          <label class="fb-anon"><input type="checkbox" id="fb-anonimo"> Enviar sem mostrar meu nome para os colegas (a gerência ainda vê)</label>
+          <button type="submit" class="btn-primario">Enviar feedback</button>
+        </form>
+      </section>
+      <section id="fb-lista" class="fb-pn oculto">
+        <div class="fb-kpis" id="fb-kpis"></div>
+        <div class="fb-filtros">
+          <select id="fb-f-tipo"><option value="">Todos os tipos</option></select>
+          <select id="fb-f-status"><option value="">Todos os status</option></select>
+          <select id="fb-f-area"><option value="">Todas as áreas</option></select>
+          <select id="fb-f-ordem"><option value="recentes">Mais recentes</option><option value="apoiados">Mais apoiados</option></select>
+        </div>
+        <div id="fb-itens" class="fb-itens"></div>
+      </section>
+      <div id="fb-msg" class="mod-msg"></div>
     </div>
   </div>
 
@@ -579,10 +624,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=88"></script>
+  <script src="versao.js?v=89"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=88"></script>
+  <script src="app.js?v=89"></script>
 </body>
 </html>

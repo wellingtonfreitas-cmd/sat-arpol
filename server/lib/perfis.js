@@ -84,4 +84,5 @@ function apagarPerfil(login) { return perfis.alterar(d => { delete (d.u || {})[c
 // Nível da conta: "admin" vem da coluna papel; os demais ficam no perfil
 const nivelDe = (u, p) => (u && u.papel === 'admin') ? 'admin' : (NIVEIS.includes(p && p.nivel) && p.nivel !== 'admin' ? p.nivel : 'tecnico');
 
-module.exports = { estado: () => Object.fromEntries(Object.entries(estadoLojas).map(([k, f]) => [k, f()])), CAMPO, NIVEIS, ROTULO, perfil, todosPerfis, mudarPerfil, apagarPerfil, nivelDe, team, chaveU };
+const feedback = criarLoja('feedback', () => ({ itens: [] }));
+module.exports = { criarLoja, feedback, estado: () => Object.fromEntries(Object.entries(estadoLojas).map(([k, f]) => [k, f()])), CAMPO, NIVEIS, ROTULO, perfil, todosPerfis, mudarPerfil, apagarPerfil, nivelDe, team, chaveU };

@@ -941,3 +941,47 @@ body.perfil-cliente #modal-sobre #cfg-trans { display: none !important; }
 .ponto-online.on { background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.22); }
 .selo-verificado { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #16a34a; color: #fff; font-size: 11px; font-weight: 800; margin-left: 6px; vertical-align: 1px; line-height: 1; }
 .n-acessos { font-weight: 600; color: var(--azul-esc); }
+/* V.89 — CTA FEEDBACK */
+.fb-pn { max-width: 980px; }
+.fb-form { display: flex; flex-direction: column; gap: 12px; max-width: 720px; }
+.fb-form input, .fb-form textarea, .fb-form select, .fb-filtros select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--borda); background: var(--fundo); color: var(--texto); font: inherit; font-size: 14.5px; }
+.fb-rot { font-size: 13px; color: var(--suave); font-weight: 600; } .fb-rot small { font-weight: 400; }
+.fb-tipos { display: flex; flex-wrap: wrap; gap: 8px; }
+.fb-tipo input { display: none; }
+.fb-tipo span { display: inline-block; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--borda); cursor: pointer; font-size: 14px; }
+.fb-tipo input:checked + span { background: var(--azul-esc); border-color: var(--azul-esc); color: #fff; }
+.fb-linha { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .fb-campo { display: flex; flex-direction: column; gap: 6px; }
+.fb-estrelas { display: flex; gap: 4px; } .fb-estrelas button { background: none; border: none; font-size: 30px; line-height: 1; color: #c9d1de; cursor: pointer; padding: 0 2px; }
+.fb-estrelas button.on { color: #f5b301; }
+.fb-anon { font-size: 13px; color: var(--suave); display: flex; gap: 8px; align-items: center; } .fb-anon input { width: auto; }
+.fb-form .btn-primario { align-self: flex-start; width: auto; padding: 12px 24px; }
+.fb-kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 12px; }
+.fb-kpis div { text-align: center; border: 1px solid var(--borda); border-radius: 12px; padding: 8px 4px; background: var(--painel); } .fb-kpis b { display: block; font-size: 20px; } .fb-kpis span { font-size: 11.5px; color: var(--suave); }
+.fb-filtros { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; } .fb-filtros select { padding: 8px 10px; font-size: 13px; }
+.fb-itens { display: flex; flex-direction: column; gap: 10px; }
+.fb-card { border: 1px solid var(--borda); border-radius: 14px; padding: 12px 14px; background: var(--painel); display: flex; flex-direction: column; gap: 6px; }
+html.tema-claro .fb-card, html.tema-claro .fb-kpis div { background: #fff; box-shadow: 0 2px 10px rgba(20,60,120,.07); }
+.fb-topo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fb-tipo-b, .fb-area-b { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: rgba(27,143,196,.12); }
+.fb-st { margin-left: auto; font-size: 11.5px; font-weight: 700; color: #fff; padding: 2px 10px; border-radius: 999px; }
+.fb-tit { font-weight: 700; font-size: 15.5px; } .fb-txt { font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.fb-rodape { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 12.5px; color: var(--suave); }
+.fb-nota { color: #f5b301; letter-spacing: 1px; } .fb-nota i { color: #d3d9e3; font-style: normal; }
+.fb-apoio { margin-left: auto; border: 1px solid var(--borda); background: transparent; border-radius: 999px; padding: 4px 12px; cursor: pointer; color: var(--texto); font-size: 13px; }
+.fb-apoio.on { background: var(--azul-esc); border-color: var(--azul-esc); color: #fff; }
+.fb-apagar { border: none; background: none; cursor: pointer; font-size: 15px; }
+.fb-resp { border-left: 3px solid #16a34a; background: rgba(22,163,74,.08); padding: 8px 10px; border-radius: 0 10px 10px 0; font-size: 13.5px; }
+.fb-gestor { display: grid; grid-template-columns: 170px 1fr auto; gap: 8px; align-items: start; border-top: 1px dashed var(--borda); padding-top: 8px; }
+.fb-gestor select, .fb-gestor textarea { padding: 8px; border-radius: 8px; border: 1px solid var(--borda); background: var(--fundo); color: var(--texto); font: inherit; font-size: 13px; }
+.fb-gestor .btn-primario { width: auto; padding: 9px 16px; }
+@media (max-width: 640px) { .fb-linha, .fb-gestor { grid-template-columns: 1fr; } .fb-kpis { grid-template-columns: repeat(3, 1fr); } .fb-filtros { grid-template-columns: 1fr 1fr; } }
+/* V.89 — filtro Todos / Liberados abaixo da contagem de módulos */
+.hub-filtro { display: inline-flex; gap: 4px; margin-left: 8px; padding: 2px; border: 1px solid var(--borda); border-radius: 999px; }
+.hub-filtro label { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 12px; color: var(--suave); cursor: pointer; }
+.hub-filtro label:has(input:checked) { background: var(--azul-esc); color: #fff; }
+.hub-filtro input { width: 13px; height: 13px; margin: 0; accent-color: #fff; }
+.card-hub.oculto-filtro { display: none !important; }
+@media (max-width: 640px) { .hub-secao { flex-wrap: wrap; } .hub-filtro { order: 5; margin: 6px 0 0; } }
+.hub-secao { flex-wrap: wrap; row-gap: 6px; }
+.hub-secao::after { content: ''; order: 4; flex-basis: 100%; height: 0; }
+.hub-filtro { order: 5; margin-left: 0; }
