@@ -3000,7 +3000,7 @@
         <span class="fb-st" style="background:${FB_ST_COR[f.status] || '#888'}">${esc(d.status[f.status] || f.status)}</span></div>
       <div class="fb-tit">${esc(f.titulo)}</div>
       <div class="fb-txt">${esc(f.texto).replace(/\n/g, '<br>')}</div>
-      <div class="fb-rodape"><span>${f.autor ? esc(f.autor) : '🙈 Anônimo'}${f.anonimo && f.autor ? ' (enviado como anônimo)' : ''} · ${fmtData(f.criadoEm)}</span>${estrelas(f.nota)}
+      <div class="fb-rodape"><span>${f.autor ? esc(f.autor) : '🙈 Anônimo'}${f.anonimo && f.meu ? ' (enviado por você)' : ''} · ${fmtData(f.criadoEm)}</span>${estrelas(f.nota)}
         ${d.cliente ? '' : `<button type="button" class="fb-apoio ${f.apoiei ? 'on' : ''}" data-fb-apoiar title="${f.apoiei ? 'Retirar apoio' : 'Apoiar'}">👍 ${f.apoios}</button>`}
         ${f.meu || d.gestor ? '<button type="button" class="fb-apagar" data-fb-apagar title="Apagar">🗑️</button>' : ''}</div>
       ${d.gestor ? `<div class="fb-lib">${(f.liberados || []).length ? `🔓 Liberado para: <b>${f.liberados.map(x => esc((d.pessoas || []).find(p => p.usuario.toLowerCase() === x.toLowerCase())?.nome || x)).join(', ')}</b>` : '🔒 Só a gerência vê'}
