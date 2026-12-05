@@ -1,3 +1,3 @@
-CTA V.93
+CTA V.94
 
-Botão flutuante: o × agora é só um x, sem círculo vermelho. Chamar o bot por voz aceita qualquer frase de ativar (bot ativar, ativar bot, CyberBot ativar, cyber bot ativar, liga o bot, chama o robô…). Nova opção nas Configurações: Ambiente barulhento — foca na voz de quem está perto do microfone e ignora ruído e conversas ao fundo.
+Chamar o bot pela voz abre a conversa no botão flutuante e traz o botão de volta para a tela (mesmo se tinha sido fechado no ×), já em modo conversando.

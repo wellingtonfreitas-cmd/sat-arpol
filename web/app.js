@@ -1955,7 +1955,9 @@
   function abrirConversaVoz() {
     if (DT.ativo) return;
     fecharMic();
-    if (window.RTCPeerConnection && navigator.mediaDevices?.getUserMedia) ligarFlutuante();
+    // chamado pela voz: o botão flutuante volta para a tela (mesmo se tinha sido fechado no ×) e já entra conversando
+    if (FABX.dispensado) { FABX.dispensado = false; guardar.salvar('cta_fab_dispensado', null); posicionarFab(); }
+    if (window.RTCPeerConnection && navigator.mediaDevices?.getUserMedia) { ligarFlutuante(); atualizarFab(); }
     else { $('#tela-hub').classList.add('oculto'); alternarConversa(true); }
   }
 
