@@ -602,6 +602,16 @@
           }
           break;
         }
+        if (ev.name === 'pedir_codigo_erro') {
+          let args = {}; try { args = JSON.parse(ev.arguments || '{}'); } catch {}
+          abrirBalaoCodigo(args.equipamento || '');
+          if (RT.dc?.readyState === 'open') {
+            RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id,
+              output: JSON.stringify({ ok: true, balao: 'aberto', instrucao: 'Diga em uma frase curta que é para digitar o código no balão, para evitar erro de entendimento e ir direto à análise. Depois aguarde.' }) } }));
+            RT.dc.send(JSON.stringify({ type: 'response.create' }));
+          }
+          break;
+        }
         if (ev.name === 'registrar_dados') {
           if (RT.dc?.readyState === 'open') RT.dc.send(JSON.stringify({ type: 'conversation.item.create',
             item: { type: 'function_call_output', call_id: ev.call_id, output: '{"ok":true}' } }));
@@ -635,6 +645,40 @@
     }
   }
 
+  // Balão "Digite o código de erro": durante a conversa por voz, o bot pede o código por escrito para não haver
+  // erro de entendimento. "Não posso digitar agora" faz o bot pedir para falar pausadamente, letra por letra.
+  function falarAoBot(texto) {
+    if (RT.dc?.readyState !== 'open') return false;
+    RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: texto }] } }));
+    RT.dc.send(JSON.stringify({ type: 'response.create' }));
+    return true;
+  }
+  function fecharBalaoCodigo() { $('#balao-codigo')?.remove(); }
+  function abrirBalaoCodigo(equipamento) {
+    fecharBalaoCodigo();
+    const b = document.createElement('div'); b.id = 'balao-codigo'; b.className = 'balao-codigo'; b.setAttribute('role', 'dialog');
+    b.innerHTML = `<button type="button" class="bc-fechar" aria-label="Fechar">×</button>
+      <div class="bc-tit">⌨️ Digite o código de erro</div>
+      <div class="bc-txt">Assim o bot não entende errado e vai direto para a análise${equipamento ? ` (<b>${esc(equipamento)}</b>)` : ''}.</div>
+      <form class="bc-form"><input class="bc-campo" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ex.: U4-01, E7, A3">
+        <button type="submit" class="bc-enviar">Enviar</button></form>
+      <button type="button" class="bc-maos">🙌 Não posso digitar agora</button>`;
+    document.body.appendChild(b);
+    const campo = b.querySelector('.bc-campo');
+    setTimeout(() => campo.focus(), 80);
+    campo.addEventListener('input', () => { const p = campo.selectionStart; campo.value = campo.value.toUpperCase(); campo.setSelectionRange(p, p); });
+    b.querySelector('.bc-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const cod = campo.value.replace(/\s+/g, ' ').trim();
+      if (!cod) { campo.focus(); return; }
+      fecharBalaoCodigo();
+      if (!RT.flutuante) adicionar('usuario', `Código de erro: ${cod}`);
+      falarAoBot(`[Código de erro digitado: ${cod}]`);
+    });
+    b.querySelector('.bc-maos').addEventListener('click', () => { fecharBalaoCodigo(); falarAoBot('[O técnico não pode digitar agora]'); });
+    b.querySelector('.bc-fechar').addEventListener('click', fecharBalaoCodigo);
+  }
+
   function registrarFala(papel, texto) {
     api('/api/conversa/registrar', { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ papel, texto, plataforma: plataforma() }) }).catch(() => {});
@@ -642,6 +686,7 @@
 
   function encerrarTempoReal() {
     RT.ativo = false;
+    fecharBalaoCodigo();
     clearInterval(RT.relogio);
     try { RT.dc?.close(); } catch {}
     try { RT.pc?.close(); } catch {}

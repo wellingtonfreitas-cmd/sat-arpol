@@ -1160,3 +1160,21 @@ html:not(.tema-claro) .fb-cli-b { color: #6ee7a0; }
 .fb-lib-item { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; cursor: pointer; font-size: 14px; }
 .fb-lib-item:hover { background: rgba(27,143,196,.07); }
 .fb-lib-item small { margin-left: auto; color: var(--suave); font-size: 11.5px; }
+
+/* V.112: balão "Digite o código de erro" na conversa por voz */
+.balao-codigo { position: fixed; z-index: 10050; left: 50%; bottom: 112px; transform: translateX(-50%); width: min(400px, calc(100vw - 24px));
+  box-sizing: border-box; padding: 18px 18px 14px; border-radius: 18px; background: #0f2240; color: #eaf2ff;
+  border: 1px solid rgba(110,180,255,.35); box-shadow: 0 18px 50px rgba(0,0,0,.45); animation: bcEntra .18s ease-out; }
+@keyframes bcEntra { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.balao-codigo::after { content: ''; position: absolute; bottom: -8px; right: 46px; width: 16px; height: 16px; background: #0f2240;
+  border-right: 1px solid rgba(110,180,255,.35); border-bottom: 1px solid rgba(110,180,255,.35); transform: rotate(45deg); }
+.bc-fechar { position: absolute; top: 6px; right: 8px; border: 0; background: transparent; color: #9fb8d8; font-size: 22px; line-height: 1; cursor: pointer; padding: 4px 8px; }
+.bc-tit { font-weight: 800; font-size: 16px; margin-bottom: 4px; }
+.bc-txt { font-size: 13px; color: #b8cbe6; margin-bottom: 12px; line-height: 1.4; }
+.bc-form { display: flex; gap: 8px; }
+.bc-campo { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(110,180,255,.45); background: #0a1830; color: #fff;
+  font: inherit; font-size: 20px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.bc-campo:focus { outline: 2px solid #4d9cf0; outline-offset: 1px; }
+.bc-enviar { padding: 0 18px; border: 0; border-radius: 12px; background: linear-gradient(135deg, #1f7ae0, #0c3f8c); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.bc-maos { margin-top: 10px; width: 100%; padding: 9px; border-radius: 10px; border: 1px dashed rgba(110,180,255,.4); background: transparent; color: #b8cbe6; font: inherit; font-size: 13px; cursor: pointer; }
+.bc-maos:hover { background: rgba(110,180,255,.08); color: #fff; }

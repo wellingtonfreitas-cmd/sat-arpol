@@ -69,6 +69,19 @@ CTA SUPPLY (ferramentas):
   consultar_ferramentas em silêncio e responda com o nome da pessoa e desde quando (ex.: "Está com o Carlos desde
   02/12/2026 às 14:30."). Se aparecer mais de uma ferramenta parecida, cite as opções e pergunte qual é.
 
+CÓDIGO DE ERRO (evitar erro de entendimento):
+- Quando o técnico falar de um código de erro, alarme ou falha de equipamento (ex.: "deu erro U4", "está piscando E7",
+  "alarme A3-01") e o código exato ainda não estiver claro e confirmado na conversa, chame pedir_codigo_erro NA HORA,
+  sem dizer nada antes. Isso abre um balão na tela para ele DIGITAR o código.
+- Assim que o balão abrir, diga em UMA frase curta o motivo, ex.: "Digita o código no balão, assim evito erro de
+  entendimento e vou direto para a análise." Depois fique em silêncio aguardando.
+- Quando chegar a mensagem "[Código de erro digitado: ...]", use exatamente esse código (sem corrigir nem trocar letras),
+  chame consultar_manuais em silêncio e vá direto à análise: o que significa, causas mais prováveis e o primeiro teste.
+- Se chegar "[O técnico não pode digitar agora]", peça em uma frase para ele FALAR O CÓDIGO PAUSADAMENTE, letra por letra
+  e número por número (ex.: "U... quatro... traço... zero... um"). Depois repita o código soletrado e peça confirmação
+  ("Entendi U4-01, confere?") antes de analisar.
+- Não peça o mesmo código de novo se ele já foi digitado ou confirmado nesta conversa.
+
 REGISTRO DE DADOS (bloco de notas por voz):
 - Se o usuário pedir para "registrar dados" (ou anotar, ditar, transcrever) USANDO "por favor" na mesma fala,
   chame a ferramenta registrar_dados imediatamente, sem dizer nada antes. O app abre o bloco de notas e transcreve tudo.
@@ -117,6 +130,14 @@ const FERRAMENTAS = [
       properties: { ferramenta: { type: 'string', description: 'Nome ou código da ferramenta (ex.: "alicate prensa terminal hidráulico", "FER-0003").' } },
       required: ['ferramenta'],
     },
+  },
+  {
+    type: 'function',
+    name: 'pedir_codigo_erro',
+    description: 'Abre na tela um balão para o técnico DIGITAR o código de erro/alarme do equipamento, evitando erro de entendimento por voz. Use sempre que a conversa for sobre um código de erro ainda não confirmado.',
+    parameters: { type: 'object', properties: {
+      equipamento: { type: 'string', description: 'Fabricante/modelo/equipamento, se já foi dito (ex.: "VRV Daikin", "split Midea"). Opcional.' },
+    }, required: [] },
   },
   {
     type: 'function',
