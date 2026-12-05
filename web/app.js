@@ -2452,11 +2452,11 @@
     // rosca: alocados em contrato x sem contrato
     const rosca = (a, b) => {
       const tot = a + b, r = 52, C = 2 * Math.PI * r, fa = tot ? a / tot : 0;
-      return `<div class="tmd-rosca"><svg viewBox="0 0 140 140" role="img" aria-label="${a} alocados e ${b} sem contrato">
-        <circle cx="70" cy="70" r="${r}" class="tmd-r-fundo"><title>Sem contrato: ${b}</title></circle>
+      return `<div class="tmd-rosca"><svg viewBox="0 0 140 140" role="img" aria-label="${a} alocados e ${b} em Cobertura de Férias">
+        <circle cx="70" cy="70" r="${r}" class="tmd-r-fundo"><title>Cobertura de Férias: ${b}</title></circle>
         ${a ? `<circle cx="70" cy="70" r="${r}" class="tmd-r-val" stroke-dasharray="${Math.max(0, C * fa - (b ? 3 : 0))} ${C}" transform="rotate(-90 70 70)"><title>Em contrato: ${a}</title></circle>` : ''}
         <text x="70" y="68" class="tmd-r-num">${pct(a, tot)}%</text><text x="70" y="88" class="tmd-r-rot">alocados</text></svg>
-        <div class="tmd-leg"><div><i class="tmd-l-val"></i>Em contrato <b>${a}</b></div><div><i class="tmd-l-fundo"></i>Sem contrato <b>${b}</b></div></div></div>`;
+        <div class="tmd-leg"><div><i class="tmd-l-val"></i>Em contrato <b>${a}</b></div><div><i class="tmd-l-fundo"></i>Cobertura de Férias <b>${b}</b></div></div></div>`;
     };
     const ordemNiveis = ['gerente', 'coordenador', 'supervisor', ...(d.campo || [])];
     const porNivel = ordemNiveis.map(n => [tmNivel(n), outros.filter(p => p.nivel === n).length]).filter(x => x[1]);
@@ -2466,7 +2466,7 @@
     const topAcessos = [...outros].sort((a, b) => (b.acessos || 0) - (a.acessos || 0)).slice(0, 8).map(p => [p.nome || p.usuario, p.acessos || 0, tmNivel(p.nivel)]);
     const cartao = (tit, corpo, largo) => `<div class="tmd-card${largo ? ' largo' : ''}"><div class="tmd-card-t">${tit}</div>${corpo}</div>`;
     const alertas = [
-      semContrato ? `<li>👷 <b>${semContrato}</b> ${semContrato === 1 ? 'pessoa' : 'pessoas'} de campo sem contrato</li>` : '',
+      semContrato ? `<li>👷 <b>${semContrato}</b> ${semContrato === 1 ? 'pessoa' : 'pessoas'} de campo em Cobertura de Férias</li>` : '',
       sups.filter(s => !tmContratosDe(s.usuario).length).length ? `<li>📄 <b>${sups.filter(s => !tmContratosDe(s.usuario).length).length}</b> supervisor(es) sem contrato</li>` : '',
       semChefe.length ? `<li>🧭 <b>${semChefe.length}</b> sem chefe imediato: ${semChefe.slice(0, 6).map(p => esc(p.nome || p.usuario)).join(', ')}${semChefe.length > 6 ? '…' : ''}</li>` : '',
       nunca ? `<li>🔑 <b>${nunca}</b> ${nunca === 1 ? 'cadastro ainda não acessou' : 'cadastros ainda não acessaram'} o CTA</li>` : '',
@@ -2505,7 +2505,7 @@
     const d = TM.dados;
     const sups = tmAdmin() ? d.pessoas.filter(p => p.nivel === 'supervisor') : [d.eu];
     const card = p => { const cts = d.contratos.filter(c => c.tecnicos.some(t => tmK(t) === tmK(p.usuario))).map(c => c.nome);
-      return `<div class="tm-card pessoa"><div class="tm-t">👷 ${esc(p.nome)}</div><div class="tm-l">${esc(p.usuario)} · ${esc(tmNivel(p.nivel))}</div><div class="tm-l"><b>Contratos:</b></div><div class="tm-chips">${chipsNomes(cts, 'sem contrato')}</div></div>`; };
+      return `<div class="tm-card pessoa"><div class="tm-t">👷 ${esc(p.nome)}</div><div class="tm-l">${esc(p.usuario)} · ${esc(tmNivel(p.nivel))}</div><div class="tm-l"><b>Contratos:</b></div><div class="tm-chips">${chipsNomes(cts, 'Cobertura de Férias')}</div></div>`; };
     let html = '';
     for (const s of sups) {
       const eq = tmFilhos(s.usuario).filter(p => tmCampo(p.nivel));
