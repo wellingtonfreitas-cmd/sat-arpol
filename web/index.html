@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=105">
+  <link rel="stylesheet" href="style.css?v=106">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -221,6 +221,7 @@
       <button class="painel-aba fb-aba ativa" data-fb="enviar">✍️ Enviar</button>
       <button class="painel-aba fb-aba" data-fb="mural">📋 Mural</button>
       <button class="painel-aba fb-aba" data-fb="meus">🙋 Meus</button>
+      <button class="painel-aba fb-aba" data-fb="clientes">🤝 Clientes <span id="fb-selo-cli" class="selo-num oculto"></span></button>
     </nav>
     <div class="painel-corpo">
       <section id="fb-enviar" class="fb-pn">
@@ -488,13 +489,13 @@
         <div id="lista-desativados" class="lista-usuarios"></div>
       </section>
       <section class="painel-mod" id="mod-bloqueados">
-        <p class="texto-ajuda">Contas bloqueadas (por um responsável ou após 10 tentativas com senha errada) e pedidos de “Esqueci minha senha”. Ao restaurar, a senha volta a ser <b>123456</b> e a pessoa cria uma nova no primeiro acesso.</p>
+        <p class="texto-ajuda">Contas bloqueadas (por um responsável ou após 10 tentativas com senha errada) e pedidos de “Esqueci minha senha”. Ao restaurar, a senha volta a ser a padrão <b>Cta@Arpol</b> e a pessoa cria uma nova no primeiro acesso.</p>
         <div id="lista-bloqueados" class="lista-usuarios"></div>
       </section>
       <section class="painel-mod ativo" id="mod-usuarios">
         <form id="form-novo-usuario" class="form-mod" autocomplete="off">
           <div class="rotulo-mod linha-titulo-mod">Adicionar usuário <button type="button" id="btn-qr-acesso-mod" class="btn-mini">📱 QR Code de acesso</button></div>
-          <div class="campo-largo texto-ajuda nu-aviso">A senha inicial é a padrão <b>123456</b>. No primeiro acesso a pessoa cria a senha pessoal.</div>
+          <div class="campo-largo texto-ajuda nu-aviso">A senha inicial é a padrão <b>Cta@Arpol</b>. No primeiro acesso a pessoa cria a senha pessoal.</div>
           <input id="nu-usuario" placeholder="Login no padrão Nome_L (ex.: Wellington_A)" title="Nome com inicial maiúscula, sublinhado e a inicial do sobrenome. Ex.: Wellington_A" autocapitalize="off" required>
           <input id="nu-nome" placeholder="Nome completo">
           <select id="nu-papel" title="Nível de acesso"><option value="tecnico">Técnico</option><option value="supervisor">Supervisor</option><option value="coordenador">Coordenador</option><option value="gerente">Gerente</option><option value="admin">Administrador</option></select>
@@ -632,10 +633,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=105"></script>
+  <script src="versao.js?v=106"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=105"></script>
+  <script src="app.js?v=106"></script>
 </body>
 </html>

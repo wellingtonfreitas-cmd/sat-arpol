@@ -1,3 +1,3 @@
-CTA V.105
+CTA V.106
 
-Justificativa obrigatória ao desativar cadastro; correção do build da V.104
+Olho para ver a senha, nova senha padrão sem aviso do Chrome e aba Clientes no Feedback

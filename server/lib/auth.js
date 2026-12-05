@@ -97,7 +97,9 @@ async function migrarParaBanco() {
 const acharUsuario = (lista, nome) => lista.find(x => x.usuario.toLowerCase() === String(nome || '').trim().toLowerCase());
 
 const MAX_TENTATIVAS = 10;
-const SENHA_PADRAO = '123456';
+// Senha padrão de cadastros novos e restaurações (troca obrigatória no 1º acesso).
+// Não usar senhas de listas de vazamento (ex.: 123456): o Chrome avisa "senha encontrada em violação de dados".
+const SENHA_PADRAO = process.env.SENHA_PADRAO || 'Cta@Arpol';
 
 // Login: conta bloqueada após 10 senhas erradas seguidas (só o administrador/gerente/coordenador desbloqueia)
 async function login(usuario, senha) {

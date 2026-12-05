@@ -971,7 +971,7 @@
       const ponto = seloAcesso(u);
       l.innerHTML = `<div class="info"><b>${ponto}</b>
         <span class="papel ${u.nivel === 'admin' ? 'admin' : ''}">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${contaAcessos(u)}${u.ativo ? '' : ' · desativado'}${u.bloqueado ? ' · 🔒 bloqueado' : ''}${u.pedido ? ' · pediu nova senha' : ''}${chefe ? ' · chefe: ' + esc(chefe.nome || chefe.usuario) : ''}</span></div>
-        ${mexe ? `<button data-a="senha">Senha</button><button data-a="restaurar" title="Volta a senha para 123456 e pede uma nova no próximo acesso">Restaurar senha</button>` : ''}
+        ${mexe ? `<button data-a="senha">Senha</button><button data-a="restaurar" title="Volta para a senha padrão e pede uma nova no próximo acesso">Restaurar senha</button>` : ''}
         ${mexe && !eu ? `<button data-a="desativar">Desativar</button><button data-a="bloquear">🔒 Bloquear</button><button data-a="excluir" class="perigo">Excluir</button>` : ''}
         ${mexe && !eu ? `<div class="cad-campos"><label>Nível <select data-c="nivel">${opcoesNivel(u.nivel)}</select></label><label>Chefe imediato <select data-c="superior">${opcoesChefe(u)}</select></label></div>` : ''}
         <div class="acessos"><span class="rot">Acesso:</span></div>`;
@@ -999,8 +999,8 @@
       l.querySelectorAll('button[data-a]').forEach(b => b.addEventListener('click', async () => {
         const acao = b.dataset.a, quem = u.nome || u.usuario;
         if (acao === 'restaurar') {
-          if (await dialogo({ titulo: 'Restaurar senha', texto: `A senha de <b>${esc(quem)}</b> volta a ser <b>123456</b> e ele(a) cria uma nova no próximo acesso. Os aparelhos conectados saem da conta. Continuar?`, botoes: [['nao', 'Não'], ['sim', 'Sim, restaurar', 'primario']] }) === 'sim')
-            { if (await acaoUsuario({ acao: 'restaurar', usuario: u.usuario }, `Senha de ${quem} restaurada para 123456.`)) cartaoAcesso({ usuario: u.usuario, nome: u.nome, titulo: '🔑 Senha restaurada' }); }
+          if (await dialogo({ titulo: 'Restaurar senha', texto: `A senha de <b>${esc(quem)}</b> volta a ser a padrão <b>${SENHA_PADRAO}</b> e ele(a) cria uma nova no próximo acesso. Os aparelhos conectados saem da conta. Continuar?`, botoes: [['nao', 'Não'], ['sim', 'Sim, restaurar', 'primario']] }) === 'sim')
+            { if (await acaoUsuario({ acao: 'restaurar', usuario: u.usuario }, `Senha de ${quem} restaurada para ${SENHA_PADRAO}.`)) cartaoAcesso({ usuario: u.usuario, nome: u.nome, titulo: '🔑 Senha restaurada' }); }
           return;
         }
         if (acao === 'excluir') {
@@ -1077,7 +1077,7 @@
         <button data-a="restaurar" class="destaque">Restaurar senha padrão</button>`;
       l.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
         const a = b.dataset.a, quem = u.nome || u.usuario;
-        acaoUsuario({ acao: a, usuario: u.usuario }, a === 'restaurar' ? `Senha de ${quem} restaurada para 123456 (conta desbloqueada).` : a === 'desbloquear' ? `${quem} desbloqueado(a).` : 'Pedido dispensado.')
+        acaoUsuario({ acao: a, usuario: u.usuario }, a === 'restaurar' ? `Senha de ${quem} restaurada para ${SENHA_PADRAO} (conta desbloqueada).` : a === 'desbloquear' ? `${quem} desbloqueado(a).` : 'Pedido dispensado.')
           .then(ok => { if (ok && a === 'restaurar') cartaoAcesso({ usuario: u.usuario, nome: u.nome, titulo: '🔑 Senha restaurada' }); });
       }));
       box.appendChild(l);
@@ -1277,7 +1277,7 @@
     e.preventDefault();
     const novo = { usuario: $('#nu-usuario').value.trim(), nome: $('#nu-nome').value.trim() };
     if (!RX_LOGIN.test(novo.usuario)) { msgMod('Login fora do padrão. Use Nome_L: nome com inicial maiúscula, sublinhado e a inicial do sobrenome (ex.: Wellington_A).', true); $('#nu-usuario').focus(); return; }
-    const feito = await acaoUsuario({ acao: 'adicionar', ...novo, nivel: $('#nu-papel').value, superior: $('#nu-superior').value, modulos: marcadosEm($('#nu-modulos')) }, 'Usuário adicionado com a senha padrão 123456.');
+    const feito = await acaoUsuario({ acao: 'adicionar', ...novo, nivel: $('#nu-papel').value, superior: $('#nu-superior').value, modulos: marcadosEm($('#nu-modulos')) }, `Usuário adicionado com a senha padrão ${SENHA_PADRAO}.`);
     if (feito) { e.target.reset(); desenharChipsNovo(); preencherNovo(); cartaoAcesso({ ...novo, titulo: '✅ Cadastro concluído' }); }
   });
   $('#btn-recarregar').addEventListener('click', async () => {
@@ -2804,7 +2804,22 @@
     ['#tela-hub', '#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team', '#tela-feedback'].forEach(id => obs.observe($(id), { attributes: true, attributeFilter: ['class'] })); }
 
   // ---------- QR Code de acesso e cartão "usuário + senha padrão" para compartilhar ----------
-  const SENHA_PADRAO = '123456';
+  const SENHA_PADRAO = 'Cta@Arpol';
+  // Olho nos campos de senha: toque para mostrar/ocultar o que foi digitado
+  const OLHO = '<svg viewBox="0 0 24 24" class="olho-aberto"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg viewBox="0 0 24 24" class="olho-fechado"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7c1.9 0 3.5-.6 4.9-1.4"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+  function olhoSenha(inp) {
+    if (!inp || inp.dataset.olho) return; inp.dataset.olho = '1';
+    const caixa = document.createElement('span'); caixa.className = 'campo-senha';
+    inp.parentNode.insertBefore(caixa, inp); caixa.appendChild(inp);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-olho'; b.tabIndex = -1; b.innerHTML = OLHO;
+    const rot = () => { const vis = inp.type === 'text'; b.title = vis ? 'Ocultar senha' : 'Mostrar senha'; b.setAttribute('aria-label', b.title); caixa.classList.toggle('visivel', vis); };
+    b.addEventListener('mousedown', e => e.preventDefault());
+    b.addEventListener('click', () => { inp.type = inp.type === 'password' ? 'text' : 'password'; rot(); inp.focus(); });
+    rot(); caixa.appendChild(b);
+    // ao enviar/fechar, volta a ocultar
+    inp.form?.addEventListener('submit', () => { inp.type = 'password'; rot(); });
+  }
+  document.querySelectorAll('input[type="password"]').forEach(olhoSenha);
   const linkAcesso = () => (API || (location.protocol.startsWith('http') ? location.origin : '') || 'https://cta-arpol.onrender.com').replace(/\/$/, '');
   function qrSvg(texto, px) { const n = CTAQR.matriz(texto).length; return CTAQR.svg(texto, Math.max(3, Math.floor(px / (n + 8))), 4); }
   // Imagem (PNG) para mandar no WhatsApp / salvar: logo CTA, QR Code, link e, se houver, usuário e senha
@@ -2932,6 +2947,13 @@
     } catch (e) { $('#fb-msg').textContent = e.message; }
   }
   function abaFeedback(aba) {
+    // Cliente: só Enviar e Meus. Equipe: Enviar, Mural, Meus e Clientes (com contador de feedbacks de cliente sem resposta)
+    const cliente = !!FB.dados?.cliente;
+    document.querySelectorAll('#fb-abas .fb-aba').forEach(b => b.classList.toggle('oculto', cliente && !['enviar', 'meus'].includes(b.dataset.fb)));
+    if (cliente && !['enviar', 'meus'].includes(aba)) aba = 'enviar';
+    const pend = (FB.dados?.itens || []).filter(f => f.cliente && !f.resposta).length, selo = $('#fb-selo-cli');
+    if (selo) { selo.textContent = pend; selo.classList.toggle('oculto', cliente || !pend); }
+    $('#fb-anonimo')?.closest('label')?.classList.toggle('oculto', cliente);
     FB.aba = aba;
     document.querySelectorAll('#fb-abas .fb-aba').forEach(b => b.classList.toggle('ativa', b.dataset.fb === aba));
     $('#fb-enviar').classList.toggle('oculto', aba !== 'enviar');
@@ -2941,29 +2963,34 @@
   const estrelas = n => n ? '<span class="fb-nota">' + '★'.repeat(n) + '<i>' + '★'.repeat(5 - n) + '</i></span>' : '';
   function desenharFeedback() {
     const d = FB.dados; if (!d) return;
-    let lista = FB.aba === 'meus' ? d.itens.filter(f => f.meu) : d.itens;
+    const cli = FB.aba === 'clientes';
+    // Mural interno não mostra o que veio de cliente; a aba Clientes mostra só isso
+    let lista = FB.aba === 'meus' ? d.itens.filter(f => f.meu) : cli ? d.itens.filter(f => f.cliente) : d.itens.filter(f => !f.cliente);
+    const base = cli ? d.itens.filter(f => f.cliente) : d.itens.filter(f => !f.cliente);
     const ft = $('#fb-f-tipo').value, fs = $('#fb-f-status').value, fa = $('#fb-f-area').value;
     if (ft) lista = lista.filter(f => f.tipo === ft);
     if (fs) lista = lista.filter(f => f.status === fs);
     if (fa) lista = lista.filter(f => f.area === fa);
     if ($('#fb-f-ordem').value === 'apoiados') lista = [...lista].sort((a, b) => b.apoios - a.apoios || b.criadoEm.localeCompare(a.criadoEm));
-    const notas = d.itens.filter(f => f.nota), media = notas.length ? (notas.reduce((s, f) => s + f.nota, 0) / notas.length).toFixed(1).replace('.', ',') : '—';
-    const cont = st => d.itens.filter(f => f.status === st).length;
-    $('#fb-kpis').innerHTML = [[d.itens.length, 'Feedbacks'], [d.itens.filter(f => f.tipo === 'sugestao').length, 'Sugestões'], [cont('analise') + cont('planejado'), 'Em andamento'], [cont('concluido'), 'Concluídos'], [media + (notas.length ? ' ★' : ''), 'Nota média']]
+    const notas = base.filter(f => f.nota), media = notas.length ? (notas.reduce((s, f) => s + f.nota, 0) / notas.length).toFixed(1).replace('.', ',') : '—';
+    const cont = st => base.filter(f => f.status === st).length;
+    $('#fb-kpis').innerHTML = (cli
+      ? [[base.length, 'Feedbacks de clientes'], [media + (notas.length ? ' ★' : ''), 'Satisfação média'], [base.filter(f => !f.resposta).length, 'Sem resposta'], [cont('analise') + cont('planejado'), 'Em andamento'], [cont('concluido'), 'Concluídos']]
+      : [[base.length, 'Feedbacks'], [base.filter(f => f.tipo === 'sugestao').length, 'Sugestões'], [cont('analise') + cont('planejado'), 'Em andamento'], [cont('concluido'), 'Concluídos'], [media + (notas.length ? ' ★' : ''), 'Nota média']])
       .map(([n, r]) => `<div><b>${n}</b><span>${r}</span></div>`).join('');
     const box = $('#fb-itens');
-    if (!lista.length) { box.innerHTML = `<div class="tm-vazio">${FB.aba === 'meus' ? 'Você ainda não enviou feedback. Use a aba <b>✍️ Enviar</b>.' : 'Nenhum feedback com esses filtros.'}</div>`; return; }
+    if (!lista.length) { box.innerHTML = `<div class="tm-vazio">${FB.aba === 'meus' ? 'Você ainda não enviou feedback. Use a aba <b>✍️ Enviar</b>.' : cli ? 'Nenhum feedback de cliente ainda. Quando um cliente enviar pelo CTA, ele aparece aqui.' : 'Nenhum feedback com esses filtros.'}</div>`; return; }
     box.innerHTML = lista.map(f => `<div class="fb-card" data-id="${esc(f.id)}">
-      <div class="fb-topo"><span class="fb-tipo-b">${FB_TIPO_IC[f.tipo] || ''} ${esc(d.tipos[f.tipo] || f.tipo)}</span><span class="fb-area-b">${esc(f.area)}</span>
+      <div class="fb-topo"><span class="fb-tipo-b">${FB_TIPO_IC[f.tipo] || ''} ${esc(d.tipos[f.tipo] || f.tipo)}</span><span class="fb-area-b">${esc(f.area)}</span>${f.cliente && !d.cliente ? '<span class="fb-cli-b">🤝 Cliente</span>' : ''}
         <span class="fb-st" style="background:${FB_ST_COR[f.status] || '#888'}">${esc(d.status[f.status] || f.status)}</span></div>
       <div class="fb-tit">${esc(f.titulo)}</div>
       <div class="fb-txt">${esc(f.texto).replace(/\n/g, '<br>')}</div>
       <div class="fb-rodape"><span>${f.autor ? esc(f.autor) : '🙈 Anônimo'}${f.anonimo && f.autor ? ' (anônimo p/ colegas)' : ''} · ${fmtData(f.criadoEm)}</span>${estrelas(f.nota)}
-        <button type="button" class="fb-apoio ${f.apoiei ? 'on' : ''}" data-fb-apoiar title="${f.apoiei ? 'Retirar apoio' : 'Apoiar'}">👍 ${f.apoios}</button>
+        ${d.cliente ? '' : `<button type="button" class="fb-apoio ${f.apoiei ? 'on' : ''}" data-fb-apoiar title="${f.apoiei ? 'Retirar apoio' : 'Apoiar'}">👍 ${f.apoios}</button>`}
         ${f.meu || d.gestor ? '<button type="button" class="fb-apagar" data-fb-apagar title="Apagar">🗑️</button>' : ''}</div>
       ${f.resposta ? `<div class="fb-resp"><b>Resposta${f.respostaPor ? ' de ' + esc(f.respostaPor) : ''}:</b> ${esc(f.resposta).replace(/\n/g, '<br>')}</div>` : ''}
       ${d.gestor ? `<div class="fb-gestor"><select data-fb-st>${Object.entries(d.status).map(([k, n]) => `<option value="${k}" ${k === f.status ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
-        <textarea data-fb-resp rows="2" maxlength="2000" placeholder="Responder (todos verão)">${esc(f.resposta)}</textarea><button type="button" class="btn-primario" data-fb-salvar>Salvar</button></div>` : ''}
+        <textarea data-fb-resp rows="2" maxlength="2000" placeholder="${f.cliente ? 'Responder ao cliente (ele verá a resposta)' : 'Responder (todos verão)'}">${esc(f.resposta)}</textarea><button type="button" class="btn-primario" data-fb-salvar>Salvar</button></div>` : ''}
     </div>`).join('');
   }
   async function acaoFeedback(dados, ok) {

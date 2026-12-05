@@ -1133,3 +1133,20 @@ html:not(.tema-claro) .tmd-tag.v { color: #8cbcf5; } html:not(.tema-claro) .tmd-
 .just-campo { width: 100%; box-sizing: border-box; resize: vertical; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--borda); background: var(--fundo-campo, transparent); color: var(--texto); font: inherit; font-size: 14px; }
 .desat-just { margin-top: 6px; font-size: 12.5px; color: var(--texto); padding: 6px 10px; border-radius: 8px; background: rgba(224,138,0,.08); border-left: 3px solid #e08a00; }
 .desat-just span { display: block; font-size: 11px; font-weight: 700; color: var(--suave); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+
+/* V.106: olho para mostrar/ocultar a senha */
+.campo-senha { position: relative; display: block; width: 100%; }
+.campo-senha > input { width: 100%; box-sizing: border-box; padding-right: 44px !important; }
+.campo-senha:has(> input.oculto) { display: none; }
+.btn-olho { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; display: grid; place-items: center; padding: 0; margin: 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--suave, #8a94a6); cursor: pointer; }
+.btn-olho:hover { color: var(--texto); background: rgba(127,127,127,.12); }
+.btn-olho svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.btn-olho .olho-fechado, .campo-senha.visivel .btn-olho .olho-aberto { display: none; }
+.campo-senha.visivel .btn-olho .olho-fechado { display: block; }
+.tela-login .btn-olho { color: #8fb0d6; }
+.tela-login .btn-olho:hover { color: #e8f2fb; background: rgba(110,180,255,.15); }
+
+/* V.106: Feedback de clientes */
+.fb-cli-b { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(22,163,74,.12); color: #15803d; }
+html:not(.tema-claro) .fb-cli-b { color: #6ee7a0; }
