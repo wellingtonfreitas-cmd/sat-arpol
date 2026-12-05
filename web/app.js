@@ -2976,7 +2976,7 @@
     const cont = st => base.filter(f => f.status === st).length;
     $('#fb-kpis').innerHTML = (cli
       ? [[base.length, 'Feedbacks de clientes'], [media + (notas.length ? ' ★' : ''), 'Satisfação média'], [base.filter(f => !f.resposta).length, 'Sem resposta'], [cont('analise') + cont('planejado'), 'Em andamento'], [cont('concluido'), 'Concluídos']]
-      : [[base.length, 'Feedbacks'], [base.filter(f => f.tipo === 'sugestao').length, 'Sugestões'], [cont('analise') + cont('planejado'), 'Em andamento'], [cont('concluido'), 'Concluídos'], [media + (notas.length ? ' ★' : ''), 'Nota média']])
+      : [[base.length, 'Feedbacks'], [base.filter(f => f.tipo === 'sugestao').length, 'Sugestões'], [cont('analise') + cont('planejado'), 'Em andamento'], [cont('concluido'), 'Concluídos'], [media + (notas.length ? ' ★' : ''), 'Nota para a Arpol']])
       .map(([n, r]) => `<div><b>${n}</b><span>${r}</span></div>`).join('');
     const box = $('#fb-itens');
     if (!lista.length) { box.innerHTML = `<div class="tm-vazio">${FB.aba === 'meus' ? 'Você ainda não enviou feedback. Use a aba <b>✍️ Enviar</b>.' : cli ? 'Nenhum feedback de cliente ainda. Quando um cliente enviar pelo CTA, ele aparece aqui.' : 'Nenhum feedback com esses filtros.'}</div>`; return; }
@@ -2985,7 +2985,7 @@
         <span class="fb-st" style="background:${FB_ST_COR[f.status] || '#888'}">${esc(d.status[f.status] || f.status)}</span></div>
       <div class="fb-tit">${esc(f.titulo)}</div>
       <div class="fb-txt">${esc(f.texto).replace(/\n/g, '<br>')}</div>
-      <div class="fb-rodape"><span>${f.autor ? esc(f.autor) : '🙈 Anônimo'}${f.anonimo && f.autor ? ' (anônimo p/ colegas)' : ''} · ${fmtData(f.criadoEm)}</span>${estrelas(f.nota)}
+      <div class="fb-rodape"><span>${f.autor ? esc(f.autor) : '🙈 Anônimo'}${f.anonimo && f.autor ? ' (enviado como anônimo)' : ''} · ${fmtData(f.criadoEm)}</span>${estrelas(f.nota)}
         ${d.cliente ? '' : `<button type="button" class="fb-apoio ${f.apoiei ? 'on' : ''}" data-fb-apoiar title="${f.apoiei ? 'Retirar apoio' : 'Apoiar'}">👍 ${f.apoios}</button>`}
         ${f.meu || d.gestor ? '<button type="button" class="fb-apagar" data-fb-apagar title="Apagar">🗑️</button>' : ''}</div>
       ${f.resposta ? `<div class="fb-resp"><b>Resposta${f.respostaPor ? ' de ' + esc(f.respostaPor) : ''}:</b> ${esc(f.resposta).replace(/\n/g, '<br>')}</div>` : ''}

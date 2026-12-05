@@ -1,4 +1,5 @@
 // CTA Feedback: opiniões e sugestões de melhoria. Todos com acesso enviam e apoiam; a gerência responde e muda o status.
+// Anônimo: o nome não aparece para ninguém (nem para a gerência); só o próprio autor vê o seu em "Meus".
 const perfis = require('./perfis');
 
 const TIPOS = { opiniao: 'Opinião', sugestao: 'Sugestão de melhoria', problema: 'Problema / erro' };
@@ -12,7 +13,7 @@ const ehCliente = u => !!u.somenteLeitura || u.nivel === 'cliente';
 function publico(f, u) {
   const meu = f.autor && f.autor.toLowerCase() === u.usuario.toLowerCase();
   return { id: f.id, tipo: f.tipo, area: f.area, titulo: f.titulo, texto: f.texto, nota: f.nota || 0, status: f.status, criadoEm: f.criadoEm,
-    autor: f.anonimo && !gestor(u) && !meu ? null : f.autorNome, anonimo: !!f.anonimo, meu,
+    autor: f.anonimo && !meu ? null : f.autorNome, anonimo: !!f.anonimo, meu,
     apoios: (f.apoios || []).length, apoiei: (f.apoios || []).some(a => a.toLowerCase() === u.usuario.toLowerCase()),
     resposta: f.resposta || '', respostaPor: f.respostaPor || '', respostaEm: f.respostaEm || null, cliente: !!f.cliente };
 }
