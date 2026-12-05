@@ -1766,7 +1766,7 @@
   const semAcento = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   // Chamar o bot: qualquer frase com "bot" (ou CyberBot, Cyber Bot, Saiber bot, robô…) + ativar/ligar/chamar/acordar, em qualquer ordem.
   // Ex.: "bot ativar", "ativar bot", "CyberBot ativar", "cyber bot ativar", "ativar o cyber bot", "liga o bot", "ativa aí o robô".
-  const BOT_FALADO = '\\b(?:(?:c[iy]ber|saiber|siber|sai|sa[iy]?ber)\\s*-?\\s*)?(?:bot|bote|bots|boot|bo)\\b|\\brob[oô]\\b|\\bc[iy]berbot\\w*|\\bassistente\\b|\\bmodo\\s+(?:de\\s+)?conversa\\w*|\\bconversa\\w*\\s+por\\s+voz';
+  const BOT_FALADO = '\\b(?:(?:c[iy]ber|saiber|siber|sai|sa[iy]?ber)\\s*-?\\s*)?(?:bot|bote|bots|boot|bo|boti|botch|botchi|bota|vote|voti|voto|bode|but|bob)\\b|\\brob[oô]\\b|\\bc[iy]berbot\\w*|\\bassistente\\b|\\bmodo\\s+(?:de\\s+)?conversa\\w*|\\bconversa\\w*\\s+por\\s+voz';
   const VERBO_ATIVAR = '\\b(?:ativ|lig[au]|cham[ae]|acord|abr[ae]|inici|entr[ae]|com[eê]c)\\w*';
   const RX_ATIVAR = new RegExp(`(?:${BOT_FALADO}).{0,25}${VERBO_ATIVAR}|${VERBO_ATIVAR}.{0,15}(?:${BOT_FALADO})|^\\W*(?:oi|ola|e ai|fala|ei|hey)?\\W*(?:c[iy]ber\\s*)?bot\\W*$`);
   // "CyberBot desativar" (ou "desativar o CyberBot") encerra a conversa por voz de qualquer tela
@@ -1826,7 +1826,8 @@
         if (vol < 0) { clearInterval(t); ok(); return; }
         piso = piso === null ? vol : (vol < piso ? vol : piso + (vol - piso) * 0.02);
         // limiar fixo (6) como antes; no modo barulhento sobe só um pouco acima do ruído de fundo
-        const limiar = ruidoso() ? Math.max(6, Math.min(piso * 1.4 + 2, 14)) : 6;
+        // limiar acompanha o ruído do ambiente: sala silenciosa = sensível (fala baixa ou microfone longe também vale)
+        const limiar = ruidoso() ? Math.max(6, Math.min(piso * 1.4 + 2, 14)) : Math.max(3.5, Math.min(piso * 1.8 + 1.5, 10));
         if (vol > limiar) { if (falou) falaMs += 100; ultimaVoz = agora; falou = true; }
         if ((falou && agora - ultimaVoz > silencio) || (!falou && agora - inicio > espera) || agora - inicio > max || parar()) { clearInterval(t); ok(); }
       }, 100);
@@ -1856,13 +1857,16 @@
         let trecho;
         try { trecho = await gravarTrecho({ silencio: 600, espera: 10000, max: 6000, parar: () => !podeEscutar() }); }
         // microfone ocupado ou recusado: tenta de novo daqui a pouco (antes desligava a escuta até reiniciar o app)
-        catch (e) { console.warn('Escuta de ativação indisponível:', e.message); fecharMic(); await esperar(4000); continue; }
+        catch (e) { console.warn('Escuta de ativação indisponível:', e.message); diagAtivacao('microfone indisponível (' + e.message + ')'); fecharMic(); await esperar(4000); continue; }
         if (!podeEscutar()) break;
         // Só envia frases curtas (o comando): conversa comprida ao redor é ignorada e não gasta transcrição
-        if (trecho.falaMs < 250 || trecho.falaMs > 5000) continue;
+        if (trecho.falaMs < 150 || trecho.falaMs > 6000) continue;
         let texto = '';
-        try { texto = await transcreverAudio(trecho.audio, 'ativacao'); } catch (e) { console.warn('[CTA] ativação por voz:', e.message); await esperar(3000); continue; }
-        if (texto) await comandoDeVoz(texto, 'ativacao');
+        try { texto = await transcreverAudio(trecho.audio, 'ativacao'); }
+        catch (e) { console.warn('[CTA] ativação por voz:', e.message); diagAtivacao('erro ao transcrever: ' + e.message); await esperar(3000); continue; }
+        if (!texto) continue;
+        const tratou = await comandoDeVoz(texto, 'ativacao');
+        diagAtivacao(`ouvi “${texto.slice(0, 80)}”${tratou ? ' ✓ comando reconhecido' : ''}`);
       }
     } finally {
       AS.rodando = false;
@@ -1870,7 +1874,21 @@
       atualizarFab();
     }
   }
-  function retomarAtivacao() { setTimeout(() => { if (podeEscutar()) cicloAtivacao(); else atualizarFab(); }, 600); }
+  // Diagnóstico em Configurações: mostra a última frase que a escuta do comando ouviu
+  function diagAtivacao(txt) { const el = $('#ativ-diag'); if (el) el.textContent = `Escuta do comando (${new Date().toLocaleTimeString('pt-BR').slice(0, 5)}): ${txt}`; }
+  function motivoParada() {
+    if (!AS.ligado) return 'desligada (marque a opção acima)';
+    if (!AS.ok) return 'este aparelho não permite gravar áudio';
+    if (!cyberbotLiberado()) return 'CyberBot não liberado para o seu usuário';
+    if (RT.ativo || FLUT.ligado) return 'pausada: conversa com o bot em andamento';
+    if (modoConversa || $('#btn-mic').classList.contains('ativo')) return 'pausada: microfone do chat em uso';
+    if (DT.ativo) return 'pausada: registro de dados em andamento';
+    return '';
+  }
+  function retomarAtivacao() { setTimeout(() => {
+    if (podeEscutar()) { if (!AS.rodando) diagAtivacao('ouvindo… diga “bot ativar”'); cicloAtivacao(); }
+    else { atualizarFab(); const m = motivoParada(); if (m && document.body.dataset.logado === 'sim') diagAtivacao(m); }
+  }, 600); }
   document.addEventListener('visibilitychange', retomarAtivacao);
   setInterval(retomarAtivacao, 5000);
 
