@@ -1042,3 +1042,26 @@ html.tema-claro .acesso-opcoes button { background: #fff; }
 .acesso-msg { text-align: center; }
 
 .ativ-diag { font-size: 12px; color: var(--suave); margin: -2px 0 8px 30px; }
+
+/* V.100: CTA Team em árvore recuada (nome em negrito, v para abrir, equipe recuada abaixo) */
+.tm-arv { display: flex; flex-direction: column; gap: 2px; padding: 4px 2px; }
+.tm-arv-titulo { font-size: 13px; font-weight: 700; color: var(--azul-esc); margin: 0 0 8px; text-transform: none; }
+.tm-arv-titulo span { font-weight: 400; color: var(--suave); }
+.tm-arv > .tm-arv-no { padding: 6px 0; border-bottom: 1px solid var(--borda); }
+.tm-arv > .tm-arv-no:last-child { border-bottom: 0; }
+.tm-arv-linha { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; min-height: 30px; }
+.tm-arv-linha.tem { cursor: pointer; }
+.tm-arv-linha.tem:hover { background: rgba(27,143,196,.07); }
+.tm-arv > .tm-arv-no > .tm-arv-linha .tm-arv-nome { font-weight: 800; font-size: 16px; }
+.tm-arv-nome { font-size: 14px; }
+.tm-arv-no .tm-arv-no > .tm-arv-linha.tem .tm-arv-nome { font-weight: 700; }
+.tm-arv-linha .tm-hier-seta { margin-left: 0; width: 16px; height: 16px; }
+.tm-arv-no.aberto > .tm-arv-linha .tm-hier-seta { transform: rotate(180deg); color: var(--azul-esc); }
+.tm-arv-nv { font-style: normal; font-size: 11px; color: var(--suave); margin-left: 2px; }
+.tm-arv-ct { font-size: 11.5px; color: var(--suave); }
+.tm-arv-filhos { display: none; margin-left: 34px; padding-left: 12px; border-left: 2px solid rgba(27,143,196,.25); }
+.tm-arv-no.aberto > .tm-arv-filhos { display: block; }
+.tm-arv-campo.sep { margin-top: 10px; }
+.tm-arv-campo .tm-arv-nome { color: #6b4fbf; }
+html:not(.tema-claro) .tm-arv-campo .tm-arv-nome { color: #b9a6ff; }
+.tm-arv-grupo { font-size: 11.5px; font-weight: 600; color: var(--azul-esc); text-transform: uppercase; letter-spacing: .06em; margin: 6px 0 2px 8px; }
