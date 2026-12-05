@@ -885,12 +885,12 @@
     for (const p of projetosHub) linha.appendChild(chip(p.chave, p.nome.replace(/^CTA\s+/i, '')));
     const cHub = chip('hub', 'Hub', 'chip-hub'); linha.appendChild(cHub);
     raiz.appendChild(linha);
-    // Feedback: gerente/administrador podem dar "Gerenciar feedbacks" (ver todos, responder e liberar) a quem está abaixo
+    // Feedback: gerente/administrador selecionam quem (abaixo deles) tem "Acesso ao Mural": ver todos, responder e liberar
     let subFb = null;
     if (opc.gestaoFb) {
       subFb = document.createElement('div'); subFb.className = 'acessos-sub';
       subFb.innerHTML = '<span class="rot-sub">Feedback:</span>';
-      subFb.appendChild(chip('feedback-gestao', '🛡️ Gerenciar feedbacks (ver todos e responder)', 'chip-todos'));
+      subFb.appendChild(chip('feedback-gestao', '📋 Acesso ao Mural (ver todos, responder e liberar)', 'chip-todos'));
       raiz.appendChild(subFb);
     }
     const sub = document.createElement('div'); sub.className = 'acessos-sub';
