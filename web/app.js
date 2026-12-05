@@ -2362,7 +2362,9 @@
 
   // ---------- CTA TEAM ----------
   const TM = { dados: null, aba: null, sub: {} };
-  const SUBS = { supervisao: [['contratos', '📄 Contratos'], ['equipe', '👷 Equipe']], coordenacao: [['supervisores', '🧑‍🔧 Supervisores']], gerencia: [['coordenacao', '🧭 Coordenação']] };
+  // abas na ordem da hierarquia (maior → menor); cada uma lista quem está naquele nível, com toda a equipe abaixo
+  const ORDEM_ABAS_TM = ['gerencia', 'coordenacao', 'supervisao'];
+  const SUBS = { gerencia: [['gerentes', '🏢 Gerentes']], coordenacao: [['coordenadores', '🧭 Coordenadores']], supervisao: [['supervisores', '🧑‍🔧 Supervisores'], ['contratos', '📄 Contratos'], ['equipe', '👷 Equipe']] };
   async function abrirTeam() {
     $('#hub-msg').textContent = '';
     $('#tela-team').classList.remove('oculto');
@@ -2382,7 +2384,7 @@
   const tmNivel = n => (TM.dados.niveis || {})[n] || n;
   const tmCampo = n => (TM.dados.campo || ['tecnico']).includes(n);
   function desenharTeam() {
-    const d = TM.dados, abas = d.abas || [];
+    const d = TM.dados, abas = ORDEM_ABAS_TM.filter(a => (d.abas || []).includes(a));
     $('#tm-sub').textContent = `${d.eu.nome || d.eu.usuario} · ${tmNivel(d.eu.nivel)}`;
     document.querySelectorAll('#tm-abas .tm-aba').forEach(b => b.classList.toggle('oculto', !abas.includes(b.dataset.tm)));
     $('#tm-abas').classList.toggle('oculto', !abas.length);
@@ -2400,6 +2402,7 @@
     if (sub === 'contratos') box.innerHTML = htmlContratos();
     else if (sub === 'equipe') box.innerHTML = htmlEquipe();
     else if (sub === 'supervisores') box.innerHTML = htmlPessoasNivel('supervisor');
+    else if (sub === 'gerentes') box.innerHTML = htmlPessoasNivel('gerente');
     else box.innerHTML = htmlPessoasNivel('coordenador');
   }
   const chipsNomes = (lista, vazio) => lista.length ? lista.map(n => `<span class="tm-chip">${esc(n)}</span>`).join('') : `<span class="tm-nada">${vazio}</span>`;
@@ -2433,24 +2436,48 @@
     }
     return html;
   }
+  // Coordenação / Gerência: uma linha recolhida por pessoa (sempre com o nível escrito);
+  // ao abrir, mostra toda a hierarquia abaixo dela em cadeias: Lucas (Coordenador) › Thiago (Supervisor) › Francisco (Técnico)
+  const TM_ICONE = { gerente: '🏢', coordenador: '🧭', supervisor: '🧑‍🔧' };
+  function tmCadeias(login, visto = new Set()) {
+    const k = tmK(login); if (visto.has(k)) return [[]]; visto.add(k);
+    const filhos = tmFilhos(login);
+    if (!filhos.length) return [[]];
+    return filhos.flatMap(f => tmCadeias(f.usuario, new Set(visto)).map(c => [f, ...c]));
+  }
+  const tmNomeNivel = p => `<span class="tm-elo"><b>${esc(p.nome || p.usuario)}</b> <i class="tm-nv nv-${esc(p.nivel)}">${esc(tmNivel(p.nivel))}</i></span>`;
   function htmlPessoasNivel(nivel) {
     const d = TM.dados;
-    const lista = tmAdmin() ? d.pessoas.filter(p => p.nivel === nivel) : tmFilhos(d.eu.usuario, nivel);
-    const titulo = nivel === 'supervisor' ? 'supervisor' : 'coordenador';
-    if (!lista.length) return `<div class="tm-vazio">Nenhum ${titulo} ${tmAdmin() ? 'cadastrado' : 'tem você como chefe imediato'}. O administrador define isso em <b>Painel do moderador › Cadastros</b>.</div>`;
-    return '<div class="tm-grade">' + lista.map(p => {
-      if (nivel === 'supervisor') {
-        const cts = tmContratosDe(p.usuario), eq = tmFilhos(p.usuario).filter(x => tmCampo(x.nivel));
-        return `<div class="tm-card pessoa"><div class="tm-t">🧑‍🔧 ${esc(p.nome)}</div><div class="tm-l">${esc(p.usuario)}${tmAdmin() && p.superior ? ' · coordenador: ' + esc(tmNome(p.superior)) : ''}</div>
-          <div class="tm-nums"><div><b>${cts.length}</b><span>Contratos</span></div><div><b>${eq.length}</b><span>Técnicos</span></div></div>
-          <div class="tm-l"><b>Contratos:</b></div><div class="tm-chips">${chipsNomes(cts.map(c => c.nome), 'nenhum')}</div>
-          <div class="tm-l"><b>Equipe:</b></div><div class="tm-chips">${chipsNomes(eq.map(x => x.nome), 'nenhum técnico')}</div></div>`;
-      }
-      const sups = tmFilhos(p.usuario, 'supervisor');
-      const cts = sups.flatMap(s => tmContratosDe(s.usuario)), tec = sups.flatMap(s => tmFilhos(s.usuario).filter(x => tmCampo(x.nivel)));
-      return `<div class="tm-card pessoa"><div class="tm-t">🧭 ${esc(p.nome)}</div><div class="tm-l">${esc(p.usuario)}${tmAdmin() && p.superior ? ' · gerente: ' + esc(tmNome(p.superior)) : ''}</div>
-        <div class="tm-nums"><div><b>${sups.length}</b><span>Supervisores</span></div><div><b>${cts.length}</b><span>Contratos</span></div><div><b>${tec.length}</b><span>Técnicos</span></div></div>
-        <div class="tm-l"><b>Supervisores:</b></div><div class="tm-chips">${chipsNomes(sups.map(x => x.nome), 'nenhum')}</div></div>`;
+    // quem está neste nível (o servidor já manda só a própria pessoa e quem está abaixo dela; o administrador vê todos)
+    const lista = d.pessoas.filter(p => p.nivel === nivel).sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
+    const titulo = tmNivel(nivel).toLowerCase();
+    if (!lista.length) return `<div class="tm-vazio">Nenhum ${titulo} cadastrado${tmAdmin() ? '' : ' na sua equipe'}. O administrador define o nível e o chefe imediato em <b>Painel do moderador › Cadastros</b>.</div>`;
+    TM.abertos = TM.abertos || new Set();
+    const plural = { gerente: 'gerentes', coordenador: 'coordenadores', supervisor: 'supervisores' }[nivel] || titulo;
+    return `<div class="tm-hier-lista"><div class="tm-cont">${lista.length} ${lista.length === 1 ? titulo : plural} · toque na linha para ver toda a equipe abaixo</div>` + lista.map(p => {
+      const abaixo = tmCadeias(p.usuario).filter(c => c.length);
+      const pessoasAbaixo = [...new Map(abaixo.flat().map(x => [tmK(x.usuario), x])).values()];
+      const conta = n => pessoasAbaixo.filter(x => x.nivel === n).length;
+      const campo = pessoasAbaixo.filter(x => tmCampo(x.nivel)).length;
+      const cts = [p, ...pessoasAbaixo].filter(x => x.nivel === 'supervisor').flatMap(x => tmContratosDe(x.usuario));
+      const resumo = [nivel === 'gerente' ? `${conta('coordenador')} coordenador${conta('coordenador') === 1 ? '' : 'es'}` : '',
+        nivel === 'coordenador' || nivel === 'gerente' ? `${conta('supervisor')} supervisor${conta('supervisor') === 1 ? '' : 'es'}` : '',
+        `${campo} na equipe`, `${cts.length} contrato${cts.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
+      const aberto = TM.abertos.has(tmK(p.usuario));
+      const chefe = p.superior ? tmPessoa(p.superior) : null;
+      return `<div class="tm-hier ${aberto ? 'aberto' : ''}">
+        <button type="button" class="tm-hier-cab" data-tm-hier="${esc(p.usuario)}">
+          <i class="tm-nv nv-${esc(p.nivel)}">${TM_ICONE[p.nivel] || ''} ${esc(tmNivel(p.nivel))}</i>
+          <b class="tm-hier-nome">${esc(p.nome || p.usuario)}</b>
+          <span class="tm-hier-res">${resumo}</span>
+          <svg viewBox="0 0 24 24" class="tm-hier-seta"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="tm-hier-corpo">
+          ${chefe ? `<div class="tm-hier-chefe">Responde a: ${tmNomeNivel(chefe)}</div>` : ''}
+          ${abaixo.length ? '<div class="tm-cadeias">' + abaixo.map(c => `<div class="tm-cadeia">${tmNomeNivel(p)}${c.map(x => '<span class="tm-sep">›</span>' + tmNomeNivel(x)).join('')}</div>`).join('') + '</div>'
+            : '<div class="tm-nada">Ninguém abaixo ainda. O administrador define o chefe imediato em Painel do moderador › Cadastros.</div>'}
+          ${cts.length ? `<div class="tm-l"><b>Contratos:</b></div><div class="tm-chips">${chipsNomes(cts.map(c => c.nome + ' (' + tmNome(c.supervisor) + ')'), '')}</div>` : ''}
+        </div></div>`;
     }).join('') + '</div>';
   }
   async function editarContrato(id) {
@@ -2488,6 +2515,7 @@
     if (t.closest('[data-tm-novo]')) return editarContrato(null);
     const ed = t.closest('[data-tm-editar]'); if (ed) return editarContrato(ed.dataset.tmEditar);
     const ap = t.closest('[data-tm-apagar]'); if (ap) return apagarContrato(ap.dataset.tmApagar);
+    const hi = t.closest('[data-tm-hier]'); if (hi) { const k = tmK(hi.dataset.tmHier); TM.abertos = TM.abertos || new Set(); if (TM.abertos.has(k)) TM.abertos.delete(k); else TM.abertos.add(k); hi.parentElement.classList.toggle('aberto'); return; }
   });
   $('#btn-team-voltar').addEventListener('click', () => { $('#tela-team').classList.add('oculto'); abrirHub(); });
 

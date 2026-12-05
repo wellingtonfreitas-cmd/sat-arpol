@@ -3,7 +3,7 @@
 const auth = require('./auth');
 const perfis = require('./perfis');
 
-const ABAS = { admin: ['supervisao', 'coordenacao', 'gerencia'], gerente: ['gerencia'], coordenador: ['coordenacao'], supervisor: ['supervisao'] };
+const ABAS = { admin: ['gerencia', 'coordenacao', 'supervisao'], gerente: ['gerencia'], coordenador: ['coordenacao'], supervisor: ['supervisao'] };
 const k = s => String(s || '').toLowerCase();
 
 async function pessoas() {

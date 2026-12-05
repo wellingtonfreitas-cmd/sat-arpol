@@ -1003,3 +1003,23 @@ html.tema-claro .fb-card, html.tema-claro .fb-kpis div { background: #fff; box-s
 .fab-bot .fab-x:hover { color: var(--azul-esc); }
 .fab-bot .fab-x { color: #fff; text-shadow: 0 0 2px #0b2350, 0 0 4px #0b2350, 0 1px 2px #000; }
 .fab-bot .fab-x:hover { color: #ffce07; }
+/* V.96 — CTA Team: hierarquia em linhas recolhidas */
+.tm-hier-lista { display: flex; flex-direction: column; gap: 8px; }
+.tm-hier { border: 1px solid var(--borda); border-radius: 12px; background: var(--painel); overflow: hidden; }
+html.tema-claro .tm-hier { background: #fff; }
+.tm-hier-cab { width: 100%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; background: none; border: none; color: var(--texto); cursor: pointer; text-align: left; font: inherit; }
+.tm-hier-cab:hover { background: rgba(27,143,196,.06); }
+.tm-hier-nome { font-size: 15px; }
+.tm-hier-res { flex: 1; font-size: 12.5px; color: var(--suave); min-width: 140px; }
+.tm-hier-seta { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; color: var(--suave); transition: transform .2s; margin-left: auto; }
+.tm-hier.aberto .tm-hier-seta { transform: rotate(180deg); color: var(--azul-esc); }
+.tm-hier-corpo { display: none; padding: 4px 14px 12px; border-top: 1px dashed var(--borda); }
+.tm-hier.aberto .tm-hier-corpo { display: block; }
+.tm-hier-chefe { font-size: 12.5px; color: var(--suave); margin: 8px 0 4px; }
+.tm-cadeias { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.tm-cadeia { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 13.5px; padding: 6px 10px; border-radius: 10px; background: rgba(27,143,196,.06); }
+.tm-sep { color: var(--azul-esc); font-weight: 700; margin: 0 4px; }
+.tm-elo i, .tm-nv { font-style: normal; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(27,143,196,.14); color: var(--azul-esc); white-space: nowrap; }
+.tm-nv.nv-gerente { background: rgba(124,58,237,.14); color: #7c3aed; }
+.tm-nv.nv-coordenador { background: rgba(0,137,123,.14); color: #00897b; }
+.tm-nv.nv-supervisor { background: rgba(224,138,0,.16); color: #b86e00; }
