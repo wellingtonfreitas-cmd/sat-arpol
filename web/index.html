@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=103">
+  <link rel="stylesheet" href="style.css?v=104">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -471,8 +471,9 @@
       <h3 class="titulo-mod">🛡️ Painel do moderador</h3>
       <nav class="abas-mod">
         <button class="aba-mod ativa" data-mod="usuarios">Usuários</button>
-        <button class="aba-mod" data-mod="cadastros">Cadastros</button>
-        <button class="aba-mod" data-mod="bloqueados">Bloqueados <span id="selo-bloq" class="selo-num oculto"></span></button>
+        <button class="aba-mod" data-mod="cadastros">Cadastros ativos</button>
+        <button class="aba-mod" data-mod="desativados">Cadastros desativados <span id="selo-desat" class="selo-num cinza oculto"></span></button>
+        <button class="aba-mod" data-mod="bloqueados">Cadastros bloqueados <span id="selo-bloq" class="selo-num oculto"></span></button>
         <button class="aba-mod so-admin" data-mod="conteudos">Base</button>
         <button class="aba-mod so-admin" data-mod="casos">Casos <span id="selo-casos" class="selo-num oculto"></span></button>
         <button class="aba-mod so-admin" data-mod="resumo">Resumo</button>
@@ -482,15 +483,19 @@
         <input id="cad-busca" class="cad-busca" placeholder="Buscar por nome, login ou nível…">
         <div id="lista-usuarios" class="lista-usuarios"></div>
       </section>
+      <section class="painel-mod" id="mod-desativados">
+        <p class="texto-ajuda">Cadastros desativados não entram no CTA. Aqui aparece quem desativou e quando; é possível reativar ou excluir.</p>
+        <div id="lista-desativados" class="lista-usuarios"></div>
+      </section>
       <section class="painel-mod" id="mod-bloqueados">
-        <p class="texto-ajuda">Contas bloqueadas após 10 tentativas com senha errada e pedidos de “Esqueci minha senha”. Ao restaurar, a senha volta a ser <b>123456</b> e a pessoa cria uma nova no primeiro acesso.</p>
+        <p class="texto-ajuda">Contas bloqueadas (por um responsável ou após 10 tentativas com senha errada) e pedidos de “Esqueci minha senha”. Ao restaurar, a senha volta a ser <b>123456</b> e a pessoa cria uma nova no primeiro acesso.</p>
         <div id="lista-bloqueados" class="lista-usuarios"></div>
       </section>
       <section class="painel-mod ativo" id="mod-usuarios">
         <form id="form-novo-usuario" class="form-mod" autocomplete="off">
           <div class="rotulo-mod linha-titulo-mod">Adicionar usuário <button type="button" id="btn-qr-acesso-mod" class="btn-mini">📱 QR Code de acesso</button></div>
           <div class="campo-largo texto-ajuda nu-aviso">A senha inicial é a padrão <b>123456</b>. No primeiro acesso a pessoa cria a senha pessoal.</div>
-          <input id="nu-usuario" placeholder="Usuário (login)" required>
+          <input id="nu-usuario" placeholder="Login no padrão Nome_L (ex.: Wellington_A)" title="Nome com inicial maiúscula, sublinhado e a inicial do sobrenome. Ex.: Wellington_A" autocapitalize="off" required>
           <input id="nu-nome" placeholder="Nome completo">
           <select id="nu-papel" title="Nível de acesso"><option value="tecnico">Técnico</option><option value="supervisor">Supervisor</option><option value="coordenador">Coordenador</option><option value="gerente">Gerente</option><option value="admin">Administrador</option></select>
           <select id="nu-superior" class="campo-largo" title="Chefe imediato (hierarquia do CTA Team)"><option value="">Chefe imediato (opcional — usado no CTA Team)</option></select>
@@ -627,10 +632,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=103"></script>
+  <script src="versao.js?v=104"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=103"></script>
+  <script src="app.js?v=104"></script>
 </body>
 </html>

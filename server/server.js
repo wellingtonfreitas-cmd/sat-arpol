@@ -372,9 +372,11 @@ const servidor = http.createServer(async (req, res) => {
 
       // ----- Moderador (papel admin) -----
       if (rota.startsWith('/api/moderador/')) {
-        // Cadastros: administrador, gerente e coordenador. O resto do painel: só administrador.
+        // Cadastros: administrador, gerente, coordenador e supervisor (cada um só abaixo do seu nível). O resto do painel: só administrador.
         if (rota === '/api/moderador/usuarios' && usuario.gerencia) {
-          const comOnline = l => l.map(x => ({ ...x, online: Date.now() - (vistos.get(x.usuario.toLowerCase()) || 0) < ONLINE_MS }));
+          // gerente, coordenador e supervisor só veem quem está em nível abaixo do seu (e a si mesmos)
+          const visivel = x => usuario.nivel === 'admin' || x.usuario.toLowerCase() === usuario.usuario.toLowerCase() || auth.rank(usuario.nivel) < auth.rank(x.nivel);
+          const comOnline = l => l.filter(visivel).map(x => ({ ...x, online: Date.now() - (vistos.get(x.usuario.toLowerCase()) || 0) < ONLINE_MS }));
           if (req.method === 'GET') return enviar(res, 200, { usuarios: comOnline(await auth.listarPublico()), niveis: perfis.ROTULO, eu: { usuario: usuario.usuario, nivel: usuario.nivel } });
           if (req.method === 'POST') {
             try {

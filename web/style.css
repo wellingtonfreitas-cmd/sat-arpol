@@ -1125,3 +1125,4 @@ html:not(.tema-claro) .tmd-tag.v { color: #8cbcf5; } html:not(.tema-claro) .tmd-
 .tmd-dica { font-size: 11.5px; color: var(--suave); margin-top: 8px; }
 .tmd-kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .tmd-r-fundo { stroke: #e0a100; } .tmd-l-fundo { background: #e0a100; }
+.selo-num.cinza { background: #8a94a6; }

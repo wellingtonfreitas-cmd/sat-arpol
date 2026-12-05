@@ -106,7 +106,7 @@ async function login(usuario, senha) {
   if (!u) throw erro('Usuário ou senha incorretos.');
   const p = await perfis.perfil(u.usuario);
   if (p.excluido) throw erro('Usuário ou senha incorretos.');
-  if (p.bloqueado) throw erro('Acesso bloqueado após 10 tentativas com senha errada. Peça ao administrador para desbloquear.', { status: 423, bloqueado: true });
+  if (p.bloqueado) throw erro(p.bloqueadoPor ? 'Acesso bloqueado. Fale com o seu supervisor ou com o administrador.' : 'Acesso bloqueado após 10 tentativas com senha errada. Peça ao administrador para desbloquear.', { status: 423, bloqueado: true });
   if (!u.ativo) throw erro('Esta conta está desativada. Fale com o administrador.');
   if (!senhaConfere(String(senha || ''), u.senha)) {
     const n = await perfis.mudarPerfil(u.usuario, q => {
@@ -129,7 +129,13 @@ function publico(u, p) {
   return { usuario: u.usuario, nome: u.nome, papel: u.papel || 'tecnico', nivel, gerencia: GERENCIA.includes(nivel),
     somenteLeitura: nivel === 'cliente', trocarSenha: !!u.trocar_senha, pedirNome: semNome(u), modulos: modulosDe(u) };
 }
-const GERENCIA = ['admin', 'gerente', 'coordenador'];
+// Quem gerencia cadastros: administrador, gerente, coordenador e supervisor, sempre só de níveis ABAIXO do seu
+const GERENCIA = ['admin', 'gerente', 'coordenador', 'supervisor'];
+const RANK = { admin: 0, gerente: 1, coordenador: 2, supervisor: 3 };
+const rank = n => RANK[n] ?? 4; // campo (técnico, mecânico…) e cliente
+const acimaDe = (meu, alvo) => meu === 'admin' || rank(meu) < rank(alvo);
+// Login no padrão "Nome_L": nome com inicial maiúscula + _ + inicial do sobrenome (ex.: Wellington_A)
+const RX_LOGIN = /^\p{Lu}\p{Ll}+_\p{Lu}$/u;
 
 // Confere o token, se a conta continua ativa e se a sessão não foi encerrada (troca/restauração de senha, bloqueio)
 async function usuarioPorLogin(login, sessao) {
@@ -237,14 +243,19 @@ async function gerenciar(dados, quem) {
   const validarNivel = n => {
     if (!perfis.NIVEIS.includes(n)) throw new Error('Nível inválido.');
     if (n === 'admin' && !souAdmin) throw new Error('Somente um administrador pode criar ou promover administradores.');
+    if (!acimaDe(quemObj.nivel, n)) throw new Error(`Você só pode cadastrar níveis abaixo de ${perfis.ROTULO[quemObj.nivel] || quemObj.nivel}.`);
     return n;
   };
   if (alvo && alvo.papel === 'admin' && !souAdmin) throw new Error('Somente um administrador pode alterar a conta de outro administrador.');
+  if (alvo && !souAdmin && acao !== 'adicionar') {
+    const nAlvo = perfis.nivelDe(alvo, await perfis.perfil(alvo.usuario));
+    if (!acimaDe(quemObj.nivel, nAlvo)) throw new Error(`Você só pode gerenciar cadastros de níveis abaixo de ${perfis.ROTULO[quemObj.nivel] || quemObj.nivel}.`);
+  }
   const superiorOk = s => { s = String(s || '').trim(); if (!s) return ''; const x = acharUsuario(lista, s); if (!x) throw new Error('Chefe imediato não encontrado.'); return x.usuario; };
   let u, mudarPerfil = null, encerrarSessao = false;
   switch (acao) {
     case 'adicionar': {
-      if (!usuario || !/^[\w.@-]{3,40}$/.test(usuario)) throw new Error('Usuário inválido (use letras, números, ponto ou traço).');
+      if (!usuario || !RX_LOGIN.test(String(usuario).trim())) throw new Error('Login fora do padrão. Use Nome_L: nome com inicial maiúscula, sublinhado e a inicial do sobrenome (ex.: Wellington_A).');
       if (alvo) {
         const pa = await perfis.perfil(alvo.usuario);
         if (!pa.excluido) throw new Error('Esse usuário já existe.');
@@ -252,7 +263,8 @@ async function gerenciar(dados, quem) {
       const senhaIni = senha ? String(senha) : SENHA_PADRAO; // sem senha informada: senha padrão (troca obrigatória no 1º acesso)
       validarSenha(senhaIni);
       const nivel = validarNivel(nivelPedido);
-      const sup = superiorOk(dados.superior);
+      // sem chefe informado, quem cadastrou (gerente, coordenador ou supervisor) vira o chefe imediato
+      const sup = superiorOk(dados.superior) || (souAdmin ? '' : quemObj.usuario);
       u = { usuario: usuario.trim(), nome: String(nome || usuario).trim().slice(0, 60), senha: hashSenha(senhaIni), papel: nivel === 'admin' ? 'admin' : 'tecnico', ativo: true, trocar_senha: true, modulos: limparModulos(modulos) };
       mudarPerfil = p => { for (const k of Object.keys(p)) delete p[k]; p.nivel = nivel; if (sup) p.superior = sup; p.criadoPor = quemObj.usuario; p.criadoEm = new Date().toISOString(); };
       break;
@@ -261,18 +273,29 @@ async function gerenciar(dados, quem) {
     case 'senha': validarSenha(senha); u = exigir(alvo); u.senha = hashSenha(String(senha)); u.trocar_senha = u.usuario !== quemObj.usuario; encerrarSessao = u.usuario !== quemObj.usuario; mudarPerfil = p => { delete p.pedido; }; break;
     case 'restaurar':
       u = exigir(alvo); u.senha = hashSenha(SENHA_PADRAO); u.trocar_senha = true; u.ativo = true; encerrarSessao = true;
-      mudarPerfil = p => { p.bloqueado = false; p.tentativas = 0; delete p.pedido; delete p.bloqueadoEm; p.restauradoEm = new Date().toISOString(); p.restauradoPor = quemObj.usuario; };
+      mudarPerfil = p => { p.bloqueado = false; p.tentativas = 0; delete p.pedido; delete p.bloqueadoEm; delete p.bloqueadoPor; p.restauradoEm = new Date().toISOString(); p.restauradoPor = quemObj.usuario; };
       break;
     case 'desbloquear':
       u = exigir(alvo);
-      mudarPerfil = p => { p.bloqueado = false; p.tentativas = 0; delete p.bloqueadoEm; };
+      mudarPerfil = p => { p.bloqueado = false; p.tentativas = 0; delete p.bloqueadoEm; delete p.bloqueadoPor; };
       break;
     case 'dispensar': u = exigir(alvo); mudarPerfil = p => { delete p.pedido; }; break;
     case 'desativar':
       u = exigir(alvo);
       if (u.usuario === quemObj.usuario) throw new Error('Você não pode desativar a sua própria conta.');
-      u.ativo = false; encerrarSessao = true; break;
-    case 'ativar': u = exigir(alvo); u.ativo = true; break;
+      u.ativo = false; encerrarSessao = true;
+      mudarPerfil = p => { p.desativadoPor = quemObj.usuario; p.desativadoEm = new Date().toISOString(); };
+      break;
+    case 'ativar':
+      u = exigir(alvo); u.ativo = true;
+      mudarPerfil = p => { delete p.desativadoPor; delete p.desativadoEm; p.reativadoPor = quemObj.usuario; p.reativadoEm = new Date().toISOString(); };
+      break;
+    case 'bloquear':
+      u = exigir(alvo);
+      if (u.usuario === quemObj.usuario) throw new Error('Você não pode bloquear a sua própria conta.');
+      encerrarSessao = true;
+      mudarPerfil = p => { p.bloqueado = true; p.bloqueadoEm = new Date().toISOString(); p.bloqueadoPor = quemObj.usuario; };
+      break;
     case 'papel': case 'nivel': {
       u = exigir(alvo);
       if (u.usuario === quemObj.usuario) throw new Error('Você não pode mudar o seu próprio nível.');
@@ -312,11 +335,12 @@ async function listarPublico() {
   const pf = await perfis.todosPerfis();
   return (await usuarios()).map(({ senha, ...u }) => {
     const p = pf[u.usuario.toLowerCase()] || {};
-    return { ...u, papel: u.papel || 'tecnico', nivel: perfis.nivelDe(u, p), superior: p.superior || '', bloqueado: !!p.bloqueado, bloqueadoEm: p.bloqueadoEm || null,
+    return { ...u, papel: u.papel || 'tecnico', nivel: perfis.nivelDe(u, p), superior: p.superior || '', bloqueado: !!p.bloqueado, bloqueadoEm: p.bloqueadoEm || null, bloqueadoPor: p.bloqueadoPor || '',
+      desativadoPor: p.desativadoPor || '', desativadoEm: p.desativadoEm || null,
       tentativas: p.tentativas || 0, pedido: p.pedido || null, excluido: !!p.excluido, modulos: modulosDe(u),
       // já fez o primeiro acesso: registrado no login (V.80) ou, para contas antigas, já trocou a senha inicial
       acessou: !!p.primeiroAcesso || !u.trocar_senha, primeiroAcesso: p.primeiroAcesso || null, ultimoAcesso: p.ultimoAcesso || null, acessos: p.acessos || 0 };
   }).filter(u => !u.excluido);
 }
 
-module.exports = { registrarAcesso, SENHA_PADRAO, GERENCIA, usuarioPorLogin, pedirRestauracao, senhaDeAdmin, podeHub, podeAbaHub, todosProjetosImpl, podeProjetoImpl, podeAbrir, definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };
+module.exports = { registrarAcesso, SENHA_PADRAO, GERENCIA, RX_LOGIN, rank, usuarioPorLogin, pedirRestauracao, senhaDeAdmin, podeHub, podeAbaHub, todosProjetosImpl, podeProjetoImpl, podeAbrir, definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };

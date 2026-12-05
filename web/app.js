@@ -933,9 +933,13 @@
   $('#nu-papel').addEventListener('change', desenharChipsNovo);
 
   const nomeNivel = n => niveisMod[n] || n;
-  const podeMexer = u => souAdmin || (u.nivel !== 'admin');
+  // Hierarquia: cada um gerencia só quem está em nível ABAIXO do seu (o administrador gerencia todos)
+  const RANK_NIVEL = { admin: 0, gerente: 1, coordenador: 2, supervisor: 3 };
+  const rankNivel = n => RANK_NIVEL[n] ?? 4;
+  const podeMexer = u => souAdmin || rankNivel(meuNivel) < rankNivel(u.nivel);
+  const RX_LOGIN = /^\p{Lu}\p{Ll}+_\p{Lu}$/u;
   function opcoesNivel(atual) {
-    return ORDEM_NIVEL.filter(n => souAdmin || n !== 'admin').map(n => `<option value="${n}" ${n === atual ? 'selected' : ''}>${esc(nomeNivel(n))}</option>`).join('');
+    return ORDEM_NIVEL.filter(n => souAdmin || rankNivel(meuNivel) < rankNivel(n)).map(n => `<option value="${n}" ${n === atual ? 'selected' : ''}>${esc(nomeNivel(n))}</option>`).join('');
   }
   function opcoesChefe(u) {
     const cand = usuariosMod.filter(x => x.usuario !== (u && u.usuario) && x.ativo);
@@ -955,6 +959,9 @@
     const ordem = [...usuariosMod].sort((a, b) => ORDEM_NIVEL.indexOf(a.nivel) - ORDEM_NIVEL.indexOf(b.nivel) || String(a.nome || a.usuario).localeCompare(String(b.nome || b.usuario), 'pt-BR'));
     let n = 0;
     for (const u of ordem) {
+      // Cadastros ativos: sem os desativados e sem os bloqueados (cada um tem a sua aba)
+      if (!u.ativo || u.bloqueado) continue;
+      if (!souAdmin && !podeMexer(u) && u.usuario !== meuUsuario) continue;
       if (q && !semAcentoMod(`${u.nome} ${u.usuario} ${nomeNivel(u.nivel)}`).includes(q)) continue;
       n++;
       const mexe = podeMexer(u), eu = u.usuario === meuUsuario;
@@ -965,7 +972,7 @@
       l.innerHTML = `<div class="info"><b>${ponto}</b>
         <span class="papel ${u.nivel === 'admin' ? 'admin' : ''}">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${contaAcessos(u)}${u.ativo ? '' : ' · desativado'}${u.bloqueado ? ' · 🔒 bloqueado' : ''}${u.pedido ? ' · pediu nova senha' : ''}${chefe ? ' · chefe: ' + esc(chefe.nome || chefe.usuario) : ''}</span></div>
         ${mexe ? `<button data-a="senha">Senha</button><button data-a="restaurar" title="Volta a senha para 123456 e pede uma nova no próximo acesso">Restaurar senha</button>` : ''}
-        ${mexe && !eu ? `<button data-a="${u.ativo ? 'desativar' : 'ativar'}">${u.ativo ? 'Desativar' : 'Ativar'}</button><button data-a="excluir" class="perigo">Excluir</button>` : ''}
+        ${mexe && !eu ? `<button data-a="desativar">Desativar</button><button data-a="bloquear">🔒 Bloquear</button><button data-a="excluir" class="perigo">Excluir</button>` : ''}
         ${mexe && !eu ? `<div class="cad-campos"><label>Nível <select data-c="nivel">${opcoesNivel(u.nivel)}</select></label><label>Chefe imediato <select data-c="superior">${opcoesChefe(u)}</select></label></div>` : ''}
         <div class="acessos"><span class="rot">Acesso:</span></div>`;
       const acessos = l.querySelector('.acessos');
@@ -1001,6 +1008,13 @@
             acaoUsuario({ acao: 'excluir', usuario: u.usuario }, `Cadastro de ${quem} excluído.`);
           return;
         }
+        if (acao === 'desativar' || acao === 'bloquear') {
+          const txt = acao === 'desativar' ? `Desativar o cadastro de <b>${esc(quem)}</b>? Ele(a) sai do CTA e vai para <b>Cadastros desativados</b>, com o registro de quem desativou.`
+            : `Bloquear o acesso de <b>${esc(quem)}</b>? Ele(a) sai do CTA na hora e vai para <b>Cadastros bloqueados</b> até ser desbloqueado(a).`;
+          if (await dialogo({ titulo: acao === 'desativar' ? 'Desativar cadastro' : 'Bloquear cadastro', texto: txt, botoes: [['nao', 'Não'], ['sim', acao === 'desativar' ? 'Sim, desativar' : 'Sim, bloquear', 'perigo']] }) === 'sim')
+            acaoUsuario({ acao, usuario: u.usuario }, acao === 'desativar' ? `${quem} foi desativado(a).` : `${quem} foi bloqueado(a).`);
+          return;
+        }
         if (acao !== 'senha') return acaoUsuario({ acao, usuario: u.usuario }, 'Usuário atualizado.');
         // Troca de senha inline (o Windows/Electron não tem janela "prompt")
         const campo = document.createElement('input');
@@ -1023,6 +1037,7 @@
       box.appendChild(l);
     }
     if (!n) box.innerHTML = '<div class="vazio">Nenhum cadastro encontrado.</div>';
+    desenharDesativados();
     desenharBloqueados();
     preencherNovo();
   }
@@ -1045,20 +1060,44 @@
   // Aba "Bloqueados": contas bloqueadas por senha errada e pedidos de "Esqueci minha senha"
   function desenharBloqueados() {
     const box = $('#lista-bloqueados'); box.innerHTML = '';
-    const lista = usuariosMod.filter(u => (u.bloqueado || u.pedido) && podeMexer(u));
+    const lista = usuariosMod.filter(u => u.ativo && (u.bloqueado || u.pedido) && podeMexer(u));
     const selo = $('#selo-bloq'); selo.textContent = lista.length; selo.classList.toggle('oculto', !lista.length);
     if (!lista.length) { box.innerHTML = '<div class="vazio">Nenhuma conta bloqueada e nenhum pedido de senha. 👍</div>'; return; }
     for (const u of lista) {
       const l = document.createElement('div'); l.className = 'linha-usuario bloq';
       const quando = u.bloqueado ? (u.bloqueadoEm ? ' em ' + fmtDataMod(u.bloqueadoEm) : '') : '';
       const ponto = seloAcesso(u);
-      l.innerHTML = `<div class="info"><b>${ponto}</b><span class="papel">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${u.bloqueado ? '🔒 bloqueado após 10 tentativas' + quando : '🔑 pediu nova senha em ' + fmtDataMod(u.pedido)}</span></div>
+      l.innerHTML = `<div class="info"><b>${ponto}</b><span class="papel">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${u.bloqueado ? (u.bloqueadoPor ? '🔒 bloqueado por ' + esc(nomeDe(u.bloqueadoPor)) : '🔒 bloqueado após 10 tentativas') + quando : '🔑 pediu nova senha em ' + fmtDataMod(u.pedido)}</span></div>
         ${u.bloqueado ? '<button data-a="desbloquear">Desbloquear usuário</button>' : '<button data-a="dispensar">Dispensar pedido</button>'}
         <button data-a="restaurar" class="destaque">Restaurar senha padrão</button>`;
       l.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
         const a = b.dataset.a, quem = u.nome || u.usuario;
         acaoUsuario({ acao: a, usuario: u.usuario }, a === 'restaurar' ? `Senha de ${quem} restaurada para 123456 (conta desbloqueada).` : a === 'desbloquear' ? `${quem} desbloqueado(a).` : 'Pedido dispensado.')
           .then(ok => { if (ok && a === 'restaurar') cartaoAcesso({ usuario: u.usuario, nome: u.nome, titulo: '🔑 Senha restaurada' }); });
+      }));
+      box.appendChild(l);
+    }
+  }
+  const nomeDe = login => { const x = usuariosMod.find(y => y.usuario.toLowerCase() === String(login).toLowerCase()); return x ? (x.nome || x.usuario) : login; };
+  // Aba "Cadastros desativados": quem desativou e quando; reativar ou excluir
+  function desenharDesativados() {
+    const box = $('#lista-desativados'); box.innerHTML = '';
+    const lista = usuariosMod.filter(u => !u.ativo && podeMexer(u)).sort((a, b) => String(b.desativadoEm || '').localeCompare(String(a.desativadoEm || '')));
+    const selo = $('#selo-desat'); selo.textContent = lista.length; selo.classList.toggle('oculto', !lista.length);
+    if (!lista.length) { box.innerHTML = '<div class="vazio">Nenhum cadastro desativado.</div>'; return; }
+    for (const u of lista) {
+      const l = document.createElement('div'); l.className = 'linha-usuario desat';
+      const por = u.desativadoPor ? `desativado por <b>${esc(nomeDe(u.desativadoPor))}</b>${u.desativadoEm ? ' em ' + fmtDataMod(u.desativadoEm) : ''}` : 'desativado (antes do registro de quem desativou)';
+      l.innerHTML = `<div class="info"><b>${esc(u.nome || u.usuario)}</b><span class="papel">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${por}</span></div>
+        <button data-a="ativar" class="destaque">Reativar</button><button data-a="excluir" class="perigo">Excluir</button>`;
+      l.querySelectorAll('button').forEach(b => b.addEventListener('click', async () => {
+        const quem = u.nome || u.usuario;
+        if (b.dataset.a === 'excluir') {
+          if (await dialogo({ titulo: 'Excluir cadastro', texto: `Tem certeza que quer excluir o cadastro de <b>${esc(quem)}</b> (${esc(u.usuario)})? Esta ação não pode ser desfeita.`, botoes: [['nao', 'Não'], ['sim', 'Sim, excluir', 'perigo']] }) === 'sim')
+            acaoUsuario({ acao: 'excluir', usuario: u.usuario }, `Cadastro de ${quem} excluído.`);
+          return;
+        }
+        acaoUsuario({ acao: 'ativar', usuario: u.usuario }, `${quem} foi reativado(a).`);
       }));
       box.appendChild(l);
     }
@@ -1212,6 +1251,7 @@
   $('#form-novo-usuario').addEventListener('submit', async e => {
     e.preventDefault();
     const novo = { usuario: $('#nu-usuario').value.trim(), nome: $('#nu-nome').value.trim() };
+    if (!RX_LOGIN.test(novo.usuario)) { msgMod('Login fora do padrão. Use Nome_L: nome com inicial maiúscula, sublinhado e a inicial do sobrenome (ex.: Wellington_A).', true); $('#nu-usuario').focus(); return; }
     const feito = await acaoUsuario({ acao: 'adicionar', ...novo, nivel: $('#nu-papel').value, superior: $('#nu-superior').value, modulos: marcadosEm($('#nu-modulos')) }, 'Usuário adicionado com a senha padrão 123456.');
     if (feito) { e.target.reset(); desenharChipsNovo(); preencherNovo(); cartaoAcesso({ ...novo, titulo: '✅ Cadastro concluído' }); }
   });
