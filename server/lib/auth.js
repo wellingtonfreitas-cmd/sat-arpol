@@ -284,12 +284,23 @@ async function gerenciar(dados, quem) {
       u = exigir(alvo);
       if (u.usuario === quemObj.usuario) throw new Error('Você não pode desativar a sua própria conta.');
       u.ativo = false; encerrarSessao = true;
-      mudarPerfil = p => { p.desativadoPor = quemObj.usuario; p.desativadoEm = new Date().toISOString(); };
+      {
+        const just = String(dados.justificativa || '').replace(/\s+/g, ' ').trim();
+        if (just.length < 3) throw new Error('Escreva uma breve justificativa para desativar o cadastro.');
+        mudarPerfil = p => { p.desativadoPor = quemObj.usuario; p.desativadoEm = new Date().toISOString(); p.justificativa = just.slice(0, 300); };
+      }
       break;
     case 'ativar':
       u = exigir(alvo); u.ativo = true;
-      mudarPerfil = p => { delete p.desativadoPor; delete p.desativadoEm; p.reativadoPor = quemObj.usuario; p.reativadoEm = new Date().toISOString(); };
+      mudarPerfil = p => { delete p.desativadoPor; delete p.desativadoEm; delete p.justificativa; p.reativadoPor = quemObj.usuario; p.reativadoEm = new Date().toISOString(); };
       break;
+    case 'justificativa': {
+      u = exigir(alvo);
+      const just = String(dados.justificativa || '').replace(/\s+/g, ' ').trim();
+      if (just.length < 3) throw new Error('Escreva uma breve justificativa.');
+      mudarPerfil = p => { p.justificativa = just.slice(0, 300); p.justificativaPor = quemObj.usuario; p.justificativaEm = new Date().toISOString(); };
+      break;
+    }
     case 'bloquear':
       u = exigir(alvo);
       if (u.usuario === quemObj.usuario) throw new Error('Você não pode bloquear a sua própria conta.');
@@ -336,7 +347,7 @@ async function listarPublico() {
   return (await usuarios()).map(({ senha, ...u }) => {
     const p = pf[u.usuario.toLowerCase()] || {};
     return { ...u, papel: u.papel || 'tecnico', nivel: perfis.nivelDe(u, p), superior: p.superior || '', bloqueado: !!p.bloqueado, bloqueadoEm: p.bloqueadoEm || null, bloqueadoPor: p.bloqueadoPor || '',
-      desativadoPor: p.desativadoPor || '', desativadoEm: p.desativadoEm || null,
+      desativadoPor: p.desativadoPor || '', desativadoEm: p.desativadoEm || null, justificativa: p.justificativa || '',
       tentativas: p.tentativas || 0, pedido: p.pedido || null, excluido: !!p.excluido, modulos: modulosDe(u),
       // já fez o primeiro acesso: registrado no login (V.80) ou, para contas antigas, já trocou a senha inicial
       acessou: !!p.primeiroAcesso || !u.trocar_senha, primeiroAcesso: p.primeiroAcesso || null, ultimoAcesso: p.ultimoAcesso || null, acessos: p.acessos || 0 };

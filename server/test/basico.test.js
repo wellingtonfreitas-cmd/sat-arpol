@@ -47,14 +47,14 @@ test('restaurar senha padrão encerra a sessão antiga e pede troca', async () =
 });
 
 test('gerente cadastra, mas não cria administrador nem mexe no administrador', async () => {
-  await auth.gerenciar({ acao: 'adicionar', usuario: 'gerente1', nome: 'Gerente', senha: '123456', nivel: 'gerente' }, { usuario: 'admin', nivel: 'admin' });
-  const g = { usuario: 'gerente1', nivel: 'gerente' };
-  await auth.gerenciar({ acao: 'adicionar', usuario: 'sup1', nome: 'Supervisor', senha: '123456', nivel: 'supervisor', superior: 'gerente1' }, g);
-  await assert.rejects(auth.gerenciar({ acao: 'adicionar', usuario: 'adm2', senha: '123456', nivel: 'admin' }, g));
+  await auth.gerenciar({ acao: 'adicionar', usuario: 'Gerente_A', nome: 'Gerente', senha: '123456', nivel: 'gerente' }, { usuario: 'admin', nivel: 'admin' });
+  const g = { usuario: 'Gerente_A', nivel: 'gerente' };
+  await auth.gerenciar({ acao: 'adicionar', usuario: 'Supervisor_B', nome: 'Supervisor', senha: '123456', nivel: 'supervisor', superior: 'Gerente_A' }, g);
+  await assert.rejects(auth.gerenciar({ acao: 'adicionar', usuario: 'Admin_C', senha: '123456', nivel: 'admin' }, g));
   await assert.rejects(auth.gerenciar({ acao: 'restaurar', usuario: 'admin' }, g));
-  const lista = await auth.gerenciar({ acao: 'excluir', usuario: 'sup1' }, g);
+  const lista = await auth.gerenciar({ acao: 'excluir', usuario: 'Supervisor_B' }, g);
   assert.ok(!lista.some(u => u.usuario === 'sup1'));
-  await assert.rejects(auth.gerenciar({ acao: 'adicionar', usuario: 'x1', senha: '123456' }, { usuario: 'joao', nivel: 'tecnico' }));
+  await assert.rejects(auth.gerenciar({ acao: 'adicionar', usuario: 'Xavier_D', senha: '123456' }, { usuario: 'joao', nivel: 'tecnico' }));
 });
 
 test('acesso ao Hub por sub-aba e por projeto', () => {

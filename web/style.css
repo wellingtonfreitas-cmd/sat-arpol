@@ -1126,3 +1126,10 @@ html:not(.tema-claro) .tmd-tag.v { color: #8cbcf5; } html:not(.tema-claro) .tmd-
 .tmd-kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .tmd-r-fundo { stroke: #e0a100; } .tmd-l-fundo { background: #e0a100; }
 .selo-num.cinza { background: #8a94a6; }
+
+/* V.105: justificativa da desativação */
+.just-rot { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 6px; text-align: left; }
+.just-rot small { font-weight: 400; color: var(--suave); }
+.just-campo { width: 100%; box-sizing: border-box; resize: vertical; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--borda); background: var(--fundo-campo, transparent); color: var(--texto); font: inherit; font-size: 14px; }
+.desat-just { margin-top: 6px; font-size: 12.5px; color: var(--texto); padding: 6px 10px; border-radius: 8px; background: rgba(224,138,0,.08); border-left: 3px solid #e08a00; }
+.desat-just span { display: block; font-size: 11px; font-weight: 700; color: var(--suave); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }

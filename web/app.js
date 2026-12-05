@@ -1011,8 +1011,13 @@
         if (acao === 'desativar' || acao === 'bloquear') {
           const txt = acao === 'desativar' ? `Desativar o cadastro de <b>${esc(quem)}</b>? Ele(a) sai do CTA e vai para <b>Cadastros desativados</b>, com o registro de quem desativou.`
             : `Bloquear o acesso de <b>${esc(quem)}</b>? Ele(a) sai do CTA na hora e vai para <b>Cadastros bloqueados</b> até ser desbloqueado(a).`;
-          if (await dialogo({ titulo: acao === 'desativar' ? 'Desativar cadastro' : 'Bloquear cadastro', texto: txt, botoes: [['nao', 'Não'], ['sim', acao === 'desativar' ? 'Sim, desativar' : 'Sim, bloquear', 'perigo']] }) === 'sim')
-            acaoUsuario({ acao, usuario: u.usuario }, acao === 'desativar' ? `${quem} foi desativado(a).` : `${quem} foi bloqueado(a).`);
+          if (acao === 'desativar') {
+            const just = await pedirJustificativa('Desativar cadastro', txt, '', 'Sim, desativar');
+            if (just !== null) acaoUsuario({ acao, usuario: u.usuario, justificativa: just }, `${quem} foi desativado(a).`);
+            return;
+          }
+          if (await dialogo({ titulo: 'Bloquear cadastro', texto: txt, botoes: [['nao', 'Não'], ['sim', 'Sim, bloquear', 'perigo']] }) === 'sim')
+            acaoUsuario({ acao, usuario: u.usuario }, `${quem} foi bloqueado(a).`);
           return;
         }
         if (acao !== 'senha') return acaoUsuario({ acao, usuario: u.usuario }, 'Usuário atualizado.');
@@ -1079,6 +1084,20 @@
     }
   }
   const nomeDe = login => { const x = usuariosMod.find(y => y.usuario.toLowerCase() === String(login).toLowerCase()); return x ? (x.nome || x.usuario) : login; };
+  // Pede a breve justificativa (obrigatória) num diálogo; devolve o texto ou null se cancelar
+  async function pedirJustificativa(titulo, texto, atual, rotuloSim, cls = 'perigo') {
+    let campo = null, valor = null;
+    while (true) {
+      const r = await dialogo({ titulo, texto, extra: `<label class="just-rot">Breve justificativa <small>(obrigatória)</small></label>
+          <textarea class="just-campo" style="min-width:min(420px,100%)" maxlength="300" rows="3" placeholder="Ex.: desligado da empresa, fim do contrato, afastamento…">${esc(atual || '')}</textarea>
+          <div class="mod-msg just-msg"></div>`,
+        botoes: [['nao', 'Cancelar'], ['sim', rotuloSim, cls]],
+        aoAbrir: () => { campo = $('#dlg-extra .just-campo'); setTimeout(() => campo?.focus(), 50); if (valor !== null) $('#dlg-extra .just-msg').textContent = 'Escreva pelo menos 3 letras.'; } });
+      if (r !== 'sim') return null;
+      valor = String(campo?.value || '').trim();
+      if (valor.length >= 3) return valor;
+    }
+  }
   // Aba "Cadastros desativados": quem desativou e quando; reativar ou excluir
   function desenharDesativados() {
     const box = $('#lista-desativados'); box.innerHTML = '';
@@ -1088,13 +1107,19 @@
     for (const u of lista) {
       const l = document.createElement('div'); l.className = 'linha-usuario desat';
       const por = u.desativadoPor ? `desativado por <b>${esc(nomeDe(u.desativadoPor))}</b>${u.desativadoEm ? ' em ' + fmtDataMod(u.desativadoEm) : ''}` : 'desativado (antes do registro de quem desativou)';
-      l.innerHTML = `<div class="info"><b>${esc(u.nome || u.usuario)}</b><span class="papel">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${por}</span></div>
-        <button data-a="ativar" class="destaque">Reativar</button><button data-a="excluir" class="perigo">Excluir</button>`;
+      l.innerHTML = `<div class="info"><b>${esc(u.nome || u.usuario)}</b><span class="papel">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${por}</span>
+          <div class="desat-just"><span>Justificativa</span>${u.justificativa ? esc(u.justificativa) : '<i>sem justificativa registrada</i>'}</div></div>
+        <button data-a="just">✏️ Justificativa</button><button data-a="ativar" class="destaque">Reativar</button><button data-a="excluir" class="perigo">Excluir</button>`;
       l.querySelectorAll('button').forEach(b => b.addEventListener('click', async () => {
         const quem = u.nome || u.usuario;
         if (b.dataset.a === 'excluir') {
           if (await dialogo({ titulo: 'Excluir cadastro', texto: `Tem certeza que quer excluir o cadastro de <b>${esc(quem)}</b> (${esc(u.usuario)})? Esta ação não pode ser desfeita.`, botoes: [['nao', 'Não'], ['sim', 'Sim, excluir', 'perigo']] }) === 'sim')
             acaoUsuario({ acao: 'excluir', usuario: u.usuario }, `Cadastro de ${quem} excluído.`);
+          return;
+        }
+        if (b.dataset.a === 'just') {
+          const just = await pedirJustificativa('Justificativa da desativação', `Cadastro de <b>${esc(quem)}</b>.`, u.justificativa, 'Salvar', 'primario');
+          if (just !== null) acaoUsuario({ acao: 'justificativa', usuario: u.usuario, justificativa: just }, 'Justificativa salva.');
           return;
         }
         acaoUsuario({ acao: 'ativar', usuario: u.usuario }, `${quem} foi reativado(a).`);
