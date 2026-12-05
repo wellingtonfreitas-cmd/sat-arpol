@@ -1,3 +1,3 @@
-CTA V.96
+CTA V.97
 
-CTA Team: abas na ordem da hierarquia (Gerência › Coordenação › Supervisão). Cada aba lista quem está naquele nível em linhas recolhidas; ao tocar, mostra toda a equipe abaixo em cadeia (ex.: Lucas › Thiago › Francisco).
+Bot mais rápido e direto: respostas curtas, ativação por voz mais confiável

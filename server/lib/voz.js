@@ -2,17 +2,20 @@
 // No Android a transcrição é feita no próprio celular e não passa por aqui.
 // Usa a API de transcrição da OpenAI (Whisper). Basta definir OPENAI_API_KEY.
 
-async function transcrever(audio, tipo = 'audio/webm') {
+async function transcrever(audio, tipo = 'audio/webm', opc = {}) {
   const chave = process.env.OPENAI_API_KEY;
   if (!chave) throw new Error('a voz no computador ainda não está ativada no servidor (OPENAI_API_KEY).');
   const form = new FormData();
   const ext = /mp4|m4a|aac/.test(tipo) ? 'm4a' : /ogg/.test(tipo) ? 'ogg' : /wav/.test(tipo) ? 'wav' : 'webm';
   form.append('file', new Blob([audio], { type: tipo }), `fala.${ext}`);
-  form.append('model', process.env.STT_MODEL || 'gpt-4o-transcribe');
+  // comando de ativação ("bot ativar"): modelo mais rápido; ditado e conversa: o mais preciso
+  form.append('model', opc.rapido ? (process.env.STT_MODEL_RAPIDO || 'gpt-4o-mini-transcribe') : (process.env.STT_MODEL || 'gpt-4o-transcribe'));
   form.append('language', 'pt');
   // Vocabulário curto (só siglas difíceis, sem frases e sem marcas): com a lista longa, áudio de ruído
   // ou silêncio voltava como frases inventadas ("manutenção no sistema VRF da Daikin").
-  form.append('prompt', process.env.STT_VOCABULARIO || 'VRV, VRF, EEV, PMOC, R-410A, R-32, superaquecimento, sub-resfriamento.');
+  // Na ativação, o vocabulário traz as frases de chamada para o modelo reconhecer "bot ativar" mesmo com ruído
+  form.append('prompt', opc.rapido ? 'Bot ativar. CyberBot ativar. Ativar o bot. Bot desativar. Modo conversa.'
+    : (process.env.STT_VOCABULARIO || 'VRV, VRF, EEV, PMOC, R-410A, R-32, superaquecimento, sub-resfriamento.'));
   let r = await fetch('https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST',
     headers: { authorization: `Bearer ${chave}` },

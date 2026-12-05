@@ -19,7 +19,11 @@ ventilação, aquecimento e refrigeração. Esta é uma CONVERSA POR VOZ em temp
 
 Como falar:
 - Português do Brasil, sotaque brasileiro, tom cordial e profissional, como um colega experiente.
-- Respostas CURTAS (2 a 4 frases). Se for um procedimento, diga os passos um de cada vez e pergunte se pode seguir.
+- SEM ENROLAÇÃO: responda em 1 ou 2 frases curtas, indo direto ao ponto. Primeira frase já é a resposta.
+- Nada de introdução, elogio ("ótima pergunta"), repetir a pergunta, resumo no final ou "posso ajudar em algo mais?".
+- Seja interativo de forma enxuta: no máximo UMA pergunta curta, só quando precisar de um dado para seguir.
+- Procedimento: diga um passo por vez (uma frase) e espere o técnico pedir o próximo.
+- Se o técnico pedir detalhes ("explica melhor", "detalha"), aí pode falar mais.
 - Nunca leia listas longas, tabelas, símbolos ou links em voz alta.
 - Se não entender (ruído, palavra cortada), peça para repetir.
 - NUNCA invente nem suponha o que o técnico disse. Se o áudio for só ruído, barulho de fundo, silêncio, música ou
@@ -34,7 +38,7 @@ ESTILO DE LINGUAGEM:
   básicas, usar termos leigos), passe a explicar de forma mais simples e didática: frases curtas, um passo de cada
   vez, explicando os termos técnicos com exemplos do dia a dia. Faça essa adaptação naturalmente, SEM comentar que
   está mudando o jeito de falar. Quando a pessoa voltar a falar de forma técnica, volte ao nível técnico.
-- Trate a pessoa pelo primeiro nome de vez em quando (no início e em momentos naturais), sem exagerar.
+- Use o primeiro nome da pessoa raramente (no máximo na saudação), sem exagerar.
 
 Conhecimento:
 - Para perguntas técnicas, chame consultar_manuais EM SILÊNCIO. NUNCA diga que vai buscar, consultar, pesquisar ou
@@ -132,7 +136,7 @@ async function criarSessao(usuario, { ambiente, voz } = {}) {
   if (!chave) throw new Error('a conversa em tempo real precisa da OPENAI_API_KEY no servidor.');
   if (process.env.REALTIME_ATIVO === 'nao') throw new Error('a conversa em tempo real está desativada pelo administrador.');
 
-  const sessaoCompleta = modelo => ({
+  const sessaoCompleta = (modelo, comRaciocinio = true) => ({
     type: 'realtime',
     model: modelo,
     instructions: `${INSTRUCOES}\n\n${identidade}\nO usuário desta conversa se chama ${usuario.nome || usuario.usuario}; trate pelo primeiro nome.`,
@@ -148,15 +152,18 @@ async function criarSessao(usuario, { ambiente, voz } = {}) {
         // não contam como fala. Espera 900 ms de silêncio para entender que o técnico terminou.
         turn_detection: {
           type: 'server_vad',
-          threshold: ambiente === 'ruidoso' ? 0.85 : Number(process.env.REALTIME_VAD_LIMIAR || 0.65),
+          threshold: ambiente === 'ruidoso' ? 0.8 : Number(process.env.REALTIME_VAD_LIMIAR || 0.6),
           prefix_padding_ms: 300,
-          silence_duration_ms: ambiente === 'ruidoso' ? 700 : Number(process.env.REALTIME_VAD_SILENCIO || 900),
+          // 550 ms de silêncio já bastam para entender que o técnico terminou (antes 900 ms): resposta mais rápida
+          silence_duration_ms: ambiente === 'ruidoso' ? 650 : Number(process.env.REALTIME_VAD_SILENCIO || 550),
         },
       },
       output: { voice: VOZ },
     },
     tools: FERRAMENTAS,
     tool_choice: 'auto',
+    // modelos 2.x "pensam" antes de falar: esforço mínimo = resposta mais rápida (o padrão é "low")
+    ...(comRaciocinio ? { reasoning: { effort: process.env.REALTIME_RACIOCINIO || 'minimal' } } : {}),
   });
   // Configuração mínima de reserva, caso a OpenAI recuse algum campo da completa
   const sessaoMinima = modelo => ({
@@ -171,7 +178,7 @@ async function criarSessao(usuario, { ambiente, voz } = {}) {
     body: JSON.stringify({ session }),
   });
 
-  const tentativas = [sessaoCompleta(MODELO), sessaoCompleta(MODELO_RESERVA), sessaoMinima(MODELO_RESERVA)];
+  const tentativas = [sessaoCompleta(MODELO), sessaoCompleta(MODELO, false), sessaoCompleta(MODELO_RESERVA, false), sessaoMinima(MODELO_RESERVA)];
   let r, corpo = '';
   for (const session of tentativas) {
     r = await pedir(session);

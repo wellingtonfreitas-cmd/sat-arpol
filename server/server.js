@@ -568,7 +568,7 @@ const servidor = http.createServer(async (req, res) => {
 
       if (rota === '/api/voz' && req.method === 'POST') {
         const audio = await lerCorpo(req);
-        return enviar(res, 200, { texto: await transcrever(audio, req.headers['content-type'] || 'audio/webm') });
+        return enviar(res, 200, { texto: await transcrever(audio, req.headers['content-type'] || 'audio/webm', { rapido: url.searchParams.get('uso') === 'ativacao' }) });
       }
 
       return enviar(res, 404, { erro: 'Rota não encontrada' });
