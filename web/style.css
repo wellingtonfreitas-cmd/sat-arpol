@@ -1099,3 +1099,29 @@ html:not(.tema-claro) .tmd-r-val { stroke: #4d9cf0; }
 .tmd-l-val { background: #1f7ae0; } .tmd-l-fundo { background: rgba(138,148,166,.45); }
 .tmd-alertas { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--texto); }
 .tmd-alertas li { padding: 8px 10px; border-radius: 10px; background: rgba(224,138,0,.09); }
+
+/* V.102: Alocados x Cobertura de Férias por supervisor */
+.tmd-card.largo { grid-column: span 2; }
+@media (max-width: 700px) { .tmd-card.largo { grid-column: auto; } }
+.tmd-leg-linha { flex-direction: row; gap: 16px; margin: -4px 0 10px; font-size: 12px; }
+.tmd-l-cob { background: #e0a100; }
+.tmd-sups { display: flex; flex-direction: column; gap: 4px; }
+.tmd-sup summary { list-style: none; display: grid; grid-template-columns: minmax(80px, 28%) 1fr 54px; align-items: center; gap: 8px; font-size: 12.5px; padding: 5px 4px; border-radius: 8px; cursor: pointer; }
+.tmd-sup summary::-webkit-details-marker { display: none; }
+.tmd-sup summary:hover { background: rgba(27,143,196,.06); }
+.tmd-pilha { display: flex; gap: 2px; height: 12px; }
+.tmd-pilha i { display: block; height: 100%; }
+.tmd-pilha i.v { background: #1f7ae0; border-radius: 0; }
+.tmd-pilha i.c { background: #e0a100; border-radius: 0 4px 4px 0; }
+.tmd-pilha i.v:last-child { border-radius: 0 4px 4px 0; }
+html:not(.tema-claro) .tmd-pilha i.v { background: #4d9cf0; }
+.tmd-sup-n { text-align: right; color: var(--texto); font-variant-numeric: tabular-nums; font-weight: 600; }
+.tmd-sup-corpo { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--texto); padding: 6px 8px 10px; margin: 0 4px 4px; border-left: 2px solid rgba(27,143,196,.25); }
+.tmd-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; margin-right: 6px; }
+.tmd-tag.v { background: rgba(31,122,224,.12); color: #1f6fd0; }
+.tmd-tag.c { background: rgba(224,161,0,.15); color: #9a6a00; }
+html:not(.tema-claro) .tmd-tag.v { color: #8cbcf5; } html:not(.tema-claro) .tmd-tag.c { color: #f0c45a; }
+.tmd-sup-ct { font-size: 11.5px; color: var(--suave); }
+.tmd-dica { font-size: 11.5px; color: var(--suave); margin-top: 8px; }
+.tmd-kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.tmd-r-fundo { stroke: #e0a100; } .tmd-l-fundo { background: #e0a100; }

@@ -2449,7 +2449,7 @@
       return '<div class="tmd-barras">' + itens.map(([rot, v, extra]) => `<div class="tmd-barra" title="${esc(rot)}: ${v} ${unid}${extra ? ' · ' + esc(extra) : ''}">
         <span class="tmd-barra-r">${esc(rot)}</span><span class="tmd-barra-t"><i style="width:${Math.max(v ? 3 : 0, v * 100 / max)}%"></i></span><b>${v}</b></div>`).join('') + '</div>';
     };
-    // rosca: alocados em contrato x sem contrato
+    // rosca: alocados em contrato x Cobertura de Férias
     const rosca = (a, b) => {
       const tot = a + b, r = 52, C = 2 * Math.PI * r, fa = tot ? a / tot : 0;
       return `<div class="tmd-rosca"><svg viewBox="0 0 140 140" role="img" aria-label="${a} alocados e ${b} em Cobertura de Férias">
@@ -2460,13 +2460,29 @@
     };
     const ordemNiveis = ['gerente', 'coordenador', 'supervisor', ...(d.campo || [])];
     const porNivel = ordemNiveis.map(n => [tmNivel(n), outros.filter(p => p.nivel === n).length]).filter(x => x[1]);
-    const porSup = sups.map(s => { const eq = tmFilhos(s.usuario).filter(p => tmCampo(p.nivel)).length, cts = tmContratosDe(s.usuario).length;
-      return [s.nome || s.usuario, eq, `${cts} contrato${cts === 1 ? '' : 's'}`]; }).sort((a, b) => b[1] - a[1]).slice(0, 12);
+    // Por supervisor: quem está alocado em contrato e quem está disponível na Cobertura de Férias
+    const porSup = sups.map(sp => {
+      const eq = tmFilhos(sp.usuario).filter(p => tmCampo(p.nivel)).sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
+      return { sup: sp, aloc: eq.filter(p => alocados.has(tmK(p.usuario))), cob: eq.filter(p => !alocados.has(tmK(p.usuario))), cts: tmContratosDe(sp.usuario).length };
+    }).sort((a, b) => (b.aloc.length + b.cob.length) - (a.aloc.length + a.cob.length));
+    const maxSup = Math.max(1, ...porSup.map(x => x.aloc.length + x.cob.length));
+    const nomes = l => l.map(p => esc(p.nome || p.usuario)).join(', ');
+    const htmlPorSup = porSup.length ? `<div class="tmd-leg tmd-leg-linha"><div><i class="tmd-l-val"></i>Em contrato</div><div><i class="tmd-l-cob"></i>Cobertura de Férias</div></div>
+      <div class="tmd-sups">` + porSup.map(x => `<details class="tmd-sup">
+        <summary title="${esc(x.sup.nome || x.sup.usuario)}: ${x.aloc.length} em contrato, ${x.cob.length} em Cobertura de Férias">
+          <span class="tmd-barra-r"><b>${esc(x.sup.nome || x.sup.usuario)}</b></span>
+          <span class="tmd-pilha">${x.aloc.length ? `<i class="v" style="width:${x.aloc.length * 100 / maxSup}%"></i>` : ''}${x.cob.length ? `<i class="c" style="width:${x.cob.length * 100 / maxSup}%"></i>` : ''}</span>
+          <span class="tmd-sup-n">${x.aloc.length} · ${x.cob.length}</span>
+        </summary>
+        <div class="tmd-sup-corpo">
+          <div><span class="tmd-tag v">Em contrato (${x.aloc.length})</span> ${x.aloc.length ? nomes(x.aloc) : '<span class="tm-nada">ninguém</span>'}</div>
+          <div><span class="tmd-tag c">Cobertura de Férias (${x.cob.length})</span> ${x.cob.length ? nomes(x.cob) : '<span class="tm-nada">ninguém disponível</span>'}</div>
+          <div class="tmd-sup-ct">${x.cts} contrato${x.cts === 1 ? '' : 's'}</div>
+        </div></details>`).join('') + '</div><div class="tmd-dica">Toque no supervisor para ver os nomes.</div>' : '';
     const porContrato = d.contratos.map(c => [c.nome, c.tecnicos.length, 'Supervisor: ' + tmNome(c.supervisor)]).sort((a, b) => b[1] - a[1]).slice(0, 12);
     const topAcessos = [...outros].sort((a, b) => (b.acessos || 0) - (a.acessos || 0)).slice(0, 8).map(p => [p.nome || p.usuario, p.acessos || 0, tmNivel(p.nivel)]);
     const cartao = (tit, corpo, largo) => `<div class="tmd-card${largo ? ' largo' : ''}"><div class="tmd-card-t">${tit}</div>${corpo}</div>`;
     const alertas = [
-      semContrato ? `<li>👷 <b>${semContrato}</b> ${semContrato === 1 ? 'pessoa' : 'pessoas'} de campo em Cobertura de Férias</li>` : '',
       sups.filter(s => !tmContratosDe(s.usuario).length).length ? `<li>📄 <b>${sups.filter(s => !tmContratosDe(s.usuario).length).length}</b> supervisor(es) sem contrato</li>` : '',
       semChefe.length ? `<li>🧭 <b>${semChefe.length}</b> sem chefe imediato: ${semChefe.slice(0, 6).map(p => esc(p.nome || p.usuario)).join(', ')}${semChefe.length > 6 ? '…' : ''}</li>` : '',
       nunca ? `<li>🔑 <b>${nunca}</b> ${nunca === 1 ? 'cadastro ainda não acessou' : 'cadastros ainda não acessaram'} o CTA</li>` : '',
@@ -2477,12 +2493,13 @@
         ${kpi('<span class="tmd-on"></span>', online, 'Online agora', `${pct(online, outros.length)}% da equipe`)}
         ${kpi('📄', d.contratos.length, 'Contratos', `${d.contratos.reduce((s, c) => s + c.tecnicos.length, 0)} alocações`)}
         ${kpi('✅', pct(comContrato, campo.length) + '%', 'Campo alocado', `${comContrato} de ${campo.length}`)}
+        ${kpi('🏖️', semContrato, 'Cobertura de Férias', 'disponíveis')}
         ${kpi('📅', ativos7, 'Ativos em 7 dias', `${nunca} nunca acessaram`)}
       </div>
       <div class="tmd-grade">
         ${cartao('Alocação do pessoal de campo', rosca(comContrato, semContrato))}
         ${cartao('Equipe por nível', barras(porNivel, 'pessoas'))}
-        ${porSup.length ? cartao('Equipe de campo por supervisor', barras(porSup, 'pessoas')) : ''}
+        ${porSup.length ? cartao('Alocados × Cobertura de Férias por supervisor', htmlPorSup, true) : ''}
         ${porContrato.length ? cartao('Técnicos por contrato', barras(porContrato, 'técnicos')) : ''}
         ${cartao('Quem mais acessa o CTA', barras(topAcessos, 'acessos'))}
         ${cartao('Pontos de atenção', alertas ? `<ul class="tmd-alertas">${alertas}</ul>` : '<div class="tm-nada">✅ Tudo em ordem.</div>')}
