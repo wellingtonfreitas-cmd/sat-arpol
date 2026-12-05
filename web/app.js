@@ -2679,34 +2679,43 @@
     ? `*CTA · Centro Técnico Arpol*\n${c.nome ? `Olá, ${c.nome.split(/\s+/)[0]}! ` : ''}Seu acesso ao CTA:\n\n🔗 Link: ${linkAcesso()}\n👤 Usuário: ${c.usuario}\n🔑 Senha: ${SENHA_PADRAO}\n\nNo primeiro acesso o CTA pede para você criar a sua senha pessoal. O app para Windows e Android pode ser baixado na tela de entrada.`
     : `*CTA · Centro Técnico Arpol*\nAcesse o CTA pelo link: ${linkAcesso()}`;
   async function compartilharAcesso(c, modo) {
-    const texto = textoAcesso(c), nomeArq = c.usuario ? `CTA-acesso-${nomeSeguro(c.usuario)}.png` : 'CTA-QR-Code-acesso.png';
+    const texto = textoAcesso(c), nomeArq = c.usuario ? `CTA-acesso-${nomeSeguro(c.usuario)}.png` : 'CTA-QR-Code-acesso.jpg';
     if (modo === 'copiar') { try { await navigator.clipboard.writeText(texto); return 'Texto copiado. É só colar na conversa.'; } catch { return 'Não foi possível copiar neste aparelho.'; } }
     if (modo === 'whatsapp') { abrirLink('https://wa.me/?text=' + encodeURIComponent(texto)); return ''; }
-    const blob = await imagemAcesso(c);
+    // QR Code padrão: compartilha a arte oficial "Acesse o nosso portal"; cartão de usuário: imagem gerada com usuário e senha
+    const blob = c.usuario ? await imagemAcesso(c) : await fetch(ARTE_PORTAL).then(r => r.ok ? r.blob() : null).catch(() => null) || await imagemAcesso(c);
     if (NATIVO && cap?.Plugins?.Filesystem && cap?.Plugins?.Share) {
       const b64 = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
       const w = await cap.Plugins.Filesystem.writeFile({ path: nomeArq, data: b64, directory: 'CACHE' });
       await cap.Plugins.Share.share({ title: 'Acesso ao CTA', text: texto, files: [w.uri], dialogTitle: 'Compartilhar acesso' }); return '';
     }
-    const arq = new File([blob], nomeArq, { type: 'image/png' });
+    const arq = new File([blob], nomeArq, { type: blob.type || 'image/png' });
     if (modo === 'compartilhar' && navigator.canShare?.({ files: [arq] })) { try { await navigator.share({ title: 'Acesso ao CTA', text: texto, files: [arq] }); return ''; } catch (e) { if (e.name === 'AbortError') return ''; } }
     if (modo === 'compartilhar' && navigator.share) { try { await navigator.share({ title: 'Acesso ao CTA', text: texto }); return ''; } catch (e) { if (e.name === 'AbortError') return ''; } }
     const a = document.createElement('a'); a.href = URL.createObjectURL(arq); a.download = nomeArq; document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
     return modo === 'compartilhar' ? 'Imagem salva: anexe no WhatsApp ou e-mail. O texto também pode ser copiado.' : `Imagem salva: ${nomeArq}`;
   }
+  const ARTE_PORTAL = 'assets/cta-portal-qr.jpg';
   function cartaoAcesso(c) {
     const comUsuario = !!c.usuario;
-    const extra = `<div class="acesso-cartao">
-        <div class="acesso-qr">${qrSvg(linkAcesso(), 220)}</div>
+    const ic = { wpp: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z"/><path d="M8.8 8.5c.2-.5.5-.5.8-.5h.5c.2 0 .4 0 .6.5l.7 1.6c.1.2.1.4 0 .6l-.5.7c-.1.2-.1.4 0 .5.6 1 1.4 1.8 2.4 2.3.2.1.4.1.5 0l.7-.8c.2-.2.4-.2.6-.1l1.6.8c.2.1.3.3.3.5 0 .9-.7 1.8-1.7 1.9-1 .1-2.4-.3-4-1.6-1.6-1.4-2.6-3-2.7-4.1 0-.6.1-1 .2-1.3z"/></svg>',
+      copiar: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>',
+      salvar: '<svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>',
+      enviar: '<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>' };
+    const extra = `<div class="acesso-cartao${comUsuario ? '' : ' acesso-padrao'}">
+        ${comUsuario ? `<div class="acesso-qr">${qrSvg(linkAcesso(), 220)}</div>
         <div class="acesso-link">${esc(linkAcesso())}</div>
-        ${comUsuario ? `<div class="acesso-dados"><div><span>Nome</span><b>${esc(c.nome || c.usuario)}</b></div><div><span>Usuário</span><b>${esc(c.usuario)}</b></div><div><span>Senha</span><b>${SENHA_PADRAO}</b></div></div>
-        <p class="texto-ajuda">No primeiro acesso o CTA pede para criar a senha pessoal.</p>` : '<p class="texto-ajuda">QR Code padrão: aponte a câmera do celular para abrir o CTA. O app para Windows e Android pode ser baixado na tela de entrada.</p>'}
+        <div class="acesso-dados"><div><span>Nome</span><b>${esc(c.nome || c.usuario)}</b></div><div><span>Usuário</span><b>${esc(c.usuario)}</b></div><div><span>Senha</span><b>${SENHA_PADRAO}</b></div></div>
+        <p class="texto-ajuda">No primeiro acesso o CTA pede para criar a senha pessoal.</p>`
+        : `<img class="acesso-arte" src="${ARTE_PORTAL}" alt="Acesse o portal CTA: escaneie o QR Code">`}
         <div class="acesso-botoes">
-          <button type="button" class="btn-primario" data-ac="compartilhar">📤 Compartilhar</button>
-          <button type="button" class="btn-sec" data-ac="whatsapp">💬 WhatsApp</button>
-          <button type="button" class="btn-sec" data-ac="copiar">📋 Copiar texto</button>
-          <button type="button" class="btn-sec" data-ac="imagem">🖼️ Salvar imagem</button>
+          <button type="button" class="acesso-principal" data-ac="compartilhar">${ic.enviar}<span>Compartilhar</span></button>
+          <div class="acesso-opcoes">
+            <button type="button" data-ac="whatsapp">${ic.wpp}<span>WhatsApp</span></button>
+            <button type="button" data-ac="copiar">${ic.copiar}<span>${comUsuario ? 'Copiar texto' : 'Copiar link'}</span></button>
+            <button type="button" data-ac="imagem">${ic.salvar}<span>Salvar imagem</span></button>
+          </div>
         </div><div class="mod-msg acesso-msg"></div></div>`;
     dialogo({ titulo: c.titulo || '📱 QR Code de acesso ao CTA', extra, botoes: [['ok', 'Fechar', 'primario']],
       aoAbrir: () => $('#dlg-extra').querySelectorAll('[data-ac]').forEach(b => b.addEventListener('click', async () => {
