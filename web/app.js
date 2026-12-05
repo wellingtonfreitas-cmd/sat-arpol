@@ -885,6 +885,14 @@
     for (const p of projetosHub) linha.appendChild(chip(p.chave, p.nome.replace(/^CTA\s+/i, '')));
     const cHub = chip('hub', 'Hub', 'chip-hub'); linha.appendChild(cHub);
     raiz.appendChild(linha);
+    // Feedback: gerente/administrador podem dar "Gerenciar feedbacks" (ver todos, responder e liberar) a quem está abaixo
+    let subFb = null;
+    if (opc.gestaoFb) {
+      subFb = document.createElement('div'); subFb.className = 'acessos-sub';
+      subFb.innerHTML = '<span class="rot-sub">Feedback:</span>';
+      subFb.appendChild(chip('feedback-gestao', '🛡️ Gerenciar feedbacks (ver todos e responder)', 'chip-todos'));
+      raiz.appendChild(subFb);
+    }
     const sub = document.createElement('div'); sub.className = 'acessos-sub';
     sub.innerHTML = '<span class="rot-sub">Abas do Hub:</span>';
     const cVisao = chip('hub-visao', '📊 Visão geral'), cImpl = chip('hub-impl', '🏗️ Implantação');
@@ -906,6 +914,7 @@
     const atualizar = () => {
       raiz.querySelectorAll('.chip-mod').forEach(c => c.classList.toggle('marcado', c.querySelector('input').checked));
       sub.classList.toggle('oculto', !cb('hub').checked);
+      if (subFb) { const fb = cb('feedback'); subFb.classList.toggle('oculto', !(fb && fb.checked)); if (fb && !fb.checked) cb('feedback-gestao').checked = false; }
       sub2.classList.toggle('oculto', !cb('hub').checked || !cb('hub-impl').checked);
       const todos = cb('impl-todos').checked;
       sub2.querySelectorAll('input:not([value="impl-todos"])').forEach(i => { i.disabled = todos; i.closest('.chip-mod').classList.toggle('desligado', todos); });
@@ -989,7 +998,7 @@
               usuariosMod = r.usuarios; msgMod(`Acessos de ${u.nome || u.usuario} salvos.`);
             } catch (e) { msgMod(e.message, true); }
           }, 500);
-        }, { cliente: u.nivel === 'cliente' }));
+        }, { cliente: u.nivel === 'cliente', gestaoFb: (souAdmin || meuNivel === 'gerente') && u.nivel !== 'cliente' }));
       }
       l.querySelectorAll('select[data-c]').forEach(sel => sel.addEventListener('change', () => {
         const c = sel.dataset.c;
@@ -2948,9 +2957,14 @@
   }
   function abaFeedback(aba) {
     // Cliente: só Enviar e Meus. Equipe: Enviar, Mural, Meus e Clientes (com contador de feedbacks de cliente sem resposta)
-    const cliente = !!FB.dados?.cliente;
-    document.querySelectorAll('#fb-abas .fb-aba').forEach(b => b.classList.toggle('oculto', cliente && !['enviar', 'meus'].includes(b.dataset.fb)));
-    if (cliente && !['enviar', 'meus'].includes(aba)) aba = 'enviar';
+    // Cliente: Enviar e Meus. Equipe sem gestão: Enviar, Meus e "Para mim" (o que a gerência liberou).
+    // Gerência (administrador, gerente ou quem tem "Gerenciar feedbacks"): Enviar, Mural, Meus e Clientes.
+    const cliente = !!FB.dados?.cliente, gestor = !!FB.dados?.gestor;
+    const permitidas = cliente ? ['enviar', 'meus'] : gestor ? ['enviar', 'mural', 'meus', 'clientes'] : ['enviar', 'mural', 'meus'];
+    document.querySelectorAll('#fb-abas .fb-aba').forEach(b => b.classList.toggle('oculto', !permitidas.includes(b.dataset.fb)));
+    const abaMural = document.querySelector('#fb-abas [data-fb="mural"]');
+    if (abaMural) abaMural.textContent = gestor ? '📋 Mural' : '📥 Para mim';
+    if (!permitidas.includes(aba)) aba = 'enviar';
     const pend = (FB.dados?.itens || []).filter(f => f.cliente && !f.resposta).length, selo = $('#fb-selo-cli');
     if (selo) { selo.textContent = pend; selo.classList.toggle('oculto', cliente || !pend); }
     $('#fb-anonimo')?.closest('label')?.classList.toggle('oculto', cliente);
@@ -2965,8 +2979,9 @@
     const d = FB.dados; if (!d) return;
     const cli = FB.aba === 'clientes';
     // Mural interno não mostra o que veio de cliente; a aba Clientes mostra só isso
-    let lista = FB.aba === 'meus' ? d.itens.filter(f => f.meu) : cli ? d.itens.filter(f => f.cliente) : d.itens.filter(f => !f.cliente);
-    const base = cli ? d.itens.filter(f => f.cliente) : d.itens.filter(f => !f.cliente);
+    const paraMim = FB.aba === 'mural' && !d.gestor;
+    let lista = FB.aba === 'meus' ? d.itens.filter(f => f.meu) : paraMim ? d.itens.filter(f => f.liberadoParaMim) : cli ? d.itens.filter(f => f.cliente) : d.itens.filter(f => !f.cliente);
+    const base = paraMim ? d.itens.filter(f => f.liberadoParaMim) : cli ? d.itens.filter(f => f.cliente) : d.itens.filter(f => !f.cliente);
     const ft = $('#fb-f-tipo').value, fs = $('#fb-f-status').value, fa = $('#fb-f-area').value;
     if (ft) lista = lista.filter(f => f.tipo === ft);
     if (fs) lista = lista.filter(f => f.status === fs);
@@ -2979,7 +2994,7 @@
       : [[base.length, 'Feedbacks'], [base.filter(f => f.tipo === 'sugestao').length, 'Sugestões'], [cont('analise') + cont('planejado'), 'Em andamento'], [cont('concluido'), 'Concluídos'], [media + (notas.length ? ' ★' : ''), 'Nota para a Arpol']])
       .map(([n, r]) => `<div><b>${n}</b><span>${r}</span></div>`).join('');
     const box = $('#fb-itens');
-    if (!lista.length) { box.innerHTML = `<div class="tm-vazio">${FB.aba === 'meus' ? 'Você ainda não enviou feedback. Use a aba <b>✍️ Enviar</b>.' : cli ? 'Nenhum feedback de cliente ainda. Quando um cliente enviar pelo CTA, ele aparece aqui.' : 'Nenhum feedback com esses filtros.'}</div>`; return; }
+    if (!lista.length) { box.innerHTML = `<div class="tm-vazio">${FB.aba === 'meus' ? 'Você ainda não enviou feedback. Use a aba <b>✍️ Enviar</b>.' : paraMim ? 'Nenhum feedback foi liberado para você. A gerência libera os que você deve acompanhar.' : cli ? 'Nenhum feedback de cliente ainda. Quando um cliente enviar pelo CTA, ele aparece aqui.' : 'Nenhum feedback com esses filtros.'}</div>`; return; }
     box.innerHTML = lista.map(f => `<div class="fb-card" data-id="${esc(f.id)}">
       <div class="fb-topo"><span class="fb-tipo-b">${FB_TIPO_IC[f.tipo] || ''} ${esc(d.tipos[f.tipo] || f.tipo)}</span><span class="fb-area-b">${esc(f.area)}</span>${f.cliente && !d.cliente ? '<span class="fb-cli-b">🤝 Cliente</span>' : ''}
         <span class="fb-st" style="background:${FB_ST_COR[f.status] || '#888'}">${esc(d.status[f.status] || f.status)}</span></div>
@@ -2988,10 +3003,31 @@
       <div class="fb-rodape"><span>${f.autor ? esc(f.autor) : '🙈 Anônimo'}${f.anonimo && f.autor ? ' (enviado como anônimo)' : ''} · ${fmtData(f.criadoEm)}</span>${estrelas(f.nota)}
         ${d.cliente ? '' : `<button type="button" class="fb-apoio ${f.apoiei ? 'on' : ''}" data-fb-apoiar title="${f.apoiei ? 'Retirar apoio' : 'Apoiar'}">👍 ${f.apoios}</button>`}
         ${f.meu || d.gestor ? '<button type="button" class="fb-apagar" data-fb-apagar title="Apagar">🗑️</button>' : ''}</div>
+      ${d.gestor ? `<div class="fb-lib">${(f.liberados || []).length ? `🔓 Liberado para: <b>${f.liberados.map(x => esc((d.pessoas || []).find(p => p.usuario.toLowerCase() === x.toLowerCase())?.nome || x)).join(', ')}</b>` : '🔒 Só a gerência vê'}
+        <button type="button" class="btn-mini" data-fb-liberar>🔓 Liberar para…</button></div>` : ''}
       ${f.resposta ? `<div class="fb-resp"><b>Resposta${f.respostaPor ? ' de ' + esc(f.respostaPor) : ''}:</b> ${esc(f.resposta).replace(/\n/g, '<br>')}</div>` : ''}
       ${d.gestor ? `<div class="fb-gestor"><select data-fb-st>${Object.entries(d.status).map(([k, n]) => `<option value="${k}" ${k === f.status ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
-        <textarea data-fb-resp rows="2" maxlength="2000" placeholder="${f.cliente ? 'Responder ao cliente (ele verá a resposta)' : 'Responder (todos verão)'}">${esc(f.resposta)}</textarea><button type="button" class="btn-primario" data-fb-salvar>Salvar</button></div>` : ''}
+        <textarea data-fb-resp rows="2" maxlength="2000" placeholder="${f.cliente ? 'Responder ao cliente (ele verá a resposta)' : 'Responder (o autor e quem foi liberado verão)'}">${esc(f.resposta)}</textarea><button type="button" class="btn-primario" data-fb-salvar>Salvar</button></div>` : ''}
     </div>`).join('');
+  }
+  // A gerência escolhe quem pode ver este feedback (ex.: um supervisor)
+  async function liberarFeedback(id) {
+    const d = FB.dados, f = d.itens.find(x => x.id === id); if (!f) return;
+    const marcados = new Set((f.liberados || []).map(x => x.toLowerCase()));
+    const pessoas = (d.pessoas || []).filter(p => p.usuario.toLowerCase() !== meuUsuario.toLowerCase() && !['admin', 'gerente'].includes(p.nivel));
+    const lista = pessoas.map(p => `<label class="fb-lib-item"><input type="checkbox" value="${esc(p.usuario)}" ${marcados.has(p.usuario.toLowerCase()) ? 'checked' : ''}>
+      <span>${esc(p.nome)}</span><small>${esc(nomeNivel(p.nivel))}</small></label>`).join('');
+    let caixa = null;
+    const r = await dialogo({ titulo: '🔓 Liberar feedback', texto: `Quem pode ver “<b>${esc(f.titulo)}</b>”? Administrador e gerentes sempre veem.`,
+      extra: `<input type="search" class="fb-lib-busca" placeholder="Buscar pessoa…"><div class="fb-lib-lista">${lista || '<div class="tm-nada">Ninguém para liberar.</div>'}</div>`,
+      botoes: [['nao', 'Cancelar'], ['sim', 'Salvar', 'primario']],
+      aoAbrir: () => {
+        caixa = $('#dlg-extra');
+        caixa.querySelector('.fb-lib-busca').addEventListener('input', ev => { const q = semAcento(ev.target.value); caixa.querySelectorAll('.fb-lib-item').forEach(l => l.classList.toggle('oculto', q && !semAcento(l.textContent).includes(q))); });
+      } });
+    if (r !== 'sim' || !caixa) return;
+    const para = [...caixa.querySelectorAll('.fb-lib-item input:checked')].map(i => i.value);
+    acaoFeedback({ acao: 'liberar', id, para }, para.length ? `Liberado para ${para.length} pessoa${para.length === 1 ? '' : 's'}.` : 'Agora só a gerência vê este feedback.');
   }
   async function acaoFeedback(dados, ok) {
     try { FB.dados = await api('/api/feedback', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(dados) }); desenharFeedback(); $('#fb-msg').textContent = ok || ''; return true; }
@@ -3014,6 +3050,7 @@
     const card = e.target.closest('.fb-card'); if (!card) return;
     const id = card.dataset.id;
     if (e.target.closest('[data-fb-apoiar]')) return acaoFeedback({ acao: 'apoiar', id });
+    if (e.target.closest('[data-fb-liberar]')) return liberarFeedback(id);
     if (e.target.closest('[data-fb-salvar]')) return acaoFeedback({ acao: 'responder', id, status: card.querySelector('[data-fb-st]').value, resposta: card.querySelector('[data-fb-resp]').value }, 'Resposta salva.');
     if (e.target.closest('[data-fb-apagar]')) {
       if (await dialogo({ titulo: 'Apagar feedback', texto: 'Tem certeza que quer apagar este feedback?', botoes: [['nao', 'Não'], ['sim', 'Sim, apagar', 'perigo']] }) === 'sim') acaoFeedback({ acao: 'apagar', id }, 'Feedback apagado.');

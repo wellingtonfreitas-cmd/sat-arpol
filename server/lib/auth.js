@@ -271,7 +271,17 @@ async function gerenciar(dados, quem) {
       mudarPerfil = p => { for (const k of Object.keys(p)) delete p[k]; p.nivel = nivel; if (sup) p.superior = sup; p.criadoPor = quemObj.usuario; p.criadoEm = new Date().toISOString(); };
       break;
     }
-    case 'modulos': u = exigir(alvo); u.modulos = limparModulos(modulos); break;
+    case 'modulos': {
+      u = exigir(alvo);
+      const antes = (u.modulos || []).includes('feedback-gestao');
+      u.modulos = limparModulos(modulos);
+      // "Gerenciar feedbacks" só é dado ou tirado por gerente ou administrador; cliente nunca recebe
+      const nAlvo = perfis.nivelDe(u, await perfis.perfil(u.usuario));
+      const pode = ['admin', 'gerente'].includes(quemObj.nivel) && nAlvo !== 'cliente';
+      const depois = pode ? u.modulos.includes('feedback-gestao') : antes && nAlvo !== 'cliente';
+      u.modulos = u.modulos.filter(m => m !== 'feedback-gestao').concat(depois ? ['feedback-gestao'] : []);
+      break;
+    }
     case 'senha': validarSenha(senha); u = exigir(alvo); u.senha = hashSenha(String(senha)); u.trocar_senha = u.usuario !== quemObj.usuario; encerrarSessao = u.usuario !== quemObj.usuario; mudarPerfil = p => { delete p.pedido; }; break;
     case 'restaurar':
       u = exigir(alvo); u.senha = hashSenha(SENHA_PADRAO); u.trocar_senha = true; u.ativo = true; encerrarSessao = true;
