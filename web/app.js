@@ -2383,8 +2383,8 @@
   // ---------- CTA TEAM ----------
   const TM = { dados: null, aba: null, sub: {} };
   // abas na ordem da hierarquia (maior → menor); cada uma lista quem está naquele nível, com toda a equipe abaixo
-  const ORDEM_ABAS_TM = ['gerencia', 'coordenacao', 'supervisao'];
-  const SUBS = { gerencia: [['gerentes', '🏢 Gerentes']], coordenacao: [['coordenadores', '🧭 Coordenadores']], supervisao: [['supervisores', '🧑‍🔧 Supervisores'], ['contratos', '📄 Contratos'], ['equipe', '👷 Equipe']] };
+  const ORDEM_ABAS_TM = ['dashboard', 'gerencia', 'coordenacao', 'supervisao'];
+  const SUBS = { dashboard: [], gerencia: [['gerentes', '🏢 Gerentes']], coordenacao: [['coordenadores', '🧭 Coordenadores']], supervisao: [['supervisores', '🧑‍🔧 Supervisores'], ['contratos', '📄 Contratos'], ['equipe', '👷 Equipe']] };
   async function abrirTeam() {
     $('#hub-msg').textContent = '';
     $('#tela-team').classList.remove('oculto');
@@ -2404,7 +2404,7 @@
   const tmNivel = n => (TM.dados.niveis || {})[n] || n;
   const tmCampo = n => (TM.dados.campo || ['tecnico']).includes(n);
   function desenharTeam() {
-    const d = TM.dados, abas = ORDEM_ABAS_TM.filter(a => (d.abas || []).includes(a));
+    const d = TM.dados, abas = ORDEM_ABAS_TM.filter(a => (a === 'dashboard' && (d.abas || []).length) || (d.abas || []).includes(a));
     $('#tm-sub').textContent = `${d.eu.nome || d.eu.usuario} · ${tmNivel(d.eu.nivel)}`;
     document.querySelectorAll('#tm-abas .tm-aba').forEach(b => b.classList.toggle('oculto', !abas.includes(b.dataset.tm)));
     $('#tm-abas').classList.toggle('oculto', !abas.length);
@@ -2416,6 +2416,7 @@
     if (!abas.includes(TM.aba)) TM.aba = abas[0];
     document.querySelectorAll('#tm-abas .tm-aba').forEach(b => b.classList.toggle('ativa', b.dataset.tm === TM.aba));
     const subs = SUBS[TM.aba];
+    if (TM.aba === 'dashboard') { $('#tm-sub-abas').innerHTML = ''; $('#tm-conteudo').innerHTML = htmlDashboardTeam(); return; }
     if (!subs.some(s => s[0] === TM.sub[TM.aba])) TM.sub[TM.aba] = subs[0][0];
     $('#tm-sub-abas').innerHTML = subs.map(([k, r]) => `<button type="button" class="tm-sub ${TM.sub[TM.aba] === k ? 'ativa' : ''}" data-sub="${k}">${r}</button>`).join('');
     const sub = TM.sub[TM.aba], box = $('#tm-conteudo');
@@ -2426,6 +2427,67 @@
     else box.innerHTML = htmlPessoasNivel('coordenador');
   }
   const chipsNomes = (lista, vazio) => lista.length ? lista.map(n => `<span class="tm-chip">${esc(n)}</span>`).join('') : `<span class="tm-nada">${vazio}</span>`;
+  // ---------- CTA TEAM · Dashboard: indicadores e gráficos da equipe visível ----------
+  function htmlDashboardTeam() {
+    const d = TM.dados, eu = tmK(d.eu.usuario);
+    const outros = d.pessoas.filter(p => tmK(p.usuario) !== eu && !['admin', 'cliente'].includes(p.nivel));
+    const campo = outros.filter(p => tmCampo(p.nivel));
+    const alocados = new Set(d.contratos.flatMap(c => c.tecnicos.map(tmK)));
+    const comContrato = campo.filter(p => alocados.has(tmK(p.usuario))).length, semContrato = campo.length - comContrato;
+    const online = outros.filter(p => p.online).length;
+    const semana = Date.now() - 7 * 864e5;
+    const ativos7 = outros.filter(p => p.ultimoAcesso && Date.parse(p.ultimoAcesso) > semana).length;
+    const nunca = outros.filter(p => !p.ultimoAcesso).length;
+    const sups = outros.filter(p => p.nivel === 'supervisor');
+    const semChefe = outros.filter(p => p.nivel !== 'admin' && !p.superior);
+    const pct = (a, b) => b ? Math.round(a * 100 / b) : 0;
+    const kpi = (ic, valor, rot, det) => `<div class="tmd-kpi"><div class="tmd-kpi-ic">${ic}</div><div><div class="tmd-kpi-v">${valor}</div><div class="tmd-kpi-r">${rot}</div>${det ? `<div class="tmd-kpi-d">${det}</div>` : ''}</div></div>`;
+    // barras horizontais de uma cor só (magnitude); dica ao passar o mouse em cada barra
+    const barras = (itens, unid) => {
+      if (!itens.length) return '<div class="tm-nada">Sem dados ainda.</div>';
+      const max = Math.max(1, ...itens.map(i => i[1]));
+      return '<div class="tmd-barras">' + itens.map(([rot, v, extra]) => `<div class="tmd-barra" title="${esc(rot)}: ${v} ${unid}${extra ? ' · ' + esc(extra) : ''}">
+        <span class="tmd-barra-r">${esc(rot)}</span><span class="tmd-barra-t"><i style="width:${Math.max(v ? 3 : 0, v * 100 / max)}%"></i></span><b>${v}</b></div>`).join('') + '</div>';
+    };
+    // rosca: alocados em contrato x sem contrato
+    const rosca = (a, b) => {
+      const tot = a + b, r = 52, C = 2 * Math.PI * r, fa = tot ? a / tot : 0;
+      return `<div class="tmd-rosca"><svg viewBox="0 0 140 140" role="img" aria-label="${a} alocados e ${b} sem contrato">
+        <circle cx="70" cy="70" r="${r}" class="tmd-r-fundo"><title>Sem contrato: ${b}</title></circle>
+        ${a ? `<circle cx="70" cy="70" r="${r}" class="tmd-r-val" stroke-dasharray="${Math.max(0, C * fa - (b ? 3 : 0))} ${C}" transform="rotate(-90 70 70)"><title>Em contrato: ${a}</title></circle>` : ''}
+        <text x="70" y="68" class="tmd-r-num">${pct(a, tot)}%</text><text x="70" y="88" class="tmd-r-rot">alocados</text></svg>
+        <div class="tmd-leg"><div><i class="tmd-l-val"></i>Em contrato <b>${a}</b></div><div><i class="tmd-l-fundo"></i>Sem contrato <b>${b}</b></div></div></div>`;
+    };
+    const ordemNiveis = ['gerente', 'coordenador', 'supervisor', ...(d.campo || [])];
+    const porNivel = ordemNiveis.map(n => [tmNivel(n), outros.filter(p => p.nivel === n).length]).filter(x => x[1]);
+    const porSup = sups.map(s => { const eq = tmFilhos(s.usuario).filter(p => tmCampo(p.nivel)).length, cts = tmContratosDe(s.usuario).length;
+      return [s.nome || s.usuario, eq, `${cts} contrato${cts === 1 ? '' : 's'}`]; }).sort((a, b) => b[1] - a[1]).slice(0, 12);
+    const porContrato = d.contratos.map(c => [c.nome, c.tecnicos.length, 'Supervisor: ' + tmNome(c.supervisor)]).sort((a, b) => b[1] - a[1]).slice(0, 12);
+    const topAcessos = [...outros].sort((a, b) => (b.acessos || 0) - (a.acessos || 0)).slice(0, 8).map(p => [p.nome || p.usuario, p.acessos || 0, tmNivel(p.nivel)]);
+    const cartao = (tit, corpo, largo) => `<div class="tmd-card${largo ? ' largo' : ''}"><div class="tmd-card-t">${tit}</div>${corpo}</div>`;
+    const alertas = [
+      semContrato ? `<li>👷 <b>${semContrato}</b> ${semContrato === 1 ? 'pessoa' : 'pessoas'} de campo sem contrato</li>` : '',
+      sups.filter(s => !tmContratosDe(s.usuario).length).length ? `<li>📄 <b>${sups.filter(s => !tmContratosDe(s.usuario).length).length}</b> supervisor(es) sem contrato</li>` : '',
+      semChefe.length ? `<li>🧭 <b>${semChefe.length}</b> sem chefe imediato: ${semChefe.slice(0, 6).map(p => esc(p.nome || p.usuario)).join(', ')}${semChefe.length > 6 ? '…' : ''}</li>` : '',
+      nunca ? `<li>🔑 <b>${nunca}</b> ${nunca === 1 ? 'cadastro ainda não acessou' : 'cadastros ainda não acessaram'} o CTA</li>` : '',
+    ].filter(Boolean).join('');
+    return `<div class="tmd">
+      <div class="tmd-kpis">
+        ${kpi('👥', outros.length, 'Pessoas na equipe', `${sups.length} supervisor${sups.length === 1 ? '' : 'es'} · ${campo.length} de campo`)}
+        ${kpi('<span class="tmd-on"></span>', online, 'Online agora', `${pct(online, outros.length)}% da equipe`)}
+        ${kpi('📄', d.contratos.length, 'Contratos', `${d.contratos.reduce((s, c) => s + c.tecnicos.length, 0)} alocações`)}
+        ${kpi('✅', pct(comContrato, campo.length) + '%', 'Campo alocado', `${comContrato} de ${campo.length}`)}
+        ${kpi('📅', ativos7, 'Ativos em 7 dias', `${nunca} nunca acessaram`)}
+      </div>
+      <div class="tmd-grade">
+        ${cartao('Alocação do pessoal de campo', rosca(comContrato, semContrato))}
+        ${cartao('Equipe por nível', barras(porNivel, 'pessoas'))}
+        ${porSup.length ? cartao('Equipe de campo por supervisor', barras(porSup, 'pessoas')) : ''}
+        ${porContrato.length ? cartao('Técnicos por contrato', barras(porContrato, 'técnicos')) : ''}
+        ${cartao('Quem mais acessa o CTA', barras(topAcessos, 'acessos'))}
+        ${cartao('Pontos de atenção', alertas ? `<ul class="tmd-alertas">${alertas}</ul>` : '<div class="tm-nada">✅ Tudo em ordem.</div>')}
+      </div></div>`;
+  }
   function htmlContratos() {
     const d = TM.dados, eu = d.eu.usuario;
     const lista = tmAdmin() ? d.contratos : d.contratos.filter(c => tmK(c.supervisor) === tmK(eu));

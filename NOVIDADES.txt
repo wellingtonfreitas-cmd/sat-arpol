@@ -1,3 +1,3 @@
-CTA V.100
+CTA V.101
 
-CTA Team em árvore recuada: nome em negrito, v para abrir e equipe recuada abaixo
+CTA Team: aba Dashboard com indicadores e gráficos da equipe

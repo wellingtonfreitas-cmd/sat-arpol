@@ -350,7 +350,11 @@ const servidor = http.createServer(async (req, res) => {
       if (rota.startsWith('/api/team')) {
         if (!auth.podeAbrir(usuario, 'field')) return enviar(res, 403, { erro: 'Você ainda não tem acesso ao CTA Team. Peça a liberação ao administrador.' });
         try {
-          if (rota === '/api/team' && req.method === 'GET') return enviar(res, 200, await team.visao(usuario));
+          if (rota === '/api/team' && req.method === 'GET') {
+            const v = await team.visao(usuario);
+            v.pessoas = v.pessoas.map(p => ({ ...p, online: Date.now() - (vistos.get(String(p.usuario).toLowerCase()) || 0) < ONLINE_MS }));
+            return enviar(res, 200, v);
+          }
           if (rota === '/api/team/contrato' && req.method === 'POST') return enviar(res, 200, await team.contrato(await lerJson(req, 20_000), usuario));
         } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
         return enviar(res, 404, { erro: 'Rota não encontrada' });

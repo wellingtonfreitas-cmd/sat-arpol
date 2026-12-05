@@ -7,7 +7,7 @@ const ABAS = { admin: ['gerencia', 'coordenacao', 'supervisao'], gerente: ['gere
 const k = s => String(s || '').toLowerCase();
 
 async function pessoas() {
-  return (await auth.listarPublico()).filter(u => u.ativo).map(u => ({ usuario: u.usuario, nome: u.nome || u.usuario, nivel: u.nivel, superior: u.superior || '' }));
+  return (await auth.listarPublico()).filter(u => u.ativo).map(u => ({ usuario: u.usuario, nome: u.nome || u.usuario, nivel: u.nivel, superior: u.superior || '', acessos: u.acessos || 0, ultimoAcesso: u.ultimoAcesso || '' }));
 }
 // Quem está abaixo de alguém (filhos, netos…)
 function abaixoDe(lista, login) {
