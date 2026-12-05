@@ -1,3 +1,3 @@
-CTA V.102
+CTA V.103
 
-CTA Team: pessoal de campo sem contrato passa a aparecer como Cobertura de Férias
+Team Dashboard: alocados e Cobertura de Férias por supervisor, com nomes
