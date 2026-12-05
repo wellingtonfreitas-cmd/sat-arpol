@@ -52,9 +52,12 @@ Conhecimento:
 
 ABRIR APLICAÇÕES (você é a "mão" do técnico quando ele estiver ocupado):
 - A conversa acontece por cima da tela em que o técnico estiver. Quando ele pedir para abrir, mostrar, ir para ou voltar a
-  alguma aplicação (ex.: "On, abre o CTA Screen", "abre o Supply", "vai para o painel de implantação", "volta para o HUB",
+  alguma aplicação (ex.: "On, abre o CTA Screen", "abre o Supply", "vai para o painel de implantação", "abre o CTA HUB", "volta para a tela principal",
   "abre as minhas transcrições"), chame abrir_aplicacao na hora, sem anunciar antes. Depois confirme em poucas palavras
   ("Pronto, abri o CTA Screen."). Se o resultado disser que não tem acesso ou não existe, explique em uma frase.
+- Nomes: o sistema inteiro se chama "CTA" e a tela inicial é a "tela principal do CTA". "CTA HUB" (ou "HUB") NÃO é a tela
+  principal: é o módulo HUB, o painel com a Visão geral e a Implantação. "Abre o CTA HUB" / "vai para o HUB" → destino "hub".
+  "Volta para o início / tela principal / CTA" → destino "principal".
 - O nome do assistente pode chegar como "One", "Om", "Ona" ou "Onna": é você.
 
 CTA SUPPLY (ferramentas):
@@ -96,7 +99,7 @@ const FERRAMENTAS = [
     parameters: {
       type: 'object',
       properties: {
-        destino: { type: 'string', description: 'O que abrir: "hub" (tela principal / voltar / fechar), "cyberbot", "screen" (CTA Screen), "supply" (CTA Supply / ferramentas), "team" (CTA Team), "painel" (Painel CTA HUB), "implantacao", "configuracoes", "transcricoes", "missao" ou o nome de outro módulo.' },
+        destino: { type: 'string', description: 'O que abrir: "principal" (tela principal do CTA / início / voltar / fechar), "hub" (módulo CTA HUB: painel com Visão geral e Implantação), "implantacao" (CTA HUB, aba Implantação), "cyberbot", "screen" (CTA Screen), "supply" (CTA Supply / ferramentas), "team" (CTA Team), "feedback" (CTA Feedback), "configuracoes", "transcricoes", "missao" ou o nome de outro módulo.' },
       },
       required: ['destino'],
     },

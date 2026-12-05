@@ -1255,7 +1255,7 @@
   });
   $('#link-privacidade').addEventListener('click', e => { e.preventDefault(); abrirLink((API || location.origin) + '/privacidade.html'); });
   $('#link-servidor').addEventListener('click', e => { e.preventDefault(); $('#campo-servidor').classList.toggle('oculto'); });
-  // "Painel do moderador" só aparece nas configurações abertas a partir da tela principal (HUB)
+  // "Painel do moderador" só aparece nas configurações abertas a partir da tela principal do CTA
   function ajustarBotaoModerador() {
     const naPrincipal = !$('#tela-hub').classList.contains('oculto')
       && ['#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team', '#tela-feedback'].every(id => $(id).classList.contains('oculto'));
@@ -1920,7 +1920,7 @@
   function esconderBalao() { $('#fab-balao')?.classList.add('oculto'); }
 
   // Abre telas e módulos a pedido do técnico (a "mão" dele quando estiver ocupado)
-  const NOMES_DESTINO = { cyberbot: 'cyberbot', chat: 'cyberbot', screen: 'screen', supply: 'supply', ferramentas: 'supply', team: 'field', field: 'field', equipe: 'field' };
+  const NOMES_DESTINO = { feedback: 'feedback', opiniao: 'feedback', sugestoes: 'feedback', cyberbot: 'cyberbot', chat: 'cyberbot', screen: 'screen', supply: 'supply', ferramentas: 'supply', team: 'field', field: 'field', equipe: 'field' };
   async function irPara(destino, nome) {
     const d = semAcento(destino || nome).replace(/^cta\s*/, '').trim();
     const fecharTudo = () => {
@@ -1930,15 +1930,17 @@
       $('#tela-supply').classList.add('oculto'); clearInterval(SP.timer);
       $('#tela-painel').classList.add('oculto'); $('#tela-team').classList.add('oculto'); $('#tela-feedback').classList.add('oculto');
     };
-    if (['hub', 'inicio', 'principal', 'voltar', 'fechar'].includes(d)) { fecharTudo(); abrirHub(); return { ok: true, aberto: 'tela principal do CTA' }; }
+    // tela principal = "CTA"; "CTA HUB" / "HUB" é o módulo HUB (painel com Visão geral e Implantação)
+    if (['', 'inicio', 'principal', 'tela principal', 'tela inicial', 'home', 'voltar', 'fechar', 'cta'].includes(d)) { fecharTudo(); abrirHub(); return { ok: true, aberto: 'tela principal do CTA' }; }
     if (['configuracoes', 'configuracao', 'ajustes'].includes(d) || d === 'transcricoes') {
       fecharTudo(); ajustarBotaoModerador(); $('#modal-sobre').classList.remove('oculto'); abaCfg(d === 'transcricoes' ? 'trans' : 'geral');
       return { ok: true, aberto: d === 'transcricoes' ? 'Configurações, aba Transcrições' : 'Configurações' };
     }
-    if (['painel', 'implantacao', 'dashboard'].includes(d)) {
+    if (['hub', 'painel', 'implantacao', 'dashboard', 'visao geral', 'modulo hub'].includes(d)) {
+      if (!HUB.ok) return { ok: false, motivo: 'o usuário não tem acesso ao CTA HUB; o administrador precisa liberar' };
       fecharTudo(); abrirHub(); await abrirPainel(d === 'implantacao' ? 'impl' : 'geral');
       if ($('#tela-painel').classList.contains('oculto')) return { ok: false, motivo: $('#hub-msg').textContent || 'não foi possível abrir o Painel' };
-      return { ok: true, aberto: d === 'implantacao' ? 'Painel CTA HUB, aba Implantação' : 'Painel CTA HUB' };
+      return { ok: true, aberto: d === 'implantacao' ? 'CTA HUB, aba Implantação' : 'CTA HUB (painel)' };
     }
     if (d === 'missao') { fecharTudo(); abrirHub(); abrirMissao(); return { ok: true, aberto: 'janela da missão do CTA' }; }
     const chave = NOMES_DESTINO[d] || d;
