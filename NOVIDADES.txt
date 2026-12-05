@@ -1,3 +1,3 @@
-CTA V.109
+CTA V.110
 
-Feedback: opção 'Acesso ao Mural' no cadastro
+Tela principal: Módulos abre com 'Liberados' marcado

@@ -3061,13 +3061,14 @@
   // ---------- tela principal: mostrar todos os módulos ou só os liberados para o usuário ----------
   const chaveFiltroHub = () => 'cta_filtro_mod:' + (meuUsuario || '').toLowerCase();
   function aplicarFiltroHub() {
-    const modo = guardar.ler(chaveFiltroHub()) === 'liberados' ? 'liberados' : 'todos';
+    // padrão: só os módulos liberados; "Todos" fica guardado se a pessoa escolher
+    const modo = guardar.ler(chaveFiltroHub()) === 'todos' ? 'todos' : 'liberados';
     $('#hub-filtro').querySelectorAll('input').forEach(i => { i.checked = i.value === modo; });
     $('#hub-grade').querySelectorAll('.card-hub[data-chave]').forEach(c => c.classList.toggle('oculto-filtro', modo === 'liberados' && c.classList.contains('bloqueado')));
   }
   $('#hub-filtro').addEventListener('change', e => {
     const v = e.target.checked ? e.target.value : (e.target.value === 'todos' ? 'liberados' : 'todos');
-    guardar.salvar(chaveFiltroHub(), v === 'liberados' ? 'liberados' : null);
+    guardar.salvar(chaveFiltroHub(), v === 'todos' ? 'todos' : null);
     aplicarFiltroHub();
   });
 
