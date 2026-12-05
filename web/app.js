@@ -491,15 +491,13 @@
     estadoConversa('Conectando…', 'pensando');
     try {
       // 1) Microfone com cancelamento de eco, supressão de ruído e ganho automático
-      RT.mic = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
-      });
+      RT.mic = await navigator.mediaDevices.getUserMedia({ audio: AUDIO_VOZ() });
       // No celular: voz pelo alto-falante durante a conversa
       if (NATIVO) await cap.Plugins.AudioModo?.chamada().catch(() => {});
       // 2) Chave temporária gerada pelo servidor
       const { chave } = await api('/api/conversa/sessao', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ambiente: NATIVO ? 'near_field' : 'far_field', voz: VOZ }),
+        body: JSON.stringify({ ambiente: ruidoso() ? 'ruidoso' : (NATIVO ? 'near_field' : 'far_field'), voz: VOZ }),
       });
       if (!RT.ativo) return encerrarTempoReal();
       // 3) Conexão WebRTC direta com a OpenAI
@@ -1766,9 +1764,14 @@
   // =====================================================================
   const esperar = ms => new Promise(ok => setTimeout(ok, ms));
   const semAcento = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const RX_ATIVAR = /(c[iy]ber|saiber|siber|ciber)\s*-?\s*b[oó]t?\b.{0,20}\bativ|\bativ\w*\s+(o\s+)?(c[iy]ber|saiber|siber)\s*-?\s*bot/;
+  // Chamar o bot: qualquer frase com "bot" (ou CyberBot, Cyber Bot, Saiber bot, robô…) + ativar/ligar/chamar/acordar, em qualquer ordem.
+  // Ex.: "bot ativar", "ativar bot", "CyberBot ativar", "cyber bot ativar", "ativar o cyber bot", "liga o bot", "ativa aí o robô".
+  const BOT_FALADO = '\\b(?:(?:c[iy]ber|saiber|siber|sai)\\s*-?\\s*)?(?:bot|bote|bots|boot)\\b|\\brob[oô]\\b|\\bc[iy]berbot\\w*';
+  const VERBO_ATIVAR = '\\b(?:ativ|lig[au]|cham[ae]|acord|abr[ae])\\w*';
+  const RX_ATIVAR = new RegExp(`(?:${BOT_FALADO}).{0,25}${VERBO_ATIVAR}|${VERBO_ATIVAR}.{0,15}(?:${BOT_FALADO})`);
   // "CyberBot desativar" (ou "desativar o CyberBot") encerra a conversa por voz de qualquer tela
-  const RX_DESATIVAR = /(c[iy]ber|saiber|siber|ciber)\s*-?\s*b[oó]t?\b.{0,20}\b(des\s*ativ|deslig|deativ)|\b(des\s*ativ|deslig)\w*\s+(o\s+)?(c[iy]ber|saiber|siber)\s*-?\s*bot/;
+  const VERBO_DESATIVAR = '\\b(?:des\\s*ativ|deslig|deativ|encerr)\\w*';
+  const RX_DESATIVAR = new RegExp(`(?:${BOT_FALADO}).{0,25}${VERBO_DESATIVAR}|${VERBO_DESATIVAR}.{0,15}(?:${BOT_FALADO})`);
   function desativarBot() {
     const havia = FLUT.ligado || RT.ativo || modoConversa;
     if (FLUT.ligado || RT.flutuante) desligarFlutuante();
@@ -1786,7 +1789,7 @@
   const MIC = { stream: null, ctx: null, an: null, buf: null };
   async function abrirMic() {
     if (MIC.stream && MIC.stream.getAudioTracks().some(t => t.readyState === 'live')) return;
-    MIC.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    MIC.stream = await navigator.mediaDevices.getUserMedia({ audio: AUDIO_VOZ() });
     MIC.ctx = new AudioContext();
     MIC.an = MIC.ctx.createAnalyser(); MIC.an.fftSize = 1024;
     MIC.ctx.createMediaStreamSource(MIC.stream).connect(MIC.an);
@@ -1815,11 +1818,15 @@
     let falaMs = 0;
     await new Promise(ok => {
       const inicio = Date.now(); let ultimaVoz = 0, falou = false;
+      // ruído de fundo: o "piso" acompanha o volume mais baixo recente; só conta como fala o que passa bem acima dele
+      let piso = null;
       const t = setInterval(() => {
         const agora = Date.now();
         const vol = volumeMic();
         if (vol < 0) { clearInterval(t); ok(); return; }
-        if (vol > 6) { if (falou) falaMs += 100; ultimaVoz = agora; falou = true; }
+        piso = piso === null ? vol : (vol < piso ? vol : piso + (vol - piso) * 0.02);
+        const limiar = Math.max(ruidoso() ? 9 : 6, piso * (ruidoso() ? 2.2 : 1.7) + 2);
+        if (vol > limiar) { if (falou) falaMs += 100; ultimaVoz = agora; falou = true; }
         if ((falou && agora - ultimaVoz > silencio) || (!falou && agora - inicio > espera) || agora - inicio > max || parar()) { clearInterval(t); ok(); }
       }, 100);
     });
@@ -2796,6 +2803,12 @@
     guardar.salvar(chaveFiltroHub(), v === 'liberados' ? 'liberados' : null);
     aplicarFiltroHub();
   });
+
+  // ---------- voz em ambiente barulhento (casa de máquinas, obra…) ----------
+  const ruidoso = () => guardar.ler('cta_ruidoso') === '1';
+  // Microfone: cancelamento de eco, supressão de ruído e, onde o aparelho oferece, isolamento da voz de quem fala perto
+  const AUDIO_VOZ = () => ({ echoCancellation: true, noiseSuppression: true, autoGainControl: !ruidoso(), channelCount: 1, voiceIsolation: true });
+  { const chk = $('#chk-ruidoso'); if (chk) { chk.checked = ruidoso(); chk.addEventListener('change', () => guardar.salvar('cta_ruidoso', chk.checked ? '1' : null)); } }
 
   // ---------- início ----------
   function iniciar(u) {

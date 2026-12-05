@@ -997,3 +997,9 @@ html.tema-claro .fb-card, html.tema-claro .fb-kpis div { background: #fff; box-s
 .linha-usuario.cad.aberto .cad-det { display: flex; }
 .linha-usuario.cad .cad-det .info { flex-basis: 100%; }
 .linha-usuario.cad .cad-cab:hover { background: rgba(27,143,196,.05); border-radius: 12px; }
+/* V.93 — "×" do botão flutuante: só o x, sem círculo e sem vermelho */
+.fab-bot .fab-x { background: none !important; border: none !important; box-shadow: none !important; width: 18px; height: 18px; top: -10px; right: -8px;
+  color: var(--texto); font-size: 20px; font-weight: 700; text-shadow: 0 0 3px var(--fundo), 0 0 6px var(--fundo); }
+.fab-bot .fab-x:hover { color: var(--azul-esc); }
+.fab-bot .fab-x { color: #fff; text-shadow: 0 0 2px #0b2350, 0 0 4px #0b2350, 0 1px 2px #000; }
+.fab-bot .fab-x:hover { color: #ffce07; }

@@ -136,6 +136,7 @@ async function criarSessao(usuario, { ambiente, voz } = {}) {
     audio: {
       input: {
         // near_field = celular perto da boca; far_field = notebook/microfone distante
+        // ruidoso = casa de máquinas/obra: foca na voz perto do microfone e só aceita fala bem acima do ruído
         noise_reduction: { type: ambiente === 'far_field' ? 'far_field' : 'near_field' },
         // Sem "prompt" de vocabulário: com ele, ruído e silêncio viravam frases inventadas
         // (ex.: "manutenção no sistema VRF da Daikin") que o técnico nunca falou.
@@ -144,9 +145,9 @@ async function criarSessao(usuario, { ambiente, voz } = {}) {
         // não contam como fala. Espera 900 ms de silêncio para entender que o técnico terminou.
         turn_detection: {
           type: 'server_vad',
-          threshold: Number(process.env.REALTIME_VAD_LIMIAR || 0.65),
+          threshold: ambiente === 'ruidoso' ? 0.85 : Number(process.env.REALTIME_VAD_LIMIAR || 0.65),
           prefix_padding_ms: 300,
-          silence_duration_ms: Number(process.env.REALTIME_VAD_SILENCIO || 900),
+          silence_duration_ms: ambiente === 'ruidoso' ? 700 : Number(process.env.REALTIME_VAD_SILENCIO || 900),
         },
       },
       output: { voice: VOZ },
