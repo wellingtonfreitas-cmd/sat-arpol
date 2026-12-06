@@ -23,6 +23,19 @@ jobs:
       - id: v
         run: echo "versao=$(grep -oE "'[0-9.]+'" web/versao.js | tr -d "'")" >> "$GITHUB_OUTPUT"
 
+  # Atualiza o servidor no Render assim que os testes passam (não espera os apps compilarem).
+  # Precisa do segredo RENDER_DEPLOY_HOOK (Render › cta-arpol › Settings › Deploy Hook). Sem ele, este passo é pulado.
+  servidor:
+    needs: versao
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy do servidor no Render
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "::warning::Segredo RENDER_DEPLOY_HOOK não configurado: faça o deploy manual no Render."; exit 0; fi
+          curl -fsS -X POST "$HOOK" -o /dev/null && echo "Deploy do servidor solicitado ao Render."
+
   windows:
     needs: versao
     runs-on: windows-latest
