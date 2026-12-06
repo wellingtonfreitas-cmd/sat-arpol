@@ -3,7 +3,6 @@
 // Fonte manual (alternativa): data/versao.json com links próprios.
 const fs = require('fs');
 const path = require('path');
-const { Readable } = require('stream');
 
 const DATA = process.env.SAT_DATA_DIR || path.join(__dirname, '..', 'data');
 const REPO = process.env.GITHUB_REPO || '';        // ex.: "arpol/sat"
@@ -49,21 +48,28 @@ async function infoPublica() {
   };
 }
 
-// Envia o instalador ao app (passando pelo servidor, assim funciona mesmo com repositório privado)
+// Entrega o instalador SEM passar o arquivo pelo servidor: redireciona o app/navegador para o GitHub.
+// (Antes o servidor repassava o arquivo; cada atualização do app Windows são ~82 MB e isso estourou os 5 GB/mês
+// de tráfego gratuito do Render, que suspendeu o serviço.)
+// Repositório público: vai direto ao link público do arquivo (testado: funciona mesmo com o cabeçalho de
+// autorização que o app manda). Releases privadas (RELEASES_PRIVADAS=1 + token): repassa um link temporário assinado.
 async function enviarArquivo(plataforma, res) {
   const d = await ultimaVersao();
   const a = d.arquivos[plataforma];
   if (!a) { res.writeHead(404); return res.end('Arquivo não disponível'); }
-  const doGithub = !!a.browser_download_url;
-  const url = doGithub ? (TOKEN ? a.url : a.browser_download_url) : a.url;
-  const r = await fetch(url, { headers: doGithub ? cabecalhos(TOKEN ? { accept: 'application/octet-stream' } : {}) : {} });
-  if (!r.ok) { res.writeHead(502); return res.end('Falha ao obter o instalador'); }
-  res.writeHead(200, {
-    'content-type': 'application/octet-stream',
-    ...(r.headers.get('content-length') ? { 'content-length': r.headers.get('content-length') } : {}),
-    'content-disposition': `attachment; filename="${plataforma === 'windows' ? 'CTA-Instalador.exe' : 'CTA-Android.apk'}"`,
-  });
-  Readable.fromWeb(r.body).pipe(res);
+  let destino = a.url;
+  if (a.browser_download_url) {
+    destino = a.browser_download_url;
+    if (TOKEN && process.env.RELEASES_PRIVADAS === '1') {
+      const r = await fetch(a.url, { headers: cabecalhos({ accept: 'application/octet-stream' }), redirect: 'manual' });
+      const loc = r.headers.get('location');
+      if (loc) destino = loc;
+      try { await r.body?.cancel(); } catch {}
+    }
+  }
+  if (!destino) { res.writeHead(502); return res.end('Falha ao obter o instalador'); }
+  res.writeHead(302, { location: destino, 'cache-control': 'no-store' });
+  res.end();
 }
 
 module.exports = { infoPublica, enviarArquivo };

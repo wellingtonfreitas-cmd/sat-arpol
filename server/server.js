@@ -1,5 +1,7 @@
 // S.A.T — Sistema Arpol Tecnológico | servidor central (Node 20+, sem dependências)
 const http = require('http');
+// Um erro que escape de uma rota não pode derrubar o servidor inteiro: registra e segue atendendo
+process.on('unhandledRejection', e => console.error('[CTA] erro não tratado:', e?.message || e));
 const fs = require('fs');
 const path = require('path');
 
@@ -175,7 +177,7 @@ const servidor = http.createServer(async (req, res) => {
     if (baixar) {
       if (excedeu(downloads, ip, 6)) { res.writeHead(429); return res.end('Muitos downloads seguidos. Aguarde um minuto.'); }
       console.log(`[S.A.T] download ${baixar[1]} (${ip})`);
-      return atualizacao.enviarArquivo(baixar[1], res);
+      return await atualizacao.enviarArquivo(baixar[1], res);
     }
 
     if (rota === '/conectar/dropbox/retorno') {
@@ -479,7 +481,7 @@ const servidor = http.createServer(async (req, res) => {
       if (rota === '/api/versao') return enviar(res, 200, await atualizacao.infoPublica());
 
       const arq = rota.match(/^\/api\/atualizacao\/arquivo\/(windows|android)$/);
-      if (arq) return atualizacao.enviarArquivo(arq[1], res);
+      if (arq) return await atualizacao.enviarArquivo(arq[1], res);
 
       if (rota === '/api/videos' && req.method === 'GET') {
         const q = url.searchParams.get('q');
