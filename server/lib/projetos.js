@@ -22,6 +22,25 @@ const limpar = p => ({
   status: STATUS.includes(p.status) ? p.status : 'desenvolvimento', ordem: Number(p.ordem) || 99, fixo: !!p.fixo,
 });
 
+// V.115: o CTA Feedback estava gravado no banco como "em desenvolvimento". Passa para "ativo" UMA vez
+// (fica marcado nas migrações); depois o moderador continua podendo mudar o status quando quiser.
+let migracoes = null;
+async function ativarFeedbackUmaVez(linhas) {
+  const fb = linhas.find(l => l.chave === 'feedback');
+  if (!fb || fb.status !== 'desenvolvimento') return;
+  try {
+    migracoes = migracoes || require('./perfis').criarLoja('migracoes', () => ({}));
+    const m = await migracoes.ler();
+    if (m.feedbackAtivo) return;
+    // marca primeiro: se a marca não puder ser gravada, não mexe (assim nunca sobrescreve a escolha do moderador)
+    await migracoes.alterar(d => { d.feedbackAtivo = new Date().toISOString(); });
+    if (!(await migracoes.ler()).feedbackAtivo) return;
+    await db.atualizar('projetos', 'chave=eq.feedback', { status: 'ativo' });
+    fb.status = 'ativo';
+    console.log('[hub] CTA Feedback saiu de "em desenvolvimento" e ficou ativo.');
+  } catch (e) { console.warn('[hub] não consegui ativar o CTA Feedback:', e.message); }
+}
+
 async function todos() {
   if (tabelaOk) {
     try {
@@ -37,6 +56,7 @@ async function todos() {
           linhas = linhas.concat(faltando);   // o HUB continua mostrando todos os módulos
         }
       }
+      await ativarFeedbackUmaVez(linhas);
       return linhas.map(l => { const d = PADRAO.find(p => p.chave === l.chave); return limpar(d && (!l.imagem || l.imagem === 'assets/avatar.png') ? { ...l, imagem: d.imagem } : l); });
     } catch (e) {
       if (/projetos|42P01|PGRST205/.test(e.message)) { tabelaOk = false; console.warn('[hub] tabela "projetos" não existe; usando lista em memória.'); }
