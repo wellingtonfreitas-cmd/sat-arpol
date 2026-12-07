@@ -3001,32 +3001,41 @@
     $('#am-conteudo').innerHTML = !d ? '<div class="tm-nada">Carregando…</div>' : aba === 'cursos' ? htmlAmCursos(d) : aba === 'game' ? htmlAmGame() : htmlAmRanking(d);
   }
   const amIniciais = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
-  // troféu ilustrado (ouro, prata, bronze) no estilo da arte do Active Mind: taça com brilho, alças,
-  // triângulo do CTA gravado, base com placa da posição, louros e faíscas
+  // Troféu realista (ouro, prata, bronze): taça de metal polido com reflexos, alças tubulares, haste com anel,
+  // base de pedestal com placa e, no centro, o TRIÂNGULO IMPOSSÍVEL do CTA em relevo (sombra + luz + 3 faces).
+  const AM_PENROSE = {"w":46.0,"h":39.8,"p":[[0,"42.7,39.8 36.1,39.8 39.4,34.1 46.0,34.1"],[1,"32.9,34.1 36.1,28.5 39.4,34.1 36.1,39.8"],[2,"42.7,28.5 36.1,28.5 39.4,34.1 46.0,34.1"],[0,"36.1,39.8 29.6,39.8 32.9,34.1 39.4,34.1"],[1,"26.3,34.1 29.6,28.5 32.9,34.1 29.6,39.8"],[2,"36.1,28.5 29.6,28.5 32.9,34.1 39.4,34.1"],[0,"29.6,39.8 23.0,39.8 26.3,34.1 32.9,34.1"],[1,"19.7,34.1 23.0,28.5 26.3,34.1 23.0,39.8"],[2,"29.6,28.5 23.0,28.5 26.3,34.1 32.9,34.1"],[0,"23.0,39.8 16.4,39.8 19.7,34.1 26.3,34.1"],[1,"13.1,34.1 16.4,28.5 19.7,34.1 16.4,39.8"],[2,"23.0,28.5 16.4,28.5 19.7,34.1 26.3,34.1"],[0,"16.4,39.8 9.9,39.8 13.1,34.1 19.7,34.1"],[1,"6.6,34.1 9.9,28.5 13.1,34.1 9.9,39.8"],[2,"16.4,28.5 9.9,28.5 13.1,34.1 19.7,34.1"],[0,"9.9,39.8 3.3,39.8 6.6,34.1 13.1,34.1"],[1,"0.0,34.1 3.3,28.5 6.6,34.1 3.3,39.8"],[2,"9.9,28.5 3.3,28.5 6.6,34.1 13.1,34.1"],[0,"13.1,34.1 6.6,34.1 9.9,28.5 16.4,28.5"],[1,"3.3,28.5 6.6,22.8 9.9,28.5 6.6,34.1"],[2,"13.1,22.8 6.6,22.8 9.9,28.5 16.4,28.5"],[0,"16.4,28.5 9.9,28.5 13.1,22.8 19.7,22.8"],[1,"6.6,22.8 9.9,17.1 13.1,22.8 9.9,28.5"],[2,"16.4,17.1 9.9,17.1 13.1,22.8 19.7,22.8"],[0,"19.7,22.8 13.1,22.8 16.4,17.1 23.0,17.1"],[1,"9.9,17.1 13.1,11.4 16.4,17.1 13.1,22.8"],[2,"19.7,11.4 13.1,11.4 16.4,17.1 23.0,17.1"],[0,"23.0,17.1 16.4,17.1 19.7,11.4 26.3,11.4"],[1,"13.1,11.4 16.4,5.7 19.7,11.4 16.4,17.1"],[2,"23.0,5.7 16.4,5.7 19.7,11.4 26.3,11.4"],[0,"26.3,11.4 19.7,11.4 23.0,5.7 29.6,5.7"],[1,"16.4,5.7 19.7,0.0 23.0,5.7 19.7,11.4"],[2,"26.3,0.0 19.7,0.0 23.0,5.7 29.6,5.7"],[0,"29.6,17.1 23.0,17.1 26.3,11.4 32.9,11.4"],[1,"19.7,11.4 23.0,5.7 26.3,11.4 23.0,17.1"],[2,"29.6,5.7 23.0,5.7 26.3,11.4 32.9,11.4"],[0,"32.9,22.8 26.3,22.8 29.6,17.1 36.1,17.1"],[1,"23.0,17.1 26.3,11.4 29.6,17.1 26.3,22.8"],[2,"32.9,11.4 26.3,11.4 29.6,17.1 36.1,17.1"],[0,"36.1,28.5 29.6,28.5 32.9,22.8 39.4,22.8"],[1,"26.3,22.8 29.6,17.1 32.9,22.8 29.6,28.5"],[2,"36.1,17.1 29.6,17.1 32.9,22.8 39.4,22.8"],[0,"39.4,34.1 32.9,34.1 36.1,28.5 42.7,28.5"],[1,"29.6,28.5 32.9,22.8 36.1,28.5 32.9,34.1"],[2,"39.4,22.8 32.9,22.8 36.1,28.5 42.7,28.5"],[0,"42.7,39.8 36.1,39.8 39.4,34.1 46.0,34.1"],[1,"32.9,34.1 36.1,28.5 39.4,34.1 36.1,39.8"],[2,"42.7,28.5 36.1,28.5 39.4,34.1 46.0,34.1"]]};
+  const AM_METAL = { 1: ['#fff7cf', '#ffe27a', '#f2c14a', '#c8901f', '#8a5a10', '#5a3a06'], 2: ['#ffffff', '#f1f4f8', '#d3dae4', '#a3aebd', '#6d7887', '#3e4652'], 3: ['#ffe6cf', '#f6c08e', '#e09a5a', '#b56a2e', '#7d4418', '#4a260a'] };
+  function amPenrose(cores, dx, dy, opac = 1) {
+    return `<g transform="translate(${dx.toFixed(1)} ${dy.toFixed(1)})" opacity="${opac}">` + AM_PENROSE.p.map(([f, pts]) => { const c = cores[f]; return `<polygon points="${pts}" fill="${c}" stroke="${c}" stroke-width=".7" stroke-linejoin="round"/>`; }).join('') + '</g>';
+  }
   function amTrofeu(pos) {
-    const c = { 1: ['#fff3b0', '#f3c94e', '#c8901f', '#7a5208'], 2: ['#ffffff', '#d9e1ec', '#9aa6b6', '#55606f'], 3: ['#ffe0c2', '#e5a066', '#ad6630', '#5e3110'] }[pos];
-    const id = 'amt' + pos;
-    return `<svg viewBox="0 0 140 150" class="am-trofeu" aria-hidden="true">
-      <defs>
-        <linearGradient id="${id}a" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${c[2]}"/><stop offset=".28" stop-color="${c[0]}"/><stop offset=".55" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[3]}"/></linearGradient>
-        <linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[3]}"/></linearGradient>
-        <radialGradient id="${id}g" cx=".5" cy=".42" r=".55"><stop offset="0" stop-color="${c[0]}" stop-opacity=".55"/><stop offset="1" stop-color="${c[0]}" stop-opacity="0"/></radialGradient>
-      </defs>
-      <g fill="none" stroke="${c[2]}" stroke-width="3" stroke-linecap="round" opacity=".7">
-        <path d="M22 104c-12-18-12-42 2-60"/><path d="M118 104c12-18 12-42-2-60"/>
-        <path d="M20 92l-9-3M17 78l-9-5M19 64l-8-7M25 51l-5-9M120 92l9-3M123 78l9-5M121 64l8-7M115 51l5-9"/></g>
-      <path d="M40 30c-20 0-24 30 2 38" fill="none" stroke="url(#${id}b)" stroke-width="7" stroke-linecap="round"/>
-      <path d="M100 30c20 0 24 30-2 38" fill="none" stroke="url(#${id}b)" stroke-width="7" stroke-linecap="round"/>
-      <path d="M38 22h64v18c0 24-14 40-32 40S38 64 38 40z" fill="url(#${id}a)" stroke="${c[3]}" stroke-width="2"/>
-      <path d="M44 26h8v14c0 16 6 28 14 33-12-2-22-15-22-33z" fill="#fff" opacity=".35"/>
-      <path d="M70 34l13 22H57z" fill="none" stroke="${c[3]}" stroke-width="3.5" stroke-linejoin="round" opacity=".75"/>
-      <rect x="62" y="80" width="16" height="14" fill="url(#${id}b)"/>
-      <path d="M52 94h36l5 12H47z" fill="url(#${id}a)" stroke="${c[3]}" stroke-width="1.5"/>
-      <rect x="40" y="106" width="60" height="22" rx="4" fill="#0c2a5e" stroke="${c[2]}" stroke-width="2.5"/>
-      <rect x="52" y="109" width="36" height="16" rx="3" fill="url(#${id}a)"/>
-      <text x="70" y="122.5" text-anchor="middle" font-size="13.5" font-weight="900" fill="${c[3]}" font-family="inherit">${pos}</text>
-      <g fill="#fff"><path d="M104 18l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" opacity=".9"/><path d="M32 12l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" opacity=".75"/></g>
-    </svg>`;
+    const m = AM_METAL[pos], i = 'amt' + pos, ex = 80 - AM_PENROSE.w / 2, ey = 62 - AM_PENROSE.h / 2;
+    return `<svg viewBox="0 0 160 210" class="am-trofeu" aria-hidden="true"><defs>
+<linearGradient id="${i}m" x1="0" x2="1"><stop offset="0" stop-color="${m[4]}"/><stop offset=".12" stop-color="${m[3]}"/><stop offset=".3" stop-color="${m[0]}"/><stop offset=".42" stop-color="${m[1]}"/><stop offset=".7" stop-color="${m[3]}"/><stop offset=".88" stop-color="${m[4]}"/><stop offset="1" stop-color="${m[2]}"/></linearGradient>
+<linearGradient id="${i}h" x1="0" x2="1"><stop offset="0" stop-color="${m[4]}"/><stop offset=".45" stop-color="${m[1]}"/><stop offset="1" stop-color="${m[4]}"/></linearGradient>
+<radialGradient id="${i}b" cx=".5" cy=".3" r=".7"><stop offset="0" stop-color="${m[5]}"/><stop offset="1" stop-color="${m[4]}"/></radialGradient>
+<linearGradient id="${i}p" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1b3f7a"/><stop offset=".5" stop-color="#0b2552"/><stop offset="1" stop-color="#061634"/></linearGradient>
+<radialGradient id="${i}c" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
+<ellipse cx="80" cy="200" rx="58" ry="7" fill="url(#${i}c)"/>
+<path d="M36 36c-26-2-30 40 6 52" fill="none" stroke="${m[5]}" stroke-width="10" stroke-linecap="round" opacity=".55"/>
+<path d="M36 34c-26-2-30 40 6 52" fill="none" stroke="url(#${i}h)" stroke-width="8" stroke-linecap="round"/>
+<path d="M33 40c-14 2-15 26 6 38" fill="none" stroke="${m[0]}" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
+<path d="M124 36c26-2 30 40-6 52" fill="none" stroke="${m[5]}" stroke-width="10" stroke-linecap="round" opacity=".55"/>
+<path d="M124 34c26-2 30 40-6 52" fill="none" stroke="url(#${i}h)" stroke-width="8" stroke-linecap="round"/>
+<path d="M30 24h100c0 46-18 78-50 82-32-4-50-36-50-82z" fill="url(#${i}m)"/>
+<path d="M40 30c2 38 14 60 30 70-20-4-34-28-36-70z" fill="#fff" opacity=".28"/>
+<path d="M114 30c-2 34-10 54-22 66 16-8 26-30 28-66z" fill="#000" opacity=".12"/>
+<ellipse cx="80" cy="24" rx="50" ry="8" fill="url(#${i}h)"/>
+<ellipse cx="80" cy="24" rx="45" ry="5.5" fill="url(#${i}b)"/>
+${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m[0]], ex - .9, ey - 1, .85)}${amPenrose([m[0], m[3], m[5]], ex, ey)}
+<path d="M72 104h16c-2 8-3 14-3 20h-10c0-6-1-12-3-20z" fill="url(#${i}m)"/>
+<ellipse cx="80" cy="128" rx="13" ry="6" fill="url(#${i}m)"/><ellipse cx="80" cy="126.5" rx="10" ry="2.4" fill="${m[0]}" opacity=".5"/>
+<path d="M74 132h12l6 16H68z" fill="url(#${i}m)"/><rect x="56" y="146" width="48" height="8" rx="2" fill="url(#${i}m)"/>
+<path d="M44 156h72l6 8H38z" fill="url(#${i}m)"/>
+<rect x="36" y="164" width="88" height="32" rx="4" fill="url(#${i}p)"/><rect x="36" y="164" width="88" height="5" rx="2" fill="#fff" opacity=".12"/>
+<rect x="54" y="171" width="52" height="18" rx="3" fill="url(#${i}m)"/><rect x="56" y="173" width="48" height="14" rx="2" fill="none" stroke="${m[4]}" stroke-width=".8" opacity=".7"/>
+<text x="80" y="183.8" text-anchor="middle" font-size="9.5" font-weight="900" letter-spacing=".04em" fill="${m[5]}" font-family="Segoe UI,Roboto,sans-serif">${pos}º LUGAR</text>
+<g fill="#fff"><path d="M50 18l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" opacity=".95"/><path d="M118 52l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z" opacity=".8"/></g></svg>`;
   }
   function htmlAmRanking(d) {
     const r = d.ranking || [], top = [r[1], r[0], r[2]], ordem = [2, 1, 3];

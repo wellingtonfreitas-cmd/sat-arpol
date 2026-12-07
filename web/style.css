@@ -1231,3 +1231,9 @@ html.tema-claro .am-kpi, html.tema-claro .am-card { background: #fff; }
 .am-podio-col .am-trofeu { filter: drop-shadow(0 6px 8px rgba(10,30,80,.28)) drop-shadow(0 0 14px rgba(243,201,78,.25)); }
 .am-podio-col.p2 .am-trofeu { filter: drop-shadow(0 6px 8px rgba(10,30,80,.28)) drop-shadow(0 0 12px rgba(200,210,225,.35)); }
 .am-podio-col.p3 .am-trofeu { filter: drop-shadow(0 6px 8px rgba(10,30,80,.28)) drop-shadow(0 0 12px rgba(229,160,102,.3)); }
+
+/* V.120: troféus realistas (proporção da taça com pedestal) */
+.am-trofeu { width: 96px; height: 126px; filter: drop-shadow(0 6px 10px rgba(10,30,80,.25)) !important; }
+.am-podio-col.p1 .am-trofeu { width: 128px; height: 168px; }
+@media (max-width: 520px) { .am-trofeu { width: 70px; height: 92px; } .am-podio-col.p1 .am-trofeu { width: 92px; height: 121px; } }
+.am-trofeu { stroke: none; stroke-width: 0; }
