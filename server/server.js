@@ -47,6 +47,7 @@ const implantacao = require('./lib/implantacao');
 const supply = require('./lib/supply');
 const team = require('./lib/team');
 const feedback = require('./lib/feedback');
+const activemind = require('./lib/activemind');
 const perfis = require('./lib/perfis');
 const crypto = require('crypto');
 
@@ -333,6 +334,12 @@ const servidor = http.createServer(async (req, res) => {
           if (usuario.papel === 'admin' && rota === '/api/implantacoes/restaurar' && req.method === 'POST') { const { id, hid } = await lerJson(req, 2000); return enviar(res, 200, await implantacao.restaurar(id, hid, usuario.usuario)); }
         } catch (e) { return enviar(res, e.status || (e.conflito ? 409 : 400), { erro: e.message, conflito: !!e.conflito }); }
         return enviar(res, 404, { erro: 'Rota não encontrada' });
+      }
+
+      // ----- Active Mind: dashboard do game (ranking), cursos e game -----
+      if (rota === '/api/activemind' && req.method === 'GET') {
+        if (!auth.podeAbrir(usuario, 'activemind')) return enviar(res, 403, { erro: 'Você ainda não tem acesso ao Active Mind. Peça a liberação ao administrador.' });
+        return enviar(res, 200, await activemind.painel(usuario));
       }
 
       // ----- CTA Feedback: opiniões e sugestões de melhoria -----

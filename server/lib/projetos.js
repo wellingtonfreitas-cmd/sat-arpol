@@ -11,7 +11,7 @@ const PADRAO = [
   { chave: 'screen', nome: 'CTA Screen', descricao: 'Apresentações e relatórios técnicos: Relatório Técnico, Relatório Mensal, PowerPoint e PDF.', icone: '🖥️', imagem: 'assets/projeto-screen.jpg', cor: '#ffb020', status: 'ativo', ordem: 2, fixo: true },
   { chave: 'field', nome: 'CTA Team', descricao: 'Supervisão, coordenação e gerência: contratos, equipes e hierarquia.', icone: '👥', imagem: 'assets/projeto-team.jpg', cor: '#ff6b3d', status: 'ativo', ordem: 4, fixo: true },
   { chave: 'feedback', nome: 'CTA Feedback', descricao: 'Opiniões e sugestões de melhoria do CTA: envie a sua, apoie as dos colegas e acompanhe as respostas.', icone: '💬', imagem: 'assets/projeto-feedback.jpg', cor: '#4fc3ff', status: 'ativo', ordem: 5, fixo: true },
-  { chave: 'activemind', nome: 'Active Mind', descricao: 'Ação, produtividade e foco: inteligência a serviço da evolução constante.', icone: '🧠', imagem: 'assets/projeto-activemind.jpg', cor: '#e8b84a', status: 'desenvolvimento', ordem: 6, fixo: true },
+  { chave: 'activemind', nome: 'Active Mind', descricao: 'Ação, produtividade e foco: inteligência a serviço da evolução constante.', icone: '🧠', imagem: 'assets/projeto-activemind.jpg', cor: '#e8b84a', status: 'ativo', ordem: 6, fixo: true },
   { chave: 'supply', nome: 'CTA Supply', descricao: 'Ferramentas em estoque, com quem está cada uma e transferência por QR Code.', icone: '📦', imagem: 'assets/projeto-supply.jpg', cor: '#33e08a', status: 'ativo', ordem: 3, fixo: true },
 ];
 
@@ -42,6 +42,20 @@ async function ativarFeedbackUmaVez(linhas) {
   } catch (e) { console.warn('[hub] não consegui ativar o CTA Feedback:', e.message); }
 }
 
+// V.118: o Active Mind ganhou telas próprias; sai de "em desenvolvimento" UMA vez (o game segue em desenvolvimento dentro dele)
+async function ativarUmaVez(linhas, chave, marcaChave) {
+  const l = linhas.find(x => x.chave === chave);
+  if (!l || l.status !== 'desenvolvimento') return;
+  try {
+    migracoes = migracoes || require('./perfis').criarLoja('migracoes', () => ({}));
+    if ((await migracoes.ler())[marcaChave]) return;
+    await migracoes.alterar(d => { d[marcaChave] = new Date().toISOString(); });
+    if (!(await migracoes.ler())[marcaChave]) return;
+    await db.atualizar('projetos', `chave=eq.${chave}`, { status: 'ativo' });
+    l.status = 'ativo';
+  } catch (e) { console.warn(`[hub] não consegui ativar ${chave}:`, e.message); }
+}
+
 async function todos() {
   if (tabelaOk) {
     try {
@@ -58,6 +72,7 @@ async function todos() {
         }
       }
       await ativarFeedbackUmaVez(linhas);
+      await ativarUmaVez(linhas, 'activemind', 'activemindAtivo');
       return linhas.map(l => { const d = PADRAO.find(p => p.chave === l.chave); return limpar(d && (!l.imagem || l.imagem === 'assets/avatar.png') ? { ...l, imagem: d.imagem } : l); });
     } catch (e) {
       if (/projetos|42P01|PGRST205/.test(e.message)) { tabelaOk = false; console.warn('[hub] tabela "projetos" não existe; usando lista em memória.'); }

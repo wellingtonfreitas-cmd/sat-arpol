@@ -85,7 +85,7 @@
     $('#modal-sobre').classList.add('oculto');
     $('#tela-hub').classList.add('oculto');
     $('#tela-modulo').classList.add('oculto'); $('#modulo-frame').src = 'about:blank'; moduloAberto = null;
-    $('#tela-painel').classList.add('oculto'); $('#tela-supply').classList.add('oculto'); $('#tela-team').classList.add('oculto'); $('#tela-feedback').classList.add('oculto');
+    $('#tela-painel').classList.add('oculto'); $('#tela-supply').classList.add('oculto'); $('#tela-team').classList.add('oculto'); $('#tela-feedback').classList.add('oculto'); $('#tela-activemind').classList.add('oculto');
     LAYOUT.editando = false; $('#hub-layout-barra').classList.add('oculto'); $('#hub-grade').classList.remove('editando');
     souCliente = false; document.body.classList.remove('perfil-cliente'); document.querySelectorAll('[data-versao]').forEach(el => { el.textContent = rotulo(VERSAO); });
     mostrarLogin(msg || '');
@@ -1377,7 +1377,7 @@
   // "Painel do moderador" só aparece nas configurações abertas a partir da tela principal do CTA
   function ajustarBotaoModerador() {
     const naPrincipal = !$('#tela-hub').classList.contains('oculto')
-      && ['#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team', '#tela-feedback'].every(id => $(id).classList.contains('oculto'));
+      && ['#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team', '#tela-feedback', '#tela-activemind'].every(id => $(id).classList.contains('oculto'));
     $('#btn-moderador').classList.toggle('oculto', !(souGerencia && naPrincipal));
   }
   $('#btn-menu').addEventListener('click', () => { ajustarBotaoModerador(); $('#modal-sobre').classList.remove('oculto'); if (!novaVersao) verificarAtualizacao(true); });
@@ -1472,6 +1472,7 @@
     if (p.chave === 'supply' && p.liberado !== false) return abrirSupply();
     if (p.chave === 'field' && p.liberado !== false) return abrirTeam();
     if (p.chave === 'feedback' && p.liberado !== false) return abrirFeedback();
+    if (p.chave === 'activemind' && p.liberado !== false) return abrirActiveMind();
     if (p.app && p.liberado !== false) return abrirModulo(p);
     if (p.chave === 'cyberbot' && p.liberado !== false) { $('#tela-hub').classList.add('oculto'); setTimeout(() => $('#texto').focus(), 50); return; }
     projetoAberto = p;
@@ -2067,7 +2068,7 @@
       $('#menu-arpol')?.classList.add('oculto');
       if (!$('#tela-modulo').classList.contains('oculto')) { $('#tela-modulo').classList.add('oculto'); }
       $('#tela-supply').classList.add('oculto'); clearInterval(SP.timer);
-      $('#tela-painel').classList.add('oculto'); $('#tela-team').classList.add('oculto'); $('#tela-feedback').classList.add('oculto');
+      $('#tela-painel').classList.add('oculto'); $('#tela-team').classList.add('oculto'); $('#tela-feedback').classList.add('oculto'); $('#tela-activemind').classList.add('oculto');
     };
     // tela principal = "CTA"; "CTA HUB" / "HUB" é o módulo HUB (painel com Visão geral e Implantação)
     if (['', 'inicio', 'principal', 'tela principal', 'tela inicial', 'home', 'voltar', 'fechar', 'cta'].includes(d)) { fecharTudo(); abrirHub(); return { ok: true, aberto: 'tela principal do CTA' }; }
@@ -2107,7 +2108,7 @@
   const FABX = { dispensado: guardar.ler('cta_fab_dispensado') === '1' };
   function naTelaPrincipal() {
     return !$('#tela-hub').classList.contains('oculto')
-      && ['#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team', '#tela-feedback'].every(id => $(id).classList.contains('oculto'));
+      && ['#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team', '#tela-feedback', '#tela-activemind'].every(id => $(id).classList.contains('oculto'));
   }
   function atualizarFab() {
     const pode = AS.ok && !souCliente && cyberbotLiberado() && !(RT.ativo && !RT.flutuante) && !DT.ativo && document.body.dataset.logado === 'sim';
@@ -2855,7 +2856,7 @@
     posicionarFab(); atualizarFab();
   }
   { const obs = new MutationObserver(() => atualizarFab());
-    ['#tela-hub', '#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team', '#tela-feedback'].forEach(id => obs.observe($(id), { attributes: true, attributeFilter: ['class'] })); }
+    ['#tela-hub', '#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team', '#tela-feedback', '#tela-activemind'].forEach(id => obs.observe($(id), { attributes: true, attributeFilter: ['class'] })); }
 
   // ---------- QR Code de acesso e cartão "usuário + senha padrão" para compartilhar ----------
   const SENHA_PADRAO = 'Cta@Arpol';
@@ -2983,6 +2984,72 @@
   const FB = { dados: null, aba: 'enviar', nota: 0 };
   const FB_ST_COR = { novo: '#1b74c4', analise: '#e08a00', planejado: '#7b5cff', concluido: '#16a34a', recusado: '#8a94a6' };
   const FB_TIPO_IC = { sugestao: '💡', opiniao: '💬', problema: '🐞' };
+  // ---------- ACTIVE MIND: Dashboard (ranking dos 10 primeiros), Cursos e Game ----------
+  const AM = { aba: 'dashboard', dados: null };
+  async function abrirActiveMind() {
+    $('#hub-msg').textContent = '';
+    $('#tela-activemind').classList.remove('oculto');
+    abaActiveMind('dashboard');
+    try { AM.dados = await api('/api/activemind'); $('#am-msg').textContent = ''; }
+    catch (e) { AM.dados = { ranking: [], cursos: [], participantes: 0, meusPontos: 0, gameEmDesenvolvimento: true }; $('#am-msg').textContent = e.message; }
+    abaActiveMind(AM.aba);
+  }
+  function abaActiveMind(aba) {
+    AM.aba = aba;
+    document.querySelectorAll('#am-abas .am-aba').forEach(b => b.classList.toggle('ativa', b.dataset.am === aba));
+    const d = AM.dados;
+    $('#am-conteudo').innerHTML = !d ? '<div class="tm-nada">Carregando…</div>' : aba === 'cursos' ? htmlAmCursos(d) : aba === 'game' ? htmlAmGame() : htmlAmRanking(d);
+  }
+  const amIniciais = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+  // medalha ilustrada (ouro, prata, bronze) com louros e a posição
+  function amMedalha(pos) {
+    const cor = { 1: ['#ffe27a', '#e8b84a', '#a8781a'], 2: ['#f4f7fb', '#c3ccd8', '#7d8896'], 3: ['#f6c79a', '#d08a4c', '#8a5226'] }[pos];
+    const id = 'amg' + pos;
+    return `<svg viewBox="0 0 120 120" class="am-medalha" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${cor[0]}"/><stop offset=".55" stop-color="${cor[1]}"/><stop offset="1" stop-color="${cor[2]}"/></linearGradient></defs>
+      <path d="M38 6h16l10 26H48zM82 6H66L56 32h16z" fill="${pos === 1 ? '#1f7ae0' : pos === 2 ? '#3a4a66' : '#6b3fa0'}"/>
+      <g fill="none" stroke="${cor[1]}" stroke-width="3" stroke-linecap="round" opacity=".85">
+        <path d="M24 78c-6-12-4-26 6-36"/><path d="M96 78c6-12 4-26-6-36"/>
+        <path d="M22 66l-8-4M22 56l-8-6M26 46l-6-8M98 66l8-4M98 56l8-6M94 46l6-8"/></g>
+      <circle cx="60" cy="70" r="30" fill="url(#${id})" stroke="${cor[2]}" stroke-width="3"/>
+      <circle cx="60" cy="70" r="22" fill="none" stroke="${cor[0]}" stroke-width="2" opacity=".8"/>
+      <text x="60" y="80" text-anchor="middle" font-size="28" font-weight="800" fill="${cor[2]}" font-family="inherit">${pos}</text></svg>`;
+  }
+  function htmlAmRanking(d) {
+    const r = d.ranking || [], top = [r[1], r[0], r[2]], ordem = [2, 1, 3];
+    const podio = top.map((x, i) => { const pos = ordem[i];
+      return `<div class="am-podio-col p${pos}${x && x.eu ? ' eu' : ''}">
+        ${amMedalha(pos)}
+        <div class="am-avatar">${x ? esc(amIniciais(x.nome)) : '?'}</div>
+        <div class="am-nome">${x ? esc(x.nome) : 'A conquistar'}</div>
+        <div class="am-pts">${x ? `${x.pontos.toLocaleString('pt-BR')} pts` : '—'}</div>
+        <div class="am-degrau"><span>${pos}º</span></div></div>`; }).join('');
+    const resto = Array.from({ length: 7 }, (_, i) => { const x = r[i + 3], pos = i + 4;
+      return `<div class="am-linha${x && x.eu ? ' eu' : ''}${x ? '' : ' vazia'}"><span class="am-pos">${pos}º</span>
+        <span class="am-av-p">${x ? esc(amIniciais(x.nome)) : ''}</span><span class="am-nm">${x ? esc(x.nome) : 'Posição livre'}</span>
+        <span class="am-pt">${x ? x.pontos.toLocaleString('pt-BR') + ' pts' : '—'}</span></div>`; }).join('');
+    const vazio = !r.length;
+    return `<div class="am-dash">
+      <div class="am-kpis">
+        <div class="am-kpi"><b>${d.participantes || 0}</b><span>Participantes</span></div>
+        <div class="am-kpi"><b>${(d.meusPontos || 0).toLocaleString('pt-BR')}</b><span>Meus pontos</span></div>
+        <div class="am-kpi"><b>${r.find(x => x.eu)?.posicao ? r.find(x => x.eu).posicao + 'º' : '—'}</b><span>Minha posição</span></div>
+      </div>
+      <div class="am-card"><div class="am-tit">🏆 Ranking · Top 10</div>
+        ${vazio ? '<div class="am-aviso">🚧 O game está em desenvolvimento. O ranking começa a contar quando ele for lançado.</div>' : ''}
+        <div class="am-podio">${podio}</div>
+        <div class="am-lista">${resto}</div></div></div>`;
+  }
+  function htmlAmCursos(d) {
+    const c = d.cursos || [];
+    if (!c.length) return `<div class="am-card am-vazio"><div class="am-ic">🎓</div><b>Cursos em breve</b><p>Aqui vão ficar os cursos e trilhas de capacitação. Cada curso concluído também vai somar pontos no ranking.</p></div>`;
+    return `<div class="am-cursos">${c.map(x => `<div class="am-card am-curso"><b>${esc(x.titulo || x.nome || 'Curso')}</b><p>${esc(x.descricao || '')}</p>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Abrir curso</a>` : ''}</div>`).join('')}</div>`;
+  }
+  function htmlAmGame() {
+    return `<div class="am-card am-vazio"><div class="am-ic">🎮</div><span class="am-selo">EM DESENVOLVIMENTO</span><b>Game Active Mind</b>
+      <p>Desafios de ação, produtividade, foco e inteligência. Cada desafio vale pontos, e os pontos formam o ranking do Dashboard.</p></div>`;
+  }
+  $('#am-abas').addEventListener('click', e => { const b = e.target.closest('[data-am]'); if (b) abaActiveMind(b.dataset.am); });
+  $('#btn-am-voltar').addEventListener('click', () => { $('#tela-activemind').classList.add('oculto'); abrirHub(); });
   async function abrirFeedback() {
     $('#hub-msg').textContent = '';
     $('#tela-feedback').classList.remove('oculto');

@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=117">
+  <link rel="stylesheet" href="style.css?v=118">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -211,6 +211,20 @@
   </div>
 
   <!-- CTA FEEDBACK · opiniões e sugestões de melhoria -->
+  <div id="tela-activemind" class="tela-supply tela-am oculto">
+    <div class="painel-topo">
+      <button id="btn-am-voltar" class="btn-hub btn-seta" title="Voltar" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
+      <img src="assets/projeto-activemind.jpg" class="hub-mini" alt="">
+      <div class="marca"><div class="nome"><span class="lj">ACTIVE</span> <span class="az">MIND</span></div><div class="sub">Ação, produtividade, foco, inteligência e evolução constante</div></div>
+    </div>
+    <nav class="painel-abas" id="am-abas">
+      <button class="painel-aba am-aba ativa" data-am="dashboard">🏆 Dashboard</button>
+      <button class="painel-aba am-aba" data-am="cursos">🎓 Cursos</button>
+      <button class="painel-aba am-aba" data-am="game">🎮 Game</button>
+    </nav>
+    <div class="painel-corpo"><div id="am-conteudo"></div><div id="am-msg" class="mod-msg"></div></div>
+  </div>
+
   <div id="tela-feedback" class="tela-supply tela-feedback oculto">
     <div class="painel-topo">
       <button id="btn-fb-voltar" class="btn-hub btn-seta" title="Voltar" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
@@ -633,10 +647,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=117"></script>
+  <script src="versao.js?v=118"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=117"></script>
+  <script src="app.js?v=118"></script>
 </body>
 </html>

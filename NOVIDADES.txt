@@ -1,3 +1,3 @@
-CTA V.117
+CTA V.118
 
-Novo módulo Active Mind
+Active Mind com Dashboard (ranking Top 10), Cursos e Game
