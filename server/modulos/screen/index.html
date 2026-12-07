@@ -353,7 +353,7 @@ kbd{background:var(--panel3);border:1px solid var(--line);border-radius:4px;padd
   <img id="hubBig" alt="CTA HUB">
   <h2>CTA <b>HUB</b></h2>
   <div class="st"><i></i>PLATAFORMA EM DESENVOLVIMENTO</div>
-  <p>O CTA HUB vai conectar o CTA SCREEN aos demais sistemas do Centro Técnico: apresentações, relatórios e imagens sincronizados em um só lugar.</p>
+  <p>O CTA HUB vai conectar o CTA SCREEN aos demais sistemas da Central Técnica: apresentações, relatórios e imagens sincronizados em um só lugar.</p>
   <div class="row"><label>Endereço do HUB</label><div class="ctl"><input type="text" id="hubUrl" placeholder="https://hub.seudominio.com.br"></div></div>
   <div class="note" style="text-align:left">Quando a plataforma estiver no ar, informe o endereço aqui. O HUB poderá ler e enviar apresentações para este editor.</div>
   <div class="g3" style="margin-top:14px"><button class="b" id="hubSave">Salvar endereço</button><button class="pri" id="hubOpen">Abrir CTA HUB</button><button class="b" id="hubClose">Fechar</button></div>
@@ -361,7 +361,7 @@ kbd{background:var(--panel3);border:1px solid var(--line);border-radius:4px;padd
 <div id="busy"><div class="spn"></div><div id="busyTxt">Gerando…</div></div>
 <div id="toast"></div>
 <div id="welcome"><div class="box">
-  <h2>CTA <b>SCREEN</b></h2><p style="letter-spacing:.3em;color:var(--cyan);font-size:11px">ONDE AS IDEIAS APARECEM · CENTRO TÉCNICO ARPOL</p>
+  <h2>CTA <b>SCREEN</b></h2><p style="letter-spacing:.3em;color:var(--cyan);font-size:11px">ONDE AS IDEIAS APARECEM · CENTRAL TÉCNICA ARPOL</p>
   <ul>
     <li><b>Escreva direto no slide:</b> clique num texto (ou duas vezes) e digite ali mesmo.</li>
     <li><b>Caixas de imagem:</b> clique em “Importar imagem” ou arraste uma foto do computador para a caixa.</li>
@@ -437,7 +437,7 @@ function logo(cx,cy,s,W,H,ex={}){const m=Math.min(W,H);
   return[I(Object.assign({name:'Símbolo (triângulo)',src:'symbol',x:cx-.0005*s*m/W,y:cy-.1445*s*m/H,size:.5742*s},fx(s),ex)),
          I(Object.assign({name:'Letras CTA',src:'letters',x:cx+.0178*s*m/W,y:cy+.3086*s*m/H,size:.2624*s},fx(s),ex))]}
 function caption(cx,yb,cap,W,H,ex={}){const m=Math.min(W,H);
-  return[T(Object.assign({name:'Título',text:'CENTRO TÉCNICO',x:cx,y:yb,cap,glow:.6,glowBlur:cap*486},ex)),
+  return[T(Object.assign({name:'Título',text:'CENTRAL TÉCNICA',x:cx,y:yb,cap,glow:.6,glowBlur:cap*486},ex)),
          T(Object.assign({name:'Subtítulo',text:'ARPOL',x:cx,y:yb+2.1*cap*m/H,cap,lines:true},ex))]}
 const BGP=o=>Object.assign({seed:3,accent:'#e8b84a',trace:'#59b4ff',net:'#7fdcff',base1:'#040d21',base2:'#0a1f52',band:'#0a1c48',density:1,
   op:{all:1,base:1,texture:1,detail:1,network:1,glow:1,particles:1,vignette:1,grain:1,header:1,footer:1}},o||{});
@@ -521,7 +521,7 @@ const TEMPLATES=[
    T({name:'Frase',text:'O futuro das apresentações começa com uma ideia.',x:.5,y:.7639,cap:.0231,track:.03,color:'#ffffff'}),
    T({name:'Frase 2',text:'Tecnologia, inteligência e criatividade trabalhando em conexão.',x:.5,y:.8079,cap:.0157,weight:300,track:.035,color:'#c8d7f0'}),
    B({name:'Divisor dourado',kind:'rect',x:.5,y:.8611,w:.469,h:.0016,fillType:'fade',fill:'#e8b84a'}),
-   T({name:'Assinatura',text:'CENTRO TÉCNICO ARPOL',x:.5,y:.919,cap:.0157,weight:700,track:.41,color:'#f5f5fa'})])},
+   T({name:'Assinatura',text:'CENTRAL TÉCNICA ARPOL',x:.5,y:.919,cap:.0157,weight:700,track:.41,color:'#f5f5fa'})])},
  {n:'Título e conteúdo',f:'w16',make:(W,H)=>SL('nexus',[...logo(.93,.1,.14,W,H,{glow:.3}),
    B({name:'Título do slide',x:.42,y:.12,w:.76,h:.13,text:'Título do slide',fsize:58,weight:700,valign:'middle',pad:0}),
    B({name:'Linha dourada',kind:'rect',x:.1,y:.2,w:.12,h:.005,fillType:'solid',fill:'#e8b84a'}),
@@ -542,7 +542,7 @@ const TEMPLATES=[
  {n:'Destaque / citação',f:'w16',make:(W,H)=>SL('blueprint',[
    B({name:'Aspas',x:.5,y:.26,w:.2,h:.2,text:'“',fsize:220,font:'Georgia',tcolor:'#e8b84a',align:'center',valign:'middle',pad:0}),
    B({name:'Citação',x:.5,y:.53,w:.72,h:.26,text:'Inovação é transformar ideias em soluções que fazem diferença.',fsize:48,italic:true,align:'center',valign:'middle',lineH:1.45,pad:0,tShadow:true}),
-   T({name:'Autor',text:'CENTRO TÉCNICO ARPOL',x:.5,y:.76,cap:.016,track:.45,color:'#e8b84a'})])},
+   T({name:'Autor',text:'CENTRAL TÉCNICA ARPOL',x:.5,y:.76,cap:.016,track:.45,color:'#e8b84a'})])},
  {n:'Cartões (3 ideias)',f:'w16',make:(W,H)=>{const card=(x,t,b)=>[
      B({name:'Cartão '+t,kind:'round',x,y:.6,w:.27,h:.42,fillType:'solid',fill:'#ffffff',fillAlpha:.06,stroke:'#ffffff',strokeAlpha:.22,strokeW:1.5,radius:28,shadow:true,shBlur:30,shDist:14,shadowAlpha:.45}),
      B({name:'Ícone '+t,kind:'ellipse',x,y:.47,w:.06,h:.06*W/H,fillType:'linear',fill:'#f2c862',fill2:'#b8862a',fillAngle:90,glow:.4,glowBlur:20}),
@@ -552,17 +552,17 @@ const TEMPLATES=[
      ...card(.2,'Inovação','Transformando ideias em soluções.'),...card(.5,'Tecnologia','Inteligência para melhores resultados.'),...card(.8,'Pessoas','Conhecimento que impulsiona.')],{bgp:BGP({op:{all:1,base:1,texture:1,detail:.5,network:.35,glow:0,particles:1,vignette:1,grain:1,header:1,footer:1}})})}},
  {n:'Encerramento',f:'w16',make:(W,H)=>SL('nexus',[...logo(.5,.38,.5,W,H),
    T({name:'Obrigado',text:'OBRIGADO!',x:.5,y:.78,cap:.04,weight:700,track:.3,glow:.5,glowColor:'#6ea0ff',glowBlur:14}),
-   T({name:'Contato',text:'CENTRO TÉCNICO ARPOL',x:.5,y:.86,cap:.016,track:.45,color:'#e8b84a'})])},
+   T({name:'Contato',text:'CENTRAL TÉCNICA ARPOL',x:.5,y:.86,cap:.016,track:.45,color:'#e8b84a'})])},
  {n:'Blueprint · logo à esquerda',f:'w16',make:(W,H)=>SL('blueprint',[...logo(.30,.42,.602,W,H),...caption(.30,.81,.0204,W,H)])},
  {n:'Blueprint · logo à direita',f:'w16',make:(W,H)=>SL('blueprint',[...logo(.70,.42,.602,W,H),...caption(.70,.81,.0204,W,H)])},
  {n:'Papel timbrado A4',f:'a4',make:(W,H)=>SL('timbrado',[
    ...logo(.5,.5,.706,W,H,{glow:0,shadow:false,desat:true,opacity:.075}).map(e=>(e.name+=' · marca d\'água',e)),
    ...logo(.135,.0627,.133,W,H,{glow:0,shadowAlpha:.35}).map(e=>(e.name+=' · cabeçalho',e)),
-   T({name:'Título cabeçalho',text:'CENTRO TÉCNICO',x:.2258,y:.0613,cap:.01774,weight:700,track:.16,color:'#0a1e50',align:'left'}),
+   T({name:'Título cabeçalho',text:'CENTRAL TÉCNICA',x:.2258,y:.0613,cap:.01774,weight:700,track:.16,color:'#0a1e50',align:'left'}),
    T({name:'Subtítulo cabeçalho',text:'ARPOL',x:.2258,y:.0827,cap:.0137,track:.41,color:'#96701f',align:'left'}),
    T({name:'Frase do cabeçalho',text:'INOVAÇÃO  •  TECNOLOGIA  •  EFICIÊNCIA',x:.8024,y:.0656,cap:.00806,track:.2,color:'#ebd7a0'}),
    B({name:'Corpo do documento',x:.5,y:.52,w:.8,h:.66,text:'Digite aqui o texto do documento…',fsize:16,font:'Arial',tcolor:'#1e2433',lineH:1.5,pad:0}),
-   T({name:'Rodapé linha 1',text:'CENTRO TÉCNICO ARPOL',x:.5,y:.9601,cap:.01048,track:.385,color:'#ffffff'}),
+   T({name:'Rodapé linha 1',text:'CENTRAL TÉCNICA ARPOL',x:.5,y:.9601,cap:.01048,track:.385,color:'#ffffff'}),
    T({name:'Rodapé linha 2',text:'PESSOAS  •  QUALIDADE  •  COMPROMISSO COM O FUTURO',x:.5,y:.981,cap:.00685,weight:300,track:.29,color:'#e1c88c'})],{transition:'none'})},
  {n:'Em branco',f:'w16',make:()=>SL('solid',[],{bgp:BGP({base1:'#071029',base2:'#0b2160'})})},
 ];
@@ -1442,7 +1442,7 @@ function exportPDF(print=false){run(print?'Gerando PDF para impressão (fundo br
 function exportPPTX(){run('Gerando PowerPoint…',async()=>{await loadScript(['https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js','https://unpkg.com/pptxgenjs@3.12.0/dist/pptxgen.bundle.js','https://cdnjs.cloudflare.com/ajax/libs/pptxgenjs/3.12.0/pptxgen.bundle.js']);
   const [W,H]=dims(),[w,h]=expDims();const pptx=new PptxGenJS();let sw,sh;const a4=FORMATS[DOC.format]?.paper;
   if(a4){const p0=Math.min(...a4)/25.4,p1=Math.max(...a4)/25.4;sw=W<H?p0:p1;sh=W<H?p1:p0}else if(W>=H){sw=13.333;sh=13.333*H/W}else{sh=13.333;sw=13.333*W/H}
-  pptx.defineLayout({name:'SCREEN',width:sw,height:sh});pptx.layout='SCREEN';pptx.title=DOC.name||'CTA SCREEN';pptx.company='Centro Técnico ARPOL';
+  pptx.defineLayout({name:'SCREEN',width:sw,height:sh});pptx.layout='SCREEN';pptx.title=DOC.name||'CTA SCREEN';pptx.company='Central Técnica ARPOL';
   const ST=pptx.ShapeType||pptx.shapes||{};const MAP={rect:'rect',round:'roundRect',ellipse:'ellipse',triangle:'triangle',rtriangle:'rtTriangle',diamond:'diamond',pentagon:'pentagon',hexagon:'hexagon',octagon:'octagon',star:'star5',
     arrowR:'rightArrow',arrowL:'leftArrow',chevron:'chevron',parallelogram:'parallelogram',plus:'plus',speech:'wedgeRoundRectCallout',line:'line',arrowLine:'line'};
   const kW=sw/W,kw=sw/w,uW=U(W,H),pt=v=>v*kW*72,strip=d=>d.replace(/^data:/,''),hex=c=>c.replace('#','').toUpperCase();

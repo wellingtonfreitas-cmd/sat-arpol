@@ -70,8 +70,8 @@ box(615,194,550,48,'Ao entrar no HUB, em segundo plano','<ul><li>Liga o botão f
 
 # ---------------- 3. HUB ----------------
 Y=280; HH=114
-box(25,Y,160,HH,'Cabeçalho','Logo CTA pequeno · “Centro Técnico Arpol” · ponto de status do servidor · ⚙ Configurações (seção 6).','tela','A',True)
-box(195,Y,150,HH,'Logo CTA (faixa)','Toque: abre a janela da missão — “CTA - Centro Técnico Arpol. Nossa missão é modernizar o acesso a dados e informações estratégicas…”.','tela','B',True)
+box(25,Y,160,HH,'Cabeçalho','Logo CTA pequeno · “Central Técnica Arpol” · ponto de status do servidor · ⚙ Configurações (seção 6).','tela','A',True)
+box(195,Y,150,HH,'Logo CTA (faixa)','Toque: abre a janela da missão — “CTA - Central Técnica Arpol. Nossa missão é modernizar o acesso a dados e informações estratégicas…”.','tela','B',True)
 box(355,Y,150,HH,'Logo CTA HUB (centro)','Toque: abre o Painel CTA HUB, com as abas Visão geral e Implantação (seção 4, coluna 4).','tela','C',True)
 box(515,Y,160,HH,'Logo ARPOL (moldura)','Toque: menu do site da Arpol — Home, Arpol, O que fazemos (Clientes, Obras), Soluções, Contato, Ações Arpol (Relatório de Transparência Salarial, Política de Privacidade) e Área Restrita.','tela','D',True)
 box(685,Y,160,HH,'Cartões dos módulos','Cada cartão: imagem, nome, selo ARPOL e descrição.<br>Estados: <strong>liberado</strong> · <strong>🔒 sem acesso</strong> (cinza) · <strong>em desenvolvimento</strong>.<br>Toque: abre o módulo (seção 4).','tela','E',True)
@@ -197,12 +197,12 @@ doc=f'''<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>CTA
 <img src="{CTA}" style="left:14mm;top:6mm;height:46mm">
 <img src="{HUB}" style="left:84mm;top:7mm;height:44mm;border-radius:7mm">
 <div class="tt">CTA HUB — Fluxograma completo do software e do app</div>
-<div class="ts">Centro Técnico Arpol · Windows, Android e Web · <b>versão V.50</b> · dezembro de 2026</div>
+<div class="ts">Central Técnica Arpol · Windows, Android e Web · <b>versão V.50</b> · dezembro de 2026</div>
 <img src="{ARP}" style="right:222mm;top:7mm;height:44mm">
 {legenda}
 </div>
 {"".join(els)}
 {svg}
-<div class="rodape"><b>Arpol · CTA — Centro Técnico Arpol.</b> Nossa missão é modernizar o acesso a dados e informações estratégicas, impulsionando a produtividade da ARPOL na velocidade da era digital. · Documento gerado a partir do código do CTA HUB V.50 (03/12/2026).</div>
+<div class="rodape"><b>Arpol · CTA — Central Técnica Arpol.</b> Nossa missão é modernizar o acesso a dados e informações estratégicas, impulsionando a produtividade da ARPOL na velocidade da era digital. · Documento gerado a partir do código do CTA HUB V.50 (03/12/2026).</div>
 </body></html>'''
 open('fluxograma.html','w').write(doc)

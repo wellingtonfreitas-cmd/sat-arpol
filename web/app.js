@@ -1,4 +1,4 @@
-/* CTA (Centro Técnico Arpol) | app (mesmo código no Windows, Android e navegador) */
+/* CTA (Central Técnica Arpol) | app (mesmo código no Windows, Android e navegador) */
 (() => {
   const CFG = window.SAT_CONFIG;
   const $ = s => document.querySelector(s);
@@ -1413,7 +1413,7 @@
     hubCard.style.setProperty('--cor', '#5ae1ff');
     hubCard.innerHTML = `<div class="capa"><img src="assets/hub.jpg" alt="" loading="lazy"></div>
       ${HUB.ok ? '' : '<span class="cadeado" title="Sem acesso">🔒</span>'}
-      <div class="t-linha"><div class="t">CTA HUB</div><span class="selo-arpol" title="Arpol"><img src="assets/arpol-selo.webp" alt="Arpol"></span></div><div class="d">${HUB.ok ? 'Painel: dashboard e aplicações do Centro Técnico Arpol.' : 'Acesso não liberado'}</div>`;
+      <div class="t-linha"><div class="t">CTA HUB</div><span class="selo-arpol" title="Arpol"><img src="assets/arpol-selo.webp" alt="Arpol"></span></div><div class="d">${HUB.ok ? 'Painel: dashboard e aplicações da Central Técnica Arpol.' : 'Acesso não liberado'}</div>`;
     hubCard.addEventListener('click', () => { if (LAYOUT.editando) return; if (!HUB.ok) { $('#hub-msg').textContent = 'Você ainda não tem acesso ao Hub. Peça a liberação ao administrador.'; return; } abrirPainel(); });
     grade.appendChild(hubCard);
     for (const p of projetosHub) {
@@ -1826,7 +1826,7 @@
   document.addEventListener('click', () => { if (!menuArpol.classList.contains('oculto')) alternarMenuArpol(false); });
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !menuArpol.classList.contains('oculto')) alternarMenuArpol(false); });
 
-  // Logo CTA: janela com a missão do Centro Técnico Arpol
+  // Logo CTA: janela com a missão da Central Técnica Arpol
   const abrirMissao = () => $('#modal-cta').classList.remove('oculto');
   $('#hub-cta').addEventListener('click', abrirMissao);
 
@@ -2886,7 +2886,7 @@
     const logo = await img('assets/cta-oficial.jpg');
     if (logo) { g.save(); g.beginPath(); g.roundRect(W / 2 - 130, 50, 260, 260, 34); g.clip(); g.drawImage(logo, W / 2 - 130, 50, 260, 260); g.restore(); }
     g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 54px "Segoe UI", Roboto, sans-serif'; g.fillText('CTA', W / 2, 380);
-    g.fillStyle = '#9fc3f0'; g.font = '30px "Segoe UI", Roboto, sans-serif'; g.fillText('Centro Técnico Arpol', W / 2, 424);
+    g.fillStyle = '#9fc3f0'; g.font = '30px "Segoe UI", Roboto, sans-serif'; g.fillText('Central Técnica Arpol', W / 2, 424);
     const link = linkAcesso(), m = CTAQR.matriz(link), n = m.length, lado = 520, mod = Math.floor(lado / (n + 8)), tam = mod * (n + 8), x0 = (W - tam) / 2, y0 = 470;
     g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x0 - 10, y0 - 10, tam + 20, tam + 20, 26); g.fill();
     g.fillStyle = '#0b2350'; m.forEach((linha, y) => linha.forEach((v, x) => { if (v) g.fillRect(x0 + (x + 4) * mod, y0 + (y + 4) * mod, mod, mod); }));
@@ -2905,8 +2905,8 @@
     return new Promise(ok => cv.toBlob(ok, 'image/png'));
   }
   const textoAcesso = c => c.usuario
-    ? `*CTA · Centro Técnico Arpol*\n${c.nome ? `Olá, ${c.nome.split(/\s+/)[0]}! ` : ''}Seu acesso ao CTA:\n\n🔗 Link: ${linkAcesso()}\n👤 Usuário: ${c.usuario}\n🔑 Senha: ${SENHA_PADRAO}\n\nNo primeiro acesso o CTA pede para você criar a sua senha pessoal. O app para Windows e Android pode ser baixado na tela de entrada.`
-    : `*CTA · Centro Técnico Arpol*\nAcesse o CTA pelo link: ${linkAcesso()}`;
+    ? `*CTA · Central Técnica Arpol*\n${c.nome ? `Olá, ${c.nome.split(/\s+/)[0]}! ` : ''}Seu acesso ao CTA:\n\n🔗 Link: ${linkAcesso()}\n👤 Usuário: ${c.usuario}\n🔑 Senha: ${SENHA_PADRAO}\n\nNo primeiro acesso o CTA pede para você criar a sua senha pessoal. O app para Windows e Android pode ser baixado na tela de entrada.`
+    : `*CTA · Central Técnica Arpol*\nAcesse o CTA pelo link: ${linkAcesso()}`;
   async function compartilharAcesso(c, modo) {
     const texto = textoAcesso(c), nomeArq = c.usuario ? `CTA-acesso-${nomeSeguro(c.usuario)}.png` : 'CTA-QR-Code-acesso.jpg';
     if (modo === 'copiar') { try { await navigator.clipboard.writeText(texto); return 'Texto copiado. É só colar na conversa.'; } catch { return 'Não foi possível copiar neste aparelho.'; } }
