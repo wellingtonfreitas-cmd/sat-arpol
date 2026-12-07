@@ -1,3 +1,3 @@
-CTA V.125
+CTA V.126
 
-Active Mind: publicar cursos e alerta de curso novo para todos
+Active Mind: data limite de inscrição; curso sai sozinho no dia seguinte

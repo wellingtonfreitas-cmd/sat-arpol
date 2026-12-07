@@ -1402,7 +1402,8 @@
   // Aviso de curso novo no Active Mind (aparece uma vez por curso neste aparelho)
   function avisarCursoNovo() {
     const am = projetosHub.find(p => p.chave === 'activemind' && p.alerta);
-    if (!am) return;
+    // sem aviso se a pessoa já está no Active Mind ou fora da tela principal
+    if (!am || $('#tela-hub').classList.contains('oculto') || !$('#tela-activemind').classList.contains('oculto')) return;
     const chave = 'cta_am_aviso_' + (meuUsuario || '').toLowerCase();
     if (guardar.ler(chave) === am.alerta.em) return;
     guardar.salvar(chave, am.alerta.em);
@@ -3118,6 +3119,13 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
         <div class="am-podio">${podio}</div>
         <div class="am-lista">${resto}</div></div></div>`;
   }
+  // prazo de inscrição: "Inscrições até 10/12 · faltam 3 dias" / "último dia"
+  function amPrazo(lim, hoje) {
+    const dias = Math.round((Date.parse(lim + 'T12:00:00') - Date.parse((hoje || lim) + 'T12:00:00')) / 864e5);
+    const [a, m, d] = lim.split('-');
+    const resto = dias <= 0 ? '<b>último dia!</b>' : dias === 1 ? 'termina amanhã' : `faltam ${dias} dias`;
+    return `<div class="am-prazo${dias <= 1 ? ' urgente' : ''}">📅 Inscrições até ${d}/${m}/${a} · ${resto}</div>`;
+  }
   function htmlAmCursos(d) {
     const c = d.cursos || [];
     const form = d.podePublicar ? `<form class="am-card am-pub" id="am-form-curso" autocomplete="off">
@@ -3125,10 +3133,13 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
         <input id="am-c-titulo" maxlength="120" placeholder="Título do curso (ex.: NR-35 Trabalho em altura)" required>
         <textarea id="am-c-desc" maxlength="600" rows="2" placeholder="Descrição curta (opcional)"></textarea>
         <input id="am-c-url" maxlength="500" placeholder="Link do curso (opcional: vídeo, PDF, plataforma)">
+        <label class="am-c-lim">📅 Inscrições até <input type="date" id="am-c-limite" min="${esc(d.hoje || '')}" required>
+          <small>no dia seguinte a publicação é excluída automaticamente</small></label>
         <button type="submit" class="btn-primario">📢 Publicar curso</button><div id="am-c-msg" class="mod-msg"></div></form>` : '';
     const lista = c.length ? `<div class="am-cursos">${c.map(x => `<div class="am-card am-curso">
         <div class="am-curso-t"><b>${esc(x.titulo)}</b>${Date.now() - Date.parse(x.publicadoEm) < 7 * 864e5 ? '<span class="selo-novo mini">NOVO</span>' : ''}</div>
         ${x.descricao ? `<p>${esc(x.descricao)}</p>` : ''}
+        ${x.limite ? amPrazo(x.limite, d.hoje) : ''}
         <div class="am-curso-rod"><span>${new Date(x.publicadoEm).toLocaleDateString('pt-BR')} · ${esc(x.publicadoPor || '')}</span>
           ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener" class="btn-mini">▶ Abrir curso</a>` : ''}
           ${d.podePublicar ? `<button type="button" class="btn-mini perigo" data-am-apagar="${esc(x.id)}">Apagar</button>` : ''}</div></div>`).join('')}</div>`
@@ -3140,7 +3151,7 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
     if (e.target.id !== 'am-form-curso') return; e.preventDefault();
     const msg = $('#am-c-msg');
     try {
-      await api('/api/activemind', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'publicar', titulo: $('#am-c-titulo').value, descricao: $('#am-c-desc').value, url: $('#am-c-url').value }) });
+      await api('/api/activemind', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'publicar', titulo: $('#am-c-titulo').value, descricao: $('#am-c-desc').value, url: $('#am-c-url').value, limite: $('#am-c-limite').value }) });
       AM.dados = await api('/api/activemind'); abaActiveMind('cursos');
       $('#am-c-msg').textContent = '✅ Curso publicado. Todos vão ver o alerta no cartão do Active Mind.';
     } catch (er) { msg.textContent = er.message; }
