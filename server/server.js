@@ -174,11 +174,11 @@ const servidor = http.createServer(async (req, res) => {
       return enviar(res, 200, { rotulo: v.rotulo || null, ...(v.erro ? { erro: v.erro } : {}),
         configurado: { repo: !!process.env.GITHUB_REPO, token: !!process.env.GITHUB_TOKEN } });
     }
-    // Tag NFC: ao encostar o celular, Android baixa o APK na hora; outros aparelhos (iPhone, computador) abrem o CTA
+    // Tag NFC: ao encostar o celular, abre o site do CTA (em qualquer aparelho).
+    // O destino fica aqui no servidor: dá para mudar sem regravar as tags.
     if (rota === '/nfc' || rota === '/nfc/') {
-      const android = /android/i.test(req.headers['user-agent'] || '');
-      console.log(`[S.A.T] tag NFC lida (${android ? 'Android' : 'outro aparelho'})`);
-      res.writeHead(302, { location: android ? '/baixar/android' : '/', 'cache-control': 'no-store' });
+      console.log('[S.A.T] tag NFC lida');
+      res.writeHead(302, { location: '/', 'cache-control': 'no-store' });
       return res.end();
     }
     const baixar = rota.match(/^\/baixar\/(android|windows)$/);

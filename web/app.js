@@ -2992,7 +2992,7 @@
       const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 30000);
       await nfc.write({ records: [{ recordType: 'url', data: nfcUrl() }] }, { signal: ctl.signal });
       clearTimeout(t);
-      msg.textContent = '✅ Tag gravada! Encoste um celular Android nela para testar o download.';
+      msg.textContent = '✅ Tag gravada! Encoste um celular nela para abrir o CTA.';
     } catch (e) {
       msg.textContent = e.name === 'AbortError' ? 'Tempo esgotado. Toque em gravar e encoste a tag de novo.'
         : e.name === 'NotAllowedError' ? 'Permissão de NFC negada. Libere o NFC para o site nas configurações do Chrome.'
