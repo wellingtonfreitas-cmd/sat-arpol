@@ -174,6 +174,13 @@ const servidor = http.createServer(async (req, res) => {
       return enviar(res, 200, { rotulo: v.rotulo || null, ...(v.erro ? { erro: v.erro } : {}),
         configurado: { repo: !!process.env.GITHUB_REPO, token: !!process.env.GITHUB_TOKEN } });
     }
+    // Tag NFC: ao encostar o celular, Android baixa o APK na hora; outros aparelhos (iPhone, computador) abrem o CTA
+    if (rota === '/nfc' || rota === '/nfc/') {
+      const android = /android/i.test(req.headers['user-agent'] || '');
+      console.log(`[S.A.T] tag NFC lida (${android ? 'Android' : 'outro aparelho'})`);
+      res.writeHead(302, { location: android ? '/baixar/android' : '/', 'cache-control': 'no-store' });
+      return res.end();
+    }
     const baixar = rota.match(/^\/baixar\/(android|windows)$/);
     if (baixar) {
       if (excedeu(downloads, ip, 6)) { res.writeHead(429); return res.end('Muitos downloads seguidos. Aguarde um minuto.'); }

@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=121">
+  <link rel="stylesheet" href="style.css?v=122">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -411,6 +411,13 @@
           <button type="button" class="baixar-btn" id="cfg-baixar-android"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10h12v7.5a1.5 1.5 0 0 1-1.5 1.5H15v2.5a1.25 1.25 0 0 1-2.5 0V19h-1v2.5a1.25 1.25 0 0 1-2.5 0V19H7.5A1.5 1.5 0 0 1 6 17.5zM3.75 10A1.25 1.25 0 0 1 5 11.25v4.5a1.25 1.25 0 0 1-2.5 0v-4.5A1.25 1.25 0 0 1 3.75 10zm16.5 0a1.25 1.25 0 0 1 1.25 1.25v4.5a1.25 1.25 0 0 1-2.5 0v-4.5A1.25 1.25 0 0 1 20.25 10zM6.1 9A6 6 0 0 1 9 4.6L7.9 2.8a.4.4 0 0 1 .7-.4l1.1 1.9a6.2 6.2 0 0 1 4.6 0l1.1-1.9a.4.4 0 0 1 .7.4L15 4.6A6 6 0 0 1 17.9 9zM9.5 6.3a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5zm5 0a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5z" fill="currentColor" stroke="none"/></svg><span><b>Android</b><small>App · arquivo .apk</small></span></button>
         </div>
         <button type="button" class="link-servidor cfg-baixar-pagina" id="cfg-baixar-pagina">Abrir a página de download</button>
+        <div class="nfc-caixa oculto">
+          <div class="nfc-tit">📲 Tag NFC: encostar o celular para baixar</div>
+          <div class="texto-ajuda">Grave este link numa tag NFC. Ao encostar, o Android baixa o app na hora; iPhone e outros aparelhos abrem o CTA.</div>
+          <div class="nfc-link"><code id="nfc-url"></code><button type="button" class="btn-mini" id="nfc-copiar">Copiar link</button></div>
+          <button type="button" class="opcao-voz" id="nfc-gravar">📲 Gravar tag NFC agora</button>
+          <div id="nfc-msg" class="texto-ajuda"></div>
+        </div>
       </div>
       <div class="escolha-voz bkp-cfg" id="bkp-cfg">
         <div class="rotulo-voz">💾 Backup dos projetos neste aparelho</div>
@@ -647,10 +654,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=121"></script>
+  <script src="versao.js?v=122"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=121"></script>
+  <script src="app.js?v=122"></script>
 </body>
 </html>

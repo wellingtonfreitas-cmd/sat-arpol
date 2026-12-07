@@ -2962,7 +2962,42 @@
   $('#cfg-baixar-windows').addEventListener('click', () => abrirLink(baseDownload() + '/baixar/windows'));
   $('#cfg-baixar-android').addEventListener('click', () => abrirLink(baseDownload() + '/baixar/android'));
   $('#cfg-baixar-pagina').addEventListener('click', () => abrirLink(baseDownload() + '/baixar'));
+  // ---------- Tag NFC: grava o link /nfc (Web NFC, Chrome no Android) ----------
+  const nfcUrl = () => baseDownload() + '/nfc';
+  const nfcPode = () => 'NDEFReader' in window;
+  function prepararNfc() {
+    const el = $('#nfc-url'); if (!el) return;
+    el.textContent = nfcUrl();
+    $('#nfc-gravar').textContent = nfcPode() ? '📲 Gravar tag NFC agora' : '📲 Como gravar a tag';
+  }
+  $('#nfc-copiar')?.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(nfcUrl()); $('#nfc-msg').textContent = 'Link copiado.'; } catch { $('#nfc-msg').textContent = 'Copie o link acima.'; }
+  });
+  $('#nfc-gravar')?.addEventListener('click', async () => {
+    const msg = $('#nfc-msg');
+    if (!nfcPode()) {
+      msg.innerHTML = 'Este aparelho não grava tag pelo CTA. Opções: abra o CTA no <b>Chrome do Android</b> (cta-arpol.onrender.com) e toque de novo aqui, ou use o app gratuito <b>NFC Tools</b>: Gravar › Adicionar registro › URL › cole o link acima › Gravar.';
+      return;
+    }
+    try {
+      msg.textContent = 'Encoste a tag NFC atrás do celular e segure até confirmar…';
+      const nfc = new NDEFReader();
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 30000);
+      await nfc.write({ records: [{ recordType: 'url', data: nfcUrl() }] }, { signal: ctl.signal });
+      clearTimeout(t);
+      msg.textContent = '✅ Tag gravada! Encoste um celular Android nela para testar o download.';
+    } catch (e) {
+      msg.textContent = e.name === 'AbortError' ? 'Tempo esgotado. Toque em gravar e encoste a tag de novo.'
+        : e.name === 'NotAllowedError' ? 'Permissão de NFC negada. Libere o NFC para o site nas configurações do Chrome.'
+        : e.name === 'NotSupportedError' ? 'O NFC está desligado ou o aparelho não tem NFC. Ligue em Configurações › Conexões › NFC.'
+        : 'Não consegui gravar: ' + e.message + '. Verifique se a tag não está bloqueada contra gravação.';
+    }
+  });
+  prepararNfc();
   $('#btn-menu').addEventListener('click', () => {
+    // gravar tag NFC: administrador e gerência
+    document.querySelector('.nfc-caixa')?.classList.toggle('oculto', !(souAdmin || ['gerente', 'coordenador'].includes(meuNivel)));
+    prepararNfc();
     fetch(baseDownload() + '/baixar/versao').then(r => r.json()).then(v => { if (v.rotulo) $('#cfg-baixar-versao').textContent = '· ' + v.rotulo; }).catch(() => {});
   });
 

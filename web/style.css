@@ -1237,3 +1237,9 @@ html.tema-claro .am-kpi, html.tema-claro .am-card { background: #fff; }
 .am-podio-col.p1 .am-trofeu { width: 128px; height: 168px; }
 @media (max-width: 520px) { .am-trofeu { width: 70px; height: 92px; } .am-podio-col.p1 .am-trofeu { width: 92px; height: 121px; } }
 .am-trofeu { stroke: none; stroke-width: 0; }
+
+/* V.122: tag NFC */
+.nfc-caixa { margin-top: 12px; padding: 12px; border-radius: 12px; border: 1px dashed var(--borda); display: flex; flex-direction: column; gap: 8px; }
+.nfc-tit { font-weight: 700; font-size: 13.5px; color: var(--texto); }
+.nfc-link { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nfc-link code { font-size: 12.5px; padding: 6px 10px; border-radius: 8px; background: rgba(27,143,196,.08); color: var(--texto); word-break: break-all; }
