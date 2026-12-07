@@ -1222,3 +1222,12 @@ html.tema-claro .am-kpi, html.tema-claro .am-card { background: #fff; }
 @media (max-width: 520px) { .am-medalha { width: 54px; height: 54px; } .am-podio-col.p1 .am-medalha { width: 70px; height: 70px; } .am-avatar { width: 44px; height: 44px; font-size: 15px; } }
 .am-medalha { width: 84px; height: 84px; }
 .am-podio-col.p1 .am-medalha { width: 112px; height: 112px; }
+
+/* V.119: troféus ilustrados no pódio */
+.am-trofeu { width: 92px; height: 99px; filter: drop-shadow(0 6px 10px rgba(0,0,0,.28)); }
+.am-podio-col.p1 .am-trofeu { width: 124px; height: 133px; }
+.am-podio-col .am-avatar { margin-top: 4px; }
+@media (max-width: 520px) { .am-trofeu { width: 66px; height: 71px; } .am-podio-col.p1 .am-trofeu { width: 88px; height: 94px; } }
+.am-podio-col .am-trofeu { filter: drop-shadow(0 6px 8px rgba(10,30,80,.28)) drop-shadow(0 0 14px rgba(243,201,78,.25)); }
+.am-podio-col.p2 .am-trofeu { filter: drop-shadow(0 6px 8px rgba(10,30,80,.28)) drop-shadow(0 0 12px rgba(200,210,225,.35)); }
+.am-podio-col.p3 .am-trofeu { filter: drop-shadow(0 6px 8px rgba(10,30,80,.28)) drop-shadow(0 0 12px rgba(229,160,102,.3)); }

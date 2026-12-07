@@ -3001,24 +3001,38 @@
     $('#am-conteudo').innerHTML = !d ? '<div class="tm-nada">Carregando…</div>' : aba === 'cursos' ? htmlAmCursos(d) : aba === 'game' ? htmlAmGame() : htmlAmRanking(d);
   }
   const amIniciais = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
-  // medalha ilustrada (ouro, prata, bronze) com louros e a posição
-  function amMedalha(pos) {
-    const cor = { 1: ['#ffe27a', '#e8b84a', '#a8781a'], 2: ['#f4f7fb', '#c3ccd8', '#7d8896'], 3: ['#f6c79a', '#d08a4c', '#8a5226'] }[pos];
-    const id = 'amg' + pos;
-    return `<svg viewBox="0 0 120 120" class="am-medalha" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${cor[0]}"/><stop offset=".55" stop-color="${cor[1]}"/><stop offset="1" stop-color="${cor[2]}"/></linearGradient></defs>
-      <path d="M38 6h16l10 26H48zM82 6H66L56 32h16z" fill="${pos === 1 ? '#1f7ae0' : pos === 2 ? '#3a4a66' : '#6b3fa0'}"/>
-      <g fill="none" stroke="${cor[1]}" stroke-width="3" stroke-linecap="round" opacity=".85">
-        <path d="M24 78c-6-12-4-26 6-36"/><path d="M96 78c6-12 4-26-6-36"/>
-        <path d="M22 66l-8-4M22 56l-8-6M26 46l-6-8M98 66l8-4M98 56l8-6M94 46l6-8"/></g>
-      <circle cx="60" cy="70" r="30" fill="url(#${id})" stroke="${cor[2]}" stroke-width="3"/>
-      <circle cx="60" cy="70" r="22" fill="none" stroke="${cor[0]}" stroke-width="2" opacity=".8"/>
-      <text x="60" y="80" text-anchor="middle" font-size="28" font-weight="800" fill="${cor[2]}" font-family="inherit">${pos}</text></svg>`;
+  // troféu ilustrado (ouro, prata, bronze) no estilo da arte do Active Mind: taça com brilho, alças,
+  // triângulo do CTA gravado, base com placa da posição, louros e faíscas
+  function amTrofeu(pos) {
+    const c = { 1: ['#fff3b0', '#f3c94e', '#c8901f', '#7a5208'], 2: ['#ffffff', '#d9e1ec', '#9aa6b6', '#55606f'], 3: ['#ffe0c2', '#e5a066', '#ad6630', '#5e3110'] }[pos];
+    const id = 'amt' + pos;
+    return `<svg viewBox="0 0 140 150" class="am-trofeu" aria-hidden="true">
+      <defs>
+        <linearGradient id="${id}a" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${c[2]}"/><stop offset=".28" stop-color="${c[0]}"/><stop offset=".55" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[3]}"/></linearGradient>
+        <linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[3]}"/></linearGradient>
+        <radialGradient id="${id}g" cx=".5" cy=".42" r=".55"><stop offset="0" stop-color="${c[0]}" stop-opacity=".55"/><stop offset="1" stop-color="${c[0]}" stop-opacity="0"/></radialGradient>
+      </defs>
+      <g fill="none" stroke="${c[2]}" stroke-width="3" stroke-linecap="round" opacity=".7">
+        <path d="M22 104c-12-18-12-42 2-60"/><path d="M118 104c12-18 12-42-2-60"/>
+        <path d="M20 92l-9-3M17 78l-9-5M19 64l-8-7M25 51l-5-9M120 92l9-3M123 78l9-5M121 64l8-7M115 51l5-9"/></g>
+      <path d="M40 30c-20 0-24 30 2 38" fill="none" stroke="url(#${id}b)" stroke-width="7" stroke-linecap="round"/>
+      <path d="M100 30c20 0 24 30-2 38" fill="none" stroke="url(#${id}b)" stroke-width="7" stroke-linecap="round"/>
+      <path d="M38 22h64v18c0 24-14 40-32 40S38 64 38 40z" fill="url(#${id}a)" stroke="${c[3]}" stroke-width="2"/>
+      <path d="M44 26h8v14c0 16 6 28 14 33-12-2-22-15-22-33z" fill="#fff" opacity=".35"/>
+      <path d="M70 34l13 22H57z" fill="none" stroke="${c[3]}" stroke-width="3.5" stroke-linejoin="round" opacity=".75"/>
+      <rect x="62" y="80" width="16" height="14" fill="url(#${id}b)"/>
+      <path d="M52 94h36l5 12H47z" fill="url(#${id}a)" stroke="${c[3]}" stroke-width="1.5"/>
+      <rect x="40" y="106" width="60" height="22" rx="4" fill="#0c2a5e" stroke="${c[2]}" stroke-width="2.5"/>
+      <rect x="52" y="109" width="36" height="16" rx="3" fill="url(#${id}a)"/>
+      <text x="70" y="122.5" text-anchor="middle" font-size="13.5" font-weight="900" fill="${c[3]}" font-family="inherit">${pos}</text>
+      <g fill="#fff"><path d="M104 18l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" opacity=".9"/><path d="M32 12l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" opacity=".75"/></g>
+    </svg>`;
   }
   function htmlAmRanking(d) {
     const r = d.ranking || [], top = [r[1], r[0], r[2]], ordem = [2, 1, 3];
     const podio = top.map((x, i) => { const pos = ordem[i];
       return `<div class="am-podio-col p${pos}${x && x.eu ? ' eu' : ''}">
-        ${amMedalha(pos)}
+        ${amTrofeu(pos)}
         <div class="am-avatar">${x ? esc(amIniciais(x.nome)) : '?'}</div>
         <div class="am-nome">${x ? esc(x.nome) : 'A conquistar'}</div>
         <div class="am-pts">${x ? `${x.pontos.toLocaleString('pt-BR')} pts` : '—'}</div>
