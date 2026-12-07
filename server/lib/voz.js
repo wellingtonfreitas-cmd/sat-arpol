@@ -14,8 +14,9 @@ async function transcrever(audio, tipo = 'audio/webm', opc = {}) {
   // Vocabulário curto (só siglas difíceis, sem frases e sem marcas): com a lista longa, áudio de ruído
   // ou silêncio voltava como frases inventadas ("manutenção no sistema VRF da Daikin").
   // Na ativação, o vocabulário traz as frases de chamada para o modelo reconhecer "bot ativar" mesmo com ruído
-  form.append('prompt', opc.rapido ? 'Bot ativar. CyberBot ativar. Ativar o bot. Bot desativar. Modo conversa.'
-    : (process.env.STT_VOCABULARIO || 'VRV, VRF, EEV, PMOC, R-410A, R-32, superaquecimento, sub-resfriamento.'));
+  // Na escuta de ativação NÃO vai dica com as frases de chamada: com ruído ou silêncio o modelo devolvia
+  // a própria dica ("Bot ativar.") como se fosse fala, e o bot ativava sozinho.
+  if (!opc.rapido) form.append('prompt', process.env.STT_VOCABULARIO || 'VRV, VRF, EEV, PMOC, R-410A, R-32, superaquecimento, sub-resfriamento.');
   let r = await fetch('https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST',
     headers: { authorization: `Bearer ${chave}` },

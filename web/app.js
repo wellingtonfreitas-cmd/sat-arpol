@@ -1886,9 +1886,13 @@
   const semAcento = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   // Chamar o bot: qualquer frase com "bot" (ou CyberBot, Cyber Bot, Saiber bot, robô…) + ativar/ligar/chamar/acordar, em qualquer ordem.
   // Ex.: "bot ativar", "ativar bot", "CyberBot ativar", "cyber bot ativar", "ativar o cyber bot", "liga o bot", "ativa aí o robô".
-  const BOT_FALADO = '\\b(?:(?:c[iy]ber|saiber|siber|sai|sa[iy]?ber)\\s*-?\\s*)?(?:bot|bote|bots|boot|bo|boti|botch|botchi|bota|vote|voti|voto|bode|but|bob)\\b|\\brob[oô]\\b|\\bc[iy]berbot\\w*|\\bassistente\\b|\\bmodo\\s+(?:de\\s+)?conversa\\w*|\\bconversa\\w*\\s+por\\s+voz';
-  const VERBO_ATIVAR = '\\b(?:ativ|lig[au]|cham[ae]|acord|abr[ae]|inici|entr[ae]|com[eê]c)\\w*';
-  const RX_ATIVAR = new RegExp(`(?:${BOT_FALADO}).{0,25}${VERBO_ATIVAR}|${VERBO_ATIVAR}.{0,15}(?:${BOT_FALADO})|^\\W*(?:oi|ola|e ai|fala|ei|hey)?\\W*(?:c[iy]ber\\s*)?bot\\W*$`);
+  // V.123: mais restrito (ativava sozinho). Precisa do nome do bot E de um verbo de ativação perto.
+  const BOT_FALADO = '\\b(?:(?:c[iy]ber|saiber|siber|sa[iy]ber)\\s*-?\\s*)?(?:bot|bote|bots|boot|boti)\\b|\\brob[oô]\\b|\\bc[iy]berbot\\w*|\\bmodo\\s+(?:de\\s+)?conversa\\w*';
+  const VERBO_ATIVAR = '\\b(?:ativ|lig[au]|acord)\\w*';
+  const RX_ATIVAR = new RegExp(`(?:${BOT_FALADO}).{0,20}${VERBO_ATIVAR}|${VERBO_ATIVAR}.{0,12}(?:${BOT_FALADO})`);
+  const RX_BOT = new RegExp(BOT_FALADO);
+  // frases que a transcrição costuma inventar com ruído ou silêncio: nunca ativam
+  const RX_ALUCINACAO = /legenda|amara\.org|inscreva|obrigad[oa] por assistir|^\W*(obrigad[oa]|tchau|ok)\W*$/;
   // "CyberBot desativar" (ou "desativar o CyberBot") encerra a conversa por voz de qualquer tela
   const VERBO_DESATIVAR = '\\b(?:des\\s*ativ|deslig|deativ|encerr)\\w*';
   const RX_DESATIVAR = new RegExp(`(?:${BOT_FALADO}).{0,25}${VERBO_DESATIVAR}|${VERBO_DESATIVAR}.{0,15}(?:${BOT_FALADO})`);
@@ -1947,7 +1951,7 @@
         piso = piso === null ? vol : (vol < piso ? vol : piso + (vol - piso) * 0.02);
         // limiar fixo (6) como antes; no modo barulhento sobe só um pouco acima do ruído de fundo
         // limiar acompanha o ruído do ambiente: sala silenciosa = sensível (fala baixa ou microfone longe também vale)
-        const limiar = ruidoso() ? Math.max(6, Math.min(piso * 1.4 + 2, 14)) : Math.max(3.5, Math.min(piso * 1.8 + 1.5, 10));
+        const limiar = ruidoso() ? Math.max(6, Math.min(piso * 1.4 + 2, 14)) : Math.max(5, Math.min(piso * 2 + 2, 12));
         if (vol > limiar) { if (falou) falaMs += 100; ultimaVoz = agora; falou = true; }
         if ((falou && agora - ultimaVoz > silencio) || (!falou && agora - inicio > espera) || agora - inicio > max || parar()) { clearInterval(t); ok(); }
       }, 100);
@@ -1980,7 +1984,8 @@
         catch (e) { console.warn('Escuta de ativação indisponível:', e.message); diagAtivacao('microfone indisponível (' + e.message + ')'); fecharMic(); await esperar(4000); continue; }
         if (!podeEscutar()) break;
         // Só envia frases curtas (o comando): conversa comprida ao redor é ignorada e não gasta transcrição
-        if (trecho.falaMs < 150 || trecho.falaMs > 6000) continue;
+        // "bot ativar" leva ~0,6 s: trecho mais curto que 0,35 s é barulho
+        if (trecho.falaMs < 350 || trecho.falaMs > 6000) continue;
         let texto = '';
         try { texto = await transcreverAudio(trecho.audio, 'ativacao'); }
         catch (e) { console.warn('[CTA] ativação por voz:', e.message); diagAtivacao('erro ao transcrever: ' + e.message); await esperar(3000); continue; }
@@ -2015,6 +2020,8 @@
   // Interpreta um comando falado. Devolve true se tratou o comando.
   async function comandoDeVoz(texto, origem) {
     const t = semAcento(texto);
+    // escuta passiva: ignora frase inventada pela transcrição e só obedece quando o nome do bot foi dito
+    if (origem === 'ativacao' && (RX_ALUCINACAO.test(t) || !RX_BOT.test(t))) return false;
     if (RX_DESATIVAR.test(t)) { desativarBot(); return true; }
     if (RX_REGISTRAR.test(t)) {
       if (RX_POR_FAVOR.test(t)) { abrirDitado(); return true; }
