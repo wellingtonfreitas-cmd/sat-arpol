@@ -4,6 +4,8 @@ const db = require('./db');
 const { temApp } = require('./modulos');
 
 const STATUS = ['ativo', 'desenvolvimento', 'oculto'];
+const AM_DESC = 'Ação, foco, inteligência e evolução constante.';
+const AM_DESC_ANTIGA = 'Ação, produtividade e foco: inteligência a serviço da evolução constante.';
 const TEAM_DESC = 'Supervisão, coordenação e gerência: contratos, equipes e hierarquia.';
 
 const PADRAO = [
@@ -11,7 +13,7 @@ const PADRAO = [
   { chave: 'screen', nome: 'CTA Screen', descricao: 'Apresentações e relatórios técnicos: Relatório Técnico, Relatório Mensal, PowerPoint e PDF.', icone: '🖥️', imagem: 'assets/projeto-screen.jpg', cor: '#ffb020', status: 'ativo', ordem: 2, fixo: true },
   { chave: 'field', nome: 'CTA Team', descricao: 'Supervisão, coordenação e gerência: contratos, equipes e hierarquia.', icone: '👥', imagem: 'assets/projeto-team.jpg', cor: '#ff6b3d', status: 'ativo', ordem: 4, fixo: true },
   { chave: 'feedback', nome: 'CTA Feedback', descricao: 'Opiniões e sugestões de melhoria do CTA: envie a sua, apoie as dos colegas e acompanhe as respostas.', icone: '💬', imagem: 'assets/projeto-feedback.jpg', cor: '#4fc3ff', status: 'ativo', ordem: 5, fixo: true },
-  { chave: 'activemind', nome: 'Active Mind', descricao: 'Ação, produtividade e foco: inteligência a serviço da evolução constante.', icone: '🧠', imagem: 'assets/projeto-activemind.jpg', cor: '#e8b84a', status: 'ativo', ordem: 6, fixo: true },
+  { chave: 'activemind', nome: 'Active Mind', descricao: AM_DESC, icone: '🧠', imagem: 'assets/projeto-activemind.jpg', cor: '#e8b84a', status: 'ativo', ordem: 6, fixo: true },
   { chave: 'supply', nome: 'CTA Supply', descricao: 'Ferramentas em estoque, com quem está cada uma e transferência por QR Code.', icone: '📦', imagem: 'assets/projeto-supply.jpg', cor: '#33e08a', status: 'ativo', ordem: 3, fixo: true },
 ];
 
@@ -88,6 +90,8 @@ async function listar(usuario) {
   const lista = (await todos()).map(p => {
     // CTA Team passou a ter tela própria (V.76): sai de "em desenvolvimento" se ainda estiver com o texto padrão
     if (p.chave === 'field' && p.status === 'desenvolvimento' && /em desenvolvimento/i.test(p.descricao || '')) p = { ...p, status: 'ativo', descricao: TEAM_DESC };
+    // Active Mind: troca a descrição antiga (gravada no banco) pela nova; descrição editada pelo moderador fica como está
+    if (p.chave === 'activemind' && p.descricao === AM_DESC_ANTIGA) p = { ...p, descricao: AM_DESC };
     return { ...p, app: temApp(p.chave), liberado: usuario.modulos.includes('*') || usuario.modulos.includes(p.chave) };
   });
   return usuario.papel === 'admin' ? lista : lista.filter(p => p.status !== 'oculto');
