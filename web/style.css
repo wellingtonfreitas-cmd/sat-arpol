@@ -1243,3 +1243,22 @@ html.tema-claro .am-kpi, html.tema-claro .am-card { background: #fff; }
 .nfc-tit { font-weight: 700; font-size: 13.5px; color: var(--texto); }
 .nfc-link { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .nfc-link code { font-size: 12.5px; padding: 6px 10px; border-radius: 8px; background: rgba(27,143,196,.08); color: var(--texto); word-break: break-all; }
+
+/* V.125: alerta de curso novo no Active Mind */
+@keyframes am-tremer { 0%, 70%, 100% { transform: translate(0, 0) rotate(0); } 72% { transform: translate(-3px, 0) rotate(-1.5deg); } 76% { transform: translate(3px, 0) rotate(1.5deg); }
+  80% { transform: translate(-3px, 0) rotate(-1deg); } 84% { transform: translate(3px, 0) rotate(1deg); } 88% { transform: translate(-2px, 0) rotate(-.5deg); } 92% { transform: translate(1px, 0); } }
+@keyframes am-brilho { 0%, 100% { box-shadow: 0 0 0 3px #f5c518, 0 0 14px 2px rgba(245,197,24,.45); } 50% { box-shadow: 0 0 0 3px #f5c518, 0 0 26px 6px rgba(245,197,24,.75); } }
+.card-hub.alerta-novo { outline: 3px solid #f5c518; outline-offset: 0; animation: am-tremer 2.4s ease-in-out infinite, am-brilho 1.6s ease-in-out infinite; position: relative; }
+.selo-novo { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; white-space: nowrap; font-size: 11px; font-weight: 800; letter-spacing: .05em;
+  padding: 3px 10px; border-radius: 999px; background: #f5c518; color: #3a2a00; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.selo-novo.mini { position: static; transform: none; font-size: 10px; padding: 2px 8px; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .card-hub.alerta-novo { animation: am-brilho 1.6s ease-in-out infinite; } }
+.am-pub { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.am-pub small { font-weight: 400; color: var(--suave); font-size: 12px; margin-left: 6px; }
+.am-pub input, .am-pub textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--borda); background: transparent; color: var(--texto); font: inherit; font-size: 14px; }
+.am-pub .btn-primario { align-self: flex-start; }
+.am-curso { display: flex; flex-direction: column; gap: 6px; }
+.am-curso-t { display: flex; align-items: center; gap: 8px; } .am-curso-t b { color: var(--texto); }
+.am-curso p { margin: 0; font-size: 13px; color: var(--suave); }
+.am-curso-rod { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: var(--suave); margin-top: auto; }
+.am-curso-rod span { margin-right: auto; }

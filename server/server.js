@@ -252,7 +252,7 @@ const servidor = http.createServer(async (req, res) => {
 
       // ----- Perfil Cliente: só visualização (nada de gravar, apagar ou usar o CyberBot) -----
       if (usuario.somenteLeitura) {
-        const LEITURA_OK = ['/api/implantacoes/abrir', '/api/hub/abrir', '/api/feedback']; // o cliente pode dar opinião
+        const LEITURA_OK = ['/api/implantacoes/abrir', '/api/hub/abrir', '/api/feedback', '/api/activemind']; // o cliente pode dar opinião
         if (/^\/api\/(videos|chat|conversa\/|avaliar|casos|fala|voz|transcricoes)/.test(rota)) return enviar(res, 403, { erro: 'O perfil Cliente não usa o CyberBot.', semAcesso: true });
         if (req.method !== 'GET' && !LEITURA_OK.includes(rota)) return enviar(res, 403, { erro: 'Perfil Cliente: somente visualização. Você não pode alterar ou excluir.', somenteLeitura: true });
       }
@@ -344,9 +344,10 @@ const servidor = http.createServer(async (req, res) => {
       }
 
       // ----- Active Mind: dashboard do game (ranking), cursos e game -----
-      if (rota === '/api/activemind' && req.method === 'GET') {
+      if (rota === '/api/activemind') {
         if (!auth.podeAbrir(usuario, 'activemind')) return enviar(res, 403, { erro: 'Você ainda não tem acesso ao Active Mind. Peça a liberação ao administrador.' });
-        return enviar(res, 200, await activemind.painel(usuario));
+        if (req.method === 'GET') return enviar(res, 200, await activemind.painel(usuario));
+        if (req.method === 'POST') { try { return enviar(res, 200, await activemind.acao(await lerJson(req, 8000), usuario)); } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); } }
       }
 
       // ----- CTA Feedback: opiniões e sugestões de melhoria -----
@@ -377,7 +378,13 @@ const servidor = http.createServer(async (req, res) => {
       }
 
       // ----- CTA HUB: módulos -----
-      if (rota === '/api/hub/projetos' && req.method === 'GET') return enviar(res, 200, { projetos: await projetos.listar(usuario), hub: auth.podeHub(usuario), abasHub: { geral: auth.podeAbaHub(usuario, 'visao'), impl: auth.podeAbaHub(usuario, 'impl') } });
+      if (rota === '/api/hub/projetos' && req.method === 'GET') {
+        const lista = await projetos.listar(usuario);
+        // curso novo no Active Mind: o cartão treme com borda amarela até a pessoa abrir o módulo
+        const am = lista.find(p => p.chave === 'activemind' && p.liberado !== false);
+        if (am) am.alerta = await activemind.alerta(usuario).catch(() => null);
+        return enviar(res, 200, { projetos: lista, hub: auth.podeHub(usuario), abasHub: { geral: auth.podeAbaHub(usuario, 'visao'), impl: auth.podeAbaHub(usuario, 'impl') } });
+      }
       if (rota === '/api/hub/abrir' && req.method === 'POST') {
         const { chave } = await lerJson(req, 1000);
         if (!auth.podeAbrir(usuario, chave)) return enviar(res, 403, { erro: 'Você ainda não tem acesso a este módulo. Peça a liberação ao moderador.' });

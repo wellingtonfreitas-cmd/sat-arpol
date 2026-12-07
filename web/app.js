@@ -1399,7 +1399,18 @@
     return img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span>${esc(p.icone || '📁')}</span>`;
   }
 
+  // Aviso de curso novo no Active Mind (aparece uma vez por curso neste aparelho)
+  function avisarCursoNovo() {
+    const am = projetosHub.find(p => p.chave === 'activemind' && p.alerta);
+    if (!am) return;
+    const chave = 'cta_am_aviso_' + (meuUsuario || '').toLowerCase();
+    if (guardar.ler(chave) === am.alerta.em) return;
+    guardar.salvar(chave, am.alerta.em);
+    dialogo({ titulo: '🔔 Novo curso no Active Mind', texto: `<b>${esc(am.alerta.curso)}</b> acabou de ser publicado.`,
+      botoes: [['nao', 'Depois'], ['sim', 'Abrir o Active Mind', 'primario']] }).then(r => { if (r === 'sim') abrirActiveMind(); });
+  }
   function desenharHub() {
+    setTimeout(avisarCursoNovo, 400);
     const grade = $('#hub-grade');
     // conta todos os cartões de módulo, inclusive o CTA HUB (o "Novo projeto" não entra)
     const total = projetosHub.length + 1;
@@ -1420,9 +1431,11 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'card-hub' + (p.liberado === false ? ' bloqueado' : p.status === 'desenvolvimento' ? ' dev' : '') + (p.status === 'oculto' ? ' oculto-mod' : '');
+      if (p.alerta) { b.classList.add('alerta-novo'); b.title = `Novo curso: ${p.alerta.curso}`; }
       b.style.setProperty('--cor', p.cor || '#5ae1ff');
       b.innerHTML = `<div class="capa">${capaHtml(p)}</div>
         ${p.status !== 'ativo' ? `<span class="selo-status ${p.status}">${ROTULO_STATUS[p.status]}</span>` : ''}
+        ${p.alerta ? '<span class="selo-novo">🔔 NOVO CURSO</span>' : ''}
         ${p.liberado === false ? '<span class="cadeado" title="Sem acesso">🔒</span>' : ''}
         <div class="t-linha"><div class="t">${esc(p.nome)}</div><span class="selo-arpol" title="Arpol"><img src="assets/arpol-selo.webp" alt="Arpol"></span></div><div class="d">${p.liberado === false ? 'Acesso não liberado' : esc(p.descricao || '')}</div>`;
       b.dataset.chave = p.chave;
@@ -3032,6 +3045,7 @@
     $('#hub-msg').textContent = '';
     $('#tela-activemind').classList.remove('oculto');
     abaActiveMind('dashboard');
+    api('/api/activemind', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'visto' }) }).then(() => { const am = projetosHub.find(p => p.chave === 'activemind'); if (am) am.alerta = null; }).catch(() => {});
     try { AM.dados = await api('/api/activemind'); $('#am-msg').textContent = ''; }
     catch (e) { AM.dados = { ranking: [], cursos: [], participantes: 0, meusPontos: 0, gameEmDesenvolvimento: true }; $('#am-msg').textContent = e.message; }
     abaActiveMind(AM.aba);
@@ -3106,9 +3120,37 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
   }
   function htmlAmCursos(d) {
     const c = d.cursos || [];
-    if (!c.length) return `<div class="am-card am-vazio"><div class="am-ic">🎓</div><b>Cursos em breve</b><p>Aqui vão ficar os cursos e trilhas de capacitação. Cada curso concluído também vai somar pontos no ranking.</p></div>`;
-    return `<div class="am-cursos">${c.map(x => `<div class="am-card am-curso"><b>${esc(x.titulo || x.nome || 'Curso')}</b><p>${esc(x.descricao || '')}</p>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Abrir curso</a>` : ''}</div>`).join('')}</div>`;
+    const form = d.podePublicar ? `<form class="am-card am-pub" id="am-form-curso" autocomplete="off">
+        <div class="am-tit">📢 Publicar curso <small>todos recebem um alerta</small></div>
+        <input id="am-c-titulo" maxlength="120" placeholder="Título do curso (ex.: NR-35 Trabalho em altura)" required>
+        <textarea id="am-c-desc" maxlength="600" rows="2" placeholder="Descrição curta (opcional)"></textarea>
+        <input id="am-c-url" maxlength="500" placeholder="Link do curso (opcional: vídeo, PDF, plataforma)">
+        <button type="submit" class="btn-primario">📢 Publicar curso</button><div id="am-c-msg" class="mod-msg"></div></form>` : '';
+    const lista = c.length ? `<div class="am-cursos">${c.map(x => `<div class="am-card am-curso">
+        <div class="am-curso-t"><b>${esc(x.titulo)}</b>${Date.now() - Date.parse(x.publicadoEm) < 7 * 864e5 ? '<span class="selo-novo mini">NOVO</span>' : ''}</div>
+        ${x.descricao ? `<p>${esc(x.descricao)}</p>` : ''}
+        <div class="am-curso-rod"><span>${new Date(x.publicadoEm).toLocaleDateString('pt-BR')} · ${esc(x.publicadoPor || '')}</span>
+          ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener" class="btn-mini">▶ Abrir curso</a>` : ''}
+          ${d.podePublicar ? `<button type="button" class="btn-mini perigo" data-am-apagar="${esc(x.id)}">Apagar</button>` : ''}</div></div>`).join('')}</div>`
+      : `<div class="am-card am-vazio"><div class="am-ic">🎓</div><b>Cursos em breve</b><p>Aqui vão ficar os cursos e trilhas de capacitação. Cada curso concluído também vai somar pontos no ranking.</p></div>`;
+    return form + lista;
   }
+  // publicar / apagar curso
+  $('#am-conteudo').addEventListener('submit', async e => {
+    if (e.target.id !== 'am-form-curso') return; e.preventDefault();
+    const msg = $('#am-c-msg');
+    try {
+      await api('/api/activemind', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'publicar', titulo: $('#am-c-titulo').value, descricao: $('#am-c-desc').value, url: $('#am-c-url').value }) });
+      AM.dados = await api('/api/activemind'); abaActiveMind('cursos');
+      $('#am-c-msg').textContent = '✅ Curso publicado. Todos vão ver o alerta no cartão do Active Mind.';
+    } catch (er) { msg.textContent = er.message; }
+  });
+  $('#am-conteudo').addEventListener('click', async e => {
+    const b = e.target.closest('[data-am-apagar]'); if (!b) return;
+    if (await dialogo({ titulo: 'Apagar curso', texto: 'Apagar este curso da lista?', botoes: [['nao', 'Não'], ['sim', 'Sim, apagar', 'perigo']] }) !== 'sim') return;
+    try { await api('/api/activemind', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'apagar', id: b.dataset.amApagar }) }); AM.dados = await api('/api/activemind'); abaActiveMind('cursos'); }
+    catch (er) { $('#am-msg').textContent = er.message; }
+  });
   function htmlAmGame() {
     return `<div class="am-card am-vazio"><div class="am-ic">🎮</div><span class="am-selo">EM DESENVOLVIMENTO</span><b>Game Active Mind</b>
       <p>Desafios de ação, produtividade, foco e inteligência. Cada desafio vale pontos, e os pontos formam o ranking do Dashboard.</p></div>`;
