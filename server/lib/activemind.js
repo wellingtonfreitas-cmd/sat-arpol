@@ -6,7 +6,7 @@ const auth = require('./auth');
 const loja = perfis.criarLoja('activemind', () => ({ pontos: {}, cursos: [], vistos: {} }));
 const crypto = require('crypto');
 // Publicam e apagam cursos: administrador e gerente
-const podePublicar = u => u.nivel === 'admin' || u.nivel === 'gerente' || (u.modulos || []).includes('*');
+const podePublicar = u => ['admin', 'diretor', 'gerente'].includes(u.nivel) || (u.modulos || []).includes('*');
 const k = s => String(s || '').toLowerCase();
 // Data de hoje no horário de Brasília (AAAA-MM-DD)
 const hojeBR = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });

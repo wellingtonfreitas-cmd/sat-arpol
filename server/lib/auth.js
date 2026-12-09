@@ -132,9 +132,9 @@ function publico(u, p) {
     somenteLeitura: nivel === 'cliente', trocarSenha: !!u.trocar_senha, pedirNome: semNome(u), modulos: modulosDe(u) };
 }
 // Quem gerencia cadastros: administrador, gerente, coordenador e supervisor, sempre só de níveis ABAIXO do seu
-const GERENCIA = ['admin', 'gerente', 'coordenador', 'supervisor'];
-const RANK = { admin: 0, gerente: 1, coordenador: 2, supervisor: 3 };
-const rank = n => RANK[n] ?? 4; // campo (técnico, mecânico…) e cliente
+const GERENCIA = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor'];
+const RANK = { admin: 0, diretor: 1, gerente: 2, coordenador: 3, supervisor: 4 };
+const rank = n => RANK[n] ?? 5; // campo (técnico, mecânico…) e cliente
 const acimaDe = (meu, alvo) => meu === 'admin' || rank(meu) < rank(alvo);
 // Login no padrão "Nome_L": nome com inicial maiúscula + _ + inicial do sobrenome (ex.: Wellington_A)
 const RX_LOGIN = /^\p{Lu}\p{Ll}+_\p{Lu}$/u;
@@ -277,7 +277,7 @@ async function gerenciar(dados, quem) {
       u.modulos = limparModulos(modulos);
       // "Gerenciar feedbacks" só é dado ou tirado por gerente ou administrador; cliente nunca recebe
       const nAlvo = perfis.nivelDe(u, await perfis.perfil(u.usuario));
-      const pode = ['admin', 'gerente'].includes(quemObj.nivel) && nAlvo !== 'cliente';
+      const pode = ['admin', 'diretor', 'gerente'].includes(quemObj.nivel) && nAlvo !== 'cliente';
       const depois = pode ? u.modulos.includes('feedback-gestao') : antes && nAlvo !== 'cliente';
       u.modulos = u.modulos.filter(m => m !== 'feedback-gestao').concat(depois ? ['feedback-gestao'] : []);
       break;

@@ -20,7 +20,7 @@ const AREAS = ['Geral', 'CTA HUB', 'Implantação', 'CTA CyberBot', 'CTA Screen'
 const limpo = (v, n) => String(v || '').replace(/\r/g, '').trim().slice(0, n);
 // Quem gerencia os feedbacks: administrador, gerente ou quem recebeu "Gerenciar feedbacks" no cadastro.
 // Os demais só veem os próprios e os que a gerência liberou para eles.
-const gestor = u => ['admin', 'gerente'].includes(u.nivel) || (u.modulos || []).includes('*') || (u.modulos || []).includes('feedback-gestao');
+const gestor = u => ['admin', 'diretor', 'gerente'].includes(u.nivel) || (u.modulos || []).includes('*') || (u.modulos || []).includes('feedback-gestao');
 const k = s => String(s || '').toLowerCase();
 const podeVer = (f, u) => gestor(u) || ehAutor(f, u) || (!ehClienteU(u) && (f.liberados || []).some(x => k(x) === k(u.usuario)));
 function souAdmin(u) { return u.nivel === 'admin' || (u.modulos || []).includes('*'); }

@@ -48,6 +48,7 @@ const supply = require('./lib/supply');
 const team = require('./lib/team');
 const feedback = require('./lib/feedback');
 const activemind = require('./lib/activemind');
+const avisos = require('./lib/avisos');
 const perfis = require('./lib/perfis');
 const crypto = require('crypto');
 
@@ -135,7 +136,7 @@ const servidor = http.createServer(async (req, res) => {
       // garante as chaves de sincronização e entrega a versão mais nova, com um passe de sincronização (12 h)
       const atual = await implantacao.sincronizar(proj.id, null, p.u);
       const passeSinc = auth.criarToken({ t: 'impl-sinc', p: proj.id, u: p.u }, 12 * 3600);
-      return implantacao.servir(req, res, { ...proj, dados: atual.dados, rev: atual.rev }, { passe: passeSinc, usuario: p.u, leitura: !!quem.somenteLeitura,
+      return implantacao.servir(req, res, { ...proj, dados: atual.dados, rev: atual.rev }, { passe: passeSinc, usuario: p.u, leitura: !!quem.somenteLeitura, restringirAbas: !!quem.somenteLeitura,
         abas: quem.modulos.filter(m => m.startsWith(('aba-' + proj.id + '-').slice(0, 40))).map(m => Number(m.split('-').pop())).filter(n => Number.isInteger(n)) });
     }
     // Sincronização do projeto aberto: recebe só o que o usuário mudou e devolve a versão mesclada
@@ -344,6 +345,10 @@ const servidor = http.createServer(async (req, res) => {
       }
 
       // ----- Active Mind: dashboard do game (ranking), cursos e game -----
+      if (rota === '/api/avisos') {
+        if (req.method === 'GET') return enviar(res, 200, await avisos.listar(usuario));
+        if (req.method === 'POST') { try { return enviar(res, 200, await avisos.acao(await lerJson(req, 20000), usuario)); } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); } }
+      }
       if (rota === '/api/activemind') {
         if (!auth.podeAbrir(usuario, 'activemind')) return enviar(res, 403, { erro: 'Você ainda não tem acesso ao Active Mind. Peça a liberação ao administrador.' });
         if (req.method === 'GET') return enviar(res, 200, await activemind.painel(usuario));
@@ -383,7 +388,10 @@ const servidor = http.createServer(async (req, res) => {
         // curso novo no Active Mind: o cartão treme com borda amarela até a pessoa abrir o módulo
         const am = lista.find(p => p.chave === 'activemind' && p.liberado !== false);
         if (am) am.alerta = await activemind.alerta(usuario).catch(() => null);
-        return enviar(res, 200, { projetos: lista, hub: auth.podeHub(usuario), abasHub: { geral: auth.podeAbaHub(usuario, 'visao'), impl: auth.podeAbaHub(usuario, 'impl') } });
+        // Reuniões, chamados e cursos pela Arpol: alerta mais forte pendente em cada cartão
+        const pend = await avisos.pendentes(usuario).catch(() => ({ porModulo: {}, itens: [] }));
+        for (const p of lista) if (pend.porModulo[p.chave]) p.aviso = pend.porModulo[p.chave];
+        return enviar(res, 200, { avisos: pend.itens, projetos: lista, hub: auth.podeHub(usuario), abasHub: { geral: auth.podeAbaHub(usuario, 'visao'), impl: auth.podeAbaHub(usuario, 'impl') } });
       }
       if (rota === '/api/hub/abrir' && req.method === 'POST') {
         const { chave } = await lerJson(req, 1000);

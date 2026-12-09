@@ -3,7 +3,7 @@
 const auth = require('./auth');
 const perfis = require('./perfis');
 
-const ABAS = { admin: ['gerencia', 'coordenacao', 'supervisao'], gerente: ['gerencia'], coordenador: ['coordenacao'], supervisor: ['supervisao'] };
+const ABAS = { admin: ['diretoria', 'gerencia', 'coordenacao', 'supervisao'], diretor: ['diretoria', 'gerencia', 'coordenacao', 'supervisao'], gerente: ['gerencia'], coordenador: ['coordenacao'], supervisor: ['supervisao'] };
 const k = s => String(s || '').toLowerCase();
 
 async function pessoas() {
@@ -43,7 +43,7 @@ async function contrato(dados, usuario) {
   const abaixo = abaixoDe(lista, usuario.usuario);
   const podeSup = sup => admin || k(sup) === k(usuario.usuario) || abaixo.has(k(sup));
   const c = dados.contrato || {};
-  if (!admin && !['supervisor', 'coordenador', 'gerente'].includes(usuario.nivel)) throw new Error('Somente supervisão, coordenação, gerência ou administrador editam contratos.');
+  if (!admin && !['supervisor', 'coordenador', 'gerente', 'diretor'].includes(usuario.nivel)) throw new Error('Somente supervisão, coordenação, gerência ou administrador editam contratos.');
   await perfis.team.alterar(d => {
     d.contratos = d.contratos || [];
     const i = d.contratos.findIndex(x => x.id === c.id);

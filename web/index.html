@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=126">
+  <link rel="stylesheet" href="style.css?v=127">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -108,9 +108,16 @@
         <button class="ma-item" data-url="http://sistema.tecbusiness.com.br/arpolar/"><svg viewBox="0 0 24 24" class="ma-cad"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor" stroke="none"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Área Restrita</button>
       </div>
       </section>
+      <div id="hub-avisos" class="hub-avisos oculto"></div>
+      <div id="hub-favoritos" class="hub-favs oculto">
+        <div class="hub-secao hub-secao-fav"><h3>★ Favoritos</h3><span class="hub-dica">Toque no canto de um cartão para favoritar ou mudar de lugar</span></div>
+        <div id="hub-fav-grade" class="hub-fav-grade"></div>
+      </div>
       <div class="hub-secao"><h3>Módulos</h3><span id="hub-cont" class="hub-cont"></span><span class="hub-filtro" id="hub-filtro" role="group" aria-label="Mostrar módulos"><label><input type="checkbox" value="todos"> Todos</label><label><input type="checkbox" value="liberados" checked> Liberados</label></span><button id="btn-hub-usuarios" class="btn-hub hub-admin oculto">🛡️ Usuários e acessos</button></div>
       <div id="hub-layout-barra" class="hub-layout-barra oculto"><span>✋ Arraste os cartões para a posição que quiser.</span><button type="button" id="hub-layout-padrao" class="btn-sec">Ordem padrão</button><button type="button" id="hub-layout-ok" class="btn-primario">Concluir</button></div>
       <div id="hub-grade" class="hub-grade"></div>
+      <div id="canto-menu" class="canto-menu oculto" role="menu"></div>
+      <div id="sirene" class="sirene oculto" role="alertdialog" aria-live="assertive"></div>
       <div id="hub-msg" class="mod-msg"></div>
       <footer class="hub-rodape">Central Técnica Arpol · <span data-versao></span></footer>
     </div>
@@ -199,6 +206,7 @@
     </div>
     <nav class="painel-abas" id="tm-abas">
       <button class="painel-aba tm-aba" data-tm="dashboard">📊 Dashboard</button>
+      <button class="painel-aba tm-aba" data-tm="diretoria">🏛️ Diretoria</button>
       <button class="painel-aba tm-aba" data-tm="gerencia">🏢 Gerência</button>
       <button class="painel-aba tm-aba" data-tm="coordenacao">🧭 Coordenação</button>
       <button class="painel-aba tm-aba" data-tm="supervisao">🧑‍🔧 Supervisão</button>
@@ -519,7 +527,7 @@
           <div class="campo-largo texto-ajuda nu-aviso">A senha inicial é a padrão <b>Cta@Arpol</b>. No primeiro acesso a pessoa cria a senha pessoal.</div>
           <input id="nu-usuario" placeholder="Login no padrão Nome_L (ex.: Wellington_A)" title="Nome com inicial maiúscula, sublinhado e a inicial do sobrenome. Ex.: Wellington_A" autocapitalize="off" required>
           <input id="nu-nome" placeholder="Nome completo">
-          <select id="nu-papel" title="Nível de acesso"><option value="tecnico">Técnico</option><option value="supervisor">Supervisor</option><option value="coordenador">Coordenador</option><option value="gerente">Gerente</option><option value="admin">Administrador</option></select>
+          <select id="nu-papel" title="Nível de acesso"><option value="tecnico">Técnico</option><option value="supervisor">Supervisor</option><option value="coordenador">Coordenador</option><option value="gerente">Gerente</option><option value="diretor">Diretor</option><option value="admin">Administrador</option></select>
           <select id="nu-superior" class="campo-largo" title="Chefe imediato (hierarquia do CTA Team)"><option value="">Chefe imediato (opcional — usado no CTA Team)</option></select>
           <div class="campo-largo acessos-novo">
             <div class="rotulo-acessos">Módulos que este usuário pode abrir</div>
@@ -654,10 +662,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=126"></script>
+  <script src="versao.js?v=127"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=126"></script>
+  <script src="app.js?v=127"></script>
 </body>
 </html>

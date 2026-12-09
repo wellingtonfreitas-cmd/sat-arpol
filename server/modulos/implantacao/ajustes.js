@@ -21,10 +21,18 @@
     document.head.appendChild(css);
   })();
 
-  // ================= abas liberadas para este usuário (escolhidas no cadastro; nenhuma = todas) =================
+  // ================= abas liberadas para este usuário (escolhidas no cadastro) =================
+  // Cliente: só vê as abas marcadas; nenhuma marcada = nenhuma aba. Demais perfis: nenhuma marcada = todas.
   (function () {
     var C = window.__ctaSinc || {}, ok = (C.abas || []).map(String);
-    if (!ok.length) return;
+    if (!ok.length && !C.restringirAbas) return;
+    if (!ok.length) {
+      var css0 = document.createElement('style');
+      css0.textContent = 'nav button[data-v]{display:none!important} main, #app > :not(nav) {visibility:hidden}'
+        + ' body::after{content:"🔒 Nenhuma aba deste projeto foi liberada para você. Peça a liberação ao administrador do CTA.";position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font:600 16px system-ui,sans-serif;color:#33475b;background:#eef3f9;z-index:99999}';
+      document.head.appendChild(css0);
+      return;
+    }
     var pode = function (v) { return ok.indexOf(String(v)) >= 0; };
     var css = document.createElement('style');
     css.textContent = ok.length ? 'nav button[data-v]{display:none}' + ok.map(function (v) { return 'nav button[data-v="' + v + '"]'; }).join(',') + '{display:inline-block}' : '';

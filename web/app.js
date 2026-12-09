@@ -905,7 +905,7 @@
   let usuariosMod = [], niveisMod = { admin: 'Administrador', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', tecnico: 'Técnico',
     'mecanico-especialista': 'Mecânico Especialista', mecanico: 'Mecânico', 'meio-oficial': '1/2 Oficial', assistente: 'Assistente', cliente: 'Cliente' };
   let projetosImplMod = null; // projetos de implantação para marcar acesso por projeto
-  const ORDEM_NIVEL = ['admin', 'gerente', 'coordenador', 'supervisor', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente', 'cliente'];
+  const ORDEM_NIVEL = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente', 'cliente'];
   function msgMod(t, erro = false) { const m = $('#mod-msg'); m.textContent = t; m.classList.toggle('erro', erro); }
 
   // Acessos: módulos + "Hub" (com as sub-abas Visão geral e Implantação e, dentro dela, os projetos)
@@ -947,11 +947,11 @@
     sub2.appendChild(chip('impl-todos', 'Todos (inclusive novos)', 'chip-todos'));
     for (const pj of projetosImplMod || []) sub2.appendChild(chip(('impl-' + pj.id).slice(0, 40), pj.nome));
     raiz.append(sub, sub2);
-    // Cliente: escolher as abas de cada projeto liberado (nenhuma marcada = todas)
+    // Cliente: escolher as abas de cada projeto liberado (só as marcadas ficam visíveis)
     const subsAbas = [];
     if (opc.cliente) for (const pj of projetosImplMod || []) {
       const s3 = document.createElement('div'); s3.className = 'acessos-sub nivel3'; s3.dataset.proj = pj.id;
-      s3.innerHTML = `<span class="rot-sub">Abas de ${esc(pj.nome)} <small>(nenhuma marcada = todas)</small>:</span>`;
+      s3.innerHTML = `<span class="rot-sub">Abas de ${esc(pj.nome)} <small>(só as marcadas ficam visíveis)</small>:</span>`;
       for (const [v, nome] of ABAS_IMPL) s3.appendChild(chip(`aba-${pj.id}-${v}`.slice(0, 40), nome, 'chip-aba'));
       subsAbas.push(s3); raiz.appendChild(s3);
     }
@@ -988,8 +988,8 @@
 
   const nomeNivel = n => niveisMod[n] || n;
   // Hierarquia: cada um gerencia só quem está em nível ABAIXO do seu (o administrador gerencia todos)
-  const RANK_NIVEL = { admin: 0, gerente: 1, coordenador: 2, supervisor: 3 };
-  const rankNivel = n => RANK_NIVEL[n] ?? 4;
+  const RANK_NIVEL = { admin: 0, diretor: 1, gerente: 2, coordenador: 3, supervisor: 4 };
+  const rankNivel = n => RANK_NIVEL[n] ?? 5;
   const podeMexer = u => souAdmin || rankNivel(meuNivel) < rankNivel(u.nivel);
   const RX_LOGIN = /^\p{Lu}\p{Ll}+_\p{Lu}$/u;
   function opcoesNivel(atual) {
@@ -1043,7 +1043,7 @@
               usuariosMod = r.usuarios; msgMod(`Acessos de ${u.nome || u.usuario} salvos.`);
             } catch (e) { msgMod(e.message, true); }
           }, 500);
-        }, { cliente: u.nivel === 'cliente', gestaoFb: (souAdmin || meuNivel === 'gerente') && u.nivel !== 'cliente' }));
+        }, { cliente: u.nivel === 'cliente', gestaoFb: (souAdmin || ['diretor', 'gerente'].includes(meuNivel)) && u.nivel !== 'cliente' }));
       }
       l.querySelectorAll('select[data-c]').forEach(sel => sel.addEventListener('change', () => {
         const c = sel.dataset.c;
@@ -1399,6 +1399,96 @@
     return img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<span>${esc(p.icone || '📁')}</span>`;
   }
 
+  // ---------- Favoritos (faixa em destaque acima dos módulos) ----------
+  // Guardados por pessoa neste aparelho. Supervisor ou acima começa com o CTA Team favoritado (pode tirar ou mover).
+  const chaveFav = () => 'cta_favoritos_' + (meuUsuario || '').toLowerCase();
+  function favoritos() {
+    const salvo = guardar.ler(chaveFav());
+    if (salvo !== null && salvo !== undefined) { try { return JSON.parse(salvo); } catch { return []; } }
+    return rankNivel(meuNivel) <= 4 ? ['field'] : [];
+  }
+  const salvarFav = l => guardar.salvar(chaveFav(), JSON.stringify(l));
+  const ehFav = ch => favoritos().includes(ch);
+  function alternarFav(ch) { const l = favoritos(); salvarFav(l.includes(ch) ? l.filter(x => x !== ch) : [...l, ch]); desenharFavoritos(); }
+  function moverFav(ch, dir) { const l = favoritos(), i = l.indexOf(ch), j = i + dir; if (i < 0 || j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; salvarFav(l); desenharFavoritos(); }
+  function dadosCartao(ch) {
+    if (ch === 'hub') return { chave: 'hub', nome: 'CTA HUB', descricao: 'Painel: dashboard e aplicações da Central Técnica Arpol.', imagem: 'assets/hub.jpg', liberado: HUB.ok, status: 'ativo' };
+    return projetosHub.find(p => p.chave === ch);
+  }
+  function abrirCartao(ch) { if (ch === 'hub') { if (HUB.ok) abrirPainel(); return; } const p = projetosHub.find(x => x.chave === ch); if (p) abrirProjeto(p); }
+  function desenharFavoritos() {
+    const lista = favoritos().map(dadosCartao).filter(p => p && p.liberado !== false);
+    const box = $('#hub-fav-grade');
+    $('#hub-favoritos').classList.toggle('oculto', !lista.length);
+    box.innerHTML = lista.map((p, i) => `<div class="fav-card${p.aviso ? ' aviso-' + p.aviso.nivel : ''}${p.alerta ? ' alerta-novo' : ''}" data-fav="${esc(p.chave)}" role="button" tabindex="0">
+        <div class="fav-capa">${capaHtml(p)}</div>
+        <div class="fav-corpo"><div class="fav-t">${esc(p.nome)}</div><div class="fav-d">${esc(p.descricao || '')}</div>
+          ${p.aviso ? `<span class="selo-aviso ${p.aviso.nivel} estatico">${ROTULO_AVISO[p.aviso.nivel]} · ${p.aviso.total}</span>` : '<span class="fav-abrir">Abrir →</span>'}</div>
+        <div class="fav-acoes">
+          <button type="button" data-fav-mover="-1" title="Mover para a esquerda" ${i === 0 ? 'disabled' : ''}>‹</button>
+          <button type="button" data-fav-tirar title="Tirar dos favoritos">★</button>
+          <button type="button" data-fav-mover="1" title="Mover para a direita" ${i === lista.length - 1 ? 'disabled' : ''}>›</button>
+        </div></div>`).join('');
+  }
+  $('#hub-fav-grade').addEventListener('click', e => {
+    const c = e.target.closest('[data-fav]'); if (!c) return;
+    const ch = c.dataset.fav;
+    if (e.target.closest('[data-fav-tirar]')) return alternarFav(ch);
+    const m = e.target.closest('[data-fav-mover]'); if (m) return moverFav(ch, Number(m.dataset.favMover));
+    abrirCartao(ch);
+  });
+  $('#hub-fav-grade').addEventListener('keydown', e => { if (e.key === 'Enter') { const c = e.target.closest('[data-fav]'); if (c) abrirCartao(c.dataset.fav); } });
+  // menu do canto do cartão: favoritar / mudar de lugar
+  function menuCanto(ch, ancora) {
+    const m = $('#canto-menu'), r = ancora.getBoundingClientRect();
+    m.innerHTML = `<button type="button" data-cm="fav">${ehFav(ch) ? '☆ Tirar dos favoritos' : '★ Favoritar (destaque no topo)'}</button>
+      <button type="button" data-cm="mover">✋ Mudar de lugar</button>`;
+    m.style.top = Math.min(window.innerHeight - 110, r.bottom + 6) + 'px';
+    m.style.left = Math.max(8, Math.min(window.innerWidth - 250, r.right - 240)) + 'px';
+    m.dataset.ch = ch; m.classList.remove('oculto');
+  }
+  $('#canto-menu').addEventListener('click', e => {
+    const b = e.target.closest('[data-cm]'); const m = $('#canto-menu'); if (!b) return;
+    m.classList.add('oculto');
+    if (b.dataset.cm === 'fav') alternarFav(m.dataset.ch); else alternarLayout();
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('#canto-menu') && !e.target.closest('.card-canto')) $('#canto-menu').classList.add('oculto'); });
+
+  // ---------- Central de avisos: reuniões, chamados e cursos pela Arpol ----------
+  const AVISOS = { itens: [] };
+  const ROTULO_AVISO = { verde: '🟢 Aviso', amarelo: '🟡 Aviso', vermelho: '🔴 Urgente', extremo: '🚨 EXTREMA URGÊNCIA' };
+  const ICONE_TIPO = { reuniao: '📅 Reunião', chamado: '🛠️ Chamado', curso: '🎓 Curso pela Arpol' };
+  const quandoTxt = iso => iso ? new Date(iso).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  function htmlAviso(a) {
+    return `<div class="av-item ${a.nivel}" data-av="${esc(a.id)}">
+      <div class="av-tipo">${ICONE_TIPO[a.tipo] || '🔔'}${a.tipo === 'chamado' ? ` · <b>${a.criticidade === 'extremo' ? 'Extrema urgência' : a.criticidade + ' · ' + esc(a.criticidadeNome)}</b>` : ''}${a.lembrete ? ' · <b>⏰ é amanhã</b>' : ''}</div>
+      <div class="av-tit">${esc(a.titulo)}</div>
+      ${a.texto ? `<div class="av-txt">${esc(a.texto)}</div>` : ''}
+      <div class="av-meta">${a.quando ? '🕒 ' + quandoTxt(a.quando) + ' · ' : ''}${a.local ? '📍 ' + esc(a.local) + ' · ' : ''}${a.organizador ? 'Organizador: ' + esc(a.organizador) + ' · ' : ''}de ${esc(a.de?.nome || '')}</div>
+      <button type="button" class="btn-ciente" data-ciente="${esc(a.id)}">✅ Ciente</button></div>`;
+  }
+  function desenharAvisos() {
+    const l = AVISOS.itens || [], box = $('#hub-avisos');
+    box.classList.toggle('oculto', !l.length);
+    if (l.length) box.innerHTML = `<div class="av-cab"><span class="av-sino">🔔</span><b>${l.length === 1 ? 'Você tem 1 aviso' : `Você tem ${l.length} avisos`}</b><span>Marque "Ciente" para confirmar que viu.</span></div>
+      <div class="av-lista">${l.map(htmlAviso).join('')}</div>`;
+    const ext = l.find(a => a.nivel === 'extremo');
+    const sir = $('#sirene');
+    if (ext && !$('#tela-hub').classList.contains('oculto')) {
+      sir.innerHTML = `<div class="sir-caixa"><div class="sir-icone" aria-hidden="true">🚨</div><div class="sir-tit">EXTREMA URGÊNCIA</div>
+        <div class="sir-sub">Atenção máxima · intervenção imediata</div>${htmlAviso(ext)}</div>`;
+      sir.classList.remove('oculto');
+    } else sir.classList.add('oculto');
+  }
+  async function cienteAviso(id) {
+    try {
+      await api('/api/avisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'ciente', id }) });
+      AVISOS.itens = AVISOS.itens.filter(a => a.id !== id);
+      carregarHub();
+    } catch (e) { $('#hub-msg').textContent = e.message; }
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-ciente]'); if (b) { b.disabled = true; cienteAviso(b.dataset.ciente); } });
+
   // Aviso de curso novo no Active Mind (aparece uma vez por curso neste aparelho)
   function avisarCursoNovo() {
     const am = projetosHub.find(p => p.chave === 'activemind' && p.alerta);
@@ -1433,10 +1523,11 @@
       b.type = 'button';
       b.className = 'card-hub' + (p.liberado === false ? ' bloqueado' : p.status === 'desenvolvimento' ? ' dev' : '') + (p.status === 'oculto' ? ' oculto-mod' : '');
       if (p.alerta) { b.classList.add('alerta-novo'); b.title = `Novo curso: ${p.alerta.curso}`; }
+      if (p.aviso) { b.classList.add('aviso-' + p.aviso.nivel); b.title = `${p.aviso.total} aviso(s): ${p.aviso.titulo}`; }
       b.style.setProperty('--cor', p.cor || '#5ae1ff');
       b.innerHTML = `<div class="capa">${capaHtml(p)}</div>
         ${p.status !== 'ativo' ? `<span class="selo-status ${p.status}">${ROTULO_STATUS[p.status]}</span>` : ''}
-        ${p.alerta ? '<span class="selo-novo">🔔 NOVO CURSO</span>' : ''}
+        ${p.aviso ? `<span class="selo-aviso ${p.aviso.nivel}">${ROTULO_AVISO[p.aviso.nivel]} · ${p.aviso.total}</span>` : p.alerta ? '<span class="selo-novo">🔔 NOVO CURSO</span>' : ''}
         ${p.liberado === false ? '<span class="cadeado" title="Sem acesso">🔒</span>' : ''}
         <div class="t-linha"><div class="t">${esc(p.nome)}</div><span class="selo-arpol" title="Arpol"><img src="assets/arpol-selo.webp" alt="Arpol"></span></div><div class="d">${p.liberado === false ? 'Acesso não liberado' : esc(p.descricao || '')}</div>`;
       b.dataset.chave = p.chave;
@@ -1447,11 +1538,14 @@
     grade.querySelectorAll('.card-hub[data-chave]').forEach(c => {
       const k = document.createElement('span');
       k.className = 'card-canto'; k.title = 'Editar layout: arrastar os cartões'; k.setAttribute('role', 'button'); k.setAttribute('aria-label', 'Editar layout');
-      k.addEventListener('click', ev => { ev.stopPropagation(); alternarLayout(); });
+      k.title = 'Favoritar ou mudar de lugar'; k.setAttribute('aria-label', 'Opções do cartão');
+      k.addEventListener('click', ev => { ev.stopPropagation(); if (LAYOUT.editando) return alternarLayout(); menuCanto(c.dataset.chave, k); });
       c.appendChild(k);
     });
     aplicarOrdemCartoes(grade);
     aplicarFiltroHub();
+    desenharFavoritos();
+    desenharAvisos();
     $('#btn-hub-usuarios').classList.toggle('oculto', !souGerencia);
     if (souAdmin) {
       const n = document.createElement('button');
@@ -1465,7 +1559,7 @@
   async function carregarHub() {
     try {
       const rh = await api('/api/hub/projetos');
-      projetosHub = rh.projetos || [];
+      projetosHub = rh.projetos || []; AVISOS.itens = rh.avisos || [];
       HUB.ok = rh.hub !== false; HUB.abas = rh.abasHub || { geral: HUB.ok, impl: HUB.ok };
       $('#hub-msg').textContent = '';
     } catch (e) {
@@ -2524,8 +2618,8 @@
   // ---------- CTA TEAM ----------
   const TM = { dados: null, aba: null, sub: {} };
   // abas na ordem da hierarquia (maior → menor); cada uma lista quem está naquele nível, com toda a equipe abaixo
-  const ORDEM_ABAS_TM = ['dashboard', 'gerencia', 'coordenacao', 'supervisao'];
-  const SUBS = { dashboard: [], gerencia: [['gerentes', '🏢 Gerentes']], coordenacao: [['coordenadores', '🧭 Coordenadores']], supervisao: [['supervisores', '🧑‍🔧 Supervisores'], ['contratos', '📄 Contratos'], ['equipe', '👷 Equipe']] };
+  const ORDEM_ABAS_TM = ['dashboard', 'diretoria', 'gerencia', 'coordenacao', 'supervisao'];
+  const SUBS = { dashboard: [], diretoria: [['diretores', '🏛️ Diretores']], gerencia: [['gerentes', '🏢 Gerentes']], coordenacao: [['coordenadores', '🧭 Coordenadores']], supervisao: [['supervisores', '🧑‍🔧 Supervisores'], ['contratos', '📄 Contratos'], ['equipe', '👷 Equipe']] };
   async function abrirTeam() {
     $('#hub-msg').textContent = '';
     $('#tela-team').classList.remove('oculto');
@@ -2564,6 +2658,7 @@
     if (sub === 'contratos') box.innerHTML = htmlContratos();
     else if (sub === 'equipe') box.innerHTML = htmlEquipe();
     else if (sub === 'supervisores') box.innerHTML = htmlPessoasNivel('supervisor');
+    else if (sub === 'diretores') box.innerHTML = htmlPessoasNivel('diretor');
     else if (sub === 'gerentes') box.innerHTML = htmlPessoasNivel('gerente');
     else box.innerHTML = htmlPessoasNivel('coordenador');
   }
@@ -2599,7 +2694,7 @@
         <text x="70" y="68" class="tmd-r-num">${pct(a, tot)}%</text><text x="70" y="88" class="tmd-r-rot">alocados</text></svg>
         <div class="tmd-leg"><div><i class="tmd-l-val"></i>Em contrato <b>${a}</b></div><div><i class="tmd-l-fundo"></i>Cobertura de Férias <b>${b}</b></div></div></div>`;
     };
-    const ordemNiveis = ['gerente', 'coordenador', 'supervisor', ...(d.campo || [])];
+    const ordemNiveis = ['diretor', 'gerente', 'coordenador', 'supervisor', ...(d.campo || [])];
     const porNivel = ordemNiveis.map(n => [tmNivel(n), outros.filter(p => p.nivel === n).length]).filter(x => x[1]);
     // Por supervisor: quem está alocado em contrato e quem está disponível na Cobertura de Férias
     const porSup = sups.map(sp => {
@@ -2649,7 +2744,7 @@
   function htmlContratos() {
     const d = TM.dados, eu = d.eu.usuario;
     const lista = tmAdmin() ? d.contratos : d.contratos.filter(c => tmK(c.supervisor) === tmK(eu));
-    const pode = ['admin', 'supervisor', 'coordenador', 'gerente'].includes(d.eu.nivel);
+    const pode = ['admin', 'supervisor', 'coordenador', 'gerente', 'diretor'].includes(d.eu.nivel);
     return `<div class="tm-barra"><span class="tm-cont">${lista.length} contrato${lista.length === 1 ? '' : 's'}${tmAdmin() ? ' (todos)' : ' sob sua supervisão'}</span>${pode ? '<button type="button" class="btn-primario" data-tm-novo>+ Novo contrato</button>' : ''}</div>` +
       (lista.length ? '<div class="tm-grade">' + lista.map(c => `<div class="tm-card"><div class="tm-t">📄 ${esc(c.nome)}</div>
         <div class="tm-l">${c.cliente ? '<b>Cliente:</b> ' + esc(c.cliente) : ''}${c.local ? `<br><b>Local:</b> ${esc(c.local)}` : ''}</div>
@@ -2693,7 +2788,7 @@
     const titulo = tmNivel(nivel).toLowerCase();
     if (!lista.length) return `<div class="tm-vazio">Nenhum ${titulo} cadastrado${tmAdmin() ? '' : ' na sua equipe'}. O administrador define o nível e o chefe imediato em <b>Painel do moderador › Cadastros</b>.</div>`;
     TM.abertos = TM.abertos || new Set();
-    const plural = { gerente: 'Gerentes', coordenador: 'Coordenadores', supervisor: 'Supervisores' }[nivel] || tmNivel(nivel);
+    const plural = { diretor: 'Diretores', gerente: 'Gerentes', coordenador: 'Coordenadores', supervisor: 'Supervisores' }[nivel] || tmNivel(nivel);
     // Árvore recuada: cada pessoa em negrito com "v" para abrir; quem está abaixo aparece recuado logo embaixo.
     // Primeiro quem tem equipe (supervisores, coordenadores…), depois um espaço e quem é de campo.
     const no = (q, prof, visto) => {
@@ -2709,7 +2804,7 @@
           ${cts.length ? `<span class="tm-arv-ct" title="${esc(cts.map(c => c.nome).join(', '))}">📄 ${cts.length}</span>` : ''}
         </div>`;
       if (!filhos.length) return `<div class="tm-arv-no folha">${cab}</div>`;
-      const PLURAL = { gerente: 'Gerentes', coordenador: 'Coordenadores', supervisor: 'Supervisores' };
+      const PLURAL = { diretor: 'Diretores', gerente: 'Gerentes', coordenador: 'Coordenadores', supervisor: 'Supervisores' };
       const rotulo = prof === 0 && comEquipe.length ? `<div class="tm-arv-grupo">${PLURAL[comEquipe[0].nivel] || ''}</div>` : '';
       const sub = rotulo + comEquipe.map(f => no(f, prof + 1, vis)).join('')
         + (campo.length ? `<div class="tm-arv-campo${comEquipe.length ? ' sep' : ''}">${prof === 0 ? '<div class="tm-arv-grupo">Equipe</div>' : ''}${campo.map(f => no(f, prof + 1, vis)).join('')}</div>` : '');
@@ -3017,7 +3112,7 @@
   prepararNfc();
   $('#btn-menu').addEventListener('click', () => {
     // gravar tag NFC: administrador e gerência
-    document.querySelector('.nfc-caixa')?.classList.toggle('oculto', !(souAdmin || ['gerente', 'coordenador'].includes(meuNivel)));
+    document.querySelector('.nfc-caixa')?.classList.toggle('oculto', !(souAdmin || ['diretor', 'gerente', 'coordenador'].includes(meuNivel)));
     prepararNfc();
     fetch(baseDownload() + '/baixar/versao').then(r => r.json()).then(v => { if (v.rotulo) $('#cfg-baixar-versao').textContent = '· ' + v.rotulo; }).catch(() => {});
   });
@@ -3244,7 +3339,7 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
   async function liberarFeedback(id) {
     const d = FB.dados, f = d.itens.find(x => x.id === id); if (!f) return;
     const marcados = new Set((f.liberados || []).map(x => x.toLowerCase()));
-    const pessoas = (d.pessoas || []).filter(p => p.usuario.toLowerCase() !== meuUsuario.toLowerCase() && !['admin', 'gerente'].includes(p.nivel));
+    const pessoas = (d.pessoas || []).filter(p => p.usuario.toLowerCase() !== meuUsuario.toLowerCase() && !['admin', 'diretor', 'gerente'].includes(p.nivel));
     const lista = pessoas.map(p => `<label class="fb-lib-item"><input type="checkbox" value="${esc(p.usuario)}" ${marcados.has(p.usuario.toLowerCase()) ? 'checked' : ''}>
       <span>${esc(p.nome)}</span><small>${esc(nomeNivel(p.nivel))}</small></label>`).join('');
     let caixa = null;
