@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=136">
+  <link rel="stylesheet" href="style.css?v=137">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -133,6 +133,7 @@
     <nav class="painel-abas">
       <button class="painel-aba ativa" data-pn="geral">📊 Visão geral</button>
       <button class="painel-aba" data-pn="impl">🏗️ Implantação</button>
+      <button class="painel-aba oculto" data-pn="conhec">📚 Conhecimento</button>
     </nav>
     <div class="painel-corpo">
       <section id="pn-geral" class="pn ativo">
@@ -149,6 +150,53 @@
           <button id="btn-impl-novo" class="btn-primario pn-novo">+ Novo projeto de implantação</button>
         </div>
         <div id="pn-lista" class="pn-lista"></div>
+      </section>
+      <section id="pn-conhec" class="pn">
+        <div class="pn-cab"><div><h3 class="pn-tit">Base de conhecimento</h3><p class="pn-sub">O que o CyberBot sabe: manuais, vídeos e notas, casos resolvidos para aprovar e o que ainda falta cadastrar.</p></div></div>
+        <nav class="conh-abas">
+          <button type="button" class="conh-aba ativa" data-conh="conteudos">📚 Base</button>
+          <button type="button" class="conh-aba" data-conh="casos">🧩 Casos <span id="selo-casos" class="selo-num oculto"></span></button>
+          <button type="button" class="conh-aba" data-conh="resumo">📊 Resumo</button>
+        </nav>
+      <section class="conh-pn ativo" data-conh="conteudos" id="mod-conteudos">
+        <form id="form-conteudo" class="form-mod" autocomplete="off">
+          <div class="rotulo-mod">Alimentar a base de conhecimento</div>
+          <select id="ct-tipo">
+            <option value="manual">📄 Manual (PDF)</option>
+            <option value="video">🎬 Vídeo (arquivo ou YouTube)</option>
+            <option value="audio">🎙️ Áudio (explicação gravada)</option>
+            <option value="nota">📝 Nota técnica / dica de campo</option>
+            <option value="pasta">📁 Pasta da nuvem (importar todos os arquivos)</option>
+          </select>
+          <input id="ct-titulo" placeholder="Título (ex.: Manual de serviço VRV II)">
+          <input id="ct-marca" placeholder="Marca (ex.: Daikin)">
+          <input id="ct-modelo" placeholder="Modelo (ex.: RXYQ-P)">
+          <input id="ct-equipamento" placeholder="Equipamento (ex.: VRV, split)">
+          <input id="ct-assunto" placeholder="Assunto (ex.: códigos de erro)">
+          <input id="ct-arquivo" type="file" accept=".pdf,.txt,.md,audio/*,video/*" class="campo-largo">
+          <input id="ct-link" placeholder="Link: Google Drive, OneDrive, SharePoint, Dropbox, YouTube ou link direto" class="campo-largo">
+          <textarea id="ct-texto" rows="4" placeholder="Texto da nota, ou transcrição do vídeo do YouTube (opcional)" class="campo-largo"></textarea>
+          <div id="ct-barra" class="barra oculto campo-largo"><i></i></div>
+          <button class="btn-primario" type="submit">Enviar para a base</button>
+        </form>
+        <div id="status-nuvens" class="status-nuvens"></div>
+        <div class="linha-titulo"><span class="rotulo-mod">Conteúdos cadastrados</span><button id="btn-atualizar-base" class="btn-mini">↻ Atualizar</button></div>
+        <div id="lista-conteudos" class="lista-usuarios"></div>
+        <button id="btn-recarregar" class="btn-sec btn-recarregar-base">Recarregar manuais e vídeos</button>
+      </section>
+      <section class="conh-pn" data-conh="casos" id="mod-casos">
+
+
+        <div class="rotulo-mod">Casos resolvidos aguardando sua aprovação</div>
+        <div id="lista-casos" class="lista-usuarios"></div>
+      </section>
+      <section class="conh-pn" data-conh="resumo" id="mod-resumo">
+        <div id="resumo-numeros" class="resumo-numeros"></div>
+        <div class="rotulo-mod">Perguntas que a base não soube responder (o que falta cadastrar)</div>
+        <div id="resumo-lacunas" class="lista-simples"></div>
+        <div class="rotulo-mod">Respostas avaliadas com 👎</div>
+        <div id="resumo-negativas" class="lista-simples"></div>
+      </section>
       </section>
       <div id="pn-msg" class="mod-msg"></div>
     </div>
@@ -527,7 +575,7 @@
       <header class="mod-cab">
         <div class="mod-cab-ic">🛡️</div>
         <div class="mod-cab-tx"><h3 class="titulo-mod">Painel do CTA Administrador</h3>
-          <p class="mod-cab-sub">Cadastros, acessos e base de conhecimento da Central Técnica Arpol</p></div>
+          <p class="mod-cab-sub">Cadastros e acessos da Central Técnica Arpol</p></div>
         <div id="mod-kpis" class="mod-kpis"></div>
       </header>
       <div class="mod-corpo">
@@ -537,10 +585,6 @@
         <button class="aba-mod" data-mod="cadastros"><i>👥</i> Cadastros ativos</button>
         <button class="aba-mod" data-mod="desativados"><i>⏸️</i> Cadastros desativados <span id="selo-desat" class="selo-num cinza oculto"></span></button>
         <button class="aba-mod" data-mod="bloqueados"><i>🔒</i> Cadastros bloqueados <span id="selo-bloq" class="selo-num oculto"></span></button>
-        <span class="abas-grupo so-admin">Conhecimento</span>
-        <button class="aba-mod so-admin" data-mod="conteudos"><i>📚</i> Base</button>
-        <button class="aba-mod so-admin" data-mod="casos"><i>🧩</i> Casos <span id="selo-casos" class="selo-num oculto"></span></button>
-        <button class="aba-mod so-admin" data-mod="resumo"><i>📊</i> Resumo</button>
       </nav>
       <div class="mod-conteudo">
 
@@ -575,46 +619,7 @@
         </form>
       </section>
 
-      <section class="painel-mod" id="mod-conteudos">
-        <form id="form-conteudo" class="form-mod" autocomplete="off">
-          <div class="rotulo-mod">Alimentar a base de conhecimento</div>
-          <select id="ct-tipo">
-            <option value="manual">📄 Manual (PDF)</option>
-            <option value="video">🎬 Vídeo (arquivo ou YouTube)</option>
-            <option value="audio">🎙️ Áudio (explicação gravada)</option>
-            <option value="nota">📝 Nota técnica / dica de campo</option>
-            <option value="pasta">📁 Pasta da nuvem (importar todos os arquivos)</option>
-          </select>
-          <input id="ct-titulo" placeholder="Título (ex.: Manual de serviço VRV II)">
-          <input id="ct-marca" placeholder="Marca (ex.: Daikin)">
-          <input id="ct-modelo" placeholder="Modelo (ex.: RXYQ-P)">
-          <input id="ct-equipamento" placeholder="Equipamento (ex.: VRV, split)">
-          <input id="ct-assunto" placeholder="Assunto (ex.: códigos de erro)">
-          <input id="ct-arquivo" type="file" accept=".pdf,.txt,.md,audio/*,video/*" class="campo-largo">
-          <input id="ct-link" placeholder="Link: Google Drive, OneDrive, SharePoint, Dropbox, YouTube ou link direto" class="campo-largo">
-          <textarea id="ct-texto" rows="4" placeholder="Texto da nota, ou transcrição do vídeo do YouTube (opcional)" class="campo-largo"></textarea>
-          <div id="ct-barra" class="barra oculto campo-largo"><i></i></div>
-          <button class="btn-primario" type="submit">Enviar para a base</button>
-        </form>
-        <div id="status-nuvens" class="status-nuvens"></div>
-        <div class="linha-titulo"><span class="rotulo-mod">Conteúdos cadastrados</span><button id="btn-atualizar-base" class="btn-mini">↻ Atualizar</button></div>
-        <div id="lista-conteudos" class="lista-usuarios"></div>
-        <button id="btn-recarregar" class="btn-sec btn-recarregar-base">Recarregar manuais e vídeos</button>
-      </section>
-      <section class="painel-mod" id="mod-casos">
 
-
-        <div class="rotulo-mod">Casos resolvidos aguardando sua aprovação</div>
-        <div id="lista-casos" class="lista-usuarios"></div>
-      </section>
-
-      <section class="painel-mod" id="mod-resumo">
-        <div id="resumo-numeros" class="resumo-numeros"></div>
-        <div class="rotulo-mod">Perguntas que a base não soube responder (o que falta cadastrar)</div>
-        <div id="resumo-lacunas" class="lista-simples"></div>
-        <div class="rotulo-mod">Respostas avaliadas com 👎</div>
-        <div id="resumo-negativas" class="lista-simples"></div>
-      </section>
       </div>
       </div>
 
@@ -702,10 +707,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=136"></script>
+  <script src="versao.js?v=137"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=136"></script>
+  <script src="app.js?v=137"></script>
 </body>
 </html>

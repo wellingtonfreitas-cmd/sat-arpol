@@ -915,7 +915,11 @@
     'mecanico-especialista': 'Mecânico Especialista', mecanico: 'Mecânico', 'meio-oficial': '1/2 Oficial', assistente: 'Assistente', cliente: 'Cliente' };
   let projetosImplMod = null; // projetos de implantação para marcar acesso por projeto
   const ORDEM_NIVEL = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente', 'cliente'];
-  function msgMod(t, erro = false) { const m = $('#mod-msg'); m.textContent = t; m.classList.toggle('erro', erro); }
+  function msgMod(t, erro = false) {
+    // a Base de conhecimento fica no CTA HUB: a mensagem aparece onde a pessoa está
+    const noHub = !$('#tela-painel').classList.contains('oculto') && $('#pn-conhec').classList.contains('ativo');
+    const m = $(noHub ? '#pn-msg' : '#mod-msg'); m.textContent = t; m.classList.toggle('erro', erro);
+  }
 
   // Acessos: módulos + "Hub" (com as sub-abas Visão geral e Implantação e, dentro dela, os projetos)
   function normalizarAcessos(m) {
@@ -1246,7 +1250,7 @@
     $('#modal-moderador').classList.remove('oculto');
     document.querySelectorAll('#modal-moderador .so-admin').forEach(el => el.classList.toggle('oculto', !souAdmin));
     $('#modal-moderador .titulo-mod').textContent = souAdmin ? 'Painel do CTA Administrador' : 'Cadastros de usuários';
-    $('#modal-moderador .mod-cab-sub').textContent = souAdmin ? 'Cadastros, acessos e base de conhecimento da Central Técnica Arpol' : 'Cadastros e acessos da sua equipe';
+    $('#modal-moderador .mod-cab-sub').textContent = souAdmin ? 'Cadastros e acessos da Central Técnica Arpol' : 'Cadastros e acessos da sua equipe';
     const atual = document.querySelector('.aba-mod.ativa');
     if (aba || (atual && atual.classList.contains('oculto'))) document.querySelector(`.aba-mod[data-mod="${aba || 'usuarios'}"]`).click();
     msgMod('Carregando…');
@@ -1268,10 +1272,17 @@
     document.querySelectorAll('.aba-mod').forEach(x => x.classList.toggle('ativa', x === b));
     document.querySelectorAll('.painel-mod').forEach(p => p.classList.toggle('ativo', p.id === 'mod-' + b.dataset.mod));
     msgMod('');
-    if (b.dataset.mod === 'conteudos') { carregarConteudos(); carregarNuvens(); }
-    if (b.dataset.mod === 'casos') carregarCasos();
-    if (b.dataset.mod === 'resumo') carregarResumo();
   }));
+  // CTA HUB › Conhecimento: Base, Casos e Resumo (só CTA Administrador)
+  function trocarConhec(k) {
+    document.querySelectorAll('.conh-aba').forEach(x => x.classList.toggle('ativa', x.dataset.conh === k));
+    document.querySelectorAll('.conh-pn').forEach(p => p.classList.toggle('ativo', p.dataset.conh === k));
+    msgMod('');
+    if (k === 'conteudos') { carregarConteudos(); carregarNuvens(); }
+    if (k === 'casos') carregarCasos();
+    if (k === 'resumo') carregarResumo();
+  }
+  document.querySelectorAll('.conh-aba').forEach(b => b.addEventListener('click', () => trocarConhec(b.dataset.conh)));
   $('#btn-moderador').addEventListener('click', () => abrirModerador());
 
   const ICONE = { manual: '📄', video: '🎬', audio: '🎙️', nota: '📝', caso: '✅' };
@@ -1293,7 +1304,7 @@
         });
         box.appendChild(l);
       }
-      if (conteudos.some(c => c.status === 'processando')) setTimeout(() => { if (!$('#mod-conteudos').classList.contains('ativo')) return; carregarConteudos(); }, 8000);
+      if (conteudos.some(c => c.status === 'processando')) setTimeout(() => { if (!$('#mod-conteudos').classList.contains('ativo') || $('#tela-painel').classList.contains('oculto')) return; carregarConteudos(); }, 8000);
     } catch (e) { box.innerHTML = ''; msgMod(e.message, true); }
   }
   async function carregarNuvens() {
@@ -1957,15 +1968,19 @@
     $('#tela-painel').classList.remove('oculto');
     document.querySelector('#tela-painel .painel-aba[data-pn="geral"]').classList.toggle('oculto', !painelInfo.abas.geral);
     document.querySelector('#tela-painel .painel-aba[data-pn="impl"]').classList.toggle('oculto', !painelInfo.abas.impl);
+    document.querySelector('#tela-painel .painel-aba[data-pn="conhec"]').classList.toggle('oculto', !souAdmin);
     $('#btn-impl-novo').classList.toggle('oculto', !painelInfo.criar);
     const ativa = document.querySelector('#tela-painel .painel-aba.ativa');
-    if (aba && painelInfo.abas[aba === 'impl' ? 'impl' : 'geral']) trocarAbaPainel(aba);
+    if (aba === 'conhec' && souAdmin) trocarAbaPainel('conhec');
+    else if (aba && painelInfo.abas[aba === 'impl' ? 'impl' : 'geral']) trocarAbaPainel(aba);
     else if (!ativa || ativa.classList.contains('oculto')) trocarAbaPainel(painelInfo.abas.geral ? 'geral' : 'impl');
     desenharPainel();
   }
   function trocarAbaPainel(aba) {
     document.querySelectorAll('#tela-painel .painel-aba').forEach(b => b.classList.toggle('ativa', b.dataset.pn === aba));
     document.querySelectorAll('#tela-painel .pn').forEach(s => s.classList.toggle('ativo', s.id === 'pn-' + aba));
+    $('#pn-msg').textContent = '';
+    if (aba === 'conhec') trocarConhec((document.querySelector('.conh-aba.ativa') || {}).dataset?.conh || 'conteudos');
   }
   function desenharPainel() {
     const soma = k => projetosImpl.reduce((a, p) => a + (p.resumo[k] || 0), 0);
@@ -2327,7 +2342,13 @@
     const d = semAcento(destino || nome || '').replace(/^cta\s*/, '').trim();
     // Cadastros / painel do moderador (só quem gerencia cadastros)
     const MOD = { cadastros: 'cadastros', 'cadastros ativos': 'cadastros', usuarios: 'usuarios', moderador: 'usuarios', 'painel do moderador': 'usuarios', 'painel do cta administrador': 'usuarios', 'cta administrador': 'usuarios',
-      'cadastros desativados': 'desativados', desativados: 'desativados', 'cadastros bloqueados': 'bloqueados', bloqueados: 'bloqueados', casos: 'casos', base: 'conteudos', resumo: 'resumo' };
+      'cadastros desativados': 'desativados', desativados: 'desativados', 'cadastros bloqueados': 'bloqueados', bloqueados: 'bloqueados', };
+    const CONH = { base: 'conteudos', 'base de conhecimento': 'conteudos', conhecimento: 'conteudos', casos: 'casos', 'casos resolvidos': 'casos', resumo: 'resumo' };
+    if (CONH[d] !== undefined) {
+      if (!souAdmin) return { ok: false, motivo: 'a Base de conhecimento do CTA HUB é só para o CTA Administrador' };
+      await irParaTela('hub', ''); await abrirPainel('conhec'); trocarConhec(CONH[d]);
+      return { ok: true, aberto: 'CTA HUB › Conhecimento' };
+    }
     if (MOD[d] !== undefined) {
       if (!souGerencia) return { ok: false, motivo: 'o usuário não tem acesso aos cadastros (só Supervisor ou acima)' };
       const b = document.querySelector(`.aba-mod[data-mod="${MOD[d]}"]`);

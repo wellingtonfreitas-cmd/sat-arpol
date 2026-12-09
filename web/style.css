@@ -1579,3 +1579,12 @@ html.tema-claro .amd-kpi, html.tema-claro .amd-card { background: #fff; }
   #modal-sobre .cfg-botoes { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) { #modal-sobre .cfg-versao { order: 3; width: 100%; font-size: 13px; } }
+
+/* CTA HUB › Conhecimento (Base, Casos, Resumo) */
+.conh-abas { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 14px; padding: 4px; border-radius: 12px; border: 1px solid var(--borda); background: rgba(120,170,230,.06); width: fit-content; }
+.conh-aba { border: 0; background: none; color: var(--suave); padding: 9px 16px; border-radius: 9px; font: inherit; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.conh-aba:hover { color: var(--texto); }
+.conh-aba.ativa { background: var(--azul-esc); color: #fff; font-weight: 600; }
+.conh-pn { display: none; flex-direction: column; gap: 10px; }
+.conh-pn.ativo { display: flex; }
+#pn-conhec .form-mod { padding: 16px; border: 1px solid var(--borda); border-radius: 14px; background: var(--painel); }

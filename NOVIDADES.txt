@@ -1,3 +1,3 @@
-CTA V.136
+CTA V.137
 
-Cadastro com celular (WhatsApp) e e-mail: o acesso é enviado ao número cadastrado; Configurações reorganizadas em seções e imagem do bot sem distorção
+Base de conhecimento (Base, Casos e Resumo) passa para o CTA HUB, na aba Conhecimento
