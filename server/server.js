@@ -345,6 +345,12 @@ const servidor = http.createServer(async (req, res) => {
       }
 
       // ----- Active Mind: dashboard do game (ranking), cursos e game -----
+      // checagem leve (a cada 30 s) para o alerta sonoro: só o que falta dar ciente
+      if (rota === '/api/avisos/novos' && req.method === 'GET') {
+        const pend = await avisos.pendentes(usuario).catch(() => ({ itens: [] }));
+        return enviar(res, 200, { itens: pend.itens.map(a => ({ id: a.id + (a.lembrete ? ':lembrete' : ''), tipo: a.tipo, nivel: a.nivel, titulo: a.titulo,
+          diretoria: a.de?.nivel === 'diretor' || a.nivel === 'extremo' })) });
+      }
       if (rota === '/api/avisos') {
         if (req.method === 'GET') return enviar(res, 200, await avisos.listar(usuario));
         if (req.method === 'POST') { try { return enviar(res, 200, await avisos.acao(await lerJson(req, 20000), usuario)); } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); } }

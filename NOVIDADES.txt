@@ -1,3 +1,3 @@
-CTA V.130
+CTA V.131
 
-Bot responde sobre o conteúdo do CTA (pavimentos, Lista Consolidada, projetos, chamados)
+Alerta sonoro de avisos: padrão e sirene da Diretoria

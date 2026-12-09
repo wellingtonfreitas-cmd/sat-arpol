@@ -1454,6 +1454,41 @@
   });
   document.addEventListener('click', e => { if (!e.target.closest('#canto-menu') && !e.target.closest('.card-canto')) $('#canto-menu').classList.add('oculto'); });
 
+  // ---------- Alerta sonoro de avisos novos (com o CTA aberto, mesmo em segundo plano) ----------
+  // Som padrão: dois toques. Diretoria (ou Extrema urgência): sirene, som diferente e mais longo.
+  const SOM = { ctx: null };
+  function audioCtx() { try { SOM.ctx = SOM.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (SOM.ctx.state === 'suspended') SOM.ctx.resume(); } catch {} return SOM.ctx; }
+  document.addEventListener('pointerdown', () => { audioCtx(); if (window.Notification && Notification.permission === 'default' && token) Notification.requestPermission().catch(() => {}); }, { once: true });
+  function tom(ctx, f0, f1, ini, dur, vol = .25, tipo = 'sine') {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = tipo; o.frequency.setValueAtTime(f0, ctx.currentTime + ini); if (f1 !== f0) o.frequency.linearRampToValueAtTime(f1, ctx.currentTime + ini + dur);
+    g.gain.setValueAtTime(0, ctx.currentTime + ini); g.gain.linearRampToValueAtTime(vol, ctx.currentTime + ini + .02); g.gain.setValueAtTime(vol, ctx.currentTime + ini + dur - .05); g.gain.linearRampToValueAtTime(0, ctx.currentTime + ini + dur);
+    o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + ini); o.stop(ctx.currentTime + ini + dur + .02);
+  }
+  function tocarAlerta(diretoria) {
+    const ctx = audioCtx(); if (!ctx) return;
+    if (diretoria) { for (let i = 0; i < 4; i++) { tom(ctx, 620, 1350, i * .9, .45, .3, 'sawtooth'); tom(ctx, 1350, 620, i * .9 + .45, .45, .3, 'sawtooth'); } }
+    else { tom(ctx, 880, 880, 0, .16, .22); tom(ctx, 1320, 1320, .2, .28, .22); tom(ctx, 880, 880, .9, .16, .18); tom(ctx, 1320, 1320, 1.1, .28, .18); }
+    try { navigator.vibrate?.(diretoria ? [600, 200, 600, 200, 600, 200, 900] : [250, 120, 250]); } catch {}
+  }
+  const chaveVistos = () => 'cta_avisos_tocados_' + (meuUsuario || '').toLowerCase();
+  async function checarAvisosNovos() {
+    if (!token || document.body.classList.contains('perfil-cliente')) return;
+    let r; try { r = await api('/api/avisos/novos'); } catch { return; }
+    let vistos = []; try { vistos = JSON.parse(guardar.ler(chaveVistos()) || '[]'); } catch {}
+    const novos = (r.itens || []).filter(a => !vistos.includes(a.id));
+    if (!novos.length) return;
+    guardar.salvar(chaveVistos(), JSON.stringify([...vistos, ...novos.map(a => a.id)].slice(-300)));
+    const dir = novos.some(a => a.diretoria);
+    tocarAlerta(dir);
+    if (window.Notification && Notification.permission === 'granted' && document.hidden) {
+      for (const a of novos.slice(0, 3)) { try { new Notification(a.diretoria ? '🔴 CTA · Diretoria' : '🔔 CTA · Novo aviso', { body: a.titulo, tag: a.id, requireInteraction: a.diretoria }); } catch {} }
+    }
+    if (!$('#tela-hub').classList.contains('oculto')) carregarHub();
+  }
+  setInterval(checarAvisosNovos, 30_000);
+  setTimeout(checarAvisosNovos, 6000);
+
   // ---------- Central de avisos: reuniões, chamados e cursos pela Arpol ----------
   const AVISOS = { itens: [] };
   const ROTULO_AVISO = { verde: '🟢 Aviso', amarelo: '🟡 Aviso', vermelho: '🔴 Urgente', extremo: '🚨 EXTREMA URGÊNCIA' };
