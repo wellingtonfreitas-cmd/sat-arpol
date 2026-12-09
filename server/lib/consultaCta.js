@@ -24,6 +24,36 @@ function pavimentoDe(q) {
 }
 const termos = q => sa(q).replace(/[º°ª]/g, ' ').split(/[^a-z0-9\-]+/).filter(w => w.length > 2 && !PARADAS.has(w) && !/^\d{1,2}$/.test(w));
 const pontua = (txt, ts) => { const s = sa(txt); return ts.reduce((n, w) => n + (s.includes(w) ? 1 : 0), 0); };
+// ---- nomes próprios ditos por voz: "Meli cidade", "felicidade" → MELICIDADE ----
+function distancia(a, b) {
+  const m = a.length, n = b.length; if (!m || !n) return Math.max(m, n);
+  let ant = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) { const at = [i]; for (let j = 1; j <= n; j++) at[j] = Math.min(ant[j] + 1, at[j - 1] + 1, ant[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); ant = at; }
+  return ant[n];
+}
+// parecido (0 a 1) entre o nome e qualquer trecho de 1 a 3 palavras da frase, juntando as palavras
+function parecido(frase, nome) {
+  const alvo = sa(nome).replace(/[^a-z0-9]/g, ''); if (alvo.length < 4) return sa(frase).split(/[^a-z0-9]+/).includes(alvo) ? 1 : 0;
+  const ws = sa(frase).split(/[^a-z0-9]+/).filter(Boolean); let melhor = 0;
+  for (let i = 0; i < ws.length; i++) for (let k = 1; k <= 3 && i + k <= ws.length; k++) {
+    const g = ws.slice(i, i + k).join(''); if (Math.abs(g.length - alvo.length) > 3) continue;
+    melhor = Math.max(melhor, 1 - distancia(g, alvo) / Math.max(g.length, alvo.length));
+  }
+  return melhor;
+}
+function acharProjeto(frase, projetos) {
+  let melhor = null, nota = 0;
+  for (const p of projetos) { const s = parecido(frase, p.nome); if (s > nota) { nota = s; melhor = p; } }
+  return nota >= 0.8 ? melhor : null;
+}
+// nomes que a voz precisa conhecer (projetos, contratos, pessoas): vão como vocabulário da transcrição e do bot
+async function vocabulario(usuario) {
+  const nomes = new Set();
+  try { for (const p of await implantacao.listar()) if (!usuario || auth.podeProjetoImpl(usuario, p.id)) nomes.add(String(p.nome).trim()); } catch {}
+  try { for (const c of ((await perfis.team.ler()).contratos || [])) if (c.nome) nomes.add(String(c.nome).trim()); } catch {}
+  try { for (const u of await auth.listarPublico()) if (u.ativo && u.nome) nomes.add(String(u.nome).trim()); } catch {}
+  return [...nomes].filter(Boolean).slice(0, 80);
+}
 const curto = (t, n = 220) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n) + '…' : s; };
 const pendencias = a => String(a || '').split('\n').filter(l => /pend[eê]ncia remanescente|não atende|reprov/i.test(l)).map(l => l.replace(/^[•\-\s]+/, '').replace(/^Pendência remanescente:\s*/i, '')).slice(0, 3);
 
@@ -91,6 +121,13 @@ async function consultar(pergunta, usuario) {
   // ---- implantações (só projetos que a pessoa pode abrir) ----
   let projetos = [];
   try { projetos = (await implantacao.listar()).filter(p => auth.podeProjetoImpl(usuario, p.id)); } catch {}
+  // projeto citado pelo nome (mesmo mal entendido pela voz): busca só nele
+  const citado = acharProjeto(q, projetos);
+  if (citado) {
+    projetos = [citado]; saida.projeto = citado.nome;
+    const pnome = sa(citado.nome).replace(/[^a-z0-9]/g, '');
+    for (let i = ts.length - 1; i >= 0; i--) if (parecido(ts[i], citado.nome) >= 0.8 || pnome.includes(ts[i])) ts.splice(i, 1);
+  }
   for (const pj of projetos.slice(0, 6)) {
     let dados; try { dados = (await implantacao.obter(pj.id))?.dados; } catch {}
     if (!dados) continue;
@@ -143,4 +180,4 @@ async function consultar(pergunta, usuario) {
   return { resultado: saida };
 }
 
-module.exports = { consultar, pavimentoDe };
+module.exports = { consultar, pavimentoDe, vocabulario, acharProjeto, parecido };

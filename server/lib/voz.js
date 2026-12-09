@@ -16,7 +16,8 @@ async function transcrever(audio, tipo = 'audio/webm', opc = {}) {
   // Na ativação, o vocabulário traz as frases de chamada para o modelo reconhecer "bot ativar" mesmo com ruído
   // Na escuta de ativação NÃO vai dica com as frases de chamada: com ruído ou silêncio o modelo devolvia
   // a própria dica ("Bot ativar.") como se fosse fala, e o bot ativava sozinho.
-  if (!opc.rapido) form.append('prompt', process.env.STT_VOCABULARIO || 'VRV, VRF, EEV, PMOC, R-410A, R-32, superaquecimento, sub-resfriamento.');
+  // + nomes próprios do CTA (projetos, contratos), para a transcrição acertar palavras como "MELICIDADE"
+  if (!opc.rapido) form.append('prompt', (process.env.STT_VOCABULARIO || 'VRV, VRF, EEV, PMOC, R-410A, R-32, superaquecimento, sub-resfriamento.') + (opc.nomes && opc.nomes.length ? ' ' + opc.nomes.slice(0, 40).join(', ') + '.' : ''));
   let r = await fetch('https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST',
     headers: { authorization: `Bearer ${chave}` },

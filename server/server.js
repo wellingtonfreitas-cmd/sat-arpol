@@ -552,7 +552,8 @@ const servidor = http.createServer(async (req, res) => {
         const candidatos = base.buscarVideos(consulta, 6);
         // Pergunta sobre o conteúdo do CTA (pavimentos, Lista Consolidada, projetos, contratos, chamados…): busca os dados antes
         let dadosCta = null;
-        if (/pavimento|andar|consolidad|lista de ativo|ativos|pendenc|reprov|cronograma|premissa|implanta|projeto|contrato|chamado|reuni|curso|cobertura|terreo|equipamento|\bcta\b|hierarq|organograma|chefe|superior|subordinad|lider|gestor|reporta|diretor|gerente|coordenador|supervisor/i.test(mensagem)) {
+        if (/pavimento|andar|consolidad|lista de ativo|ativos|pendenc|reprov|cronograma|premissa|implanta|projeto|contrato|chamado|reuni|curso|cobertura|terreo|equipamento|\bcta\b|hierarq|organograma|chefe|superior|subordinad|lider|gestor|reporta|diretor|gerente|coordenador|supervisor/i.test(mensagem)
+          || await implantacao.listar().then(l => !!require('./lib/consultaCta').acharProjeto(mensagem, l)).catch(() => false)) {
           dadosCta = await require('./lib/consultaCta').consultar(mensagem, usuario).then(r => r.resultado).catch(() => null);
         }
         const { texto, idsVideos, web } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos, voz, nome: usuario.nome, dadosCta });
@@ -624,7 +625,10 @@ const servidor = http.createServer(async (req, res) => {
 
       if (rota === '/api/voz' && req.method === 'POST') {
         const audio = await lerCorpo(req);
-        return enviar(res, 200, { texto: await transcrever(audio, req.headers['content-type'] || 'audio/webm', { rapido: url.searchParams.get('uso') === 'ativacao' }) });
+        const rapido = url.searchParams.get('uso') === 'ativacao';
+        let nomes = [];
+        if (!rapido) { try { nomes = (await require('./lib/consultaCta').vocabulario(null)).filter(n => !/\s/.test(n) || n.length <= 30).slice(0, 40); } catch {} }
+        return enviar(res, 200, { texto: await transcrever(audio, req.headers['content-type'] || 'audio/webm', { rapido, nomes }) });
       }
 
       return enviar(res, 404, { erro: 'Rota não encontrada' });

@@ -1,3 +1,3 @@
-CTA V.139
+CTA V.140
 
-CTA Team reorganizado: Dashboard, Estrutura Operacional (Diretoria, Gerência, Coordenação, Supervisão), Reuniões e Chamados
+Bot entende nomes de projetos, contratos e pessoas mesmo quando a voz erra (ex.: MELICIDADE)

@@ -173,11 +173,17 @@ async function criarSessao(usuario, { ambiente, voz } = {}) {
   const chave = process.env.OPENAI_API_KEY;
   if (!chave) throw new Error('a conversa em tempo real precisa da OPENAI_API_KEY no servidor.');
   if (process.env.REALTIME_ATIVO === 'nao') throw new Error('a conversa em tempo real está desativada pelo administrador.');
+  // Nomes próprios do CTA (projetos, contratos, pessoas): a voz costuma entender errado palavras como "MELICIDADE"
+  let nomesCta = '';
+  try {
+    const v = await require('./consultaCta').vocabulario(usuario);
+    if (v.length) nomesCta = `\n\nNOMES PRÓPRIOS DO CTA (projetos, contratos e pessoas): ${v.join(', ')}.\nQuando o usuário falar algo que SOA parecido com um desses nomes (ex.: "Meli cidade", "felicidade", "Mel e cidade" → MELICIDADE), entenda que é esse nome e use a grafia correta ao responder e ao chamar as ferramentas. Se ficar em dúvida entre dois nomes, pergunte qual em uma frase.`;
+  } catch {}
 
   const sessaoCompleta = (modelo, comRaciocinio = true) => ({
     type: 'realtime',
     model: modelo,
-    instructions: `${INSTRUCOES}\n\n${identidade}\nO usuário desta conversa se chama ${usuario.nome || usuario.usuario}; trate pelo primeiro nome.`,
+    instructions: `${INSTRUCOES}\n\n${identidade}\nO usuário desta conversa se chama ${usuario.nome || usuario.usuario}; trate pelo primeiro nome.${nomesCta}`,
     audio: {
       input: {
         // near_field = celular perto da boca; far_field = notebook/microfone distante
