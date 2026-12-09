@@ -2809,11 +2809,11 @@
   })();
 
   // ---------- CTA TEAM ----------
-  const TM = { dados: null, aba: null, sub: {} };
+  const TM = { dados: null, aba: null, nivel: null, sub: {} };
   // abas na ordem da hierarquia (maior → menor); cada uma lista quem está naquele nível, com toda a equipe abaixo
-  const ORDEM_ABAS_TM = ['dashboard', 'diretoria', 'gerencia', 'coordenacao', 'supervisao'];
-  const SUB_AV = [['reunioes', '📅 Reuniões'], ['chamados', '🛠️ Chamados']];
-  const SUBS = { dashboard: [], diretoria: [['diretores', '🏛️ Diretores'], ...SUB_AV], gerencia: [['gerentes', '🏢 Gerentes'], ...SUB_AV], coordenacao: [['coordenadores', '🧭 Coordenadores'], ...SUB_AV], supervisao: [['supervisores', '🧑‍🔧 Supervisores'], ['contratos', '📄 Contratos'], ['equipe', '👷 Equipe'], ...SUB_AV] };
+  // Team: Dashboard · Estrutura Operacional (Diretoria, Gerência, Coordenação, Supervisão) · Reuniões · Chamados
+  const NIVEIS_TM = [['diretoria', '🏛️', 'Diretoria', 'diretor'], ['gerencia', '🏢', 'Gerência', 'gerente'], ['coordenacao', '🧭', 'Coordenação', 'coordenador'], ['supervisao', '🧑‍🔧', 'Supervisão', 'supervisor']];
+  const SUBS = { diretoria: [['diretores', '🏛️ Diretores']], gerencia: [['gerentes', '🏢 Gerentes']], coordenacao: [['coordenadores', '🧭 Coordenadores']], supervisao: [['supervisores', '🧑‍🔧 Supervisores'], ['contratos', '📄 Contratos'], ['equipe', '👷 Equipe']] };
   async function abrirTeam() {
     $('#hub-msg').textContent = '';
     $('#tela-team').classList.remove('oculto');
@@ -2837,7 +2837,10 @@
   const tmNivel = n => (TM.dados.niveis || {})[n] || n;
   const tmCampo = n => (TM.dados.campo || ['tecnico']).includes(n);
   function desenharTeam() {
-    const d = TM.dados, abas = ORDEM_ABAS_TM.filter(a => (a === 'dashboard' && (d.abas || []).length) || (d.abas || []).includes(a));
+    const d = TM.dados, niveis = NIVEIS_TM.filter(n => (d.abas || []).includes(n[0]));
+    const abas = niveis.length ? ['dashboard', 'estrutura', 'reunioes', 'chamados'] : [];
+    // número de reuniões e chamados abertos nas abas
+    for (const el of document.querySelectorAll('[data-tm-n]')) { const n = ((TM.av || {}).itens || []).filter(a => a.tipo === el.dataset.tmN && !a.encerrado).length; el.textContent = n; el.classList.toggle('oculto', !n); }
     $('#tm-sub').textContent = `${d.eu.nome || d.eu.usuario} · ${tmNivel(d.eu.nivel)}`;
     document.querySelectorAll('#tm-abas .tm-aba').forEach(b => b.classList.toggle('oculto', !abas.includes(b.dataset.tm)));
     $('#tm-abas').classList.toggle('oculto', !abas.length);
@@ -2848,12 +2851,19 @@
     }
     if (!abas.includes(TM.aba)) TM.aba = abas[0];
     document.querySelectorAll('#tm-abas .tm-aba').forEach(b => b.classList.toggle('ativa', b.dataset.tm === TM.aba));
-    const subs = SUBS[TM.aba];
-    if (TM.aba === 'dashboard') { $('#tm-sub-abas').innerHTML = ''; $('#tm-conteudo').innerHTML = htmlDashboardTeam(); return; }
-    if (!subs.some(s => s[0] === TM.sub[TM.aba])) TM.sub[TM.aba] = subs[0][0];
-    $('#tm-sub-abas').innerHTML = subs.map(([k, r]) => `<button type="button" class="tm-sub ${TM.sub[TM.aba] === k ? 'ativa' : ''}" data-sub="${k}">${r}</button>`).join('');
-    const sub = TM.sub[TM.aba], box = $('#tm-conteudo');
-    if (sub === 'reunioes' || sub === 'chamados') return desenharAvisosTeam(sub === 'reunioes' ? 'reuniao' : 'chamado', box);
+    const box = $('#tm-conteudo');
+    $('#tela-team').dataset.aba = TM.aba;
+    if (TM.aba === 'dashboard') { $('#tm-sub-abas').innerHTML = ''; box.innerHTML = htmlDashboardTeam(); return; }
+    if (TM.aba === 'reunioes' || TM.aba === 'chamados') { $('#tm-sub-abas').innerHTML = ''; return desenharAvisosTeam(TM.aba === 'reunioes' ? 'reuniao' : 'chamado', box); }
+    // Estrutura Operacional: nível (cartões) + sub-abas do nível
+    if (!niveis.some(n => n[0] === TM.nivel)) TM.nivel = niveis[niveis.length - 1][0];
+    const subs = SUBS[TM.nivel];
+    if (!subs.some(s => s[0] === TM.sub[TM.nivel])) TM.sub[TM.nivel] = subs[0][0];
+    const conta = nv => (d.pessoas || []).filter(p => p.nivel === nv).length;
+    $('#tm-sub-abas').innerHTML = `<div class="tm-niveis">${niveis.map(([k, ic, nome, nv]) => `<button type="button" class="tm-nivel ${TM.nivel === k ? 'ativa' : ''}" data-nivel="${k}">
+        <span class="tm-nivel-ic">${ic}</span><span class="tm-nivel-tx"><b>${nome}</b><small>${conta(nv)} ${conta(nv) === 1 ? 'pessoa' : 'pessoas'}</small></span></button>`).join('')}</div>`
+      + (subs.length > 1 ? `<div class="tm-subs">${subs.map(([k, r]) => `<button type="button" class="tm-sub ${TM.sub[TM.nivel] === k ? 'ativa' : ''}" data-sub="${k}">${r}</button>`).join('')}</div>` : '');
+    const sub = TM.sub[TM.nivel];
     if (sub === 'contratos') box.innerHTML = htmlContratos();
     else if (sub === 'equipe') box.innerHTML = htmlEquipe();
     else if (sub === 'supervisores') box.innerHTML = htmlPessoasNivel('supervisor');
@@ -3067,7 +3077,9 @@
       const aberto = TM.abertos.has(k);
       const cts = q.nivel === 'supervisor' ? tmContratosDe(q.usuario) : [];
       const cab = `<div class="tm-arv-linha${filhos.length ? ' tem' : ''}" ${filhos.length ? `data-tm-hier="${esc(q.usuario)}"` : ''}>
+          <span class="tm-av nv-${esc(q.nivel)}">${esc(String(q.nome || q.usuario).trim().charAt(0).toUpperCase())}</span>
           <span class="tm-arv-nome">${esc(q.nome || q.usuario)}</span>
+          ${!prof && filhos.length ? `<span class="tm-arv-qtd">${filhos.length} na equipe</span>` : ''}
           ${filhos.length ? '<svg viewBox="0 0 24 24" class="tm-hier-seta"><path d="M6 9l6 6 6-6"/></svg>' : ''}
           ${prof ? `<i class="tm-arv-nv">${esc(tmNivel(q.nivel))}</i>` : ''}
           ${cts.length ? `<span class="tm-arv-ct" title="${esc(cts.map(c => c.nome).join(', '))}">📄 ${cts.length}</span>` : ''}
@@ -3113,7 +3125,8 @@
   $('#tela-team').addEventListener('click', ev => {
     const t = ev.target;
     const aba = t.closest('.tm-aba'); if (aba) { TM.aba = aba.dataset.tm; desenharTeam(); return; }
-    const sub = t.closest('.tm-sub'); if (sub) { TM.sub[TM.aba] = sub.dataset.sub; desenharTeam(); return; }
+    const nv = t.closest('.tm-nivel'); if (nv) { TM.nivel = nv.dataset.nivel; desenharTeam(); return; }
+    const sub = t.closest('.tm-sub'); if (sub) { TM.sub[TM.nivel] = sub.dataset.sub; desenharTeam(); return; }
     if (t.closest('[data-tm-novo]')) return editarContrato(null);
     const ed = t.closest('[data-tm-editar]'); if (ed) return editarContrato(ed.dataset.tmEditar);
     const ap = t.closest('[data-tm-apagar]'); if (ap) return apagarContrato(ap.dataset.tmApagar);
