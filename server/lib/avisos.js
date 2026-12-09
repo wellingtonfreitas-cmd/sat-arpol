@@ -134,8 +134,8 @@ async function acao(dados, u) {
   let nivel = 'amarelo', crit = null;
   if (tipo === 'chamado') {
     crit = String(dados.criticidade ?? '');
-    if (!CRITICIDADE[crit]) throw new Error('Escolha a criticidade do chamado.');
-    if (crit === 'extremo' && !podeExtremo(u)) throw new Error('Somente Diretor pode abrir chamado de Extrema urgência.');
+    if (!CRITICIDADE[crit]) throw new Error('Escolha a criticidade da providência.');
+    if (crit === 'extremo' && !podeExtremo(u)) throw new Error('Somente Diretor pode abrir providência de Extrema urgência.');
     nivel = CRITICIDADE[crit].nivel;
   } else if (tipo === 'reuniao' && u.nivel === 'diretor') nivel = 'vermelho'; // reunião da Diretoria: alerta máximo
 

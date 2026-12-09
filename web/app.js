@@ -1582,7 +1582,7 @@
   // ---------- Central de avisos: reuniões, chamados e cursos pela Arpol ----------
   const AVISOS = { itens: [] };
   const ROTULO_AVISO = { verde: '🟢 Aviso', amarelo: '🟡 Aviso', vermelho: '🔴 Urgente', extremo: '🚨 EXTREMA URGÊNCIA' };
-  const ICONE_TIPO = { reuniao: '📅 Reunião', chamado: '🛠️ Chamado', curso: '🎓 Curso pela Arpol' };
+  const ICONE_TIPO = { reuniao: '📅 Reunião', chamado: '🛠️ Providência', curso: '🎓 Curso pela Arpol' };
   const quandoTxt = iso => iso ? new Date(iso).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
   function htmlAviso(a) {
     return `<div class="av-item ${a.nivel}" data-av="${esc(a.id)}">
@@ -2321,7 +2321,7 @@
   // então o nível de acesso vale automaticamente (o que não é liberado nem aparece na tela).
   const visivelEl = el => !!(el && el.offsetParent !== null && !el.disabled && !el.closest('.oculto'));
   function clicarOpcao(alvo) {
-    const a = semAcento(alvo).replace(/^(a |o )?(aba|opcao|botao|menu)\s+(de |do |da )?/, '').trim();
+    const a = semAcento(alvo).replace(/^(a |o )?(aba|opcao|botao|menu)\s+(de |do |da )?/, '').trim().replace(/^(os |as )?chamados?$/, 'providencias');
     if (!a) return null;
     const sel = 'button, [role="tab"], a, summary, .aba-mod, [data-aba], [data-mod], [data-sub], .chip, .aba, .sub-aba, label, .card-modulo, .cartao, li[tabindex]';
     let melhor = null, pts = 0;
@@ -2418,7 +2418,7 @@
     }
     return r;
   }
-  const NOMES_DESTINO = { activemind: 'activemind', 'active mind': 'activemind', cursos: 'activemind', ranking: 'activemind', avisos: 'field', reunioes: 'field', chamados: 'field', feedback: 'feedback', opiniao: 'feedback', sugestoes: 'feedback', cyberbot: 'cyberbot', chat: 'cyberbot', screen: 'screen', supply: 'supply', ferramentas: 'supply', team: 'field', field: 'field', equipe: 'field' };
+  const NOMES_DESTINO = { activemind: 'activemind', 'active mind': 'activemind', cursos: 'activemind', ranking: 'activemind', avisos: 'field', reunioes: 'field', chamados: 'field', providencias: 'field', feedback: 'feedback', opiniao: 'feedback', sugestoes: 'feedback', cyberbot: 'cyberbot', chat: 'cyberbot', screen: 'screen', supply: 'supply', ferramentas: 'supply', team: 'field', field: 'field', equipe: 'field' };
   async function irParaTela(destino, nome) {
     const d = semAcento(destino || nome).replace(/^cta\s*/, '').trim();
     const fecharTudo = () => {
@@ -2929,25 +2929,25 @@
     const lista = (A.itens || []).filter(a => a.tipo === tipo && !a.encerrado)
       .sort((a, b) => reu ? String(a.quando).localeCompare(String(b.quando)) : (F[b.nivel] - F[a.nivel] || String(b.criadoEm).localeCompare(String(a.criadoEm))));
     const fechados = (A.itens || []).filter(a => a.tipo === tipo && a.encerrado).slice(0, 10);
-    const botao = A.podeCriar ? `<button type="button" class="btn-primario" data-av-novo="${tipo}">${reu ? '📅 Marcar reunião' : '🛠️ Abrir chamado'}</button>` : '';
+    const botao = A.podeCriar ? `<button type="button" class="btn-primario" data-av-novo="${tipo}">${reu ? '📅 Marcar reunião' : '🛠️ Abrir providência'}</button>` : '';
     const card = a => `<div class="tav ${a.nivel}${a.encerrado ? ' fechado' : ''}">
         ${a.encerrado && (a.meu || tmAdmin()) ? `<button type="button" class="tav-x" data-av-apagar="${esc(a.id)}" title="Excluir registro" aria-label="Excluir registro">×</button>` : ''}
         <div class="tav-top"><span class="tav-nivel ${a.nivel}">${reu ? (a.nivel === 'vermelho' ? '🔴 Diretoria' : '📅 Reunião') : (a.criticidade === 'extremo' ? '🚨 Extrema urgência' : `${a.criticidade} · ${esc(a.criticidadeNome)}`)}</span>
-          <span class="tav-quando">${a.quando ? '🕒 ' + quandoTxt(a.quando) : 'aberto ' + new Date(a.criadoEm).toLocaleDateString('pt-BR')}</span></div>
+          <span class="tav-quando">${a.quando ? '🕒 ' + quandoTxt(a.quando) : 'aberta ' + new Date(a.criadoEm).toLocaleDateString('pt-BR')}</span></div>
         <div class="tav-tit">${esc(a.titulo)}</div>
         ${a.texto ? `<div class="tav-txt">${esc(a.texto)}</div>` : ''}
         <div class="tav-meta">${a.local ? '📍 ' + esc(a.local) + ' · ' : ''}por ${esc(a.de?.nome || '')} · <b>${a.cientes}/${a.total}</b> ciente${a.total === 1 ? '' : 's'}</div>
         ${a.participantes ? `<div class="tav-part">${a.participantes.map(p => `<span class="tav-p ${p.ciente ? 'ok' : ''}" title="${p.ciente ? 'Ciente em ' + new Date(p.ciente).toLocaleString('pt-BR') : 'Ainda não deu ciente'}">${p.ciente ? '✓' : '•'} ${esc(p.nome)}</span>`).join('')}</div>` : ''}
         <div class="tav-acoes">${a.pendente ? `<button type="button" class="btn-ciente" data-ciente="${esc(a.id)}">✅ Ciente</button>` : ''}
-          ${!a.encerrado && (a.meu || tmAdmin()) ? `<button type="button" class="btn-mini" data-av-encerrar="${esc(a.id)}">${reu ? 'Encerrar reunião' : 'Encerrar chamado'}</button>` : ''}</div></div>`;
-    box.innerHTML = `<div class="tav-cab"><div><b>${reu ? '📅 Reuniões' : '🛠️ Chamados'}</b><span>${reu ? 'Os convidados recebem um alerta e o cartão do Team vibra. Reunião marcada por Diretor: alerta máximo (vermelho).'
+          ${!a.encerrado && (a.meu || tmAdmin()) ? `<button type="button" class="btn-mini" data-av-encerrar="${esc(a.id)}">${reu ? 'Encerrar reunião' : 'Encerrar providência'}</button>` : ''}</div></div>`;
+    box.innerHTML = `<div class="tav-cab"><div><b>${reu ? '📅 Reuniões' : '🛠️ Providências'}</b><span>${reu ? 'Os convidados recebem um alerta e o cartão do Team vibra. Reunião marcada por Diretor: alerta máximo (vermelho).'
         : 'O alerta segue a criticidade: 2 verde, 1 amarelo, 0 vermelho, Extrema urgência (só Diretor) com sirene.'}</span></div>${botao}</div>
       <div id="tav-form"></div>
-      <div class="tav-lista">${lista.length ? lista.map(card).join('') : `<div class="tm-nada">${reu ? 'Nenhuma reunião marcada.' : 'Nenhum chamado aberto.'}</div>`}</div>
-      ${reu ? '' : `<div class="tav-rel"><span class="tav-rel-t">📄 Relatório de chamados</span>
+      <div class="tav-lista">${lista.length ? lista.map(card).join('') : `<div class="tm-nada">${reu ? 'Nenhuma reunião marcada.' : 'Nenhuma providência aberta.'}</div>`}</div>
+      ${reu ? '' : `<div class="tav-rel"><span class="tav-rel-t">📄 Relatório de providências</span>
         <select id="tav-rel-dias" aria-label="Período do relatório"><option value="30">Últimos 30 dias</option><option value="60">Últimos 60 dias</option><option value="90">Últimos 90 dias</option><option value="180">Últimos 6 meses</option><option value="365">Último ano</option></select>
         <button type="button" class="btn-primario" data-av-relatorio>Gerar PDF</button></div>`}
-      ${fechados.length ? `<details class="tav-fechados"><summary>${reu ? 'Reuniões encerradas' : 'Chamados encerrados'} (${fechados.length})</summary>${fechados.map(card).join('')}</details>` : ''}`;
+      ${fechados.length ? `<details class="tav-fechados"><summary>${reu ? 'Reuniões encerradas' : 'Providências encerradas'} (${fechados.length})</summary>${fechados.map(card).join('')}</details>` : ''}`;
   }
   function formAvisoTeam(tipo, op = {}) {
     const A = op.av || TM.av, reu = tipo === 'reuniao' || tipo === 'curso', curso = tipo === 'curso', crits = A.criticidades || {};
@@ -2958,7 +2958,7 @@
         <input type="radio" name="tav-crit" value="${c}" ${c === '1' ? 'checked' : ''}><span class="tav-crit-t">${c === 'extremo' ? '🚨 Extrema urgência' : c + ' · ' + crits[c].nome}</span>
         <span class="tav-crit-d">${esc(crits[c].texto)}</span></label>`).join('');
     $(alvo).innerHTML = `<form class="tav-novo" id="tav-novo" autocomplete="off">
-      <div class="tav-tit2">${curso ? '🏢 Novo curso pela Arpol' : reu ? '📅 Marcar reunião' : '🛠️ Abrir chamado'}</div>
+      <div class="tav-tit2">${curso ? '🏢 Novo curso pela Arpol' : reu ? '📅 Marcar reunião' : '🛠️ Abrir providência'}</div>
       ${curso ? `<label class="tav-org">Organizador <input id="tav-org" maxlength="80" value="${esc(NOME || meuUsuario || '')}" required></label>` : ''}
       <input id="tav-titulo" maxlength="120" placeholder="${curso ? 'Nome do curso (ex.: NR-35 Trabalho em altura)' : reu ? 'Assunto da reunião' : 'Ocorrência (ex.: Chiller 2 parado — Hospital Central)'}" required>
       <textarea id="tav-texto" rows="2" maxlength="1500" placeholder="${curso ? 'Conteúdo, carga horária, o que levar (opcional)' : reu ? 'Pauta (opcional)' : 'Descrição da ocorrência'}"></textarea>
@@ -2969,7 +2969,7 @@
         <span class="tav-rapido">${GRUPOS.map(([n, r]) => `<button type="button" data-grupo="${n}">+ Todos ${r}</button>`).join('')}<button type="button" data-grupo="">Limpar</button></span></div>
         <input type="search" id="tav-busca" placeholder="Buscar pessoa…">
         <div class="tav-pessoas">${pessoas.map(p => `<label class="tav-pes" data-nivel="${p.nivel}"><input type="checkbox" value="${esc(p.usuario)}"><span>${esc(p.nome)}</span><small>${esc(TM.dados ? tmNivel(p.nivel) : nomeNivel(p.nivel))}</small></label>`).join('')}</div></div>
-      <div class="tav-botoes"><button type="button" class="btn-sec" data-av-cancelar>Cancelar</button><button type="submit" class="btn-primario">${curso ? 'Publicar e avisar participantes' : reu ? 'Marcar e avisar' : 'Abrir chamado e avisar'}</button></div>
+      <div class="tav-botoes"><button type="button" class="btn-sec" data-av-cancelar>Cancelar</button><button type="submit" class="btn-primario">${curso ? 'Publicar e avisar participantes' : reu ? 'Marcar e avisar' : 'Abrir providência e avisar'}</button></div>
       <div id="tav-msg" class="mod-msg"></div></form>`;
     const f = $('#tav-novo'), cont = () => { $('#tav-cont').textContent = `${f.querySelectorAll('.tav-pes input:checked').length} selecionado(s)`; };
     f.addEventListener('change', cont);
@@ -2983,7 +2983,7 @@
       const q = $('#tav-quando').value;
       const corpo = { acao: 'criar', tipo, organizador: curso ? $('#tav-org').value : undefined, titulo: $('#tav-titulo').value, texto: $('#tav-texto').value, local: $('#tav-local').value, quando: q ? new Date(q).toISOString() : '', para,
         criticidade: reu ? undefined : f.querySelector('input[name=tav-crit]:checked')?.value };
-      try { await api('/api/avisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) }); await depois(); const m = $(op.msg || '#tm-msg'); if (m) m.textContent = curso ? '✅ Curso publicado. Os participantes foram avisados.' : reu ? '✅ Reunião marcada. Os convidados foram avisados.' : '✅ Chamado aberto. Os envolvidos foram avisados.'; }
+      try { await api('/api/avisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) }); await depois(); const m = $(op.msg || '#tm-msg'); if (m) m.textContent = curso ? '✅ Curso publicado. Os participantes foram avisados.' : reu ? '✅ Reunião marcada. Os convidados foram avisados.' : '✅ Providência aberta. Os envolvidos foram avisados.'; }
       catch (er) { $('#tav-msg').textContent = er.message; }
     });
     f.scrollIntoView({ behavior: 'smooth', block: 'start' }); $('#tav-titulo').focus();
@@ -3027,7 +3027,7 @@
       const cab = () => {
         pdf.setFillColor(40, 56, 144); pdf.rect(0, 0, W, 26, 'F'); pdf.setFillColor(255, 206, 7); pdf.rect(0, 26, W, 1.5, 'F');
         if (logo) try { pdf.addImage(logo, 'PNG', M, 5, 32, 16); } catch {}
-        pdf.setTextColor(255, 255, 255); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(15); pdf.text('Relatório de chamados', logo ? M + 38 : M, 12);
+        pdf.setTextColor(255, 255, 255); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(15); pdf.text('Relatório de providências', logo ? M + 38 : M, 12);
         pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9.5);
         pdf.text(`CTA Team · Central Técnica Arpol · ${dt(desde)} a ${dt(Date.now())} (${dias === 365 ? 'último ano' : 'últimos ' + dias + ' dias'})`, logo ? M + 38 : M, 18.5);
         y = 36; pdf.setTextColor(29, 36, 51);
@@ -3039,7 +3039,7 @@
       const tempos = fech.filter(a => a.encerradoEm).map(a => Date.parse(a.encerradoEm) - Date.parse(a.criadoEm)).filter(x => x >= 0);
       const medio = tempos.length ? horas(tempos.reduce((s, x) => s + x, 0) / tempos.length) : '—';
       const totCi = lista.reduce((s, a) => s + (a.total || 0), 0), ci = lista.reduce((s, a) => s + (a.cientes || 0), 0);
-      const kpis = [['Chamados no período', lista.length], ['Encerrados', fech.length], ['Ainda abertos', abertos], ['Tempo médio até encerrar', medio], ['Ciência dos envolvidos', totCi ? Math.round(ci * 100 / totCi) + '%' : '—']];
+      const kpis = [['Providências no período', lista.length], ['Encerradas', fech.length], ['Ainda abertas', abertos], ['Tempo médio até encerrar', medio], ['Ciência dos envolvidos', totCi ? Math.round(ci * 100 / totCi) + '%' : '—']];
       const kw = (W - 2 * M - 4 * 3) / 5;
       kpis.forEach(([r, v], i) => { const x = M + i * (kw + 3);
         pdf.setDrawColor(220, 226, 238); pdf.setFillColor(246, 248, 252); pdf.roundedRect(x, y, kw, 20, 2, 2, 'FD');
@@ -3060,15 +3060,15 @@
       // quem abriu
       const porQuem = {}; for (const a of lista) { const q = a.de?.nome || '—'; porQuem[q] = (porQuem[q] || 0) + 1; }
       const qs = Object.entries(porQuem).sort((a, b) => b[1] - a[1]).slice(0, 6);
-      if (qs.length) { pdf.setFont('helvetica', 'bold'); pdf.setFontSize(11); pdf.setTextColor(40, 56, 144); pdf.text('Quem mais abriu chamados', M, y); y += 5;
+      if (qs.length) { pdf.setFont('helvetica', 'bold'); pdf.setFontSize(11); pdf.setTextColor(40, 56, 144); pdf.text('Quem mais abriu providências', M, y); y += 5;
         pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.setTextColor(29, 36, 51); pdf.text(qs.map(([n, v]) => `${n}: ${v}`).join('   ·   '), M, y); y += 9; }
       // tabela
-      pdf.setFont('helvetica', 'bold'); pdf.setFontSize(11); pdf.setTextColor(40, 56, 144); pdf.text('Chamados do período', M, y); y += 4;
-      const cols = [['Aberto em', 24], ['Chamado', 62], ['Criticidade', 26], ['Aberto por', 30], ['Situação', 22], ['Ciente', 18]];
+      pdf.setFont('helvetica', 'bold'); pdf.setFontSize(11); pdf.setTextColor(40, 56, 144); pdf.text('Providências do período', M, y); y += 4;
+      const cols = [['Aberto em', 24], ['Providência', 62], ['Criticidade', 26], ['Aberto por', 30], ['Situação', 22], ['Ciente', 18]];
       const linhaCab = () => { let x = M; pdf.setFillColor(40, 56, 144); pdf.rect(M, y, W - 2 * M, 7, 'F'); pdf.setTextColor(255, 255, 255); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8.5);
         for (const [t, w] of cols) { pdf.text(t, x + 2, y + 4.8); x += w; } y += 7; };
       linhaCab();
-      if (!lista.length) { pdf.setTextColor(93, 101, 119); pdf.setFont('helvetica', 'italic'); pdf.setFontSize(9.5); pdf.text('Nenhum chamado aberto neste período.', M + 2, y + 6); y += 10; }
+      if (!lista.length) { pdf.setTextColor(93, 101, 119); pdf.setFont('helvetica', 'italic'); pdf.setFontSize(9.5); pdf.text('Nenhuma providência aberta neste período.', M + 2, y + 6); y += 10; }
       pdf.setFont('helvetica', 'normal');
       lista.forEach((a, i) => {
         const tit = pdf.splitTextToSize(a.titulo + (a.texto ? ' — ' + a.texto : ''), cols[1][1] - 4).slice(0, 3);
@@ -3086,13 +3086,13 @@
       const n = pdf.getNumberOfPages();
       for (let p = 1; p <= n; p++) { pdf.setPage(p); pdf.setFontSize(7.5); pdf.setTextColor(140, 147, 160);
         pdf.text(`Gerado em ${dtH(Date.now())} por ${NOME || meuUsuario} · CTA – Central Técnica Arpol`, M, 292); pdf.text(`${p}/${n}`, W - M, 292, { align: 'right' }); }
-      const nomeArq = `CTA-relatorio-chamados-${dias}dias-${new Date().toISOString().slice(0, 10)}.pdf`;
+      const nomeArq = `CTA-relatorio-providencias-${dias}dias-${new Date().toISOString().slice(0, 10)}.pdf`;
       if (NATIVO && cap?.Plugins?.Filesystem && cap?.Plugins?.Share) {
         const b64 = pdf.output('datauristring').split(',')[1];
         const w = await cap.Plugins.Filesystem.writeFile({ path: nomeArq, data: b64, directory: 'CACHE' });
-        await cap.Plugins.Share.share({ title: 'Relatório de chamados', files: [w.uri], dialogTitle: 'Salvar ou enviar o relatório' });
+        await cap.Plugins.Share.share({ title: 'Relatório de providências', files: [w.uri], dialogTitle: 'Salvar ou enviar o relatório' });
       } else pdf.save(nomeArq);
-      msg.textContent = `Relatório gerado: ${lista.length} chamado${lista.length === 1 ? '' : 's'} no período.`;
+      msg.textContent = `Relatório gerado: ${lista.length} providência${lista.length === 1 ? '' : 's'} no período.`;
     } catch (e) { msg.textContent = e.message; }
     finally { if (botao) { botao.disabled = false; botao.textContent = txtBtn; } }
   }
@@ -3166,13 +3166,13 @@
     const F = { extremo: 4, vermelho: 3, amarelo: 2, verde: 1 };
     const listaAb = [...abertos].sort((a, b) => (F[b.nivel] - F[a.nivel]) || String(b.criadoEm).localeCompare(String(a.criadoEm))).slice(0, 6);
     const htmlChamados = `<div class="tmd-ch">
-        <div class="tmd-ch-crit">${porCrit.map(([rot, v, nv]) => `<div class="tmd-ch-c ${nv}" title="${esc(rot)}: ${v} aberto(s)"><b>${v}</b><span>${esc(rot)}</span></div>`).join('')}</div>
+        <div class="tmd-ch-crit">${porCrit.map(([rot, v, nv]) => `<div class="tmd-ch-c ${nv}" title="${esc(rot)}: ${v} aberta(s)"><b>${v}</b><span>${esc(rot)}</span></div>`).join('')}</div>
         ${listaAb.length ? `<div class="tmd-ch-lista">${listaAb.map(a => `<div class="tmd-ch-l ${a.nivel}"><span class="tmd-ch-dot"></span><span class="tmd-ch-t"><b>${esc(a.titulo)}</b><small>por ${esc(a.de?.nome || '')} · ${new Date(a.criadoEm).toLocaleDateString('pt-BR')}</small></span><span class="tmd-ch-ci" title="Cientes">${a.cientes}/${a.total} ✓</span></div>`).join('')}</div>`
-          : '<div class="tm-nada">✅ Nenhum chamado aberto.</div>'}
-        <button type="button" class="btn-mini tmd-ch-ir" data-tm-ir="chamados">Ver todos os chamados →</button></div>`;
+          : '<div class="tm-nada">✅ Nenhuma providência aberta.</div>'}
+        <button type="button" class="btn-mini tmd-ch-ir" data-tm-ir="chamados">Ver todas as providências →</button></div>`;
     return `<div class="tmd">
       <div class="tmd-kpis">
-        ${kpi('🛠️', abertos.length, 'Chamados abertos', `${semCiente} sem ciente`)}
+        ${kpi('🛠️', abertos.length, 'Providências abertas', `${semCiente} sem ciente`)}
         ${kpi('👥', outros.length, 'Pessoas na equipe', `${sups.length} supervisor${sups.length === 1 ? '' : 'es'} · ${campo.length} de campo`)}
         ${kpi('<span class="tmd-on"></span>', online, 'Online agora', `${pct(online, outros.length)}% da equipe`)}
         ${kpi('📄', d.contratos.length, 'Contratos', `${d.contratos.reduce((s, c) => s + c.tecnicos.length, 0)} alocações`)}
@@ -3181,7 +3181,7 @@
         ${kpi('📅', ativos7, 'Ativos em 7 dias', `${nunca} nunca acessaram`)}
       </div>
       <div class="tmd-grade">
-        ${cartao('🛠️ Chamados abertos por criticidade', htmlChamados, true)}
+        ${cartao('🛠️ Providências abertas por criticidade', htmlChamados, true)}
         ${cartao('Alocação do pessoal de campo', rosca(comContrato, semContrato))}
         ${cartao('Equipe por nível', barras(porNivel, 'pessoas'))}
         ${porSup.length ? cartao('Alocados × Cobertura de Férias por supervisor', htmlPorSup, true) : ''}

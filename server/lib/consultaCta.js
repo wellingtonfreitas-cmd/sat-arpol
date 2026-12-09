@@ -173,7 +173,7 @@ async function consultar(pergunta, usuario) {
     const av = await require('./avisos').listar(usuario);
     const quer = /chamad|reuni|curso|ocorr|alerta|urgen/.test(t);
     const hits = av.itens.filter(a => !a.encerrado && (quer || pontua(`${a.titulo} ${a.texto} ${a.local}`, ts) > 0)).slice(0, 8);
-    if (hits.length) saida.resultados.push({ fonte: 'Chamados, reuniões e cursos', itens: hits.map(a => ({ tipo: a.tipo, titulo: a.titulo, criticidade: a.criticidadeNome || undefined, quando: a.quando || undefined, local: a.local || undefined, de: a.de?.nome, cientes: `${a.cientes}/${a.total}` })) });
+    if (hits.length) saida.resultados.push({ fonte: 'Providências (antigos chamados), reuniões e cursos', itens: hits.map(a => ({ tipo: a.tipo, titulo: a.titulo, criticidade: a.criticidadeNome || undefined, quando: a.quando || undefined, local: a.local || undefined, de: a.de?.nome, cientes: `${a.cientes}/${a.total}` })) });
   } catch {}
 
   if (!saida.resultados.length) return { resultado: `Não encontrei nada no CTA sobre "${q}"${projetos.length ? '' : ' (este usuário não tem projetos de implantação liberados)'}. Diga isso em uma frase e peça mais um detalhe.` };
