@@ -27,6 +27,53 @@ const pontua = (txt, ts) => { const s = sa(txt); return ts.reduce((n, w) => n + 
 const curto = (t, n = 220) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n) + '…' : s; };
 const pendencias = a => String(a || '').split('\n').filter(l => /pend[eê]ncia remanescente|não atende|reprov/i.test(l)).map(l => l.replace(/^[•\-\s]+/, '').replace(/^Pendência remanescente:\s*/i, '')).slice(0, 3);
 
+
+// ---- hierarquia (chefe imediato definido no cadastro; sem chefe = topo) ----
+const RX_HIER = /hierarq|organograma|chefe|superior|subordinad|lider|gestor|reporta|respond[oe]|acima d|abaixo d|quem (?:manda|comanda|cuida)|equipe d|time d|diretor|gerente|coordenador|supervisor|cadeia/;
+async function hierarquia(q, usuario) {
+  const t = sa(q);
+  const lista = (await auth.listarPublico()).filter(u => u.ativo && !u.bloqueado);
+  const rot = n => perfis.ROTULO[n] || n;
+  const por = new Map(lista.map(u => [sa(u.usuario), u]));
+  const nomeDe = u => `${u.nome || u.usuario} (${rot(u.nivel)})`;
+  const chefeDe = u => (u.superior && por.get(sa(u.superior))) || null;
+  const filhos = new Map();
+  for (const u of lista) { const c = chefeDe(u); const k = c ? sa(c.usuario) : ''; if (!filhos.has(k)) filhos.set(k, []); filhos.get(k).push(u); }
+  const ORD = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor'];
+  const ordem = (a, b) => ((ORD.indexOf(a.nivel) + 1 || 9) - (ORD.indexOf(b.nivel) + 1 || 9)) || String(a.nome || a.usuario).localeCompare(String(b.nome || b.usuario), 'pt-BR');
+  const arvore = (u, prof, max, linhas, visto = new Set()) => {
+    if (linhas.length >= 120 || visto.has(u.usuario)) return; visto.add(u.usuario);
+    linhas.push(`${'  '.repeat(prof)}${prof ? '└ ' : ''}${nomeDe(u)}`);
+    if (prof < max) for (const f of (filhos.get(sa(u.usuario)) || []).sort(ordem)) arvore(f, prof + 1, max, linhas, visto);
+  };
+  // pessoa citada: nome completo > login > primeiro nome; "eu/meu/minha" = quem pergunta
+  let alvo = null, melhor = 0;
+  for (const u of lista) {
+    const nome = sa(u.nome || ''), partes = nome.split(/\s+/).filter(w => w.length > 2);
+    let pts = 0;
+    if (nome && t.includes(nome)) pts = 10 + partes.length;
+    else if (t.includes(sa(u.usuario))) pts = 9;
+    else pts = partes.filter(w => new RegExp(`\\b${w}\\b`).test(t)).length * 2;
+    if (pts > melhor) { melhor = pts; alvo = u; }
+  }
+  if (!alvo && /\b(eu|meu|minha|mim)\b/.test(t)) alvo = por.get(sa(usuario.usuario)) || null;
+  if (alvo) {
+    const acima = []; let c = chefeDe(alvo); const visto = new Set([alvo.usuario]);
+    while (c && !visto.has(c.usuario)) { acima.push(nomeDe(c)); visto.add(c.usuario); c = chefeDe(c); }
+    const abaixo = []; arvore(alvo, 0, 4, abaixo);
+    const conta = u => (filhos.get(sa(u.usuario)) || []).reduce((n, f) => n + 1 + conta(f), 0);
+    return { fonte: 'Hierarquia do CTA (chefe imediato de cada cadastro)', pessoa: nomeDe(alvo),
+      cadeia_ate_o_topo: acima.length ? [nomeDe(alvo), ...acima].join(' → ') : `${nomeDe(alvo)} está no topo (sem chefe imediato cadastrado)`,
+      subordinados_diretos: (filhos.get(sa(alvo.usuario)) || []).sort(ordem).map(nomeDe),
+      total_abaixo: conta(alvo), estrutura_abaixo: abaixo.slice(1) };
+  }
+  // sem pessoa citada: organograma completo, do topo para baixo
+  const linhas = []; for (const u of (filhos.get('') || []).sort(ordem)) arvore(u, 0, 6, linhas);
+  const porNivel = {}; for (const u of lista) porNivel[rot(u.nivel)] = (porNivel[rot(u.nivel)] || 0) + 1;
+  return { fonte: 'Hierarquia do CTA (organograma)', total_pessoas: lista.length, por_nivel: porNivel, organograma: linhas,
+    observacao: linhas.length >= 120 ? 'lista cortada; peça o nome da pessoa para detalhar' : undefined };
+}
+
 async function consultar(pergunta, usuario) {
   const q = String(pergunta || '').slice(0, 400);
   const t = sa(q), pav = pavimentoDe(q), ts = termos(q);
@@ -34,6 +81,11 @@ async function consultar(pergunta, usuario) {
   const querAtivos = querProblemas || /ativo|equipament|lista de ativo|verifica|fancolete|fan.?coil|chiller|split|vrf|vrv|bomba|quadro|tag/.test(t) || !!pav;
   const saida = { pergunta: q, pavimento: pav ? pav.rotulo : undefined, resultados: [] };
 
+  // ---- hierarquia: do Diretor até qualquer pessoa, ou da pessoa até o Diretor ----
+  if (RX_HIER.test(t) && usuario.nivel !== 'cliente') {
+    try { saida.resultados.push(await hierarquia(q, usuario)); } catch (e) { console.warn('[CTA] hierarquia:', e.message); }
+    if (!querAtivos && !/chamad|reuni|curso|contrato/.test(t)) return { resultado: saida };
+  }
   // ---- implantações (só projetos que a pessoa pode abrir) ----
   let projetos = [];
   try { projetos = (await implantacao.listar()).filter(p => auth.podeProjetoImpl(usuario, p.id)); } catch {}

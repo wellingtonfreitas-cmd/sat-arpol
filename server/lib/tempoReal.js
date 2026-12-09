@@ -59,6 +59,11 @@ ABRIR APLICAÇÕES (você é a "mão" do técnico quando ele estiver ocupado):
   alguma aplicação (ex.: "On, abre o CTA Screen", "abre o Supply", "vai para o painel de implantação", "abre o CTA HUB", "volta para a tela principal",
   "abre as minhas transcrições"), chame abrir_aplicacao na hora, sem anunciar antes. Depois confirme em poucas palavras
   ("Pronto, abri o CTA Screen."). Se o resultado disser que não tem acesso ou não existe, explique em uma frase.
+- Você abre QUALQUER tela, aba, sub-aba ou opção do CTA: use destino (a tela) + aba (o que abrir dentro dela), ex.: "abre os chamados do
+  Team" → destino "team", aba "Chamados"; "abre os cadastros desativados" → destino "cadastros desativados". O acesso é o do usuário:
+  se o resultado disser que não tem acesso ou não encontrou, diga isso em uma frase, sem insistir.
+- Hierarquia: "quem é o chefe de X", "quem está abaixo de Y", "do diretor até Fulano", "a quem eu respondo", "organograma" → chame
+  consultar_cta e responda com a cadeia completa (ex.: "Fulano → Supervisor Beltrano → Coordenador … → Diretor …"), curta e direta.
 - Conteúdo do CTA: para QUALQUER pergunta sobre o que tem no CTA (abas de um projeto, Lista de Ativos, Lista Consolidada,
   pendências de um pavimento/andar, equipamentos, cronograma, contratos, equipe, chamados, reuniões, cursos), chame
   consultar_cta em silêncio e responda com os números e os itens principais (ex.: "No 12º pavimento há 8 itens na Lista
@@ -120,7 +125,8 @@ const FERRAMENTAS = [
     parameters: {
       type: 'object',
       properties: {
-        destino: { type: 'string', description: 'O que abrir: "principal" (tela principal do CTA / início / voltar / fechar), "hub" (módulo CTA HUB: painel com Visão geral e Implantação), "implantacao" (CTA HUB, aba Implantação), "cyberbot", "screen" (CTA Screen), "supply" (CTA Supply / ferramentas), "team" (CTA Team), "feedback" (CTA Feedback), "configuracoes", "transcricoes", "missao" ou o nome de outro módulo.' },
+        destino: { type: 'string', description: 'O que abrir: "principal" (tela principal do CTA / início / voltar / fechar), "hub" (módulo CTA HUB: painel com Visão geral e Implantação), "implantacao" (CTA HUB, aba Implantação), "cyberbot", "screen" (CTA Screen), "supply" (CTA Supply / ferramentas), "team" (CTA Team: reuniões, chamados, contratos, cobertura de férias), "feedback" (CTA Feedback), "activemind" (Active Mind: cursos, game, ranking), "cadastros" / "cadastros desativados" / "cadastros bloqueados" / "usuarios" (painel de cadastros), "configuracoes", "transcricoes", "missao", o nome de outro módulo, ou o nome de uma aba/opção da tela já aberta.' },
+        aba: { type: 'string', description: 'Opcional: aba, sub-aba, botão ou opção para abrir DENTRO do destino, com o nome que aparece na tela (ex.: "Reuniões", "Chamados", "Dashboard", "Cursos", "Lista Consolidada", "Cronograma", "Cobertura de Férias", "Novo chamado").' },
       },
       required: ['destino'],
     },
@@ -128,7 +134,7 @@ const FERRAMENTAS = [
   {
     type: 'function',
     name: 'consultar_cta',
-    description: 'Consulta o CONTEÚDO do CTA: projetos de implantação (Lista de Ativos, Lista Consolidada / pendências, pavimentos/andares, cronograma, premissas), CTA Team (contratos, equipe), chamados, reuniões e cursos. Use sempre que perguntarem o que tem em alguma aba, pavimento, equipamento, contrato ou ocorrência do CTA.',
+    description: 'Consulta o CONTEÚDO do CTA: projetos de implantação (Lista de Ativos, Lista Consolidada / pendências, pavimentos/andares, cronograma, premissas), CTA Team (contratos, equipe), chamados, reuniões, cursos e a HIERARQUIA (chefe, subordinados, cadeia do funcionário até o Diretor, organograma). Use sempre que perguntarem o que tem em alguma aba, pavimento, equipamento, contrato ou ocorrência do CTA.',
     parameters: { type: 'object', properties: { pergunta: { type: 'string', description: 'A pergunta como a pessoa fez, com o pavimento/equipamento/aba citados (ex.: "lista consolidada 12º pavimento").' } }, required: ['pergunta'] },
   },
   {

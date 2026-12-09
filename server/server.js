@@ -544,7 +544,7 @@ const servidor = http.createServer(async (req, res) => {
         const candidatos = base.buscarVideos(consulta, 6);
         // Pergunta sobre o conteúdo do CTA (pavimentos, Lista Consolidada, projetos, contratos, chamados…): busca os dados antes
         let dadosCta = null;
-        if (/pavimento|andar|consolidad|lista de ativo|ativos|pendenc|reprov|cronograma|premissa|implanta|projeto|contrato|chamado|reuni|curso|cobertura|terreo|equipamento|\bcta\b/i.test(mensagem)) {
+        if (/pavimento|andar|consolidad|lista de ativo|ativos|pendenc|reprov|cronograma|premissa|implanta|projeto|contrato|chamado|reuni|curso|cobertura|terreo|equipamento|\bcta\b|hierarq|organograma|chefe|superior|subordinad|lider|gestor|reporta|diretor|gerente|coordenador|supervisor/i.test(mensagem)) {
           dadosCta = await require('./lib/consultaCta').consultar(mensagem, usuario).then(r => r.resultado).catch(() => null);
         }
         const { texto, idsVideos, web } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos, voz, nome: usuario.nome, dadosCta });

@@ -203,6 +203,15 @@
     ocupado = true;
     pararFala();
     adicionar('usuario', texto);
+    // "abre os chamados do Team", "abre cadastros desativados": o bot abre a tela/aba (respeitando o acesso)
+    const mAbrir = /^(?:(?:bot|cyberbot|one)[,\s]+)?(?:abr[ae]|abrir|mostr[ae]|vai para|ir para|entr[ae] (?:no|na|em))\s+(?:o |a |os |as |no |na )?(.+?)[.!?]*$/i.exec(texto);
+    if (mAbrir) {
+      const alvo = mAbrir[1].trim(), partes = alvo.split(/\s+(?:dentro d[oa]|d[oa]|n[oa])\s+(?:cta\s+)?/i);
+      let r = partes.length === 2 ? await irPara(partes[1], '', partes[0]) : null;
+      if (!r || !r.ok || r.aviso) { const r2 = await irPara(alvo, ''); if (r2.ok || !r) r = r2; }
+      if (r.ok) { adicionar('sat', `Pronto, abri ${r.opcao ? r.aberto + ' › ' + r.opcao : r.aberto}.${r.aviso ? ' (' + r.aviso + ')' : ''}`); ocupado = false; return; }
+      if (/acesso|administrador|liberar/.test(r.motivo || '')) { adicionar('sat', 'Não consegui: ' + r.motivo + '.'); ocupado = false; return; }
+    }
     const aguarde = adicionar('sat', '');
     aguarde.innerHTML = '<span class="digitando"><span></span><span></span><span></span></span>';
     try {
@@ -595,7 +604,7 @@
       case 'response.function_call_arguments.done': {
         if (ev.name === 'abrir_aplicacao') {
           let args = {}; try { args = JSON.parse(ev.arguments || '{}'); } catch {}
-          const resultado = await irPara(args.destino || '', args.nome || '');
+          const resultado = await irPara(args.destino || '', args.nome || '', args.aba || '');
           if (RT.dc?.readyState === 'open') {
             RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id, output: JSON.stringify(resultado) } }));
             RT.dc.send(JSON.stringify({ type: 'response.create' }));
@@ -1011,7 +1020,10 @@
     const q = semAcentoMod($('#cad-busca').value);
     const box = $('#lista-usuarios'); box.innerHTML = '';
     const ordem = [...usuariosMod].sort((a, b) => ORDEM_NIVEL.indexOf(a.nivel) - ORDEM_NIVEL.indexOf(b.nivel) || String(a.nome || a.usuario).localeCompare(String(b.nome || b.usuario), 'pt-BR'));
-    let n = 0;
+    let n = 0, totalAtivos = 0;
+    for (const u of ordem) {
+      if (u.ativo && !u.bloqueado && (souAdmin || podeMexer(u) || u.usuario === meuUsuario)) totalAtivos++;
+    }
     for (const u of ordem) {
       // Cadastros ativos: sem os desativados e sem os bloqueados (cada um tem a sua aba)
       if (!u.ativo || u.bloqueado) continue;
@@ -1096,6 +1108,13 @@
       box.appendChild(l);
     }
     if (!n) box.innerHTML = '<div class="vazio">Nenhum cadastro encontrado.</div>';
+    // aviso claro quando um filtro está escondendo cadastros
+    const info = $('#cad-filtro-info');
+    if (info) {
+      info.classList.toggle('oculto', !q);
+      if (q) { info.innerHTML = `Mostrando ${n} de ${totalAtivos} cadastros ativos · filtro “${esc($('#cad-busca').value)}” <button type="button">Limpar filtro</button>`;
+        info.querySelector('button').onclick = () => { $('#cad-busca').value = ''; desenharUsuarios(); }; }
+    }
     desenharDesativados();
     desenharBloqueados();
     preencherNovo();
@@ -1198,6 +1217,8 @@
     const atual = document.querySelector('.aba-mod.ativa');
     if (aba || (atual && atual.classList.contains('oculto'))) document.querySelector(`.aba-mod[data-mod="${aba || 'usuarios'}"]`).click();
     msgMod('Carregando…');
+    // o filtro sempre começa vazio (o navegador preenchia sozinho com o login salvo e escondia os cadastros)
+    $('#cad-busca').value = '';
     try {
       if (!projetosHub.length || projetosHub.some(p => p.liberado === undefined)) projetosHub = (await api('/api/hub/projetos')).projetos || projetosHub;
       if (!projetosImplMod) { try { projetosImplMod = (await api('/api/implantacoes')).projetos || []; } catch { projetosImplMod = []; } }
@@ -2210,8 +2231,53 @@
   function esconderBalao() { $('#fab-balao')?.classList.add('oculto'); }
 
   // Abre telas e módulos a pedido do técnico (a "mão" dele quando estiver ocupado)
-  const NOMES_DESTINO = { feedback: 'feedback', opiniao: 'feedback', sugestoes: 'feedback', cyberbot: 'cyberbot', chat: 'cyberbot', screen: 'screen', supply: 'supply', ferramentas: 'supply', team: 'field', field: 'field', equipe: 'field' };
-  async function irPara(destino, nome) {
+  // Abre uma tela e, se pedido, uma aba ou opção dentro dela. Só clica no que está VISÍVEL para a pessoa,
+  // então o nível de acesso vale automaticamente (o que não é liberado nem aparece na tela).
+  const visivelEl = el => !!(el && el.offsetParent !== null && !el.disabled && !el.closest('.oculto'));
+  function clicarOpcao(alvo) {
+    const a = semAcento(alvo).replace(/^(a |o )?(aba|opcao|botao|menu)\s+(de |do |da )?/, '').trim();
+    if (!a) return null;
+    const sel = 'button, [role="tab"], a, summary, .aba-mod, [data-aba], [data-mod], [data-sub], .chip, .aba, .sub-aba, label, .card-modulo, .cartao, li[tabindex]';
+    let melhor = null, pts = 0;
+    for (const el of document.querySelectorAll(sel)) {
+      if (!visivelEl(el) || el.closest('#fab-bot, #conversa-flutuante, .conversa')) continue;
+      const tx = semAcento((el.getAttribute('aria-label') || '') + ' ' + (el.textContent || '') + ' ' + (el.title || '')).replace(/\s+/g, ' ').trim();
+      if (!tx || tx.length > 80) continue;
+      let p = 0;
+      if (tx === a) p = 100; else if (tx.startsWith(a)) p = 80; else if (tx.includes(a)) p = 60;
+      else { const ws = a.split(' ').filter(w => w.length > 2); const ok = ws.filter(w => tx.includes(w)).length; if (ws.length && ok === ws.length) p = 40; }
+      if (p > pts) { pts = p; melhor = el; }
+    }
+    if (!melhor) return null;
+    melhor.scrollIntoView?.({ block: 'nearest' }); melhor.click();
+    return (melhor.textContent || melhor.getAttribute('aria-label') || alvo).replace(/\s+/g, ' ').trim().slice(0, 60);
+  }
+  async function irPara(destino, nome, aba) {
+    const d = semAcento(destino || nome || '').replace(/^cta\s*/, '').trim();
+    // Cadastros / painel do moderador (só quem gerencia cadastros)
+    const MOD = { cadastros: 'cadastros', 'cadastros ativos': 'cadastros', usuarios: 'usuarios', moderador: 'usuarios', 'painel do moderador': 'usuarios',
+      'cadastros desativados': 'desativados', desativados: 'desativados', 'cadastros bloqueados': 'bloqueados', bloqueados: 'bloqueados', casos: 'casos', base: 'conteudos', resumo: 'resumo' };
+    if (MOD[d] !== undefined) {
+      if (!souGerencia) return { ok: false, motivo: 'o usuário não tem acesso aos cadastros (só Supervisor ou acima)' };
+      const b = document.querySelector(`.aba-mod[data-mod="${MOD[d]}"]`);
+      if (b && b.classList.contains('so-admin') && !souAdmin) return { ok: false, motivo: 'essa aba é só para administrador' };
+      await abrirModerador(b ? MOD[d] : 'usuarios');
+      const r = { ok: true, aberto: 'Painel de cadastros' + (b ? ', aba ' + b.textContent.trim() : '') };
+      if (aba) { await new Promise(t => setTimeout(t, 400)); const c = clicarOpcao(aba); r.opcao = c || undefined; if (!c) r.aviso = `não encontrei "${aba}" visível nessa tela`; }
+      return r;
+    }
+    let r = d ? await irParaTela(destino, nome) : { ok: true, aberto: 'tela atual' };
+    // destino não é um módulo: talvez seja uma aba/opção da tela que já está aberta
+    if (!r.ok && d && !aba) { const c = clicarOpcao(destino || nome); if (c) return { ok: true, aberto: c }; }
+    if (r.ok && aba) {
+      let c = null;
+      for (let i = 0; i < 8 && !c; i++) { await new Promise(t => setTimeout(t, 250)); c = clicarOpcao(aba); }
+      if (c) r.opcao = c; else r.aviso = `não encontrei "${aba}" nessa tela (pode não existir ou não estar liberado para este usuário)`;
+    }
+    return r;
+  }
+  const NOMES_DESTINO = { activemind: 'activemind', 'active mind': 'activemind', cursos: 'activemind', ranking: 'activemind', avisos: 'field', reunioes: 'field', chamados: 'field', feedback: 'feedback', opiniao: 'feedback', sugestoes: 'feedback', cyberbot: 'cyberbot', chat: 'cyberbot', screen: 'screen', supply: 'supply', ferramentas: 'supply', team: 'field', field: 'field', equipe: 'field' };
+  async function irParaTela(destino, nome) {
     const d = semAcento(destino || nome).replace(/^cta\s*/, '').trim();
     const fecharTudo = () => {
       document.querySelectorAll('.modal').forEach(m => { if (m.id !== 'modal-ditado') m.classList.add('oculto'); });

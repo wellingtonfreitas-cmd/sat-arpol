@@ -1460,3 +1460,6 @@ html.tema-claro .amd-kpi, html.tema-claro .amd-card { background: #fff; }
 .tav-org { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--suave); }
 .amd-kpi .amd-ic { display: grid; font-size: 22px; font-weight: 400; }
 .am-pub .btn-primario { width: auto; align-self: flex-start; padding: 10px 20px; }
+
+.cad-filtro-info{display:flex;align-items:center;gap:10px;margin:-4px 0 10px;padding:7px 12px;border-radius:10px;background:#fff7e0;color:#7a5a00;font-size:13px}
+.cad-filtro-info button{margin-left:auto;border:1px solid #e0c060;background:#fff;color:#7a5a00;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:12.5px}

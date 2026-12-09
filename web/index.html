@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=131">
+  <link rel="stylesheet" href="style.css?v=132">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -510,7 +510,8 @@
       </nav>
 
       <section class="painel-mod" id="mod-cadastros">
-        <input id="cad-busca" class="cad-busca" placeholder="Buscar por nome, login ou nível…">
+        <input id="cad-busca" class="cad-busca" type="search" name="cta-filtro-cadastros" autocomplete="off" data-lpignore="true" data-1p-ignore placeholder="Buscar por nome, login ou nível…">
+        <div id="cad-filtro-info" class="cad-filtro-info oculto"></div>
         <div id="lista-usuarios" class="lista-usuarios"></div>
       </section>
       <section class="painel-mod" id="mod-desativados">
@@ -662,10 +663,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=131"></script>
+  <script src="versao.js?v=132"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=131"></script>
+  <script src="app.js?v=132"></script>
 </body>
 </html>
