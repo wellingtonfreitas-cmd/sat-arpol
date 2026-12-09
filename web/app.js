@@ -2930,7 +2930,8 @@
       .sort((a, b) => reu ? String(a.quando).localeCompare(String(b.quando)) : (F[b.nivel] - F[a.nivel] || String(b.criadoEm).localeCompare(String(a.criadoEm))));
     const fechados = (A.itens || []).filter(a => a.tipo === tipo && a.encerrado).slice(0, 10);
     const botao = A.podeCriar ? `<button type="button" class="btn-primario" data-av-novo="${tipo}">${reu ? '📅 Marcar reunião' : '🛠️ Abrir chamado'}</button>` : '';
-    const card = a => `<div class="tav ${a.nivel}">
+    const card = a => `<div class="tav ${a.nivel}${a.encerrado ? ' fechado' : ''}">
+        ${a.encerrado && (a.meu || tmAdmin()) ? `<button type="button" class="tav-x" data-av-apagar="${esc(a.id)}" title="Excluir registro" aria-label="Excluir registro">×</button>` : ''}
         <div class="tav-top"><span class="tav-nivel ${a.nivel}">${reu ? (a.nivel === 'vermelho' ? '🔴 Diretoria' : '📅 Reunião') : (a.criticidade === 'extremo' ? '🚨 Extrema urgência' : `${a.criticidade} · ${esc(a.criticidadeNome)}`)}</span>
           <span class="tav-quando">${a.quando ? '🕒 ' + quandoTxt(a.quando) : 'aberto ' + new Date(a.criadoEm).toLocaleDateString('pt-BR')}</span></div>
         <div class="tav-tit">${esc(a.titulo)}</div>
@@ -2938,7 +2939,7 @@
         <div class="tav-meta">${a.local ? '📍 ' + esc(a.local) + ' · ' : ''}por ${esc(a.de?.nome || '')} · <b>${a.cientes}/${a.total}</b> ciente${a.total === 1 ? '' : 's'}</div>
         ${a.participantes ? `<div class="tav-part">${a.participantes.map(p => `<span class="tav-p ${p.ciente ? 'ok' : ''}" title="${p.ciente ? 'Ciente em ' + new Date(p.ciente).toLocaleString('pt-BR') : 'Ainda não deu ciente'}">${p.ciente ? '✓' : '•'} ${esc(p.nome)}</span>`).join('')}</div>` : ''}
         <div class="tav-acoes">${a.pendente ? `<button type="button" class="btn-ciente" data-ciente="${esc(a.id)}">✅ Ciente</button>` : ''}
-          ${a.meu || tmAdmin() ? `<button type="button" class="btn-mini" data-av-encerrar="${esc(a.id)}">${reu ? 'Encerrar reunião' : 'Encerrar chamado'}</button>` : ''}</div></div>`;
+          ${!a.encerrado && (a.meu || tmAdmin()) ? `<button type="button" class="btn-mini" data-av-encerrar="${esc(a.id)}">${reu ? 'Encerrar reunião' : 'Encerrar chamado'}</button>` : ''}</div></div>`;
     box.innerHTML = `<div class="tav-cab"><div><b>${reu ? '📅 Reuniões' : '🛠️ Chamados'}</b><span>${reu ? 'Os convidados recebem um alerta e o cartão do Team vibra. Reunião marcada por Diretor: alerta máximo (vermelho).'
         : 'O alerta segue a criticidade: 2 verde, 1 amarelo, 0 vermelho, Extrema urgência (só Diretor) com sirene.'}</span></div>${botao}</div>
       <div id="tav-form"></div>
@@ -2986,6 +2987,13 @@
   }
   document.addEventListener('click', async e => {
     const n = e.target.closest('[data-av-novo]'); if (n) return formAvisoTeam(n.dataset.avNovo);
+    const ap = e.target.closest('[data-av-apagar]');
+    if (ap) {
+      if (await dialogo({ titulo: 'Excluir registro', texto: 'Tem certeza que quer excluir?', botoes: [['nao', 'Não'], ['sim', 'Sim, excluir', 'perigo']] }) !== 'sim') return;
+      try { await api('/api/avisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'apagar', id: ap.dataset.avApagar }) }); $('#tm-msg').textContent = 'Registro excluído.'; carregarTeam(); }
+      catch (er) { $('#tm-msg').textContent = er.message; }
+      return;
+    }
     const x = e.target.closest('[data-av-encerrar]'); if (!x) return;
     if (await dialogo({ titulo: 'Encerrar', texto: 'Encerrar e tirar o alerta de todos os envolvidos?', botoes: [['nao', 'Não'], ['sim', 'Sim, encerrar', 'perigo']] }) !== 'sim') return;
     try { await api('/api/avisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'encerrar', id: x.dataset.avEncerrar }) }); carregarTeam(); }
@@ -3052,8 +3060,22 @@
       semChefe.length ? `<li>🧭 <b>${semChefe.length}</b> sem superior imediato: ${semChefe.slice(0, 6).map(p => esc(p.nome || p.usuario)).join(', ')}${semChefe.length > 6 ? '…' : ''}</li>` : '',
       nunca ? `<li>🔑 <b>${nunca}</b> ${nunca === 1 ? 'cadastro ainda não acessou' : 'cadastros ainda não acessaram'} o CTA</li>` : '',
     ].filter(Boolean).join('');
+    // ---- Chamados no dashboard ----
+    const chs = ((TM.av || {}).itens || []).filter(a => a.tipo === 'chamado');
+    const abertos = chs.filter(a => !a.encerrado), fechadosCh = chs.filter(a => a.encerrado);
+    const CRIT = [['extremo', '🚨 Extrema urgência'], ['vermelho', '0 · Crítico'], ['amarelo', '1 · Regular'], ['verde', '2 · Mínimo']];
+    const porCrit = CRIT.map(([nv, rot]) => [rot, abertos.filter(a => a.nivel === nv).length, nv]);
+    const semCiente = abertos.filter(a => a.cientes < a.total).length;
+    const F = { extremo: 4, vermelho: 3, amarelo: 2, verde: 1 };
+    const listaAb = [...abertos].sort((a, b) => (F[b.nivel] - F[a.nivel]) || String(b.criadoEm).localeCompare(String(a.criadoEm))).slice(0, 6);
+    const htmlChamados = `<div class="tmd-ch">
+        <div class="tmd-ch-crit">${porCrit.map(([rot, v, nv]) => `<div class="tmd-ch-c ${nv}" title="${esc(rot)}: ${v} aberto(s)"><b>${v}</b><span>${esc(rot)}</span></div>`).join('')}</div>
+        ${listaAb.length ? `<div class="tmd-ch-lista">${listaAb.map(a => `<div class="tmd-ch-l ${a.nivel}"><span class="tmd-ch-dot"></span><span class="tmd-ch-t"><b>${esc(a.titulo)}</b><small>por ${esc(a.de?.nome || '')} · ${new Date(a.criadoEm).toLocaleDateString('pt-BR')}</small></span><span class="tmd-ch-ci" title="Cientes">${a.cientes}/${a.total} ✓</span></div>`).join('')}</div>`
+          : '<div class="tm-nada">✅ Nenhum chamado aberto.</div>'}
+        <button type="button" class="btn-mini tmd-ch-ir" data-tm-ir="chamados">Ver todos os chamados →</button></div>`;
     return `<div class="tmd">
       <div class="tmd-kpis">
+        ${kpi('🛠️', abertos.length, 'Chamados abertos', `${semCiente} sem ciente`)}
         ${kpi('👥', outros.length, 'Pessoas na equipe', `${sups.length} supervisor${sups.length === 1 ? '' : 'es'} · ${campo.length} de campo`)}
         ${kpi('<span class="tmd-on"></span>', online, 'Online agora', `${pct(online, outros.length)}% da equipe`)}
         ${kpi('📄', d.contratos.length, 'Contratos', `${d.contratos.reduce((s, c) => s + c.tecnicos.length, 0)} alocações`)}
@@ -3062,6 +3084,7 @@
         ${kpi('📅', ativos7, 'Ativos em 7 dias', `${nunca} nunca acessaram`)}
       </div>
       <div class="tmd-grade">
+        ${cartao('🛠️ Chamados abertos por criticidade', htmlChamados, true)}
         ${cartao('Alocação do pessoal de campo', rosca(comContrato, semContrato))}
         ${cartao('Equipe por nível', barras(porNivel, 'pessoas'))}
         ${porSup.length ? cartao('Alocados × Cobertura de Férias por supervisor', htmlPorSup, true) : ''}
@@ -3176,6 +3199,7 @@
     const t = ev.target;
     const aba = t.closest('.tm-aba'); if (aba) { TM.aba = aba.dataset.tm; desenharTeam(); return; }
     const nv = t.closest('.tm-nivel'); if (nv) { TM.nivel = nv.dataset.nivel; desenharTeam(); return; }
+    const ir = t.closest('[data-tm-ir]'); if (ir) { TM.aba = ir.dataset.tmIr; desenharTeam(); return; }
     const sub = t.closest('.tm-sub'); if (sub) { TM.sub[TM.nivel] = sub.dataset.sub; desenharTeam(); return; }
     if (t.closest('[data-tm-novo]')) return editarContrato(null);
     const ed = t.closest('[data-tm-editar]'); if (ed) return editarContrato(ed.dataset.tmEditar);

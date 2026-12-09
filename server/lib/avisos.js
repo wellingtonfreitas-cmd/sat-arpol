@@ -48,7 +48,7 @@ function publico(a, u) {
   const l = k(u.usuario);
   return { id: a.id, tipo: a.tipo, modulo: a.modulo, nivel: a.nivel, criticidade: a.criticidade ?? null, criticidadeNome: a.criticidadeNome || '',
     titulo: a.titulo, texto: a.texto, local: a.local || '', quando: a.quando || '', organizador: a.organizador || '',
-    de: a.de, criadoEm: a.criadoEm, encerrado: !!a.encerrado, lembrete: lembreteAtivo(a) && !!a.ciente[l],
+    de: a.de, criadoEm: a.criadoEm, encerrado: !!a.encerrado, encerradoEm: a.encerradoEm || null, lembrete: lembreteAtivo(a) && !!a.ciente[l],
     meu: k(a.de.usuario) === l, pendente: pendente(a, u.usuario),
     // quem criou (ou administrador) vê a lista de participantes com o ✓ de ciente
     participantes: (k(a.de.usuario) === l || u.nivel === 'admin' || u.nivel === 'diretor')
@@ -101,6 +101,19 @@ async function acao(dados, u) {
       if (k(av.de.usuario) !== k(u.usuario) && u.nivel !== 'admin') throw new Error('Só quem criou (ou o administrador) pode encerrar.');
       av.encerrado = true; av.encerradoEm = new Date().toISOString(); av.encerradoPor = u.usuario;
     });
+    return { ok: true };
+  }
+  // excluir o registro de um chamado/reunião ENCERRADO: só quem abriu ou o CTA Administrador
+  if (a === 'apagar') {
+    let achou = false;
+    await loja.alterar(d => {
+      const av = (d.itens || []).find(x => x.id === dados.id);
+      if (!av) return;
+      if (k(av.de.usuario) !== k(u.usuario) && u.nivel !== 'admin') throw new Error('Só quem abriu (ou o CTA Administrador) pode excluir este registro.');
+      if (!av.encerrado) throw new Error('Encerre antes de excluir.');
+      d.itens = d.itens.filter(x => x.id !== dados.id); achou = true;
+    });
+    if (!achou) throw new Error('Registro não encontrado.');
     return { ok: true };
   }
   if (a !== 'criar') throw new Error('Ação desconhecida.');

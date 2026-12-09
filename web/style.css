@@ -1610,3 +1610,24 @@ html.tema-claro .amd-kpi, html.tema-claro .amd-card { background: #fff; }
 .tm-arv-filhos .tm-av { width: 26px; height: 26px; font-size: 12px; }
 .tm-arv-qtd { font-size: 12px; color: var(--suave); padding: 2px 9px; border-radius: 999px; background: rgba(120,170,230,.12); }
 @media (max-width: 720px) { .tela-team .tm-corpo { padding-left: 12px; padding-right: 12px; } .tm-niveis { grid-template-columns: 1fr 1fr; } }
+
+/* Chamados/reuniões encerrados: X para excluir */
+.tav { position: relative; }
+.tav-x { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--borda); background: var(--painel); color: var(--suave); font-size: 20px; line-height: 1; cursor: pointer; display: grid; place-items: center; z-index: 2; }
+.tav-x:hover { background: #e0473c; border-color: #e0473c; color: #fff; }
+.tav.fechado .tav-quando { margin-right: 40px; }
+/* Dashboard do Team: chamados */
+.tmd-ch { display: flex; flex-direction: column; gap: 12px; }
+.tmd-ch-crit { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tmd-ch-c { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--borda); border-top-width: 4px; }
+.tmd-ch-c b { font-size: 22px; line-height: 1; } .tmd-ch-c span { font-size: 12px; color: var(--suave); }
+.tmd-ch-c.extremo { border-top-color: #8b1e2d; } .tmd-ch-c.vermelho { border-top-color: #e0473c; } .tmd-ch-c.amarelo { border-top-color: #e8b800; } .tmd-ch-c.verde { border-top-color: #22a35a; }
+.tmd-ch-lista { display: flex; flex-direction: column; gap: 6px; }
+.tmd-ch-l { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(120,170,230,.07); }
+.tmd-ch-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #999; }
+.tmd-ch-l.extremo .tmd-ch-dot { background: #8b1e2d; } .tmd-ch-l.vermelho .tmd-ch-dot { background: #e0473c; } .tmd-ch-l.amarelo .tmd-ch-dot { background: #e8b800; } .tmd-ch-l.verde .tmd-ch-dot { background: #22a35a; }
+.tmd-ch-t { flex: 1; min-width: 0; display: flex; flex-direction: column; } .tmd-ch-t b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tmd-ch-t small { color: var(--suave); font-size: 12px; }
+.tmd-ch-ci { font-size: 12px; color: var(--suave); white-space: nowrap; }
+.tmd-ch-ir { align-self: flex-start; }
+@media (max-width: 600px) { .tmd-ch-crit { grid-template-columns: 1fr 1fr; } }
+.tmd .tmd-kpis { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); }
