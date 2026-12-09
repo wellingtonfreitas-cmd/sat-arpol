@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=132">
+  <link rel="stylesheet" href="style.css?v=133">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -339,7 +339,7 @@
         <select id="pj-status" class="campo-largo">
           <option value="desenvolvimento">Em desenvolvimento</option>
           <option value="ativo">Ativo</option>
-          <option value="oculto">Oculto (só o moderador vê)</option>
+          <option value="oculto">Oculto (só o CTA Administrador vê)</option>
         </select>
         <input id="pj-imagem" placeholder="Imagem do cartão (link https://, opcional)" class="campo-largo">
         <button class="btn-primario" type="submit">Salvar</button>
@@ -442,7 +442,7 @@
       </div>
       <button id="btn-verificar" class="btn-primario">Verificar atualizações</button>
       <button id="btn-atualizar" class="btn-primario laranja oculto">Atualizar agora</button>
-      <button id="btn-moderador" class="btn-sec destaque oculto">🛡️ Painel do moderador</button>
+      <button id="btn-moderador" class="btn-sec destaque oculto">🛡️ Painel do CTA Administrador</button>
       <button id="btn-qr-acesso" class="btn-sec">📱 QR Code de acesso ao CTA</button>
       <button id="btn-meu-nome" class="btn-sec">✏️ Como quero ser chamado</button>
       <button id="btn-trocar-senha" class="btn-sec">🔑 Trocar minha senha</button>
@@ -498,7 +498,7 @@
   <div id="modal-moderador" class="modal oculto">
     <div class="caixa larga">
       <button class="fechar" data-fechar>&times;</button>
-      <h3 class="titulo-mod">🛡️ Painel do moderador</h3>
+      <h3 class="titulo-mod">🛡️ Painel do CTA Administrador</h3>
       <nav class="abas-mod">
         <button class="aba-mod ativa" data-mod="usuarios">Usuários</button>
         <button class="aba-mod" data-mod="cadastros">Cadastros ativos</button>
@@ -528,7 +528,7 @@
           <div class="campo-largo texto-ajuda nu-aviso">A senha inicial é a padrão <b>Cta@Arpol</b>. No primeiro acesso a pessoa cria a senha pessoal.</div>
           <input id="nu-usuario" placeholder="Login no padrão Nome_L (ex.: Wellington_A)" title="Nome com inicial maiúscula, sublinhado e a inicial do sobrenome. Ex.: Wellington_A" autocapitalize="off" required>
           <input id="nu-nome" placeholder="Nome completo">
-          <select id="nu-papel" title="Nível de acesso"><option value="tecnico">Técnico</option><option value="supervisor">Supervisor</option><option value="coordenador">Coordenador</option><option value="gerente">Gerente</option><option value="diretor">Diretor</option><option value="admin">Administrador</option></select>
+          <select id="nu-papel" title="Nível de acesso"><option value="tecnico">Técnico</option><option value="supervisor">Supervisor</option><option value="coordenador">Coordenador</option><option value="gerente">Gerente</option><option value="diretor">Diretor</option><option value="admin">CTA Administrador (acesso especial)</option></select>
           <select id="nu-superior" class="campo-largo" title="Chefe imediato (hierarquia do CTA Team)"><option value="">Chefe imediato (opcional — usado no CTA Team)</option></select>
           <div class="campo-largo acessos-novo">
             <div class="rotulo-acessos">Módulos que este usuário pode abrir</div>
@@ -663,10 +663,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=132"></script>
+  <script src="versao.js?v=133"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=132"></script>
+  <script src="app.js?v=133"></script>
 </body>
 </html>

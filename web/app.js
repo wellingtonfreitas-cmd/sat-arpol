@@ -911,7 +911,7 @@
 
   // ---------- painel do moderador (cadastros: administrador, gerente e coordenador) ----------
   let souAdmin = false, souGerencia = false, souCliente = false, meuUsuario = '', meuNivel = 'tecnico';
-  let usuariosMod = [], niveisMod = { admin: 'Administrador', diretor: 'Diretor', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', tecnico: 'Técnico',
+  let usuariosMod = [], niveisMod = { admin: 'CTA Administrador', diretor: 'Diretor', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', tecnico: 'Técnico',
     'mecanico-especialista': 'Mecânico Especialista', mecanico: 'Mecânico', 'meio-oficial': '1/2 Oficial', assistente: 'Assistente', cliente: 'Cliente' };
   let projetosImplMod = null; // projetos de implantação para marcar acesso por projeto
   const ORDEM_NIVEL = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente', 'cliente'];
@@ -1213,7 +1213,7 @@
     $('#modal-sobre').classList.add('oculto');
     $('#modal-moderador').classList.remove('oculto');
     document.querySelectorAll('#modal-moderador .so-admin').forEach(el => el.classList.toggle('oculto', !souAdmin));
-    $('#modal-moderador .titulo-mod').textContent = souAdmin ? '🛡️ Painel do moderador' : '🛡️ Cadastros de usuários';
+    $('#modal-moderador .titulo-mod').textContent = souAdmin ? '🛡️ Painel do CTA Administrador' : '🛡️ Cadastros de usuários';
     const atual = document.querySelector('.aba-mod.ativa');
     if (aba || (atual && atual.classList.contains('oculto'))) document.querySelector(`.aba-mod[data-mod="${aba || 'usuarios'}"]`).click();
     msgMod('Carregando…');
@@ -1944,7 +1944,7 @@
     const p = projetosImpl.find(x => x.id === id); if (!p) return;
     const r1 = await dialogo({ titulo: '🗑️ Excluir projeto', texto: `Tem certeza que quer excluir o projeto <b>${esc(p.nome)}</b>?`, botoes: [['nao', 'Não'], ['sim', 'Sim', 'perigo']] });
     if (r1 !== 'sim') return;
-    await dialogo({ titulo: 'Senha de administrador', texto: `Para excluir <b>${esc(p.nome)}</b>, digite a senha de um administrador.`, senha: true,
+    await dialogo({ titulo: 'Senha do CTA Administrador', texto: `Para excluir <b>${esc(p.nome)}</b>, digite a senha de um CTA Administrador.`, senha: true,
       botoes: [['nao', 'Cancelar'], ['sim', 'Excluir', 'perigo']],
       aoConfirmar: async senha => {
         await api('/api/implantacoes/apagar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, senha }) });
@@ -2255,12 +2255,12 @@
   async function irPara(destino, nome, aba) {
     const d = semAcento(destino || nome || '').replace(/^cta\s*/, '').trim();
     // Cadastros / painel do moderador (só quem gerencia cadastros)
-    const MOD = { cadastros: 'cadastros', 'cadastros ativos': 'cadastros', usuarios: 'usuarios', moderador: 'usuarios', 'painel do moderador': 'usuarios',
+    const MOD = { cadastros: 'cadastros', 'cadastros ativos': 'cadastros', usuarios: 'usuarios', moderador: 'usuarios', 'painel do moderador': 'usuarios', 'painel do cta administrador': 'usuarios', 'cta administrador': 'usuarios',
       'cadastros desativados': 'desativados', desativados: 'desativados', 'cadastros bloqueados': 'bloqueados', bloqueados: 'bloqueados', casos: 'casos', base: 'conteudos', resumo: 'resumo' };
     if (MOD[d] !== undefined) {
       if (!souGerencia) return { ok: false, motivo: 'o usuário não tem acesso aos cadastros (só Supervisor ou acima)' };
       const b = document.querySelector(`.aba-mod[data-mod="${MOD[d]}"]`);
-      if (b && b.classList.contains('so-admin') && !souAdmin) return { ok: false, motivo: 'essa aba é só para administrador' };
+      if (b && b.classList.contains('so-admin') && !souAdmin) return { ok: false, motivo: 'essa aba é só para o CTA Administrador' };
       await abrirModerador(b ? MOD[d] : 'usuarios');
       const r = { ok: true, aberto: 'Painel de cadastros' + (b ? ', aba ' + b.textContent.trim() : '') };
       if (aba) { await new Promise(t => setTimeout(t, 400)); const c = clicarOpcao(aba); r.opcao = c || undefined; if (!c) r.aviso = `não encontrei "${aba}" visível nessa tela`; }
@@ -2939,7 +2939,7 @@
     let html = '';
     for (const s of sups) {
       const eq = tmFilhos(s.usuario).filter(p => tmCampo(p.nivel));
-      html += `${tmAdmin() ? `<h4 class="tm-grupo">Supervisor: ${esc(s.nome || s.usuario)}</h4>` : ''}` + (eq.length ? `<div class="tm-grade">${eq.map(card).join('')}</div>` : `<div class="tm-vazio">Nenhum técnico tem ${tmAdmin() ? 'este supervisor' : 'você'} como chefe imediato. O administrador define isso em <b>Painel do moderador › Cadastros</b>.</div>`);
+      html += `${tmAdmin() ? `<h4 class="tm-grupo">Supervisor: ${esc(s.nome || s.usuario)}</h4>` : ''}` + (eq.length ? `<div class="tm-grade">${eq.map(card).join('')}</div>` : `<div class="tm-vazio">Nenhum técnico tem ${tmAdmin() ? 'este supervisor' : 'você'} como chefe imediato. O CTA Administrador define isso em <b>Painel do CTA Administrador › Cadastros</b>.</div>`);
     }
     if (tmAdmin()) {
       const soltos = d.pessoas.filter(p => tmCampo(p.nivel) && !sups.some(s => tmK(s.usuario) === tmK(p.superior)));
@@ -2963,7 +2963,7 @@
     // quem está neste nível (o servidor já manda só a própria pessoa e quem está abaixo dela; o administrador vê todos)
     const lista = d.pessoas.filter(p => p.nivel === nivel).sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
     const titulo = tmNivel(nivel).toLowerCase();
-    if (!lista.length) return `<div class="tm-vazio">Nenhum ${titulo} cadastrado${tmAdmin() ? '' : ' na sua equipe'}. O administrador define o nível e o chefe imediato em <b>Painel do moderador › Cadastros</b>.</div>`;
+    if (!lista.length) return `<div class="tm-vazio">Nenhum ${titulo} cadastrado${tmAdmin() ? '' : ' na sua equipe'}. O CTA Administrador define o nível e o chefe imediato em <b>Painel do CTA Administrador › Cadastros</b>.</div>`;
     TM.abertos = TM.abertos || new Set();
     const plural = { diretor: 'Diretores', gerente: 'Gerentes', coordenador: 'Coordenadores', supervisor: 'Supervisores' }[nivel] || tmNivel(nivel);
     // Árvore recuada: cada pessoa em negrito com "v" para abrir; quem está abaixo aparece recuado logo embaixo.
@@ -3643,7 +3643,7 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
     document.querySelectorAll('[data-versao]').forEach(el => { el.textContent = souCliente ? 'CTA V2.0' : rotulo(VERSAO); });
     $('#usuario-logado').textContent = `Conectado como ${u.nome || u.usuario} · ${niveisMod[meuNivel] || 'Técnico'}`;
     $('#btn-moderador').classList.toggle('oculto', !souGerencia);
-    $('#btn-moderador').textContent = souAdmin ? '🛡️ Painel do moderador' : '🛡️ Cadastros de usuários';
+    $('#btn-moderador').textContent = souAdmin ? '🛡️ Painel do CTA Administrador' : '🛡️ Cadastros de usuários';
     abrirHub();
     iniciarAssistente();
     if (iniciado) return;

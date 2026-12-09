@@ -1,3 +1,3 @@
-CTA V.132
+CTA V.133
 
-Admin vê todos os cadastros (filtro não é mais preenchido pelo navegador); bot responde a hierarquia completa e abre qualquer tela, aba ou opção conforme o acesso
+Acesso Administrador passa a se chamar CTA Administrador (acesso especial, fora da hierarquia)

@@ -32,7 +32,9 @@ const pendencias = a => String(a || '').split('\n').filter(l => /pend[eê]ncia r
 const RX_HIER = /hierarq|organograma|chefe|superior|subordinad|lider|gestor|reporta|respond[oe]|acima d|abaixo d|quem (?:manda|comanda|cuida)|equipe d|time d|diretor|gerente|coordenador|supervisor|cadeia/;
 async function hierarquia(q, usuario) {
   const t = sa(q);
-  const lista = (await auth.listarPublico()).filter(u => u.ativo && !u.bloqueado);
+  const todos = (await auth.listarPublico()).filter(u => u.ativo && !u.bloqueado);
+  // CTA Administrador é um acesso especial (mexe na estrutura do software), não um nível da hierarquia
+  const admins = todos.filter(u => u.nivel === 'admin'), lista = todos.filter(u => u.nivel !== 'admin');
   const rot = n => perfis.ROTULO[n] || n;
   const por = new Map(lista.map(u => [sa(u.usuario), u]));
   const nomeDe = u => `${u.nome || u.usuario} (${rot(u.nivel)})`;
@@ -70,7 +72,7 @@ async function hierarquia(q, usuario) {
   // sem pessoa citada: organograma completo, do topo para baixo
   const linhas = []; for (const u of (filhos.get('') || []).sort(ordem)) arvore(u, 0, 6, linhas);
   const porNivel = {}; for (const u of lista) porNivel[rot(u.nivel)] = (porNivel[rot(u.nivel)] || 0) + 1;
-  return { fonte: 'Hierarquia do CTA (organograma)', total_pessoas: lista.length, por_nivel: porNivel, organograma: linhas,
+  return { fonte: 'Hierarquia do CTA (organograma)', total_pessoas: lista.length, por_nivel: porNivel, organograma: linhas, acesso_especial_cta_administrador: admins.map(u => u.nome || u.usuario),
     observacao: linhas.length >= 120 ? 'lista cortada; peça o nome da pessoa para detalhar' : undefined };
 }
 

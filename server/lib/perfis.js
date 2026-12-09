@@ -10,7 +10,7 @@ const DATA = process.env.SAT_DATA_DIR || path.join(__dirname, '..', 'data');
 const CAMPO = ['tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente'];
 // Cliente: só visualiza o que for liberado; não altera nada e não usa o CyberBot
 const NIVEIS = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor', ...CAMPO, 'cliente'];
-const ROTULO = { admin: 'Administrador', diretor: 'Diretor', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', tecnico: 'Técnico',
+const ROTULO = { admin: 'CTA Administrador', diretor: 'Diretor', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', tecnico: 'Técnico',
   'mecanico-especialista': 'Mecânico Especialista', mecanico: 'Mecânico', 'meio-oficial': '1/2 Oficial', assistente: 'Assistente', cliente: 'Cliente' };
 
 // Onde guardar: 1) tabela "conexoes"; 2) se ela não existir, uma linha da tabela "implantacoes" (sempre existe);

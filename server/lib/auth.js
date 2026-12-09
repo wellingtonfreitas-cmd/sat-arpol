@@ -244,11 +244,11 @@ async function gerenciar(dados, quem) {
   const nivelPedido = String(dados.nivel || (dados.papel === 'admin' ? 'admin' : '') || 'tecnico');
   const validarNivel = n => {
     if (!perfis.NIVEIS.includes(n)) throw new Error('Nível inválido.');
-    if (n === 'admin' && !souAdmin) throw new Error('Somente um administrador pode criar ou promover administradores.');
+    if (n === 'admin' && !souAdmin) throw new Error('Somente um CTA Administrador pode dar o acesso CTA Administrador.');
     if (!acimaDe(quemObj.nivel, n)) throw new Error(`Você só pode cadastrar níveis abaixo de ${perfis.ROTULO[quemObj.nivel] || quemObj.nivel}.`);
     return n;
   };
-  if (alvo && alvo.papel === 'admin' && !souAdmin) throw new Error('Somente um administrador pode alterar a conta de outro administrador.');
+  if (alvo && alvo.papel === 'admin' && !souAdmin) throw new Error('Somente um CTA Administrador pode alterar a conta de outro CTA Administrador.');
   if (alvo && !souAdmin && acao !== 'adicionar') {
     const nAlvo = perfis.nivelDe(alvo, await perfis.perfil(alvo.usuario));
     if (!acimaDe(quemObj.nivel, nAlvo)) throw new Error(`Você só pode gerenciar cadastros de níveis abaixo de ${perfis.ROTULO[quemObj.nivel] || quemObj.nivel}.`);
@@ -337,7 +337,7 @@ async function gerenciar(dados, quem) {
     case 'excluir': {
       u = exigir(alvo);
       if (u.usuario === quemObj.usuario) throw new Error('Você não pode excluir a sua própria conta.');
-      if (u.papel === 'admin' && lista.filter(x => x.papel === 'admin' && x.ativo).length <= 1) throw new Error('Não é possível excluir o único administrador.');
+      if (u.papel === 'admin' && lista.filter(x => x.papel === 'admin' && x.ativo).length <= 1) throw new Error('Não é possível excluir o único CTA Administrador.');
       let apagou = false;
       if (db.ativo) { try { await db.apagar('usuarios', `usuario=eq.${db.q(u.usuario)}`); apagou = true; } catch (e) { console.warn('[CTA] não apaguei a linha do usuário, desativando:', e.message); } }
       else { salvarUsuarios(lerUsuarios().filter(x => x.usuario !== u.usuario)); apagou = true; }
