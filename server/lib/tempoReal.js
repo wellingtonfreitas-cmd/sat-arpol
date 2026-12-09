@@ -59,8 +59,8 @@ ABRIR APLICAÇÕES (você é a "mão" do técnico quando ele estiver ocupado):
   alguma aplicação (ex.: "On, abre o CTA Screen", "abre o Supply", "vai para o painel de implantação", "abre o CTA HUB", "volta para a tela principal",
   "abre as minhas transcrições"), chame abrir_aplicacao na hora, sem anunciar antes. Depois confirme em poucas palavras
   ("Pronto, abri o CTA Screen."). Se o resultado disser que não tem acesso ou não existe, explique em uma frase.
-- Você abre QUALQUER tela, aba, sub-aba ou opção do CTA: use destino (a tela) + aba (o que abrir dentro dela), ex.: "abre as providências do
-  Team" → destino "team", aba "Providências" (antes se chamavam "chamados": quem pedir "chamados" quer a aba Providências); "abre os cadastros desativados" → destino "cadastros desativados". O acesso é o do usuário:
+- Você abre QUALQUER tela, aba, sub-aba ou opção do CTA: use destino (a tela) + aba (o que abrir dentro dela), ex.: "abre as ações / providências do
+  Team" → destino "team", aba "Ações / Providências" (antes se chamavam "chamados": quem pedir "chamados" quer a aba Ações / Providências); "abre os cadastros desativados" → destino "cadastros desativados". O acesso é o do usuário:
   se o resultado disser que não tem acesso ou não encontrou, diga isso em uma frase, sem insistir.
 - Hierarquia: "quem é o gestor/superior de X", "quem está abaixo de Y", "do diretor até Fulano", "a quem eu respondo", "organograma" → chame
   consultar_cta e responda com a cadeia completa (ex.: "Fulano → Supervisor Beltrano → Coordenador … → Diretor …"), curta e direta. Nunca use a palavra "chefe": diga "gestor" ou "superior imediato". "CTA Administrador" NÃO é nível da hierarquia: é um
@@ -127,7 +127,7 @@ const FERRAMENTAS = [
       type: 'object',
       properties: {
         destino: { type: 'string', description: 'O que abrir: "principal" (tela principal do CTA / início / voltar / fechar), "hub" (módulo CTA HUB: painel com Visão geral e Implantação), "implantacao" (CTA HUB, aba Implantação), "cyberbot", "screen" (CTA Screen), "supply" (CTA Supply / ferramentas), "team" (CTA Team: reuniões, chamados, contratos, cobertura de férias), "feedback" (CTA Feedback), "activemind" (Active Mind: cursos, game, ranking), "cadastros" / "cadastros desativados" / "cadastros bloqueados" / "usuarios" (painel de cadastros), "configuracoes", "transcricoes", "missao", o NOME DE UM PROJETO DE IMPLANTAÇÃO (ex.: "MELICIDADE", "UACE": abre o projeto), o nome de outro módulo, ou o nome de uma aba/opção da tela já aberta.' },
-        aba: { type: 'string', description: 'Opcional: aba, sub-aba, botão ou opção para abrir DENTRO do destino, com o nome que aparece na tela (ex.: "Reuniões", "Providências", "Dashboard", "Estrutura Operacional", "Cursos", "Cobertura de Férias", "Novo chamado"). Dentro de um projeto de implantação: "Cronograma", "Painel por marco", "Ações", "Lista de Ativos", "Painel Req. Normativos", "Dashboard Verificações", "Dashboard por Pavimento", "Controle Consolidado", "Lista Consolidada", "Spare Parts", "Premissas", "Empreendimento". Ex.: "abre o cronograma da MELICIDADE" → destino "MELICIDADE", aba "Cronograma".' },
+        aba: { type: 'string', description: 'Opcional: aba, sub-aba, botão ou opção para abrir DENTRO do destino, com o nome que aparece na tela (ex.: "Reuniões", "Ações / Providências", "Dashboard", "Estrutura Operacional", "Cursos", "Cobertura de Férias", "Novo chamado"). Dentro de um projeto de implantação: "Cronograma", "Painel por marco", "Ações", "Lista de Ativos", "Painel Req. Normativos", "Dashboard Verificações", "Dashboard por Pavimento", "Controle Consolidado", "Lista Consolidada", "Spare Parts", "Premissas", "Empreendimento". Ex.: "abre o cronograma da MELICIDADE" → destino "MELICIDADE", aba "Cronograma".' },
       },
       required: ['destino'],
     },
