@@ -60,7 +60,7 @@
       '.cta-leitura [contenteditable]{cursor:default}';
     document.head.appendChild(css);
     var faixa = document.createElement('div'); faixa.className = 'cta-leitura-faixa';
-    faixa.textContent = '👁️ Perfil Cliente — somente visualização: nada pode ser alterado neste projeto.';
+    faixa.textContent = '👁️ Somente visualização: no CTA HUB, só Supervisor ou acima pode alterar arquivos.';
     document.body.insertBefore(faixa, document.body.firstChild);
     var livre = function (el) { return el.closest && el.closest('.ctaBusca, nav, .ctaLoc, details > summary'); };
     var EDITA0 = /(\+|➕|🗑|apagar|excluir|remover|adicionar|incluir|nova |novo |salvar alter|importar|limpar|editar|duplicar|restaurar)/i;

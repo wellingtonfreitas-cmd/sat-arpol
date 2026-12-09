@@ -18,7 +18,7 @@
   var btn = document.createElement('button');
   btn.id = 'ctaSync'; btn.type = 'button'; btn.title = 'Envia suas alterações e busca as dos outros usuários agora';
   btn.innerHTML = '🔄 Sincronizar';
-  if (C.leitura) btn.title = 'Busca as atualizações mais recentes (perfil Cliente: somente visualização)';
+  if (C.leitura) btn.title = 'Busca as atualizações mais recentes (somente visualização)';
   btn.style.cssText = 'margin-left:8px;background:#ffce07;color:#14213d;font-weight:700';
   if (st && st.parentNode) st.parentNode.insertBefore(btn, st.nextSibling);
   var status = function (t, erro) { if (st) { st.textContent = t; st.style.color = erro ? '#ff9b9b' : '#ffce07'; } };

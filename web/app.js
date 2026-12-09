@@ -951,6 +951,8 @@
     sub.innerHTML = '<span class="rot-sub">Abas do Hub:</span>';
     const cVisao = chip('hub-visao', '📊 Visão geral'), cImpl = chip('hub-impl', '🏗️ Implantação');
     sub.append(cVisao, cImpl);
+    // abaixo de Supervisor: só visualiza o Hub, a menos que o superior imediato libere a edição
+    if (opc.hubEditar) sub.appendChild(chip('hub-editar', '✏️ Pode alterar arquivos', 'chip-todos'));
     const sub2 = document.createElement('div'); sub2.className = 'acessos-sub nivel2';
     sub2.innerHTML = '<span class="rot-sub">Projetos:</span>';
     sub2.appendChild(chip('impl-todos', 'Todos (inclusive novos)', 'chip-todos'));
@@ -991,7 +993,8 @@
   const marcadosEm = el => [...el.querySelectorAll('.chip-mod input:checked')].filter(i => !i.disabled || i.value === 'impl-todos').map(i => i.value);
   function desenharChipsNovo() {
     const box = $('#nu-modulos'), antes = box.firstChild ? marcadosEm(box) : [];
-    box.innerHTML = ''; box.appendChild(chipsModulos(antes, null, { cliente: $('#nu-papel').value === 'cliente' }));
+    const nv = $('#nu-papel').value;
+    box.innerHTML = ''; box.appendChild(chipsModulos(antes, null, { cliente: nv === 'cliente', hubEditar: !['admin', 'diretor', 'gerente', 'coordenador', 'supervisor', 'cliente'].includes(nv) }));
   }
   $('#nu-papel').addEventListener('change', desenharChipsNovo);
 
@@ -1015,8 +1018,19 @@
   }
 
   const CAD_ABERTOS = new Set();
+  // Números do topo do Painel do CTA Administrador (clicáveis: levam à aba)
+  function desenharKpisMod() {
+    const vis = usuariosMod.filter(u => souAdmin || u.usuario === meuUsuario || podeMexer(u));
+    const k = [['cadastros', '👥', vis.filter(u => u.ativo && !u.bloqueado).length, 'Ativos'],
+      ['desativados', '⏸️', vis.filter(u => !u.ativo).length, 'Desativados'],
+      ['bloqueados', '🔒', vis.filter(u => u.bloqueado || u.pedido).length, 'Bloqueados / senha'],
+      ['cadastros', '🏢', new Set(vis.filter(u => u.ativo).map(u => u.nivel)).size, 'Níveis em uso']];
+    $('#mod-kpis').innerHTML = k.map(([aba, ic, v, r]) => `<button type="button" class="mod-kpi" data-ir="${aba}"><span class="mod-kpi-ic">${ic}</span><b>${v}</b><small>${r}</small></button>`).join('');
+    $('#mod-kpis').querySelectorAll('[data-ir]').forEach(b => b.onclick = () => document.querySelector(`.aba-mod[data-mod="${b.dataset.ir}"]`).click());
+  }
   function desenharUsuarios(lista) {
     if (lista) usuariosMod = lista;
+    try { desenharKpisMod(); } catch {}
     const q = semAcentoMod($('#cad-busca').value);
     const box = $('#lista-usuarios'); box.innerHTML = '';
     const ordem = [...usuariosMod].sort((a, b) => ORDEM_NIVEL.indexOf(a.nivel) - ORDEM_NIVEL.indexOf(b.nivel) || String(a.nome || a.usuario).localeCompare(String(b.nome || b.usuario), 'pt-BR'));
@@ -1042,8 +1056,13 @@
         ${mexe && !eu ? `<div class="cad-campos"><label>Nível <select data-c="nivel">${opcoesNivel(u.nivel)}</select></label><label>Chefe imediato <select data-c="superior">${opcoesChefe(u)}</select></label></div>` : ''}
         <div class="acessos"><span class="rot">Acesso:</span></div>`;
       const acessos = l.querySelector('.acessos');
-      if (u.nivel === 'admin') acessos.insertAdjacentHTML('beforeend', '<span class="todos">todos os módulos (administrador)</span>');
+      // Abaixo de Supervisor, o acesso é definido pelo SUPERIOR IMEDIATO (ou pelo CTA Administrador)
+      const abaixoSup = !['admin', 'diretor', 'gerente', 'coordenador', 'supervisor'].includes(u.nivel);
+      const souChefe = !!(u.superior && u.superior.toLowerCase() === String(meuUsuario).toLowerCase());
+      const defineAcesso = mexe && (souAdmin || !abaixoSup || !u.superior || souChefe);
+      if (u.nivel === 'admin') acessos.insertAdjacentHTML('beforeend', '<span class="todos">todos os módulos (CTA Administrador)</span>');
       else if (!mexe) acessos.insertAdjacentHTML('beforeend', '<span class="todos">—</span>');
+      else if (!defineAcesso) acessos.insertAdjacentHTML('beforeend', `<span class="todos">definido pelo superior imediato${chefe ? ' (' + esc(chefe.nome || chefe.usuario) + ')' : ''}</span>`);
       else {
         let espera;
         acessos.appendChild(chipsModulos(u.modulos || [], () => {
@@ -1055,7 +1074,7 @@
               usuariosMod = r.usuarios; msgMod(`Acessos de ${u.nome || u.usuario} salvos.`);
             } catch (e) { msgMod(e.message, true); }
           }, 500);
-        }, { cliente: u.nivel === 'cliente', gestaoFb: (souAdmin || ['diretor', 'gerente'].includes(meuNivel)) && u.nivel !== 'cliente' }));
+        }, { cliente: u.nivel === 'cliente', hubEditar: abaixoSup && u.nivel !== 'cliente', gestaoFb: (souAdmin || ['diretor', 'gerente'].includes(meuNivel)) && u.nivel !== 'cliente' }));
       }
       l.querySelectorAll('select[data-c]').forEach(sel => sel.addEventListener('change', () => {
         const c = sel.dataset.c;
@@ -1101,7 +1120,9 @@
         cab.className = 'cad-cab'; det.className = 'cad-det';
         const nome = l.querySelector('.info > b'); while (l.firstChild) det.appendChild(l.firstChild); cab.appendChild(nome);
         tg.type = 'button'; tg.className = 'cad-tg'; tg.title = 'Mostrar opções'; tg.setAttribute('aria-label', 'Mostrar opções de ' + (u.nome || u.usuario)); tg.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
-        cab.appendChild(tg); l.append(cab, det);
+        const meta = document.createElement('span'); meta.className = 'cad-meta';
+        meta.innerHTML = `<span class="cad-nivel nv-${esc(u.nivel)}">${esc(nomeNivel(u.nivel))}</span>${chefe ? `<span class="cad-chefe">chefe: ${esc(chefe.nome || chefe.usuario)}</span>` : ''}`;
+        cab.append(meta, tg); l.append(cab, det);
         const abrir = on => { l.classList.toggle('aberto', on); tg.title = on ? 'Recolher opções' : 'Mostrar opções'; if (on) CAD_ABERTOS.add(u.usuario); else CAD_ABERTOS.delete(u.usuario); };
         abrir(CAD_ABERTOS.has(u.usuario));
         cab.addEventListener('click', () => abrir(!l.classList.contains('aberto'))); }
@@ -1213,7 +1234,8 @@
     $('#modal-sobre').classList.add('oculto');
     $('#modal-moderador').classList.remove('oculto');
     document.querySelectorAll('#modal-moderador .so-admin').forEach(el => el.classList.toggle('oculto', !souAdmin));
-    $('#modal-moderador .titulo-mod').textContent = souAdmin ? '🛡️ Painel do CTA Administrador' : '🛡️ Cadastros de usuários';
+    $('#modal-moderador .titulo-mod').textContent = souAdmin ? 'Painel do CTA Administrador' : 'Cadastros de usuários';
+    $('#modal-moderador .mod-cab-sub').textContent = souAdmin ? 'Cadastros, acessos e base de conhecimento da Central Técnica Arpol' : 'Cadastros e acessos da sua equipe';
     const atual = document.querySelector('.aba-mod.ativa');
     if (aba || (atual && atual.classList.contains('oculto'))) document.querySelector(`.aba-mod[data-mod="${aba || 'usuarios'}"]`).click();
     msgMod('Carregando…');
@@ -1437,11 +1459,31 @@
     return projetosHub.find(p => p.chave === ch);
   }
   function abrirCartao(ch) { if (ch === 'hub') { if (HUB.ok) abrirPainel(); return; } const p = projetosHub.find(x => x.chave === ch); if (p) abrirProjeto(p); }
+  // Dica ao passar o mouse em QUALQUER cartão de módulo (inclusive bloqueados): nome + descrição
+  const DICA = document.createElement('div'); DICA.className = 'dica-mod oculto'; DICA.setAttribute('role', 'tooltip'); document.body.appendChild(DICA);
+  let dicaAlvo = null;
+  document.addEventListener('mouseover', ev => {
+    const c = ev.target.closest && ev.target.closest('[data-dica-nome]');
+    if (!c || ev.target.closest('.card-canto, .fav-acoes')) { DICA.classList.add('oculto'); dicaAlvo = null; return; }
+    if (c === dicaAlvo) return;
+    dicaAlvo = c;
+    const d = c.dataset;
+    DICA.innerHTML = `<div class="dica-t">${esc(d.dicaNome)}${d.dicaBloq ? ' <span class="dica-bloq">🔒 sem acesso</span>' : ''}</div>`
+      + (d.dicaDesc ? `<div class="dica-d">${esc(d.dicaDesc)}</div>` : '') + (d.dicaExtra ? `<div class="dica-x">${esc(d.dicaExtra)}</div>` : '')
+      + (d.dicaBloq ? '<div class="dica-x">Peça a liberação ao seu superior imediato.</div>' : '');
+    DICA.classList.remove('oculto');
+    const r = c.getBoundingClientRect(), w = DICA.offsetWidth, h = DICA.offsetHeight;
+    let x = r.left + r.width / 2 - w / 2, y = r.bottom + 8;
+    if (y + h > innerHeight - 8) y = r.top - h - 8;
+    DICA.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px'; DICA.style.top = Math.max(8, y) + 'px';
+  });
+  document.addEventListener('scroll', ev => { if (dicaAlvo && (ev.target === document || (ev.target.contains && ev.target.contains(dicaAlvo)))) { DICA.classList.add('oculto'); dicaAlvo = null; } }, true);
+  document.addEventListener('pointerdown', () => { DICA.classList.add('oculto'); dicaAlvo = null; });
   function desenharFavoritos() {
     const lista = favoritos().map(dadosCartao).filter(p => p && p.liberado !== false);
     const box = $('#hub-fav-grade');
     $('#hub-favoritos').classList.toggle('oculto', !lista.length);
-    box.innerHTML = lista.map((p, i) => `<div class="fav-card${p.aviso ? ' aviso-' + p.aviso.nivel : ''}${p.alerta ? ' alerta-novo' : ''}" data-fav="${esc(p.chave)}" role="button" tabindex="0">
+    box.innerHTML = lista.map((p, i) => `<div class="fav-card${p.aviso ? ' aviso-' + p.aviso.nivel : ''}${p.alerta ? ' alerta-novo' : ''}" data-fav="${esc(p.chave)}" data-dica-nome="${esc(p.nome)}" data-dica-desc="${esc(p.descricao || '')}" role="button" tabindex="0">
         <div class="fav-capa">${capaHtml(p)}</div>
         <div class="fav-corpo"><div class="fav-t">${esc(p.nome)}</div><div class="fav-d">${esc(p.descricao || '')}</div>
           ${p.aviso ? `<span class="selo-aviso ${p.aviso.nivel} estatico">${ROTULO_AVISO[p.aviso.nivel]} · ${p.aviso.total}</span>` : '<span class="fav-abrir">Abrir →</span>'}</div>
@@ -1568,9 +1610,10 @@
     const hubCard = document.createElement('button');
     hubCard.type = 'button'; hubCard.className = 'card-hub card-painel' + (HUB.ok ? '' : ' bloqueado');
     hubCard.dataset.chave = 'hub';
+    hubCard.dataset.dicaNome = 'CTA HUB'; hubCard.dataset.dicaDesc = 'Painel: dashboard e aplicações da Central Técnica Arpol.'; hubCard.dataset.dicaBloq = HUB.ok ? '' : '1';
     hubCard.style.setProperty('--cor', '#5ae1ff');
     hubCard.innerHTML = `<div class="capa"><img src="assets/hub.jpg" alt="" loading="lazy"></div>
-      ${HUB.ok ? '' : '<span class="cadeado" title="Sem acesso">🔒</span>'}
+      ${HUB.ok ? '' : '<span class="cadeado">🔒</span>'}
       <div class="t-linha"><div class="t">CTA HUB</div><span class="selo-arpol" title="Arpol"><img src="assets/arpol-selo.webp" alt="Arpol"></span></div><div class="d">${HUB.ok ? 'Painel: dashboard e aplicações da Central Técnica Arpol.' : 'Acesso não liberado'}</div>`;
     hubCard.addEventListener('click', () => { if (LAYOUT.editando) return; if (!HUB.ok) { $('#hub-msg').textContent = 'Você ainda não tem acesso ao Hub. Peça a liberação ao administrador.'; return; } abrirPainel(); });
     grade.appendChild(hubCard);
@@ -1584,9 +1627,12 @@
       b.innerHTML = `<div class="capa">${capaHtml(p)}</div>
         ${p.status !== 'ativo' ? `<span class="selo-status ${p.status}">${ROTULO_STATUS[p.status]}</span>` : ''}
         ${p.aviso ? `<span class="selo-aviso ${p.aviso.nivel}">${ROTULO_AVISO[p.aviso.nivel]} · ${p.aviso.total}</span>` : p.alerta ? '<span class="selo-novo">🔔 NOVO CURSO</span>' : ''}
-        ${p.liberado === false ? '<span class="cadeado" title="Sem acesso">🔒</span>' : ''}
+        ${p.liberado === false ? '<span class="cadeado">🔒</span>' : ''}
         <div class="t-linha"><div class="t">${esc(p.nome)}</div><span class="selo-arpol" title="Arpol"><img src="assets/arpol-selo.webp" alt="Arpol"></span></div><div class="d">${p.liberado === false ? 'Acesso não liberado' : esc(p.descricao || '')}</div>`;
       b.dataset.chave = p.chave;
+      b.dataset.dicaNome = p.nome; b.dataset.dicaDesc = p.descricao || ''; b.dataset.dicaBloq = p.liberado === false ? '1' : '';
+      b.dataset.dicaExtra = p.aviso ? `${p.aviso.total} aviso(s): ${p.aviso.titulo}` : p.alerta ? `Novo curso: ${p.alerta.curso}` : (p.status !== 'ativo' ? ROTULO_STATUS[p.status] || '' : '');
+      b.removeAttribute('title');
       b.addEventListener('click', () => { if (!LAYOUT.editando) abrirProjeto(p); });
       grade.appendChild(b);
     }
@@ -1915,11 +1961,20 @@
       return `<div class="barra-proj" data-id="${esc(p.id)}"><div class="nm">${esc(p.nome)}</div><div class="tr" title="Concluído ${r.concluidas} · Em andamento ${r.andamento} · Aguardando ${r.aguardando} · A iniciar ${r.iniciar}">
         <i style="width:${r.concluidas / t * 100}%;background:#33e08a"></i><i style="width:${r.andamento / t * 100}%;background:#ffce07"></i><i style="width:${r.aguardando / t * 100}%;background:#f7941d"></i></div><div class="pc">${r.pct}%</div></div>`; }).join('') || '<p class="pn-sub">Nenhum projeto ainda.</p>';
     $('#pn-barras').querySelectorAll('.barra-proj').forEach(b => b.onclick = () => { if (painelInfo.abas.impl) abrirImpl(b.dataset.id); });
+    // Última modificação no CTA HUB: quem foi e quando
+    const quemMod = p => p.atualizado_nome || (p.atualizado_por && p.atualizado_por !== 'sistema' ? p.atualizado_por : '');
+    const mods = projetosImpl.filter(p => p.atualizado_em && quemMod(p)).sort((a, b) => String(b.atualizado_em).localeCompare(String(a.atualizado_em)));
+    const ult = mods[0];
+    $('#pn-ultima').innerHTML = ult ? `<div class="pn-ult-ic">✏️</div><div><div class="pn-ult-r">Última modificação no CTA HUB</div>
+      <div class="pn-ult-v"><b>${esc(quemMod(ult))}</b> alterou <b>${esc(ult.nome)}</b></div><div class="pn-ult-d">${fmtData(ult.atualizado_em)}</div></div>` : '';
+    $('#pn-ultima').classList.toggle('oculto', !ult);
+    $('#pn-mods').innerHTML = mods.slice(0, 8).map(p => `<div class="pn-mod"><span class="pn-mod-av">${esc(quemMod(p).trim().charAt(0).toUpperCase())}</span>
+      <div class="pn-mod-t"><b>${esc(quemMod(p))}</b> modificou <b>${esc(p.nome)}</b></div><span class="pn-mod-d">${fmtData(p.atualizado_em)}</span></div>`).join('') || '<p class="pn-sub">Nenhuma modificação registrada ainda.</p>';
     $('#pn-lista').innerHTML = projetosImpl.map(p => { const r = p.resumo;
       return `<div class="proj-impl"><div class="cab"><div class="nm">${esc(p.nome)}</div></div>
         <div class="tr"><i style="width:${r.pct}%"></i></div>
         <div class="nums"><div><b>${r.atividades}</b><span>Atividades</span></div><div><b>${r.pct}%</b><span>Concluído</span></div><div><b>${r.atrasadas}</b><span>Atrasadas</span></div><div><b>${r.ativos}</b><span>Ativos</span></div></div>
-        <div class="rod">Atualizado ${fmtData(p.atualizado_em)}${p.atualizado_por && p.atualizado_por !== 'sistema' ? ' por ' + esc(p.atualizado_por) : ''}${painelInfo.admin ? ` · <a href="#" data-hist="${esc(p.id)}" class="link-hist">🕘 Versões</a>` : ''}</div>
+        <div class="rod">Última modificação ${fmtData(p.atualizado_em)}${p.atualizado_nome ? ' por ' + esc(p.atualizado_nome) : ''}${painelInfo.admin ? ` · <a href="#" data-hist="${esc(p.id)}" class="link-hist">🕘 Versões</a>` : ''}</div>
         <div class="acoes"><button class="btn-primario" data-abrir="${esc(p.id)}">Abrir projeto</button>${painelInfo.leitura ? '' : `<button class="btn-sec btn-lixeira" data-apg="${esc(p.id)}" title="Excluir projeto" aria-label="Excluir projeto">🗑️</button>`}</div></div>`; }).join('') || '<p class="pn-sub">Nenhum projeto liberado para você.</p>';
     $('#pn-lista').querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => abrirImpl(b.dataset.abrir));
     $('#pn-lista').querySelectorAll('[data-apg]').forEach(b => b.onclick = () => apagarImpl(b.dataset.apg));
@@ -3303,7 +3358,9 @@
     b.innerHTML = '<svg viewBox="0 0 24 24" class="ic-max"><rect x="4" y="4" width="16" height="16" rx="2"/></svg><svg viewBox="0 0 24 24" class="ic-rest"><rect x="4" y="8" width="12" height="12" rx="2"/><path d="M8 8V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-3"/></svg>';
     const chave = 'cta_max:' + modal.id;
     const aplicar = on => { caixa.classList.toggle('max', on); b.title = on ? 'Restaurar o tamanho da janela' : 'Maximizar a janela'; b.setAttribute('aria-label', b.title); };
-    aplicar(guardar.ler(chave) === '1');
+    const sempreMax = ['modal-moderador', 'modal-sobre'].includes(modal.id);
+    aplicar(sempreMax || guardar.ler(chave) === '1');
+    if (sempreMax) new MutationObserver(() => { if (!modal.classList.contains('oculto')) aplicar(true); }).observe(modal, { attributes: true, attributeFilter: ['class'] });
     b.addEventListener('click', ev => { ev.stopPropagation(); const on = !caixa.classList.contains('max'); aplicar(on); guardar.salvar(chave, on ? '1' : null); });
     fx.before(b);
   });

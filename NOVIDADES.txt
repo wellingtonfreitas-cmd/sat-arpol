@@ -1,3 +1,3 @@
-CTA V.133
+CTA V.134
 
-Acesso Administrador passa a se chamar CTA Administrador (acesso especial, fora da hierarquia)
+CTA HUB: abaixo de Supervisor só visualiza (edição liberada pelo superior imediato); última modificação por quem na Visão geral; Painel do CTA Administrador reorganizado e Configurações abrindo maximizados; dica com nome e descrição em todos os módulos

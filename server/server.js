@@ -136,7 +136,7 @@ const servidor = http.createServer(async (req, res) => {
       // garante as chaves de sincronização e entrega a versão mais nova, com um passe de sincronização (12 h)
       const atual = await implantacao.sincronizar(proj.id, null, p.u);
       const passeSinc = auth.criarToken({ t: 'impl-sinc', p: proj.id, u: p.u }, 12 * 3600);
-      return implantacao.servir(req, res, { ...proj, dados: atual.dados, rev: atual.rev }, { passe: passeSinc, usuario: p.u, leitura: !!quem.somenteLeitura, restringirAbas: !!quem.somenteLeitura,
+      return implantacao.servir(req, res, { ...proj, dados: atual.dados, rev: atual.rev }, { passe: passeSinc, usuario: p.u, leitura: auth.leituraHub(quem), restringirAbas: !!quem.somenteLeitura,
         abas: quem.modulos.filter(m => m.startsWith(('aba-' + proj.id + '-').slice(0, 40))).map(m => Number(m.split('-').pop())).filter(n => Number.isInteger(n)) });
     }
     // Sincronização do projeto aberto: recebe só o que o usuário mudou e devolve a versão mesclada
@@ -151,7 +151,7 @@ const servidor = http.createServer(async (req, res) => {
         if (id !== p.p) return enviar(res, 403, { erro: 'Projeto diferente do autorizado.' });
         const atual = await implantacao.obter(id);
         if (!atual) return enviar(res, 404, { erro: 'Projeto não encontrado.' });
-        if (patch && quem.somenteLeitura) return enviar(res, 403, { erro: 'Perfil Cliente: somente visualização. As alterações não foram salvas.', somenteLeitura: true });
+        if (patch && auth.leituraHub(quem)) return enviar(res, 403, { erro: quem.somenteLeitura ? 'Perfil Cliente: somente visualização. As alterações não foram salvas.' : 'No CTA HUB, só Supervisor ou acima pode alterar arquivos. Você pode visualizar.', somenteLeitura: true });
         if (!patch && Number(rev) === Number(atual.rev)) return enviar(res, 200, { igual: true, rev: Number(atual.rev) });
         const r = await implantacao.sincronizar(id, patch || null, p.u);
         return enviar(res, 200, r);
@@ -311,10 +311,14 @@ const servidor = http.createServer(async (req, res) => {
         try {
           if (rota === '/api/implantacoes' && req.method === 'GET') {
             const lista = (await implantacao.listar()).filter(p => auth.podeProjetoImpl(usuario, p.id));
+            // "última modificação por": nome de quem alterou (aparece na Visão geral do CTA HUB)
+            try { const nomes = new Map((await auth.listarPublico()).map(u => [String(u.usuario).toLowerCase(), u.nome || u.usuario]));
+              for (const p of lista) { const k = String(p.atualizado_por || '').toLowerCase(); if (k && k !== 'sistema') p.atualizado_nome = nomes.get(k) || p.atualizado_por; } } catch {}
             return enviar(res, 200, { projetos: lista, persistente: implantacao.persistente(),
-              abas: { geral: verGeral, impl: verImpl }, criar: auth.todosProjetosImpl(usuario) && !usuario.somenteLeitura, leitura: !!usuario.somenteLeitura, admin: usuario.papel === 'admin' });
+              abas: { geral: verGeral, impl: verImpl }, criar: auth.todosProjetosImpl(usuario) && !auth.leituraHub(usuario), leitura: auth.leituraHub(usuario), admin: usuario.papel === 'admin' });
           }
           if (rota === '/api/implantacoes' && req.method === 'POST') {
+            if (auth.leituraHub(usuario)) return enviar(res, 403, { erro: 'No CTA HUB, só Supervisor ou acima pode criar ou alterar arquivos.' });
             if (!auth.todosProjetosImpl(usuario)) return enviar(res, 403, { erro: 'Somente quem tem acesso a todos os projetos pode criar um novo.' });
             return enviar(res, 200, await implantacao.criar(await lerJson(req, 5000), usuario.usuario));
           }
@@ -332,6 +336,7 @@ const servidor = http.createServer(async (req, res) => {
           if (rota === '/api/implantacoes/apagar' && req.method === 'POST') {
             const { id, senha } = await lerJson(req, 2000);
             exigirProjeto(id);
+            if (auth.leituraHub(usuario)) return enviar(res, 403, { erro: 'No CTA HUB, só Supervisor ou acima pode excluir arquivos.' });
             if (excedeu(tentativas, 'apagar:' + usuario.usuario, 5)) return enviar(res, 429, { erro: 'Muitas tentativas. Aguarde 10 minutos.' });
             if (!(await auth.senhaDeAdmin(senha))) return enviar(res, 403, { erro: 'Senha de administrador incorreta.' });
             await implantacao.apagar(id, usuario.usuario);

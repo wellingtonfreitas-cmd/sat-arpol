@@ -142,7 +142,7 @@ async function sincronizar(id, patch, autor) {
     if (!Array.isArray(dados.rows)) throw new Error('Dados inválidos.');
     const rev = Math.max(Date.now(), (Number(atual.rev) || 0) + 1);
     dados.rev = rev;
-    const mud = { dados, rev, atualizado_por: patch ? autor : atual.atualizado_por, atualizado_em: new Date().toISOString() };
+    const mud = { dados, rev, atualizado_por: patch ? autor : atual.atualizado_por, atualizado_em: patch ? new Date().toISOString() : (atual.atualizado_em || new Date().toISOString()) };
     await comFallback(async banco => {
       if (banco) await db.atualizar('implantacoes', `id=eq.${db.q(id)}`, mud);
       else memoria.set(id, { ...memoria.get(id), ...mud });

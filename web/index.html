@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=133">
+  <link rel="stylesheet" href="style.css?v=134">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -137,8 +137,11 @@
     <div class="painel-corpo">
       <section id="pn-geral" class="pn ativo">
         <div id="pn-kpis" class="pn-kpis"></div>
+        <div id="pn-ultima" class="pn-ultima"></div>
         <h3 class="pn-tit">Projetos de implantação</h3>
         <div id="pn-barras" class="pn-barras"></div>
+        <h3 class="pn-tit">Últimas modificações</h3>
+        <div id="pn-mods" class="pn-mods"></div>
       </section>
       <section id="pn-impl" class="pn">
         <div class="pn-cab">
@@ -498,16 +501,25 @@
   <div id="modal-moderador" class="modal oculto">
     <div class="caixa larga">
       <button class="fechar" data-fechar>&times;</button>
-      <h3 class="titulo-mod">🛡️ Painel do CTA Administrador</h3>
+      <header class="mod-cab">
+        <div class="mod-cab-ic">🛡️</div>
+        <div class="mod-cab-tx"><h3 class="titulo-mod">Painel do CTA Administrador</h3>
+          <p class="mod-cab-sub">Cadastros, acessos e base de conhecimento da Central Técnica Arpol</p></div>
+        <div id="mod-kpis" class="mod-kpis"></div>
+      </header>
+      <div class="mod-corpo">
       <nav class="abas-mod">
-        <button class="aba-mod ativa" data-mod="usuarios">Usuários</button>
-        <button class="aba-mod" data-mod="cadastros">Cadastros ativos</button>
-        <button class="aba-mod" data-mod="desativados">Cadastros desativados <span id="selo-desat" class="selo-num cinza oculto"></span></button>
-        <button class="aba-mod" data-mod="bloqueados">Cadastros bloqueados <span id="selo-bloq" class="selo-num oculto"></span></button>
-        <button class="aba-mod so-admin" data-mod="conteudos">Base</button>
-        <button class="aba-mod so-admin" data-mod="casos">Casos <span id="selo-casos" class="selo-num oculto"></span></button>
-        <button class="aba-mod so-admin" data-mod="resumo">Resumo</button>
+        <span class="abas-grupo">Pessoas</span>
+        <button class="aba-mod ativa" data-mod="usuarios"><i>➕</i> Novo usuário</button>
+        <button class="aba-mod" data-mod="cadastros"><i>👥</i> Cadastros ativos</button>
+        <button class="aba-mod" data-mod="desativados"><i>⏸️</i> Cadastros desativados <span id="selo-desat" class="selo-num cinza oculto"></span></button>
+        <button class="aba-mod" data-mod="bloqueados"><i>🔒</i> Cadastros bloqueados <span id="selo-bloq" class="selo-num oculto"></span></button>
+        <span class="abas-grupo so-admin">Conhecimento</span>
+        <button class="aba-mod so-admin" data-mod="conteudos"><i>📚</i> Base</button>
+        <button class="aba-mod so-admin" data-mod="casos"><i>🧩</i> Casos <span id="selo-casos" class="selo-num oculto"></span></button>
+        <button class="aba-mod so-admin" data-mod="resumo"><i>📊</i> Resumo</button>
       </nav>
+      <div class="mod-conteudo">
 
       <section class="painel-mod" id="mod-cadastros">
         <input id="cad-busca" class="cad-busca" type="search" name="cta-filtro-cadastros" autocomplete="off" data-lpignore="true" data-1p-ignore placeholder="Buscar por nome, login ou nível…">
@@ -578,6 +590,8 @@
         <div class="rotulo-mod">Respostas avaliadas com 👎</div>
         <div id="resumo-negativas" class="lista-simples"></div>
       </section>
+      </div>
+      </div>
 
       <div id="mod-msg" class="mod-msg"></div>
     </div>
@@ -663,10 +677,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=133"></script>
+  <script src="versao.js?v=134"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=133"></script>
+  <script src="app.js?v=134"></script>
 </body>
 </html>

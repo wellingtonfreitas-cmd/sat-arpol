@@ -273,6 +273,12 @@ async function gerenciar(dados, quem) {
     }
     case 'modulos': {
       u = exigir(alvo);
+      // Abaixo de Supervisor, o acesso é definido pelo SUPERIOR IMEDIATO (ou pelo CTA Administrador)
+      const pAlvo = await perfis.perfil(u.usuario), nA = perfis.nivelDe(u, pAlvo);
+      if (!souAdmin && rank(nA) > rank('supervisor') && pAlvo.superior && String(pAlvo.superior).toLowerCase() !== quemObj.usuario.toLowerCase()) {
+        const chefe = acharUsuario(lista, pAlvo.superior);
+        throw new Error(`O acesso de ${u.nome || u.usuario} é definido pelo superior imediato${chefe ? ' (' + (chefe.nome || chefe.usuario) + ')' : ''}.`);
+      }
       const antes = (u.modulos || []).includes('feedback-gestao');
       u.modulos = limparModulos(modulos);
       // "Gerenciar feedbacks" só é dado ou tirado por gerente ou administrador; cliente nunca recebe
@@ -280,6 +286,7 @@ async function gerenciar(dados, quem) {
       const pode = ['admin', 'diretor', 'gerente'].includes(quemObj.nivel) && nAlvo !== 'cliente';
       const depois = pode ? u.modulos.includes('feedback-gestao') : antes && nAlvo !== 'cliente';
       u.modulos = u.modulos.filter(m => m !== 'feedback-gestao').concat(depois ? ['feedback-gestao'] : []);
+      if (nAlvo === 'cliente' || rank(nAlvo) <= rank('supervisor')) u.modulos = u.modulos.filter(m => m !== 'hub-editar');
       break;
     }
     case 'senha': validarSenha(senha); u = exigir(alvo); u.senha = hashSenha(String(senha)); u.trocar_senha = u.usuario !== quemObj.usuario; encerrarSessao = u.usuario !== quemObj.usuario; mudarPerfil = p => { delete p.pedido; }; break;
@@ -366,4 +373,12 @@ async function listarPublico() {
   }).filter(u => !u.excluido);
 }
 
-module.exports = { registrarAcesso, SENHA_PADRAO, GERENCIA, RX_LOGIN, rank, usuarioPorLogin, pedirRestauracao, senhaDeAdmin, podeHub, podeAbaHub, todosProjetosImpl, podeProjetoImpl, podeAbrir, definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };
+// CTA HUB: abaixo de Supervisor (técnico, campo, cliente) só visualiza; não altera nenhum arquivo
+// (técnico e campo só alteram se o superior imediato liberar "hub-editar" no cadastro deles; cliente nunca)
+function leituraHub(u) {
+  if (!u) return true;
+  if (u.somenteLeitura || u.nivel === 'cliente') return true;
+  if (['admin', 'diretor', 'gerente', 'coordenador', 'supervisor'].includes(u.nivel)) return false;
+  return !(Array.isArray(u.modulos) && u.modulos.includes('hub-editar'));
+}
+module.exports = { leituraHub, registrarAcesso, SENHA_PADRAO, GERENCIA, RX_LOGIN, rank, usuarioPorLogin, pedirRestauracao, senhaDeAdmin, podeHub, podeAbaHub, todosProjetosImpl, podeProjetoImpl, podeAbrir, definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };
