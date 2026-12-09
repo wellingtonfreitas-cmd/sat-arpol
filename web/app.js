@@ -2338,8 +2338,58 @@
     melhor.scrollIntoView?.({ block: 'nearest' }); melhor.click();
     return (melhor.textContent || melhor.getAttribute('aria-label') || alvo).replace(/\s+/g, ' ').trim().slice(0, 60);
   }
+  // Nome de projeto dito por voz ("Meli cidade", "felicidade") → projeto de implantação mais parecido
+  function distTxt(a, b) { let ant = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) { const at = [i]; for (let j = 1; j <= b.length; j++) at[j] = Math.min(ant[j] + 1, at[j - 1] + 1, ant[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); ant = at; } return ant[b.length]; }
+  function acharProjetoImpl(frase) {
+    const ws = semAcento(frase || '').split(/[^a-z0-9]+/).filter(Boolean); let melhor = null, nota = 0;
+    for (const p of projetosImpl) {
+      const alvo = semAcento(p.nome).replace(/[^a-z0-9]/g, ''); if (!alvo) continue;
+      for (let i = 0; i < ws.length; i++) for (let k = 1; k <= 4 && i + k <= ws.length; k++) {
+        const g = ws.slice(i, i + k).join(''); if (Math.abs(g.length - alvo.length) > 3) continue;
+        const s = alvo.length < 4 ? (g === alvo ? 1 : 0) : 1 - distTxt(g, alvo) / Math.max(g.length, alvo.length);
+        if (s > nota) { nota = s; melhor = p; }
+      }
+    }
+    return nota >= 0.8 ? melhor : null;
+  }
+  // abre uma aba dentro do projeto aberto (Cronograma, Lista Consolidada…): a página do projeto responde se achou
+  function abaNoProjeto(nomeAba, espera = 6000) {
+    const fr = $('#modulo-frame'); if (!fr || !fr.contentWindow) return Promise.resolve(null);
+    return new Promise(ok => {
+      let feito = false, tentativas = 0;
+      const fim = v => { if (feito) return; feito = true; window.removeEventListener('message', ouvir); ok(v); };
+      const ouvir = ev => { if (ev.source === fr.contentWindow && ev.data && ev.data.type === 'cta-impl:aba-ok') { if (ev.data.ok || tentativas > 6) fim(ev.data); } };
+      window.addEventListener('message', ouvir);
+      const enviar = () => { if (feito) return; tentativas++; try { fr.contentWindow.postMessage({ type: 'cta-impl:aba', nome: nomeAba }, '*'); } catch {} if (tentativas < 12) setTimeout(enviar, espera / 12); else fim(null); };
+      enviar();
+    });
+  }
+  const implNaTela = () => !$('#tela-modulo').classList.contains('oculto') && String(moduloAberto || '').startsWith('impl:');
   async function irPara(destino, nome, aba) {
     const d = semAcento(destino || nome || '').replace(/^cta\s*/, '').trim();
+    // Projeto de implantação pelo nome (destino ou aba podem trazer o nome): abre o projeto e, se pedido, a aba dele
+    if (d || aba) {
+      if (!projetosImpl.length) { try { projetosImpl = (await api('/api/implantacoes')).projetos || []; } catch {} }
+      const pj = acharProjetoImpl(destino || nome) || (/implanta|projeto|hub|^$/.test(d) ? acharProjetoImpl(aba) : null);
+      if (pj) {
+        const abaDentro = aba && !acharProjetoImpl(aba) ? aba : '';
+        if (!(implNaTela() && implAberto === pj.id)) {
+          document.querySelectorAll('.modal').forEach(m => { if (m.id !== 'modal-ditado') m.classList.add('oculto'); });
+          ['#tela-supply', '#tela-team', '#tela-feedback', '#tela-activemind'].forEach(t => $(t)?.classList.add('oculto'));
+          await abrirImpl(pj.id);
+          if (!implNaTela()) return { ok: false, motivo: $('#pn-msg').textContent || `não foi possível abrir o projeto ${pj.nome} (verifique o acesso)` };
+        }
+        const r = { ok: true, aberto: 'Implantação · ' + pj.nome };
+        if (abaDentro) { const a = await abaNoProjeto(abaDentro); if (a && a.ok) r.opcao = a.aba; else r.aviso = `não encontrei a aba "${abaDentro}" no projeto`; }
+        return r;
+      }
+      // projeto já aberto: "abre a Lista Consolidada" / "vai para o Cronograma"
+      if (implNaTela() && !/^(principal|inicio|voltar|fechar|hub|painel)$/.test(d)) {
+        const a = await abaNoProjeto(aba || destino || nome, 2500);
+        if (a && a.ok) return { ok: true, aberto: $('#modulo-titulo').textContent, opcao: a.aba };
+      }
+    }
     // Cadastros / painel do moderador (só quem gerencia cadastros)
     const MOD = { cadastros: 'cadastros', 'cadastros ativos': 'cadastros', usuarios: 'usuarios', moderador: 'usuarios', 'painel do moderador': 'usuarios', 'painel do cta administrador': 'usuarios', 'cta administrador': 'usuarios',
       'cadastros desativados': 'desativados', desativados: 'desativados', 'cadastros bloqueados': 'bloqueados', bloqueados: 'bloqueados', };

@@ -109,6 +109,22 @@
     if (patch) try { fetch('/implantacao/sinc', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json', 'x-passe': C.passe }, body: JSON.stringify({ id: C.id, rev: rev, patch: patch }) }); } catch (e) {}
   });
   window.addEventListener('message', function (ev) { var d = ev.data || {}; if (d.type === 'cta-impl:enviar-agora') sincronizar(false); });
+  // O CyberBot pede para abrir uma aba do projeto ("abre a Lista Consolidada"): clica na aba de nome mais parecido
+  window.addEventListener('message', function (ev) {
+    var d = ev.data || {}; if (d.type !== 'cta-impl:aba') return;
+    var sa = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); };
+    var alvo = sa(d.nome).replace(/^(a |o )?(aba |tela )?(de |do |da )?/, ''), melhor = null, pts = 0;
+    var bts = document.querySelectorAll('nav button, nav a, [data-v], .emp-aba, button');
+    for (var i = 0; i < bts.length; i++) {
+      var b = bts[i]; if (!b.offsetParent) continue; var tx = sa(b.textContent); if (!tx || tx.length > 40) continue;
+      var p = tx === alvo ? 100 : tx.indexOf(alvo) === 0 ? 80 : (alvo && tx.indexOf(alvo) >= 0) ? 60 : 0;
+      if (!p) { var ws = alvo.split(' ').filter(function (w) { return w.length > 2; }); var ok = ws.filter(function (w) { return tx.indexOf(w) >= 0; }).length; if (ws.length && ok === ws.length) p = 40; }
+      if (b.closest && b.closest('nav')) p += 5;
+      if (p > pts) { pts = p; melhor = b; }
+    }
+    if (melhor) { melhor.click(); try { melhor.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+    try { ev.source.postMessage({ type: 'cta-impl:aba-ok', ok: !!melhor, aba: melhor ? melhor.textContent.trim() : '' }, '*'); } catch (e) {}
+  });
   window.__ctaSincronizar = sincronizar;
   setTimeout(function () { sincronizar(false); }, 2500);
 })();
