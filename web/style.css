@@ -1408,3 +1408,55 @@ html:not(.tema-claro) .tav-p.ok { color: #6ee7a0; }
 .tav-pes:hover { background: rgba(27,143,196,.07); } .tav-pes small { margin-left: auto; color: var(--suave); font-size: 11px; }
 .tav-botoes { display: flex; gap: 10px; justify-content: flex-end; }
 .tav-cab .btn-primario { width: auto; flex: none; padding: 10px 18px; }
+
+/* ================= V.129: Active Mind · painel à esquerda, ranking compacto à direita ================= */
+.am-dash2 { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, .9fr); gap: 16px; align-items: start; max-width: 1180px; margin: 0 auto; }
+@media (max-width: 900px) { .am-dash2 { grid-template-columns: 1fr; } }
+.amd { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.amd-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.amd-kpi { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 16px; background: var(--painel, #fff); border: 1px solid var(--borda); }
+html.tema-claro .amd-kpi, html.tema-claro .amd-card { background: #fff; }
+.amd-ic { width: 44px; height: 44px; flex: none; display: grid; place-items: center; font-size: 22px; border-radius: 12px; background: linear-gradient(135deg, rgba(31,122,224,.14), rgba(232,184,74,.2)); }
+.amd-kpi b { display: block; font-size: 24px; font-weight: 800; color: var(--texto); line-height: 1.1; }
+.amd-kpi span { display: block; font-size: 12.5px; font-weight: 600; color: var(--texto); }
+.amd-kpi small { display: block; font-size: 11.5px; color: var(--suave); }
+.amd-card { padding: 14px 16px; border-radius: 16px; background: var(--painel, #fff); border: 1px solid var(--borda); }
+.amd-tit { font-weight: 800; font-size: 14.5px; color: var(--texto); margin-bottom: 8px; }
+.amd-linha { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--borda); }
+.amd-linha:first-of-type { border-top: 0; }
+.amd-data { width: 46px; flex: none; text-align: center; border-radius: 10px; padding: 4px 0; background: linear-gradient(180deg, #123f86, #0b2a5c); color: #fff; font-size: 10.5px; text-transform: uppercase; }
+.amd-data b { display: block; font-size: 18px; line-height: 1.1; color: #f3c94e; }
+.amd-l-t { min-width: 0; flex: 1; } .amd-l-t b { display: block; font-size: 13.5px; color: var(--texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.amd-l-t small { font-size: 11.5px; color: var(--suave); }
+.amd-l-s .btn-ciente { margin: 0; padding: 6px 12px; }
+.amd-ok { font-size: 12px; font-weight: 700; color: #15803d; }
+.amd-dias { font-size: 11.5px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: rgba(31,122,224,.12); color: #1f6fd0; }
+.amd-dias.urg { background: rgba(224,138,0,.18); color: #a45a00; }
+/* ranking com glamour */
+.am-rank { position: relative; padding: 16px 14px 12px; border-radius: 20px; color: #fff; overflow: hidden;
+  background: radial-gradient(120% 70% at 50% 0%, rgba(243,201,78,.28), transparent 60%), linear-gradient(170deg, #0b2a5c 0%, #071a3d 70%);
+  border: 1px solid rgba(232,184,74,.55); box-shadow: 0 14px 36px rgba(7,26,61,.35), inset 0 1px 0 rgba(255,255,255,.1); }
+.am-rank-tit { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+.am-rank-tit span { font-size: 16px; font-weight: 900; letter-spacing: .04em; background: linear-gradient(180deg, #fff3b0, #e8b84a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.am-rank-tit small { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.6); }
+.am-rank .am-aviso { background: rgba(243,201,78,.15); color: #fff; font-size: 12px; }
+.am-rank .am-podio { gap: 6px; padding-top: 4px; }
+.am-rank .am-trofeu { width: 64px !important; height: 84px !important; }
+.am-rank .am-podio-col.p1 .am-trofeu { width: 84px !important; height: 110px !important; }
+.am-rank .am-avatar { width: 38px; height: 38px; font-size: 13px; border-width: 2px; }
+.am-rank .am-podio-col.p1 .am-avatar { width: 46px; height: 46px; font-size: 15px; }
+.am-rank .am-nome { color: #fff; font-size: 12px; } .am-rank .am-pts { color: rgba(255,255,255,.7); font-size: 11px; }
+.am-rank .am-podio-col.p1 .am-degrau { height: 54px; } .am-rank .am-podio-col.p2 .am-degrau { height: 40px; } .am-rank .am-podio-col.p3 .am-degrau { height: 30px; }
+.am-rank .am-degrau { font-size: 14px; }
+.am-rank .am-lista { border-top-color: rgba(255,255,255,.15); margin-top: 8px; padding-top: 6px; gap: 2px; }
+.am-rank .am-linha { color: #fff; font-size: 12.5px; padding: 5px 6px; grid-template-columns: 30px 26px 1fr auto; }
+.am-rank .am-linha:hover { background: rgba(255,255,255,.06); }
+.am-rank .am-linha.vazia { color: rgba(255,255,255,.45); }
+.am-rank .am-pos { color: #e8b84a; } .am-rank .am-av-p { width: 24px; height: 24px; font-size: 10px; background: rgba(255,255,255,.15); }
+.am-rank .am-linha.eu { background: rgba(243,201,78,.18); }
+/* Cursos pela Arpol */
+.am-arpol { margin-bottom: 18px; }
+.am-sep { font-weight: 800; font-size: 15px; color: var(--texto); margin: 6px 0 10px; padding-top: 12px; border-top: 1px solid var(--borda); }
+.tav-org { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--suave); }
+.amd-kpi .amd-ic { display: grid; font-size: 22px; font-weight: 400; }
+.am-pub .btn-primario { width: auto; align-self: flex-start; padding: 10px 20px; }

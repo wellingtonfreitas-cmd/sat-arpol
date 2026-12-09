@@ -902,7 +902,7 @@
 
   // ---------- painel do moderador (cadastros: administrador, gerente e coordenador) ----------
   let souAdmin = false, souGerencia = false, souCliente = false, meuUsuario = '', meuNivel = 'tecnico';
-  let usuariosMod = [], niveisMod = { admin: 'Administrador', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', tecnico: 'Técnico',
+  let usuariosMod = [], niveisMod = { admin: 'Administrador', diretor: 'Diretor', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', tecnico: 'Técnico',
     'mecanico-especialista': 'Mecânico Especialista', mecanico: 'Mecânico', 'meio-oficial': '1/2 Oficial', assistente: 'Assistente', cliente: 'Cliente' };
   let projetosImplMod = null; // projetos de implantação para marcar acesso por projeto
   const ORDEM_NIVEL = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente', 'cliente'];
@@ -1484,7 +1484,7 @@
     try {
       await api('/api/avisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'ciente', id }) });
       AVISOS.itens = AVISOS.itens.filter(a => a.id !== id);
-      if (!$('#tela-team').classList.contains('oculto')) carregarTeam(); else carregarHub();
+      if (!$('#tela-team').classList.contains('oculto')) carregarTeam(); else if (!$('#tela-activemind').classList.contains('oculto')) recarregarAM(); else carregarHub();
     } catch (e) { $('#hub-msg').textContent = e.message; }
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-ciente]'); if (b) { b.disabled = true; cienteAviso(b.dataset.ciente); } });
@@ -2692,39 +2692,41 @@
       <div class="tav-lista">${lista.length ? lista.map(card).join('') : `<div class="tm-nada">${reu ? 'Nenhuma reunião marcada.' : 'Nenhum chamado aberto.'}</div>`}</div>
       ${fechados.length ? `<details class="tav-fechados"><summary>${reu ? 'Reuniões encerradas' : 'Chamados encerrados'} (${fechados.length})</summary>${fechados.map(card).join('')}</details>` : ''}`;
   }
-  function formAvisoTeam(tipo) {
-    const A = TM.av, reu = tipo === 'reuniao', crits = A.criticidades || {};
-    const GRUPOS = [['diretor', 'Diretores'], ['gerente', 'Gerentes'], ['coordenador', 'Coordenadores'], ['supervisor', 'Supervisores']];
+  function formAvisoTeam(tipo, op = {}) {
+    const A = op.av || TM.av, reu = tipo === 'reuniao' || tipo === 'curso', curso = tipo === 'curso', crits = A.criticidades || {};
+    const alvo = op.alvo || '#tav-form', depois = op.depois || carregarTeam;
+    const GRUPOS = [['diretor', 'Diretores'], ['gerente', 'Gerentes'], ['coordenador', 'Coordenadores'], ['supervisor', 'Supervisores'], ...(curso ? [['campo', 'Técnicos e campo']] : [])];
     const pessoas = (A.pessoas || []).filter(p => tmK(p.usuario) !== tmK(meuUsuario)).sort((a, b) => rankNivel(a.nivel) - rankNivel(b.nivel) || String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
     const critHtml = ['2', '1', '0', 'extremo'].filter(c => crits[c] && (c !== 'extremo' || A.podeExtremo)).map(c => `<label class="tav-crit ${crits[c].nivel}">
         <input type="radio" name="tav-crit" value="${c}" ${c === '1' ? 'checked' : ''}><span class="tav-crit-t">${c === 'extremo' ? '🚨 Extrema urgência' : c + ' · ' + crits[c].nome}</span>
         <span class="tav-crit-d">${esc(crits[c].texto)}</span></label>`).join('');
-    $('#tav-form').innerHTML = `<form class="tav-novo" id="tav-novo" autocomplete="off">
-      <div class="tav-tit2">${reu ? '📅 Marcar reunião' : '🛠️ Abrir chamado'}</div>
-      <input id="tav-titulo" maxlength="120" placeholder="${reu ? 'Assunto da reunião' : 'Ocorrência (ex.: Chiller 2 parado — Hospital Central)'}" required>
-      <textarea id="tav-texto" rows="2" maxlength="1500" placeholder="${reu ? 'Pauta (opcional)' : 'Descrição da ocorrência'}"></textarea>
+    $(alvo).innerHTML = `<form class="tav-novo" id="tav-novo" autocomplete="off">
+      <div class="tav-tit2">${curso ? '🏢 Novo curso pela Arpol' : reu ? '📅 Marcar reunião' : '🛠️ Abrir chamado'}</div>
+      ${curso ? `<label class="tav-org">Organizador <input id="tav-org" maxlength="80" value="${esc(NOME || meuUsuario || '')}" required></label>` : ''}
+      <input id="tav-titulo" maxlength="120" placeholder="${curso ? 'Nome do curso (ex.: NR-35 Trabalho em altura)' : reu ? 'Assunto da reunião' : 'Ocorrência (ex.: Chiller 2 parado — Hospital Central)'}" required>
+      <textarea id="tav-texto" rows="2" maxlength="1500" placeholder="${curso ? 'Conteúdo, carga horária, o que levar (opcional)' : reu ? 'Pauta (opcional)' : 'Descrição da ocorrência'}"></textarea>
       <div class="tav-linha"><label>${reu ? 'Data e horário' : 'Prazo (opcional)'} <input type="datetime-local" id="tav-quando" ${reu ? 'required' : ''}></label>
-        ${reu ? '<label>Local / link <input id="tav-local" maxlength="160" placeholder="Sala, endereço ou link da chamada"></label>' : '<label>Local <input id="tav-local" maxlength="160" placeholder="Contrato, cliente ou endereço"></label>'}</div>
+        ${reu ? `<label>Local / link <input id="tav-local" maxlength="160" placeholder="Sala, endereço ou link da chamada"></label>` : '<label>Local <input id="tav-local" maxlength="160" placeholder="Contrato, cliente ou endereço"></label>'}</div>
       ${reu ? '' : `<div class="tav-crits">${critHtml}</div>`}
       <div class="tav-sel"><div class="tav-sel-cab"><b>Envolvidos</b> <span id="tav-cont">0 selecionados</span>
         <span class="tav-rapido">${GRUPOS.map(([n, r]) => `<button type="button" data-grupo="${n}">+ Todos ${r}</button>`).join('')}<button type="button" data-grupo="">Limpar</button></span></div>
         <input type="search" id="tav-busca" placeholder="Buscar pessoa…">
-        <div class="tav-pessoas">${pessoas.map(p => `<label class="tav-pes" data-nivel="${p.nivel}"><input type="checkbox" value="${esc(p.usuario)}"><span>${esc(p.nome)}</span><small>${esc(tmNivel(p.nivel))}</small></label>`).join('')}</div></div>
-      <div class="tav-botoes"><button type="button" class="btn-sec" data-av-cancelar>Cancelar</button><button type="submit" class="btn-primario">${reu ? 'Marcar e avisar' : 'Abrir chamado e avisar'}</button></div>
+        <div class="tav-pessoas">${pessoas.map(p => `<label class="tav-pes" data-nivel="${p.nivel}"><input type="checkbox" value="${esc(p.usuario)}"><span>${esc(p.nome)}</span><small>${esc(TM.dados ? tmNivel(p.nivel) : nomeNivel(p.nivel))}</small></label>`).join('')}</div></div>
+      <div class="tav-botoes"><button type="button" class="btn-sec" data-av-cancelar>Cancelar</button><button type="submit" class="btn-primario">${curso ? 'Publicar e avisar participantes' : reu ? 'Marcar e avisar' : 'Abrir chamado e avisar'}</button></div>
       <div id="tav-msg" class="mod-msg"></div></form>`;
     const f = $('#tav-novo'), cont = () => { $('#tav-cont').textContent = `${f.querySelectorAll('.tav-pes input:checked').length} selecionado(s)`; };
     f.addEventListener('change', cont);
     f.querySelector('.tav-rapido').addEventListener('click', e => { const b = e.target.closest('[data-grupo]'); if (!b) return;
-      f.querySelectorAll('.tav-pes').forEach(l => { const i = l.querySelector('input'); if (!b.dataset.grupo) i.checked = false; else if (l.dataset.nivel === b.dataset.grupo) i.checked = true; }); cont(); });
+      f.querySelectorAll('.tav-pes').forEach(l => { const i = l.querySelector('input'); if (!b.dataset.grupo) i.checked = false; else if (l.dataset.nivel === b.dataset.grupo || (b.dataset.grupo === 'campo' && rankNivel(l.dataset.nivel) >= 5)) i.checked = true; }); cont(); });
     $('#tav-busca').addEventListener('input', e => { const q = semAcento(e.target.value); f.querySelectorAll('.tav-pes').forEach(l => l.classList.toggle('oculto', q && !semAcento(l.textContent).includes(q))); });
-    f.querySelector('[data-av-cancelar]').addEventListener('click', () => { $('#tav-form').innerHTML = ''; });
+    f.querySelector('[data-av-cancelar]').addEventListener('click', () => { $(alvo).innerHTML = ''; });
     f.addEventListener('submit', async e => {
       e.preventDefault();
       const para = [...f.querySelectorAll('.tav-pes input:checked')].map(i => i.value);
       const q = $('#tav-quando').value;
-      const corpo = { acao: 'criar', tipo, titulo: $('#tav-titulo').value, texto: $('#tav-texto').value, local: $('#tav-local').value, quando: q ? new Date(q).toISOString() : '', para,
+      const corpo = { acao: 'criar', tipo, organizador: curso ? $('#tav-org').value : undefined, titulo: $('#tav-titulo').value, texto: $('#tav-texto').value, local: $('#tav-local').value, quando: q ? new Date(q).toISOString() : '', para,
         criticidade: reu ? undefined : f.querySelector('input[name=tav-crit]:checked')?.value };
-      try { await api('/api/avisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) }); await carregarTeam(); $('#tm-msg').textContent = reu ? '✅ Reunião marcada. Os convidados foram avisados.' : '✅ Chamado aberto. Os envolvidos foram avisados.'; }
+      try { await api('/api/avisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) }); await depois(); const m = $(op.msg || '#tm-msg'); if (m) m.textContent = curso ? '✅ Curso publicado. Os participantes foram avisados.' : reu ? '✅ Reunião marcada. Os convidados foram avisados.' : '✅ Chamado aberto. Os envolvidos foram avisados.'; }
       catch (er) { $('#tav-msg').textContent = er.message; }
     });
     f.scrollIntoView({ behavior: 'smooth', block: 'start' }); $('#tav-titulo').focus();
@@ -3216,8 +3218,8 @@
     $('#tela-activemind').classList.remove('oculto');
     abaActiveMind('dashboard');
     api('/api/activemind', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'visto' }) }).then(() => { const am = projetosHub.find(p => p.chave === 'activemind'); if (am) am.alerta = null; }).catch(() => {});
-    try { AM.dados = await api('/api/activemind'); $('#am-msg').textContent = ''; }
-    catch (e) { AM.dados = { ranking: [], cursos: [], participantes: 0, meusPontos: 0, gameEmDesenvolvimento: true }; $('#am-msg').textContent = e.message; }
+    try { const [d, av] = await Promise.all([api('/api/activemind'), api('/api/avisos').catch(() => null)]); AM.dados = d; AM.av = av || { itens: [], pessoas: [] }; $('#am-msg').textContent = ''; }
+    catch (e) { AM.dados = { ranking: [], cursos: [], participantes: 0, meusPontos: 0, gameEmDesenvolvimento: true }; AM.av = { itens: [] }; $('#am-msg').textContent = e.message; }
     abaActiveMind(AM.aba);
   }
   function abaActiveMind(aba) {
@@ -3263,6 +3265,7 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
 <text x="80" y="183.8" text-anchor="middle" font-size="9.5" font-weight="900" letter-spacing=".04em" fill="${m[5]}" font-family="Segoe UI,Roboto,sans-serif">${pos}º LUGAR</text>
 <g fill="#fff"><path d="M50 18l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" opacity=".95"/><path d="M118 52l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z" opacity=".8"/></g></svg>`;
   }
+  const amArpol = () => ((AM.av || {}).itens || []).filter(a => a.tipo === 'curso' && !a.encerrado);
   function htmlAmRanking(d) {
     const r = d.ranking || [], top = [r[1], r[0], r[2]], ordem = [2, 1, 3];
     const podio = top.map((x, i) => { const pos = ordem[i];
@@ -3276,15 +3279,35 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
       return `<div class="am-linha${x && x.eu ? ' eu' : ''}${x ? '' : ' vazia'}"><span class="am-pos">${pos}º</span>
         <span class="am-av-p">${x ? esc(amIniciais(x.nome)) : ''}</span><span class="am-nm">${x ? esc(x.nome) : 'Posição livre'}</span>
         <span class="am-pt">${x ? x.pontos.toLocaleString('pt-BR') + ' pts' : '—'}</span></div>`; }).join('');
-    const vazio = !r.length;
-    return `<div class="am-dash">
-      <div class="am-kpis">
-        <div class="am-kpi"><b>${d.participantes || 0}</b><span>Participantes</span></div>
-        <div class="am-kpi"><b>${(d.meusPontos || 0).toLocaleString('pt-BR')}</b><span>Meus pontos</span></div>
-        <div class="am-kpi"><b>${r.find(x => x.eu)?.posicao ? r.find(x => x.eu).posicao + 'º' : '—'}</b><span>Minha posição</span></div>
-      </div>
-      <div class="am-card"><div class="am-tit">🏆 Ranking · Top 10</div>
-        ${vazio ? '<div class="am-aviso">🚧 O game está em desenvolvimento. O ranking começa a contar quando ele for lançado.</div>' : ''}
+    // ---- painel (esquerda): indicadores do módulo ----
+    const cursos = d.cursos || [], arpol = amArpol();
+    const hoje = d.hoje || new Date().toISOString().slice(0, 10);
+    const diasAte = lim => Math.round((Date.parse(lim + 'T12:00:00') - Date.parse(hoje + 'T12:00:00')) / 864e5);
+    const terminando = cursos.filter(c => c.limite && diasAte(c.limite) <= 3);
+    const meusArpol = arpol.filter(a => a.pendente || (a.participantes || []).some(p => tmK(p.usuario) === tmK(meuUsuario)));
+    const proximos = [...arpol].filter(a => a.quando).sort((a, b) => String(a.quando).localeCompare(String(b.quando))).slice(0, 4);
+    const minhaPos = r.find(x => x.eu)?.posicao;
+    const kpi = (ic, v, rot, det) => `<div class="amd-kpi"><span class="amd-ic">${ic}</span><div><b>${v}</b><span>${rot}</span>${det ? `<small>${det}</small>` : ''}</div></div>`;
+    const painel = `<div class="amd">
+        <div class="amd-kpis">
+          ${kpi('🎓', cursos.length, 'Cursos publicados', terminando.length ? `${terminando.length} com inscrição terminando` : 'inscrições abertas')}
+          ${kpi('🏢', arpol.length, 'Cursos pela Arpol', meusArpol.filter(a => a.pendente).length ? `${meusArpol.filter(a => a.pendente).length} aguardando seu ciente` : 'agendados')}
+          ${kpi('👥', d.participantes || 0, 'Participantes do game', 'ranking geral')}
+          ${kpi('⭐', minhaPos ? minhaPos + 'º' : '—', 'Minha posição', `${(d.meusPontos || 0).toLocaleString('pt-BR')} pontos`)}
+        </div>
+        <div class="amd-card"><div class="amd-tit">📅 Próximos cursos pela Arpol</div>
+          ${proximos.length ? proximos.map(a => `<div class="amd-linha"><span class="amd-data"><b>${new Date(a.quando).toLocaleDateString('pt-BR', { day: '2-digit' })}</b>${new Date(a.quando).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}</span>
+            <span class="amd-l-t"><b>${esc(a.titulo)}</b><small>${quandoTxt(a.quando)}${a.local ? ' · ' + esc(a.local) : ''} · Org.: ${esc(a.organizador || '')}</small></span>
+            <span class="amd-l-s">${a.pendente ? `<button type="button" class="btn-ciente" data-ciente="${esc(a.id)}">Ciente</button>` : `<span class="amd-ok">${a.cientes}/${a.total} ✓</span>`}</span></div>`).join('')
+            : '<div class="tm-nada">Nenhum curso pela Arpol agendado.</div>'}</div>
+        <div class="amd-card"><div class="amd-tit">⏳ Inscrições abertas</div>
+          ${cursos.length ? cursos.slice(0, 4).map(c => `<div class="amd-linha"><span class="amd-l-t"><b>${esc(c.titulo)}</b><small>${c.limite ? 'até ' + c.limite.split('-').reverse().join('/') : 'sem prazo'} · ${esc(c.publicadoPor || '')}</small></span>
+            <span class="amd-l-s">${c.limite ? `<span class="amd-dias${diasAte(c.limite) <= 1 ? ' urg' : ''}">${diasAte(c.limite) <= 0 ? 'último dia' : diasAte(c.limite) + 'd'}</span>` : ''}</span></div>`).join('')
+            : '<div class="tm-nada">Nenhum curso com inscrição aberta.</div>'}</div>
+      </div>`;
+    return `<div class="am-dash2">${painel}
+      <div class="am-rank"><div class="am-rank-tit"><span>🏆 Ranking</span><small>Top 10</small></div>
+        ${!r.length ? '<div class="am-aviso">🚧 Game em desenvolvimento: o ranking começa a contar no lançamento.</div>' : ''}
         <div class="am-podio">${podio}</div>
         <div class="am-lista">${resto}</div></div></div>`;
   }
@@ -3294,6 +3317,24 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
     const [a, m, d] = lim.split('-');
     const resto = dias <= 0 ? '<b>último dia!</b>' : dias === 1 ? 'termina amanhã' : `faltam ${dias} dias`;
     return `<div class="am-prazo${dias <= 1 ? ' urgente' : ''}">📅 Inscrições até ${d}/${m}/${a} · ${resto}</div>`;
+  }
+  function htmlAmArpol() {
+    const A = AM.av || {}, lista = amArpol().sort((a, b) => String(a.quando).localeCompare(String(b.quando)));
+    const card = a => `<div class="tav amarelo am-arpol-c">
+        <div class="tav-top"><span class="tav-nivel">🏢 Curso pela Arpol</span><span class="tav-quando">🕒 ${quandoTxt(a.quando)}</span></div>
+        <div class="tav-tit">${esc(a.titulo)}</div>${a.texto ? `<div class="tav-txt">${esc(a.texto)}</div>` : ''}
+        <div class="tav-meta">Organizador: <b>${esc(a.organizador || '')}</b>${a.local ? ' · 📍 ' + esc(a.local) : ''} · <b>${a.cientes}/${a.total}</b> ciente${a.total === 1 ? '' : 's'}${a.lembrete ? ' · ⏰ é amanhã' : ''}</div>
+        ${a.participantes ? `<div class="tav-part">${a.participantes.map(p => `<span class="tav-p ${p.ciente ? 'ok' : ''}" title="${p.ciente ? 'Ciente em ' + new Date(p.ciente).toLocaleString('pt-BR') : 'Aguardando ciente'}">${p.ciente ? '✓' : '•'} ${esc(p.nome)}</span>`).join('')}</div>` : ''}
+        <div class="tav-acoes">${a.pendente ? `<button type="button" class="btn-ciente" data-ciente="${esc(a.id)}">✅ Ciente</button>` : ''}
+          ${a.meu || souAdmin ? `<button type="button" class="btn-mini" data-am-encerrar="${esc(a.id)}">Encerrar curso</button>` : ''}</div></div>`;
+    return `<div class="am-arpol"><div class="tav-cab"><div><b>🏢 Cursos pela Arpol</b><span>O organizador escolhe os participantes: todos recebem o alerta e um lembrete um dia antes. Cada um marca "Ciente" e a lista mostra ✓.</span></div>
+        ${A.podeCriar ? '<button type="button" class="btn-primario" id="am-arpol-novo">🏢 Novo curso pela Arpol</button>' : ''}</div>
+      <div id="am-arpol-form"></div>
+      <div class="tav-lista">${lista.length ? lista.map(card).join('') : '<div class="tm-nada">Nenhum curso pela Arpol agendado.</div>'}</div></div>`;
+  }
+  async function recarregarAM() {
+    const [d, av] = await Promise.all([api('/api/activemind'), api('/api/avisos').catch(() => null)]);
+    AM.dados = d; AM.av = av || AM.av; abaActiveMind(AM.aba);
   }
   function htmlAmCursos(d) {
     const c = d.cursos || [];
@@ -3313,7 +3354,7 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
           ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener" class="btn-mini">▶ Abrir curso</a>` : ''}
           ${d.podePublicar ? `<button type="button" class="btn-mini perigo" data-am-apagar="${esc(x.id)}">Apagar</button>` : ''}</div></div>`).join('')}</div>`
       : `<div class="am-card am-vazio"><div class="am-ic">🎓</div><b>Cursos em breve</b><p>Aqui vão ficar os cursos e trilhas de capacitação. Cada curso concluído também vai somar pontos no ranking.</p></div>`;
-    return form + lista;
+    return htmlAmArpol() + `<div class="am-sep">🎓 Cursos publicados</div>` + form + lista;
   }
   // publicar / apagar curso
   $('#am-conteudo').addEventListener('submit', async e => {
@@ -3326,6 +3367,13 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
     } catch (er) { msg.textContent = er.message; }
   });
   $('#am-conteudo').addEventListener('click', async e => {
+    if (e.target.closest('#am-arpol-novo')) return formAvisoTeam('curso', { av: AM.av, alvo: '#am-arpol-form', depois: recarregarAM, msg: '#am-msg' });
+    const en = e.target.closest('[data-am-encerrar]');
+    if (en) {
+      if (await dialogo({ titulo: 'Encerrar curso', texto: 'Encerrar o curso e tirar o alerta dos participantes?', botoes: [['nao', 'Não'], ['sim', 'Sim, encerrar', 'perigo']] }) !== 'sim') return;
+      try { await api('/api/avisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'encerrar', id: en.dataset.amEncerrar }) }); recarregarAM(); } catch (er) { $('#am-msg').textContent = er.message; }
+      return;
+    }
     const b = e.target.closest('[data-am-apagar]'); if (!b) return;
     if (await dialogo({ titulo: 'Apagar curso', texto: 'Apagar este curso da lista?', botoes: [['nao', 'Não'], ['sim', 'Sim, apagar', 'perigo']] }) !== 'sim') return;
     try { await api('/api/activemind', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'apagar', id: b.dataset.amApagar }) }); AM.dados = await api('/api/activemind'); abaActiveMind('cursos'); }
