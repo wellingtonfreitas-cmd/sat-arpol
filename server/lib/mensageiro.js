@@ -30,12 +30,13 @@ function textoBoasVindas({ nome, usuario, senhaPadrao, senha }) {
     + `🌐 Acesse: ${SITE}\n\nNo site você também baixa o app para Android e Windows.`;
 }
 
-async function whatsappApi(celular, texto, nome, usuario) {
+// Modelo (template) aprovado na Meta, categoria Utilidade, com 4 variáveis: {{1}} nome, {{2}} login, {{3}} senha inicial, {{4}} site
+async function whatsappApi(celular, texto, nome, usuario, senhaTxt) {
   const token = process.env.WHATSAPP_TOKEN, id = process.env.WHATSAPP_PHONE_ID, modelo = process.env.WHATSAPP_TEMPLATE;
   if (!token || !id) return null;
   const corpo = modelo
     ? { messaging_product: 'whatsapp', to: celular, type: 'template', template: { name: modelo, language: { code: process.env.WHATSAPP_IDIOMA || 'pt_BR' },
-        components: [{ type: 'body', parameters: [{ type: 'text', text: String(nome || usuario) }, { type: 'text', text: usuario }, { type: 'text', text: SITE }] }] } }
+        components: [{ type: 'body', parameters: [{ type: 'text', text: String(nome || usuario).split(' ')[0] }, { type: 'text', text: usuario }, { type: 'text', text: senhaTxt }, { type: 'text', text: SITE }] }] } }
     : { messaging_product: 'whatsapp', to: celular, type: 'text', text: { body: texto } };
   const r = await fetch(`https://graph.facebook.com/v21.0/${id}/messages`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error(`WhatsApp ${r.status}: ${(await r.text()).slice(0, 200)}`);
@@ -55,7 +56,7 @@ async function boasVindas(dados) {
   const texto = textoBoasVindas(dados), assunto = 'Seu acesso ao CTA – Central Técnica Arpol', res = {};
   if (dados.celular) {
     res.whatsappLink = `https://wa.me/${dados.celular}?text=${encodeURIComponent(texto)}`;
-    try { res.whatsapp = (await whatsappApi(dados.celular, texto, dados.nome, dados.usuario)) ? 'enviado' : 'link'; }
+    try { res.whatsapp = (await whatsappApi(dados.celular, texto, dados.nome, dados.usuario, dados.senha === dados.senhaPadrao ? dados.senhaPadrao : 'a combinada com quem te cadastrou')) ? 'enviado' : 'link'; }
     catch (e) { console.warn('[CTA] WhatsApp:', e.message); res.whatsapp = 'falhou'; }
   }
   if (dados.email) {
