@@ -64,8 +64,8 @@ async function hierarquia(q, usuario) {
     while (c && !visto.has(c.usuario)) { acima.push(nomeDe(c)); visto.add(c.usuario); c = chefeDe(c); }
     const abaixo = []; arvore(alvo, 0, 4, abaixo);
     const conta = u => (filhos.get(sa(u.usuario)) || []).reduce((n, f) => n + 1 + conta(f), 0);
-    return { fonte: 'Hierarquia do CTA (chefe imediato de cada cadastro)', pessoa: nomeDe(alvo),
-      cadeia_ate_o_topo: acima.length ? [nomeDe(alvo), ...acima].join(' → ') : `${nomeDe(alvo)} está no topo (sem chefe imediato cadastrado)`,
+    return { fonte: 'Hierarquia do CTA (superior imediato de cada cadastro)', pessoa: nomeDe(alvo),
+      cadeia_ate_o_topo: acima.length ? [nomeDe(alvo), ...acima].join(' → ') : `${nomeDe(alvo)} está no topo (sem superior imediato cadastrado)`,
       subordinados_diretos: (filhos.get(sa(alvo.usuario)) || []).sort(ordem).map(nomeDe),
       total_abaixo: conta(alvo), estrutura_abaixo: abaixo.slice(1) };
   }

@@ -1009,12 +1009,12 @@
   }
   function opcoesChefe(u) {
     const cand = usuariosMod.filter(x => x.usuario !== (u && u.usuario) && x.ativo);
-    return `<option value="">— sem chefe imediato —</option>` + cand.map(x => `<option value="${esc(x.usuario)}" ${u && x.usuario.toLowerCase() === String(u.superior || '').toLowerCase() ? 'selected' : ''}>${esc(x.nome || x.usuario)} · ${esc(nomeNivel(x.nivel))}</option>`).join('');
+    return `<option value="">— sem superior imediato —</option>` + cand.map(x => `<option value="${esc(x.usuario)}" ${u && x.usuario.toLowerCase() === String(u.superior || '').toLowerCase() ? 'selected' : ''}>${esc(x.nome || x.usuario)} · ${esc(nomeNivel(x.nivel))}</option>`).join('');
   }
   function preencherNovo() {
     const sel = $('#nu-papel'); const atual = sel.value;
     sel.innerHTML = opcoesNivel(atual || 'tecnico');
-    $('#nu-superior').innerHTML = opcoesChefe(null).replace('— sem chefe imediato —', 'Chefe imediato (opcional — usado no CTA Team)');
+    $('#nu-superior').innerHTML = opcoesChefe(null).replace('— sem superior imediato —', 'Superior imediato');
   }
 
   const CAD_ABERTOS = new Set();
@@ -1050,10 +1050,10 @@
       const chefe = u.superior ? usuariosMod.find(x => x.usuario.toLowerCase() === u.superior.toLowerCase()) : null;
       const ponto = seloAcesso(u);
       l.innerHTML = `<div class="info"><b>${ponto}</b>
-        <span class="papel ${u.nivel === 'admin' ? 'admin' : ''}">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${contaAcessos(u)}${u.ativo ? '' : ' · desativado'}${u.bloqueado ? ' · 🔒 bloqueado' : ''}${u.pedido ? ' · pediu nova senha' : ''}${chefe ? ' · chefe: ' + esc(chefe.nome || chefe.usuario) : ''}</span></div>
+        <span class="papel ${u.nivel === 'admin' ? 'admin' : ''}">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${contaAcessos(u)}${u.ativo ? '' : ' · desativado'}${u.bloqueado ? ' · 🔒 bloqueado' : ''}${u.pedido ? ' · pediu nova senha' : ''}${chefe ? ' · gestor: ' + esc(chefe.nome || chefe.usuario) : ''}</span></div>
         ${mexe ? `<button data-a="senha">Senha</button><button data-a="restaurar" title="Volta para a senha padrão e pede uma nova no próximo acesso">Restaurar senha</button>` : ''}
         ${mexe && !eu ? `<button data-a="desativar">Desativar</button><button data-a="bloquear">🔒 Bloquear</button><button data-a="excluir" class="perigo">Excluir</button>` : ''}
-        ${mexe && !eu ? `<div class="cad-campos"><label>Nível <select data-c="nivel">${opcoesNivel(u.nivel)}</select></label><label>Chefe imediato <select data-c="superior">${opcoesChefe(u)}</select></label></div>` : ''}
+        ${mexe && !eu ? `<div class="cad-campos"><label>Nível <select data-c="nivel">${opcoesNivel(u.nivel)}</select></label><label>Superior imediato <select data-c="superior">${opcoesChefe(u)}</select></label></div>` : ''}
         <div class="acessos"><span class="rot">Acesso:</span></div>`;
       const acessos = l.querySelector('.acessos');
       // Abaixo de Supervisor, o acesso é definido pelo SUPERIOR IMEDIATO (ou pelo CTA Administrador)
@@ -1079,7 +1079,7 @@
       l.querySelectorAll('select[data-c]').forEach(sel => sel.addEventListener('change', () => {
         const c = sel.dataset.c;
         acaoUsuario(c === 'nivel' ? { acao: 'nivel', usuario: u.usuario, nivel: sel.value } : { acao: 'superior', usuario: u.usuario, superior: sel.value },
-          c === 'nivel' ? `Nível de ${u.nome || u.usuario}: ${nomeNivel(sel.value)}.` : 'Chefe imediato salvo.');
+          c === 'nivel' ? `Nível de ${u.nome || u.usuario}: ${nomeNivel(sel.value)}.` : 'Superior imediato salvo.');
       }));
       l.querySelectorAll('button[data-a]').forEach(b => b.addEventListener('click', async () => {
         const acao = b.dataset.a, quem = u.nome || u.usuario;
@@ -1121,7 +1121,7 @@
         const nome = l.querySelector('.info > b'); while (l.firstChild) det.appendChild(l.firstChild); cab.appendChild(nome);
         tg.type = 'button'; tg.className = 'cad-tg'; tg.title = 'Mostrar opções'; tg.setAttribute('aria-label', 'Mostrar opções de ' + (u.nome || u.usuario)); tg.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
         const meta = document.createElement('span'); meta.className = 'cad-meta';
-        meta.innerHTML = `<span class="cad-nivel nv-${esc(u.nivel)}">${esc(nomeNivel(u.nivel))}</span>${chefe ? `<span class="cad-chefe">chefe: ${esc(chefe.nome || chefe.usuario)}</span>` : ''}`;
+        meta.innerHTML = `<span class="cad-nivel nv-${esc(u.nivel)}">${esc(nomeNivel(u.nivel))}</span>${chefe ? `<span class="cad-chefe">Gestor: ${esc(chefe.nome || chefe.usuario)}</span>` : ''}`;
         cab.append(meta, tg); l.append(cab, det);
         const abrir = on => { l.classList.toggle('aberto', on); tg.title = on ? 'Recolher opções' : 'Mostrar opções'; if (on) CAD_ABERTOS.add(u.usuario); else CAD_ABERTOS.delete(u.usuario); };
         abrir(CAD_ABERTOS.has(u.usuario));
@@ -2952,7 +2952,7 @@
     const cartao = (tit, corpo, largo) => `<div class="tmd-card${largo ? ' largo' : ''}"><div class="tmd-card-t">${tit}</div>${corpo}</div>`;
     const alertas = [
       sups.filter(s => !tmContratosDe(s.usuario).length).length ? `<li>📄 <b>${sups.filter(s => !tmContratosDe(s.usuario).length).length}</b> supervisor(es) sem contrato</li>` : '',
-      semChefe.length ? `<li>🧭 <b>${semChefe.length}</b> sem chefe imediato: ${semChefe.slice(0, 6).map(p => esc(p.nome || p.usuario)).join(', ')}${semChefe.length > 6 ? '…' : ''}</li>` : '',
+      semChefe.length ? `<li>🧭 <b>${semChefe.length}</b> sem superior imediato: ${semChefe.slice(0, 6).map(p => esc(p.nome || p.usuario)).join(', ')}${semChefe.length > 6 ? '…' : ''}</li>` : '',
       nunca ? `<li>🔑 <b>${nunca}</b> ${nunca === 1 ? 'cadastro ainda não acessou' : 'cadastros ainda não acessaram'} o CTA</li>` : '',
     ].filter(Boolean).join('');
     return `<div class="tmd">
@@ -2994,7 +2994,7 @@
     let html = '';
     for (const s of sups) {
       const eq = tmFilhos(s.usuario).filter(p => tmCampo(p.nivel));
-      html += `${tmAdmin() ? `<h4 class="tm-grupo">Supervisor: ${esc(s.nome || s.usuario)}</h4>` : ''}` + (eq.length ? `<div class="tm-grade">${eq.map(card).join('')}</div>` : `<div class="tm-vazio">Nenhum técnico tem ${tmAdmin() ? 'este supervisor' : 'você'} como chefe imediato. O CTA Administrador define isso em <b>Painel do CTA Administrador › Cadastros</b>.</div>`);
+      html += `${tmAdmin() ? `<h4 class="tm-grupo">Supervisor: ${esc(s.nome || s.usuario)}</h4>` : ''}` + (eq.length ? `<div class="tm-grade">${eq.map(card).join('')}</div>` : `<div class="tm-vazio">Nenhum técnico tem ${tmAdmin() ? 'este supervisor' : 'você'} como superior imediato. O CTA Administrador define isso em <b>Painel do CTA Administrador › Cadastros</b>.</div>`);
     }
     if (tmAdmin()) {
       const soltos = d.pessoas.filter(p => tmCampo(p.nivel) && !sups.some(s => tmK(s.usuario) === tmK(p.superior)));
@@ -3018,7 +3018,7 @@
     // quem está neste nível (o servidor já manda só a própria pessoa e quem está abaixo dela; o administrador vê todos)
     const lista = d.pessoas.filter(p => p.nivel === nivel).sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
     const titulo = tmNivel(nivel).toLowerCase();
-    if (!lista.length) return `<div class="tm-vazio">Nenhum ${titulo} cadastrado${tmAdmin() ? '' : ' na sua equipe'}. O CTA Administrador define o nível e o chefe imediato em <b>Painel do CTA Administrador › Cadastros</b>.</div>`;
+    if (!lista.length) return `<div class="tm-vazio">Nenhum ${titulo} cadastrado${tmAdmin() ? '' : ' na sua equipe'}. O CTA Administrador define o nível e o superior imediato em <b>Painel do CTA Administrador › Cadastros</b>.</div>`;
     TM.abertos = TM.abertos || new Set();
     const plural = { diretor: 'Diretores', gerente: 'Gerentes', coordenador: 'Coordenadores', supervisor: 'Supervisores' }[nivel] || tmNivel(nivel);
     // Árvore recuada: cada pessoa em negrito com "v" para abrir; quem está abaixo aparece recuado logo embaixo.

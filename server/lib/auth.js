@@ -253,7 +253,7 @@ async function gerenciar(dados, quem) {
     const nAlvo = perfis.nivelDe(alvo, await perfis.perfil(alvo.usuario));
     if (!acimaDe(quemObj.nivel, nAlvo)) throw new Error(`Você só pode gerenciar cadastros de níveis abaixo de ${perfis.ROTULO[quemObj.nivel] || quemObj.nivel}.`);
   }
-  const superiorOk = s => { s = String(s || '').trim(); if (!s) return ''; const x = acharUsuario(lista, s); if (!x) throw new Error('Chefe imediato não encontrado.'); return x.usuario; };
+  const superiorOk = s => { s = String(s || '').trim(); if (!s) return ''; const x = acharUsuario(lista, s); if (!x) throw new Error('Superior imediato não encontrado.'); return x.usuario; };
   let u, mudarPerfil = null, encerrarSessao = false;
   switch (acao) {
     case 'adicionar': {
@@ -337,7 +337,7 @@ async function gerenciar(dados, quem) {
     case 'superior': {
       u = exigir(alvo);
       const sup = superiorOk(dados.superior);
-      if (sup && sup.toLowerCase() === u.usuario.toLowerCase()) throw new Error('A pessoa não pode ser chefe dela mesma.');
+      if (sup && sup.toLowerCase() === u.usuario.toLowerCase()) throw new Error('A pessoa não pode ser superior imediato dela mesma.');
       mudarPerfil = p => { if (sup) p.superior = sup; else delete p.superior; };
       break;
     }
