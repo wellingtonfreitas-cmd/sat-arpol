@@ -1484,7 +1484,7 @@
     try {
       await api('/api/avisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'ciente', id }) });
       AVISOS.itens = AVISOS.itens.filter(a => a.id !== id);
-      carregarHub();
+      if (!$('#tela-team').classList.contains('oculto')) carregarTeam(); else carregarHub();
     } catch (e) { $('#hub-msg').textContent = e.message; }
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-ciente]'); if (b) { b.disabled = true; cienteAviso(b.dataset.ciente); } });
@@ -2619,7 +2619,8 @@
   const TM = { dados: null, aba: null, sub: {} };
   // abas na ordem da hierarquia (maior → menor); cada uma lista quem está naquele nível, com toda a equipe abaixo
   const ORDEM_ABAS_TM = ['dashboard', 'diretoria', 'gerencia', 'coordenacao', 'supervisao'];
-  const SUBS = { dashboard: [], diretoria: [['diretores', '🏛️ Diretores']], gerencia: [['gerentes', '🏢 Gerentes']], coordenacao: [['coordenadores', '🧭 Coordenadores']], supervisao: [['supervisores', '🧑‍🔧 Supervisores'], ['contratos', '📄 Contratos'], ['equipe', '👷 Equipe']] };
+  const SUB_AV = [['reunioes', '📅 Reuniões'], ['chamados', '🛠️ Chamados']];
+  const SUBS = { dashboard: [], diretoria: [['diretores', '🏛️ Diretores'], ...SUB_AV], gerencia: [['gerentes', '🏢 Gerentes'], ...SUB_AV], coordenacao: [['coordenadores', '🧭 Coordenadores'], ...SUB_AV], supervisao: [['supervisores', '🧑‍🔧 Supervisores'], ['contratos', '📄 Contratos'], ['equipe', '👷 Equipe'], ...SUB_AV] };
   async function abrirTeam() {
     $('#hub-msg').textContent = '';
     $('#tela-team').classList.remove('oculto');
@@ -2627,7 +2628,11 @@
     await carregarTeam();
   }
   async function carregarTeam() {
-    try { TM.dados = await api('/api/team'); $('#tm-msg').textContent = ''; desenharTeam(); }
+    try {
+      const [dt, av] = await Promise.all([api('/api/team'), api('/api/avisos').catch(() => null)]);
+      TM.dados = dt; TM.av = av || { itens: [], pessoas: [], podeCriar: false };
+      $('#tm-msg').textContent = ''; desenharTeam();
+    }
     catch (e) { $('#tm-conteudo').innerHTML = ''; $('#tm-msg').textContent = e.message; }
   }
   const tmK = s => String(s || '').toLowerCase();
@@ -2655,6 +2660,7 @@
     if (!subs.some(s => s[0] === TM.sub[TM.aba])) TM.sub[TM.aba] = subs[0][0];
     $('#tm-sub-abas').innerHTML = subs.map(([k, r]) => `<button type="button" class="tm-sub ${TM.sub[TM.aba] === k ? 'ativa' : ''}" data-sub="${k}">${r}</button>`).join('');
     const sub = TM.sub[TM.aba], box = $('#tm-conteudo');
+    if (sub === 'reunioes' || sub === 'chamados') return desenharAvisosTeam(sub === 'reunioes' ? 'reuniao' : 'chamado', box);
     if (sub === 'contratos') box.innerHTML = htmlContratos();
     else if (sub === 'equipe') box.innerHTML = htmlEquipe();
     else if (sub === 'supervisores') box.innerHTML = htmlPessoasNivel('supervisor');
@@ -2662,6 +2668,74 @@
     else if (sub === 'gerentes') box.innerHTML = htmlPessoasNivel('gerente');
     else box.innerHTML = htmlPessoasNivel('coordenador');
   }
+  // ---------- CTA TEAM · Reuniões e Chamados ----------
+  const NIVEL_AV_COR = { verde: 'Mínimo', amarelo: 'Regular', vermelho: 'Crítico', extremo: 'Extrema urgência' };
+  function desenharAvisosTeam(tipo, box) {
+    const A = TM.av || { itens: [] }, reu = tipo === 'reuniao';
+    const F = { extremo: 4, vermelho: 3, amarelo: 2, verde: 1 };
+    const lista = (A.itens || []).filter(a => a.tipo === tipo && !a.encerrado)
+      .sort((a, b) => reu ? String(a.quando).localeCompare(String(b.quando)) : (F[b.nivel] - F[a.nivel] || String(b.criadoEm).localeCompare(String(a.criadoEm))));
+    const fechados = (A.itens || []).filter(a => a.tipo === tipo && a.encerrado).slice(0, 10);
+    const botao = A.podeCriar ? `<button type="button" class="btn-primario" data-av-novo="${tipo}">${reu ? '📅 Marcar reunião' : '🛠️ Abrir chamado'}</button>` : '';
+    const card = a => `<div class="tav ${a.nivel}">
+        <div class="tav-top"><span class="tav-nivel ${a.nivel}">${reu ? (a.nivel === 'vermelho' ? '🔴 Diretoria' : '📅 Reunião') : (a.criticidade === 'extremo' ? '🚨 Extrema urgência' : `${a.criticidade} · ${esc(a.criticidadeNome)}`)}</span>
+          <span class="tav-quando">${a.quando ? '🕒 ' + quandoTxt(a.quando) : 'aberto ' + new Date(a.criadoEm).toLocaleDateString('pt-BR')}</span></div>
+        <div class="tav-tit">${esc(a.titulo)}</div>
+        ${a.texto ? `<div class="tav-txt">${esc(a.texto)}</div>` : ''}
+        <div class="tav-meta">${a.local ? '📍 ' + esc(a.local) + ' · ' : ''}por ${esc(a.de?.nome || '')} · <b>${a.cientes}/${a.total}</b> ciente${a.total === 1 ? '' : 's'}</div>
+        ${a.participantes ? `<div class="tav-part">${a.participantes.map(p => `<span class="tav-p ${p.ciente ? 'ok' : ''}" title="${p.ciente ? 'Ciente em ' + new Date(p.ciente).toLocaleString('pt-BR') : 'Ainda não deu ciente'}">${p.ciente ? '✓' : '•'} ${esc(p.nome)}</span>`).join('')}</div>` : ''}
+        <div class="tav-acoes">${a.pendente ? `<button type="button" class="btn-ciente" data-ciente="${esc(a.id)}">✅ Ciente</button>` : ''}
+          ${a.meu || tmAdmin() ? `<button type="button" class="btn-mini" data-av-encerrar="${esc(a.id)}">${reu ? 'Encerrar reunião' : 'Encerrar chamado'}</button>` : ''}</div></div>`;
+    box.innerHTML = `<div class="tav-cab"><div><b>${reu ? '📅 Reuniões' : '🛠️ Chamados'}</b><span>${reu ? 'Os convidados recebem um alerta e o cartão do Team vibra. Reunião marcada por Diretor: alerta máximo (vermelho).'
+        : 'O alerta segue a criticidade: 2 verde, 1 amarelo, 0 vermelho, Extrema urgência (só Diretor) com sirene.'}</span></div>${botao}</div>
+      <div id="tav-form"></div>
+      <div class="tav-lista">${lista.length ? lista.map(card).join('') : `<div class="tm-nada">${reu ? 'Nenhuma reunião marcada.' : 'Nenhum chamado aberto.'}</div>`}</div>
+      ${fechados.length ? `<details class="tav-fechados"><summary>${reu ? 'Reuniões encerradas' : 'Chamados encerrados'} (${fechados.length})</summary>${fechados.map(card).join('')}</details>` : ''}`;
+  }
+  function formAvisoTeam(tipo) {
+    const A = TM.av, reu = tipo === 'reuniao', crits = A.criticidades || {};
+    const GRUPOS = [['diretor', 'Diretores'], ['gerente', 'Gerentes'], ['coordenador', 'Coordenadores'], ['supervisor', 'Supervisores']];
+    const pessoas = (A.pessoas || []).filter(p => tmK(p.usuario) !== tmK(meuUsuario)).sort((a, b) => rankNivel(a.nivel) - rankNivel(b.nivel) || String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
+    const critHtml = ['2', '1', '0', 'extremo'].filter(c => crits[c] && (c !== 'extremo' || A.podeExtremo)).map(c => `<label class="tav-crit ${crits[c].nivel}">
+        <input type="radio" name="tav-crit" value="${c}" ${c === '1' ? 'checked' : ''}><span class="tav-crit-t">${c === 'extremo' ? '🚨 Extrema urgência' : c + ' · ' + crits[c].nome}</span>
+        <span class="tav-crit-d">${esc(crits[c].texto)}</span></label>`).join('');
+    $('#tav-form').innerHTML = `<form class="tav-novo" id="tav-novo" autocomplete="off">
+      <div class="tav-tit2">${reu ? '📅 Marcar reunião' : '🛠️ Abrir chamado'}</div>
+      <input id="tav-titulo" maxlength="120" placeholder="${reu ? 'Assunto da reunião' : 'Ocorrência (ex.: Chiller 2 parado — Hospital Central)'}" required>
+      <textarea id="tav-texto" rows="2" maxlength="1500" placeholder="${reu ? 'Pauta (opcional)' : 'Descrição da ocorrência'}"></textarea>
+      <div class="tav-linha"><label>${reu ? 'Data e horário' : 'Prazo (opcional)'} <input type="datetime-local" id="tav-quando" ${reu ? 'required' : ''}></label>
+        ${reu ? '<label>Local / link <input id="tav-local" maxlength="160" placeholder="Sala, endereço ou link da chamada"></label>' : '<label>Local <input id="tav-local" maxlength="160" placeholder="Contrato, cliente ou endereço"></label>'}</div>
+      ${reu ? '' : `<div class="tav-crits">${critHtml}</div>`}
+      <div class="tav-sel"><div class="tav-sel-cab"><b>Envolvidos</b> <span id="tav-cont">0 selecionados</span>
+        <span class="tav-rapido">${GRUPOS.map(([n, r]) => `<button type="button" data-grupo="${n}">+ Todos ${r}</button>`).join('')}<button type="button" data-grupo="">Limpar</button></span></div>
+        <input type="search" id="tav-busca" placeholder="Buscar pessoa…">
+        <div class="tav-pessoas">${pessoas.map(p => `<label class="tav-pes" data-nivel="${p.nivel}"><input type="checkbox" value="${esc(p.usuario)}"><span>${esc(p.nome)}</span><small>${esc(tmNivel(p.nivel))}</small></label>`).join('')}</div></div>
+      <div class="tav-botoes"><button type="button" class="btn-sec" data-av-cancelar>Cancelar</button><button type="submit" class="btn-primario">${reu ? 'Marcar e avisar' : 'Abrir chamado e avisar'}</button></div>
+      <div id="tav-msg" class="mod-msg"></div></form>`;
+    const f = $('#tav-novo'), cont = () => { $('#tav-cont').textContent = `${f.querySelectorAll('.tav-pes input:checked').length} selecionado(s)`; };
+    f.addEventListener('change', cont);
+    f.querySelector('.tav-rapido').addEventListener('click', e => { const b = e.target.closest('[data-grupo]'); if (!b) return;
+      f.querySelectorAll('.tav-pes').forEach(l => { const i = l.querySelector('input'); if (!b.dataset.grupo) i.checked = false; else if (l.dataset.nivel === b.dataset.grupo) i.checked = true; }); cont(); });
+    $('#tav-busca').addEventListener('input', e => { const q = semAcento(e.target.value); f.querySelectorAll('.tav-pes').forEach(l => l.classList.toggle('oculto', q && !semAcento(l.textContent).includes(q))); });
+    f.querySelector('[data-av-cancelar]').addEventListener('click', () => { $('#tav-form').innerHTML = ''; });
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const para = [...f.querySelectorAll('.tav-pes input:checked')].map(i => i.value);
+      const q = $('#tav-quando').value;
+      const corpo = { acao: 'criar', tipo, titulo: $('#tav-titulo').value, texto: $('#tav-texto').value, local: $('#tav-local').value, quando: q ? new Date(q).toISOString() : '', para,
+        criticidade: reu ? undefined : f.querySelector('input[name=tav-crit]:checked')?.value };
+      try { await api('/api/avisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) }); await carregarTeam(); $('#tm-msg').textContent = reu ? '✅ Reunião marcada. Os convidados foram avisados.' : '✅ Chamado aberto. Os envolvidos foram avisados.'; }
+      catch (er) { $('#tav-msg').textContent = er.message; }
+    });
+    f.scrollIntoView({ behavior: 'smooth', block: 'start' }); $('#tav-titulo').focus();
+  }
+  document.addEventListener('click', async e => {
+    const n = e.target.closest('[data-av-novo]'); if (n) return formAvisoTeam(n.dataset.avNovo);
+    const x = e.target.closest('[data-av-encerrar]'); if (!x) return;
+    if (await dialogo({ titulo: 'Encerrar', texto: 'Encerrar e tirar o alerta de todos os envolvidos?', botoes: [['nao', 'Não'], ['sim', 'Sim, encerrar', 'perigo']] }) !== 'sim') return;
+    try { await api('/api/avisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'encerrar', id: x.dataset.avEncerrar }) }); carregarTeam(); }
+    catch (er) { $('#tm-msg').textContent = er.message; }
+  });
   const chipsNomes = (lista, vazio) => lista.length ? lista.map(n => `<span class="tm-chip">${esc(n)}</span>`).join('') : `<span class="tm-nada">${vazio}</span>`;
   // ---------- CTA TEAM · Dashboard: indicadores e gráficos da equipe visível ----------
   function htmlDashboardTeam() {
