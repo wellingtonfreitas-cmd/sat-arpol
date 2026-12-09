@@ -2944,6 +2944,9 @@
         : 'O alerta segue a criticidade: 2 verde, 1 amarelo, 0 vermelho, Extrema urgência (só Diretor) com sirene.'}</span></div>${botao}</div>
       <div id="tav-form"></div>
       <div class="tav-lista">${lista.length ? lista.map(card).join('') : `<div class="tm-nada">${reu ? 'Nenhuma reunião marcada.' : 'Nenhum chamado aberto.'}</div>`}</div>
+      ${reu ? '' : `<div class="tav-rel"><span class="tav-rel-t">📄 Relatório de chamados</span>
+        <select id="tav-rel-dias" aria-label="Período do relatório"><option value="30">Últimos 30 dias</option><option value="60">Últimos 60 dias</option><option value="90">Últimos 90 dias</option><option value="180">Últimos 6 meses</option><option value="365">Último ano</option></select>
+        <button type="button" class="btn-primario" data-av-relatorio>Gerar PDF</button></div>`}
       ${fechados.length ? `<details class="tav-fechados"><summary>${reu ? 'Reuniões encerradas' : 'Chamados encerrados'} (${fechados.length})</summary>${fechados.map(card).join('')}</details>` : ''}`;
   }
   function formAvisoTeam(tipo, op = {}) {
@@ -2987,6 +2990,7 @@
   }
   document.addEventListener('click', async e => {
     const n = e.target.closest('[data-av-novo]'); if (n) return formAvisoTeam(n.dataset.avNovo);
+    if (e.target.closest('[data-av-relatorio]')) return relatorioChamados(Number($('#tav-rel-dias').value) || 30, e.target.closest('[data-av-relatorio]'));
     const ap = e.target.closest('[data-av-apagar]');
     if (ap) {
       if (await dialogo({ titulo: 'Excluir registro', texto: 'Tem certeza que quer excluir?', botoes: [['nao', 'Não'], ['sim', 'Sim, excluir', 'perigo']] }) !== 'sim') return;
@@ -2999,6 +3003,99 @@
     try { await api('/api/avisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'encerrar', id: x.dataset.avEncerrar }) }); carregarTeam(); }
     catch (er) { $('#tm-msg').textContent = er.message; }
   });
+  // ---------- Relatório de chamados (PDF) do período escolhido ----------
+  function carregarScript(urls) {
+    return new Promise((ok, erro) => { let i = 0; const prox = () => { if (i >= urls.length) return erro(new Error('Não consegui baixar o gerador de PDF. Verifique a internet.'));
+      const s = document.createElement('script'); s.src = urls[i++]; s.onload = ok; s.onerror = () => { s.remove(); prox(); }; document.head.appendChild(s); }; prox(); });
+  }
+  const imgDataUrl = src => fetch(src).then(r => r.blob()).then(b => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); })).catch(() => null);
+  async function relatorioChamados(dias, botao) {
+    const msg = $('#tm-msg'); const txtBtn = botao ? botao.textContent : '';
+    try {
+      if (botao) { botao.disabled = true; botao.textContent = 'Gerando…'; }
+      if (!window.jspdf) await carregarScript(['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js', 'https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js']);
+      const desde = Date.now() - dias * 864e5;
+      const lista = ((TM.av || {}).itens || []).filter(a => a.tipo === 'chamado' && Date.parse(a.criadoEm) >= desde).sort((a, b) => String(a.criadoEm).localeCompare(String(b.criadoEm)));
+      const { jsPDF } = window.jspdf; const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+      const W = 210, M = 14; let y = 0;
+      const dt = s => s ? new Date(s).toLocaleDateString('pt-BR') : '—';
+      const dtH = s => s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+      const horas = ms => { const h = ms / 36e5; return h < 24 ? `${Math.max(1, Math.round(h))} h` : `${(h / 24).toFixed(1).replace('.', ',')} dias`; };
+      const COR = { extremo: [139, 30, 45], vermelho: [224, 71, 60], amarelo: [232, 184, 0], verde: [34, 163, 90] };
+      const ROT = { extremo: 'Extrema urgência', vermelho: '0 · Crítico', amarelo: '1 · Regular', verde: '2 · Mínimo' };
+      // cabeçalho
+      const cab = () => {
+        pdf.setFillColor(40, 56, 144); pdf.rect(0, 0, W, 26, 'F'); pdf.setFillColor(255, 206, 7); pdf.rect(0, 26, W, 1.5, 'F');
+        if (logo) try { pdf.addImage(logo, 'PNG', M, 5, 32, 16); } catch {}
+        pdf.setTextColor(255, 255, 255); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(15); pdf.text('Relatório de chamados', logo ? M + 38 : M, 12);
+        pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9.5);
+        pdf.text(`CTA Team · Central Técnica Arpol · ${dt(desde)} a ${dt(Date.now())} (${dias === 365 ? 'último ano' : 'últimos ' + dias + ' dias'})`, logo ? M + 38 : M, 18.5);
+        y = 36; pdf.setTextColor(29, 36, 51);
+      };
+      const logo = await imgDataUrl('assets/arpol-logo.png');
+      cab();
+      // indicadores
+      const fech = lista.filter(a => a.encerrado), abertos = lista.length - fech.length;
+      const tempos = fech.filter(a => a.encerradoEm).map(a => Date.parse(a.encerradoEm) - Date.parse(a.criadoEm)).filter(x => x >= 0);
+      const medio = tempos.length ? horas(tempos.reduce((s, x) => s + x, 0) / tempos.length) : '—';
+      const totCi = lista.reduce((s, a) => s + (a.total || 0), 0), ci = lista.reduce((s, a) => s + (a.cientes || 0), 0);
+      const kpis = [['Chamados no período', lista.length], ['Encerrados', fech.length], ['Ainda abertos', abertos], ['Tempo médio até encerrar', medio], ['Ciência dos envolvidos', totCi ? Math.round(ci * 100 / totCi) + '%' : '—']];
+      const kw = (W - 2 * M - 4 * 3) / 5;
+      kpis.forEach(([r, v], i) => { const x = M + i * (kw + 3);
+        pdf.setDrawColor(220, 226, 238); pdf.setFillColor(246, 248, 252); pdf.roundedRect(x, y, kw, 20, 2, 2, 'FD');
+        pdf.setFont('helvetica', 'bold'); pdf.setFontSize(14); pdf.setTextColor(40, 56, 144); pdf.text(String(v), x + 3, y + 9);
+        pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7.5); pdf.setTextColor(93, 101, 119); pdf.text(pdf.splitTextToSize(r, kw - 5), x + 3, y + 14); });
+      y += 28;
+      // por criticidade (barras)
+      pdf.setFont('helvetica', 'bold'); pdf.setFontSize(11); pdf.setTextColor(40, 56, 144); pdf.text('Por criticidade', M, y); y += 5;
+      const maxC = Math.max(1, ...Object.keys(ROT).map(nv => lista.filter(a => a.nivel === nv).length));
+      for (const nv of ['extremo', 'vermelho', 'amarelo', 'verde']) {
+        const n = lista.filter(a => a.nivel === nv).length, nf = lista.filter(a => a.nivel === nv && a.encerrado).length;
+        pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.setTextColor(29, 36, 51); pdf.text(ROT[nv], M, y + 3.5);
+        pdf.setFillColor(236, 240, 247); pdf.rect(M + 38, y, 110, 5, 'F');
+        if (n) { pdf.setFillColor(...COR[nv]); pdf.rect(M + 38, y, Math.max(2, 110 * n / maxC), 5, 'F'); }
+        pdf.text(`${n} (${nf} encerrado${nf === 1 ? '' : 's'})`, M + 152, y + 3.5); y += 8;
+      }
+      y += 4;
+      // quem abriu
+      const porQuem = {}; for (const a of lista) { const q = a.de?.nome || '—'; porQuem[q] = (porQuem[q] || 0) + 1; }
+      const qs = Object.entries(porQuem).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      if (qs.length) { pdf.setFont('helvetica', 'bold'); pdf.setFontSize(11); pdf.setTextColor(40, 56, 144); pdf.text('Quem mais abriu chamados', M, y); y += 5;
+        pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.setTextColor(29, 36, 51); pdf.text(qs.map(([n, v]) => `${n}: ${v}`).join('   ·   '), M, y); y += 9; }
+      // tabela
+      pdf.setFont('helvetica', 'bold'); pdf.setFontSize(11); pdf.setTextColor(40, 56, 144); pdf.text('Chamados do período', M, y); y += 4;
+      const cols = [['Aberto em', 24], ['Chamado', 62], ['Criticidade', 26], ['Aberto por', 30], ['Situação', 22], ['Ciente', 18]];
+      const linhaCab = () => { let x = M; pdf.setFillColor(40, 56, 144); pdf.rect(M, y, W - 2 * M, 7, 'F'); pdf.setTextColor(255, 255, 255); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(8.5);
+        for (const [t, w] of cols) { pdf.text(t, x + 2, y + 4.8); x += w; } y += 7; };
+      linhaCab();
+      if (!lista.length) { pdf.setTextColor(93, 101, 119); pdf.setFont('helvetica', 'italic'); pdf.setFontSize(9.5); pdf.text('Nenhum chamado aberto neste período.', M + 2, y + 6); y += 10; }
+      pdf.setFont('helvetica', 'normal');
+      lista.forEach((a, i) => {
+        const tit = pdf.splitTextToSize(a.titulo + (a.texto ? ' — ' + a.texto : ''), cols[1][1] - 4).slice(0, 3);
+        const sit = a.encerrado ? `Encerrado ${dt(a.encerradoEm)}` : 'Aberto';
+        const h = Math.max(7, tit.length * 3.8 + 3);
+        if (y + h > 282) { pdf.addPage(); cab(); linhaCab(); pdf.setFont('helvetica', 'normal'); }
+        if (i % 2) { pdf.setFillColor(246, 248, 252); pdf.rect(M, y, W - 2 * M, h, 'F'); }
+        pdf.setFillColor(...(COR[a.nivel] || [150, 150, 150])); pdf.rect(M, y, 1.2, h, 'F');
+        pdf.setTextColor(29, 36, 51); pdf.setFontSize(8.3); let x = M;
+        const cel = [dtH(a.criadoEm), tit, ROT[a.nivel] || '', a.de?.nome || '', pdf.splitTextToSize(sit, cols[4][1] - 3), `${a.cientes}/${a.total}`];
+        cel.forEach((c, j) => { pdf.text(c, x + 2, y + 4.5); x += cols[j][1]; });
+        y += h;
+      });
+      // rodapé
+      const n = pdf.getNumberOfPages();
+      for (let p = 1; p <= n; p++) { pdf.setPage(p); pdf.setFontSize(7.5); pdf.setTextColor(140, 147, 160);
+        pdf.text(`Gerado em ${dtH(Date.now())} por ${NOME || meuUsuario} · CTA – Central Técnica Arpol`, M, 292); pdf.text(`${p}/${n}`, W - M, 292, { align: 'right' }); }
+      const nomeArq = `CTA-relatorio-chamados-${dias}dias-${new Date().toISOString().slice(0, 10)}.pdf`;
+      if (NATIVO && cap?.Plugins?.Filesystem && cap?.Plugins?.Share) {
+        const b64 = pdf.output('datauristring').split(',')[1];
+        const w = await cap.Plugins.Filesystem.writeFile({ path: nomeArq, data: b64, directory: 'CACHE' });
+        await cap.Plugins.Share.share({ title: 'Relatório de chamados', files: [w.uri], dialogTitle: 'Salvar ou enviar o relatório' });
+      } else pdf.save(nomeArq);
+      msg.textContent = `Relatório gerado: ${lista.length} chamado${lista.length === 1 ? '' : 's'} no período.`;
+    } catch (e) { msg.textContent = e.message; }
+    finally { if (botao) { botao.disabled = false; botao.textContent = txtBtn; } }
+  }
   const chipsNomes = (lista, vazio) => lista.length ? lista.map(n => `<span class="tm-chip">${esc(n)}</span>`).join('') : `<span class="tm-nada">${vazio}</span>`;
   // ---------- CTA TEAM · Dashboard: indicadores e gráficos da equipe visível ----------
   function htmlDashboardTeam() {

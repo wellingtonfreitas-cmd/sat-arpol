@@ -48,7 +48,7 @@ function publico(a, u) {
   const l = k(u.usuario);
   return { id: a.id, tipo: a.tipo, modulo: a.modulo, nivel: a.nivel, criticidade: a.criticidade ?? null, criticidadeNome: a.criticidadeNome || '',
     titulo: a.titulo, texto: a.texto, local: a.local || '', quando: a.quando || '', organizador: a.organizador || '',
-    de: a.de, criadoEm: a.criadoEm, encerrado: !!a.encerrado, encerradoEm: a.encerradoEm || null, lembrete: lembreteAtivo(a) && !!a.ciente[l],
+    de: a.de, criadoEm: a.criadoEm, encerrado: !!a.encerrado, encerradoEm: a.encerradoEm || null, encerradoPor: a.encerradoPor ? (a.nomes?.[k(a.encerradoPor)] || (k(a.encerradoPor) === k(a.de.usuario) ? a.de.nome : a.encerradoPor)) : '', lembrete: lembreteAtivo(a) && !!a.ciente[l],
     meu: k(a.de.usuario) === l, pendente: pendente(a, u.usuario),
     // quem criou (ou administrador) vê a lista de participantes com o ✓ de ciente
     participantes: (k(a.de.usuario) === l || u.nivel === 'admin' || u.nivel === 'diretor')

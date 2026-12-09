@@ -1631,3 +1631,7 @@ html.tema-claro .amd-kpi, html.tema-claro .amd-card { background: #fff; }
 .tmd-ch-ir { align-self: flex-start; }
 @media (max-width: 600px) { .tmd-ch-crit { grid-template-columns: 1fr 1fr; } }
 .tmd .tmd-kpis { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); }
+.tav-rel { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0 6px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--borda); background: var(--painel); }
+.tav-rel-t { font-weight: 700; margin-right: auto; }
+.tav-rel select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--borda); background: var(--fundo, transparent); color: var(--texto); font: inherit; }
+.tav-rel .btn-primario { width: auto; margin: 0; padding: 9px 18px; }

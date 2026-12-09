@@ -1,3 +1,3 @@
-CTA V.142
+CTA V.143
 
-Chamados e reuniões encerrados com X para excluir (quem abriu ou CTA Administrador); Dashboard do Team mostra os chamados
+Relatório de chamados em PDF (30, 60, 90 dias, 6 meses ou 1 ano)
