@@ -425,7 +425,10 @@ const servidor = http.createServer(async (req, res) => {
               const dados = await lerJson(req, 5000);
               const lista = await auth.gerenciar(dados, usuario);
               console.log(`[CTA] ${usuario.usuario} (${usuario.nivel}) cadastros: ${dados.acao} ${dados.usuario || ''}`);
-              return enviar(res, 200, { usuarios: comOnline(lista) });
+              // novo cadastro com celular/e-mail: envia (ou prepara o link para enviar) os dados do primeiro acesso
+              let envio = null;
+              if (dados._boasVindas) { try { envio = await auth.mensageiro.boasVindas(dados._boasVindas); } catch (e) { console.warn('[CTA] boas-vindas:', e.message); } }
+              return enviar(res, 200, { usuarios: comOnline(lista), envio });
             } catch (e) { return enviar(res, 400, { erro: e.message }); }
           }
         }

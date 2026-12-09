@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=135">
+  <link rel="stylesheet" href="style.css?v=136">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -382,11 +382,16 @@
 
   <!-- Conta e atualizações -->
   <div id="modal-sobre" class="modal oculto">
-    <div class="caixa">
+    <div class="caixa cfg-caixa">
       <button class="fechar" data-fechar>&times;</button>
-      <img src="assets/avatar.png" data-avatar alt="" class="logo-login pequeno">
-      <div class="versao-grande" data-versao></div>
-      <div class="usuario-logado" id="usuario-logado"></div>
+      <header class="cfg-cab">
+        <img src="assets/avatar.png" data-avatar alt="" class="logo-login pequeno cfg-avatar">
+        <div class="cfg-cab-tx">
+          <h3 class="cfg-titulo">Configurações</h3>
+          <div class="usuario-logado" id="usuario-logado"></div>
+        </div>
+        <div class="versao-grande cfg-versao" data-versao></div>
+      </header>
       <div class="cfg-abas" role="tablist">
         <button type="button" class="cfg-aba ativa" data-cfg="geral">⚙️ Geral</button>
         <button type="button" class="cfg-aba" data-cfg="trans">📝 Transcrições</button>
@@ -400,22 +405,52 @@
         <div id="tr-equipe" class="tr-lista"></div>
       </div>
       <div id="cfg-geral" class="cfg-pn">
-      <div class="escolha-voz">
-        <div class="rotulo-voz">Seu assistente</div>
-        <div class="opcoes-voz">
-          <button type="button" class="opcao-voz" data-voz="m">👨 On <small>(masculina)</small></button>
-          <button type="button" class="opcao-voz" data-voz="f">👩 Ona <small>(feminina)</small></button>
-        </div>
-      </div>
-      <div class="escolha-voz escolha-tema">
-        <div class="rotulo-voz">Aparência</div>
-        <div class="opcoes-voz">
-          <button type="button" class="opcao-voz" data-tema="escuro">🌙 Escuro</button>
-          <button type="button" class="opcao-voz" data-tema="claro">☀️ Claro</button>
-        </div>
-      </div>
-      <div class="escolha-voz cfg-baixar">
-        <div class="rotulo-voz">📥 Baixar o CTA <span id="cfg-baixar-versao" class="cfg-baixar-versao"></span></div>
+        <section class="cfg-sec cfg-sec-bot">
+          <h4 class="cfg-sec-tit">🤖 Assistente e voz</h4>
+          <div class="escolha-voz">
+            <div class="rotulo-voz">Seu assistente</div>
+            <div class="opcoes-voz">
+              <button type="button" class="opcao-voz" data-voz="m">👨 On <small>(masculina)</small></button>
+              <button type="button" class="opcao-voz" data-voz="f">👩 Ona <small>(feminina)</small></button>
+            </div>
+          </div>
+          <label class="linha-opcao"><input type="checkbox" id="chk-ativar-voz"> <span>🎙️ Comando de voz: <b>“CyberBot ativar”</b> para chamar e <b>“CyberBot desativar”</b> para encerrar</span></label>
+          <div id="ativ-diag" class="ativ-diag">Escuta do comando: aguardando…</div>
+          <label class="linha-opcao" title="Foca na voz de quem está perto do microfone e ignora ruído e conversas ao fundo"><input type="checkbox" id="chk-ruidoso"> 🔊 Ambiente barulhento (casa de máquinas, obra): focar só na minha voz</label>
+        </section>
+        <section class="cfg-sec cfg-sec-aparencia escolha-tema">
+          <h4 class="cfg-sec-tit">🎨 Aparência</h4>
+          <div class="escolha-voz">
+            <div class="opcoes-voz">
+              <button type="button" class="opcao-voz" data-tema="escuro">🌙 Escuro</button>
+              <button type="button" class="opcao-voz" data-tema="claro">☀️ Claro</button>
+            </div>
+          </div>
+        </section>
+        <section class="cfg-sec cfg-sec-conta">
+          <h4 class="cfg-sec-tit">👤 Minha conta</h4>
+          <div class="cfg-botoes">
+            <button id="btn-meu-nome" class="btn-sec">✏️ Como quero ser chamado</button>
+            <button id="btn-trocar-senha" class="btn-sec">🔑 Trocar minha senha</button>
+            <button id="btn-qr-acesso" class="btn-sec">📱 QR Code de acesso ao CTA</button>
+            <button id="btn-moderador" class="btn-sec destaque oculto">🛡️ Painel do CTA Administrador</button>
+            <button id="btn-sair" class="btn-sec cfg-sair">Sair da conta</button>
+          </div>
+        </section>
+        <section class="cfg-sec cfg-sec-atualizar">
+          <h4 class="cfg-sec-tit">🔄 Atualizações</h4>
+          <div id="area-atualizacao" class="area-atualizacao">
+            <div id="atualizacao-msg">Toque em verificar para procurar novas versões.</div>
+            <div id="atualizacao-notas" class="notas oculto"></div>
+            <div id="barra" class="barra oculto"><i></i></div>
+          </div>
+          <button id="btn-verificar" class="btn-primario">Verificar atualizações</button>
+          <button id="btn-atualizar" class="btn-primario laranja oculto">Atualizar agora</button>
+        </section>
+        <section class="cfg-sec cfg-sec-baixar">
+          <h4 class="cfg-sec-tit">📥 Instalar o CTA</h4>
+          <div class="escolha-voz cfg-baixar">
+        <div class="rotulo-voz">Versão disponível <span id="cfg-baixar-versao" class="cfg-baixar-versao"></span></div>
         <div class="texto-ajuda">Instale o CTA no computador ou no celular. Também serve para mandar para outra pessoa.</div>
         <div class="baixar-botoes">
           <button type="button" class="baixar-btn" id="cfg-baixar-windows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4.6 10 3.5v7.8H2zM11 3.4 22 2v9.3H11zM2 12.4h8v7.9l-8-1.1zM11 12.4h11V22l-11-1.5z" fill="currentColor" stroke="none"/></svg><span><b>Windows</b><small>Software · instalador .exe</small></span></button>
@@ -430,26 +465,14 @@
           <div id="nfc-msg" class="texto-ajuda"></div>
         </div>
       </div>
-      <div class="escolha-voz bkp-cfg" id="bkp-cfg">
-        <div class="rotulo-voz">💾 Backup dos projetos neste aparelho</div>
-        <div id="bkp-info" class="texto-ajuda">Cada projeto de implantação que você altera é salvo automaticamente neste aparelho.</div>
-        <div class="opcoes-voz"><button type="button" id="bkp-pasta" class="opcao-voz">📁 Escolher pasta</button><button type="button" id="bkp-abrir" class="opcao-voz oculto">📂 Abrir pasta</button></div>
-      </div>
-      <label class="linha-opcao" title="Foca na voz de quem está perto do microfone e ignora ruído e conversas ao fundo"><input type="checkbox" id="chk-ruidoso"> 🔊 Ambiente barulhento (casa de máquinas, obra): focar só na minha voz</label>
-      <label class="linha-opcao"><input type="checkbox" id="chk-ativar-voz"> <span>🎙️ Comando de voz: <b>“CyberBot ativar”</b> para chamar e <b>“CyberBot desativar”</b> para encerrar</span></label>
-      <div id="ativ-diag" class="ativ-diag">Escuta do comando: aguardando…</div>
-      <div id="area-atualizacao" class="area-atualizacao">
-        <div id="atualizacao-msg">Toque em verificar para procurar novas versões.</div>
-        <div id="atualizacao-notas" class="notas oculto"></div>
-        <div id="barra" class="barra oculto"><i></i></div>
-      </div>
-      <button id="btn-verificar" class="btn-primario">Verificar atualizações</button>
-      <button id="btn-atualizar" class="btn-primario laranja oculto">Atualizar agora</button>
-      <button id="btn-moderador" class="btn-sec destaque oculto">🛡️ Painel do CTA Administrador</button>
-      <button id="btn-qr-acesso" class="btn-sec">📱 QR Code de acesso ao CTA</button>
-      <button id="btn-meu-nome" class="btn-sec">✏️ Como quero ser chamado</button>
-      <button id="btn-trocar-senha" class="btn-sec">🔑 Trocar minha senha</button>
-      <button id="btn-sair" class="btn-sec">Sair da conta</button>
+        </section>
+        <section class="cfg-sec cfg-sec-backup">
+          <h4 class="cfg-sec-tit">💾 Backup neste aparelho</h4>
+          <div class="escolha-voz bkp-cfg" id="bkp-cfg">
+            <div id="bkp-info" class="texto-ajuda">Cada projeto de implantação que você altera é salvo automaticamente neste aparelho.</div>
+            <div class="opcoes-voz"><button type="button" id="bkp-pasta" class="opcao-voz">📁 Escolher pasta</button><button type="button" id="bkp-abrir" class="opcao-voz oculto">📂 Abrir pasta</button></div>
+          </div>
+        </section>
       </div>
     </div>
   </div>
@@ -542,6 +565,8 @@
           <input id="nu-nome" placeholder="Nome completo">
           <select id="nu-papel" title="Nível de acesso"><option value="tecnico">Técnico</option><option value="supervisor">Supervisor</option><option value="coordenador">Coordenador</option><option value="gerente">Gerente</option><option value="diretor">Diretor</option><option value="admin">CTA Administrador (acesso especial)</option></select>
           <select id="nu-superior" class="campo-largo" title="Superior imediato"><option value="">Superior imediato</option></select>
+          <input id="nu-celular" type="tel" inputmode="tel" autocomplete="off" maxlength="16" placeholder="📱 Celular (WhatsApp) — (11) 98765-4321" title="O acesso é enviado por WhatsApp para este número">
+          <input id="nu-email" type="email" inputmode="email" autocomplete="off" autocapitalize="off" maxlength="120" placeholder="✉️ E-mail">
           <div class="campo-largo acessos-novo">
             <div class="rotulo-acessos">Módulos que este usuário pode abrir</div>
             <div id="nu-modulos" class="chips-modulos"></div>
@@ -677,10 +702,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=135"></script>
+  <script src="versao.js?v=136"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=135"></script>
+  <script src="app.js?v=136"></script>
 </body>
 </html>

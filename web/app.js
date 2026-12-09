@@ -1054,6 +1054,9 @@
         ${mexe ? `<button data-a="senha">Senha</button><button data-a="restaurar" title="Volta para a senha padrão e pede uma nova no próximo acesso">Restaurar senha</button>` : ''}
         ${mexe && !eu ? `<button data-a="desativar">Desativar</button><button data-a="bloquear">🔒 Bloquear</button><button data-a="excluir" class="perigo">Excluir</button>` : ''}
         ${mexe && !eu ? `<div class="cad-campos"><label>Nível <select data-c="nivel">${opcoesNivel(u.nivel)}</select></label><label>Superior imediato <select data-c="superior">${opcoesChefe(u)}</select></label></div>` : ''}
+        ${mexe ? `<div class="cad-campos cad-contato"><label>📱 Celular (WhatsApp) <input data-k="celular" type="tel" inputmode="tel" maxlength="16" value="${esc(formatarCel(u.celular))}" placeholder="(11) 98765-4321"></label>
+          <label>✉️ E-mail <input data-k="email" type="email" maxlength="120" value="${esc(u.email || '')}" placeholder="nome@empresa.com.br"></label>
+          <button type="button" data-a="contato">Salvar contato</button>${u.celular || u.email ? '<button type="button" data-a="reenviar" title="Abre o WhatsApp ou o e-mail com os dados de acesso">📲 Enviar acesso</button>' : ''}</div>` : ''}
         <div class="acessos"><span class="rot">Acesso:</span></div>`;
       const acessos = l.querySelector('.acessos');
       // Abaixo de Supervisor, o acesso é definido pelo SUPERIOR IMEDIATO (ou pelo CTA Administrador)
@@ -1081,8 +1084,16 @@
         acaoUsuario(c === 'nivel' ? { acao: 'nivel', usuario: u.usuario, nivel: sel.value } : { acao: 'superior', usuario: u.usuario, superior: sel.value },
           c === 'nivel' ? `Nível de ${u.nome || u.usuario}: ${nomeNivel(sel.value)}.` : 'Superior imediato salvo.');
       }));
+      l.querySelectorAll('input[data-k="celular"]').forEach(mascararCel);
       l.querySelectorAll('button[data-a]').forEach(b => b.addEventListener('click', async () => {
         const acao = b.dataset.a, quem = u.nome || u.usuario;
+        if (acao === 'contato') {
+          const cel = l.querySelector('input[data-k="celular"]').value.trim(), mail = l.querySelector('input[data-k="email"]').value.trim();
+          if (cel && celularDigitos(cel).length < 12) { msgMod('Celular incompleto: use DDD + número.', true); return; }
+          acaoUsuario({ acao: 'contato', usuario: u.usuario, celular: cel, email: mail }, `Contato de ${quem} salvo.`);
+          return;
+        }
+        if (acao === 'reenviar') { cartaoAcesso({ usuario: u.usuario, nome: u.nome, celular: u.celular, email: u.email, acessou: u.acessou, titulo: '📲 Enviar acesso' }); return; }
         if (acao === 'restaurar') {
           if (await dialogo({ titulo: 'Restaurar senha', texto: `A senha de <b>${esc(quem)}</b> volta a ser a padrão <b>${SENHA_PADRAO}</b> e ele(a) cria uma nova no próximo acesso. Os aparelhos conectados saem da conta. Continuar?`, botoes: [['nao', 'Não'], ['sim', 'Sim, restaurar', 'primario']] }) === 'sim')
             { if (await acaoUsuario({ acao: 'restaurar', usuario: u.usuario }, `Senha de ${quem} restaurada para ${SENHA_PADRAO}.`)) cartaoAcesso({ usuario: u.usuario, nome: u.nome, titulo: '🔑 Senha restaurada' }); }
@@ -1226,7 +1237,7 @@
   async function acaoUsuario(dados, ok) {
     try {
       const r = await api('/api/moderador/usuarios', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(dados) });
-      desenharUsuarios(r.usuarios); msgMod(ok); return true;
+      desenharUsuarios(r.usuarios); msgMod(ok); return r;
     } catch (e) { msgMod(e.message, true); return false; }
   }
 
@@ -1374,8 +1385,13 @@
     e.preventDefault();
     const novo = { usuario: $('#nu-usuario').value.trim(), nome: $('#nu-nome').value.trim() };
     if (!RX_LOGIN.test(novo.usuario)) { msgMod('Login fora do padrão. Use Nome_L: nome com inicial maiúscula, sublinhado e a inicial do sobrenome (ex.: Wellington_A).', true); $('#nu-usuario').focus(); return; }
-    const feito = await acaoUsuario({ acao: 'adicionar', ...novo, nivel: $('#nu-papel').value, superior: $('#nu-superior').value, modulos: marcadosEm($('#nu-modulos')) }, `Usuário adicionado com a senha padrão ${SENHA_PADRAO}.`);
-    if (feito) { e.target.reset(); desenharChipsNovo(); preencherNovo(); cartaoAcesso({ ...novo, titulo: '✅ Cadastro concluído' }); }
+    const celular = $('#nu-celular').value.trim(), email = $('#nu-email').value.trim();
+    if (celular && celularDigitos(celular).length < 12) { msgMod('Celular incompleto: use DDD + número, ex.: (11) 98765-4321.', true); $('#nu-celular').focus(); return; }
+    const feito = await acaoUsuario({ acao: 'adicionar', ...novo, celular, email, nivel: $('#nu-papel').value, superior: $('#nu-superior').value, modulos: marcadosEm($('#nu-modulos')) }, `Usuário adicionado com a senha padrão ${SENHA_PADRAO}.`);
+    if (feito) {
+      e.target.reset(); desenharChipsNovo(); preencherNovo();
+      cartaoAcesso({ ...novo, celular: celularDigitos(celular), email, envio: feito.envio, novo: true, titulo: '✅ Cadastro concluído' });
+    }
   });
   $('#btn-recarregar').addEventListener('click', async () => {
     try { const r = await api('/api/moderador/recarregar', { method: 'POST' });
@@ -3254,12 +3270,13 @@
     return new Promise(ok => cv.toBlob(ok, 'image/png'));
   }
   const textoAcesso = c => c.usuario
-    ? `*CTA · Central Técnica Arpol*\n${c.nome ? `Olá, ${c.nome.split(/\s+/)[0]}! ` : ''}Seu acesso ao CTA:\n\n🔗 Link: ${linkAcesso()}\n👤 Usuário: ${c.usuario}\n🔑 Senha: ${SENHA_PADRAO}\n\nNo primeiro acesso o CTA pede para você criar a sua senha pessoal. O app para Windows e Android pode ser baixado na tela de entrada.`
+    ? `*CTA · Central Técnica Arpol*\n${c.nome ? `Olá, ${c.nome.split(/\s+/)[0]}! ` : ''}Seu acesso ao CTA:\n\n🔗 Link: ${linkAcesso()}\n👤 Usuário: ${c.usuario}\n${c.acessou ? '🔑 Senha: a sua senha pessoal (esqueceu? peça para restaurar)' : `🔑 Senha: ${SENHA_PADRAO}\n\nNo primeiro acesso o CTA pede para você criar a sua senha pessoal.`} O app para Windows e Android pode ser baixado na tela de entrada.`
     : `*CTA · Central Técnica Arpol*\nAcesse o CTA pelo link: ${linkAcesso()}`;
   async function compartilharAcesso(c, modo) {
     const texto = textoAcesso(c), nomeArq = c.usuario ? `CTA-acesso-${nomeSeguro(c.usuario)}.png` : 'CTA-QR-Code-acesso.jpg';
     if (modo === 'copiar') { try { await navigator.clipboard.writeText(texto); return 'Texto copiado. É só colar na conversa.'; } catch { return 'Não foi possível copiar neste aparelho.'; } }
-    if (modo === 'whatsapp') { abrirLink('https://wa.me/?text=' + encodeURIComponent(texto)); return ''; }
+    if (modo === 'whatsapp') { abrirLink(`https://wa.me/${c.celular || ''}?text=` + encodeURIComponent(texto)); return c.celular ? `WhatsApp aberto para ${formatarCel(c.celular)}: é só tocar em enviar.` : ''; }
+    if (modo === 'email') { abrirLink(`mailto:${c.email}?subject=${encodeURIComponent('Seu acesso ao CTA – Central Técnica Arpol')}&body=${encodeURIComponent(texto)}`); return `E-mail preparado para ${c.email}.`; }
     // QR Code padrão: compartilha a arte oficial "Acesse o nosso portal"; cartão de usuário: imagem gerada com usuário e senha
     const blob = c.usuario ? await imagemAcesso(c) : await fetch(ARTE_PORTAL).then(r => r.ok ? r.blob() : null).catch(() => null) || await imagemAcesso(c);
     if (NATIVO && cap?.Plugins?.Filesystem && cap?.Plugins?.Share) {
@@ -3275,6 +3292,22 @@
     return modo === 'compartilhar' ? 'Imagem salva: anexe no WhatsApp ou e-mail. O texto também pode ser copiado.' : `Imagem salva: ${nomeArq}`;
   }
   const ARTE_PORTAL = 'assets/cta-portal-qr.jpg';
+  // Celular: só dígitos com 55 na frente; exibição (11) 98765-4321
+  function celularDigitos(c) { let d = String(c || '').replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.length === 10 || d.length === 11) d = '55' + d; return d; }
+  function formatarCel(d) { const m = /^55(\d{2})(\d{4,5})(\d{4})$/.exec(d || ''); return m ? `(${m[1]}) ${m[2]}-${m[3]}` : (d || ''); }
+  function mascararCel(inp) { inp.addEventListener('input', () => { const d = inp.value.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '').slice(0, 11);
+    inp.value = d.length > 6 ? `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}` : d.length > 2 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : d; }); }
+  // Resultado do envio do primeiro acesso (cadastro novo): automático pelo WhatsApp/e-mail ou botão para enviar com um toque
+  function htmlEnvio(c) {
+    if (!c.celular && !c.email) return c.novo ? '<p class="envio-aviso">Sem celular nem e-mail no cadastro: use os botões abaixo para mandar o acesso.</p>' : '';
+    const ev = c.envio || {}, linhas = [];
+    if (c.celular) linhas.push(ev.whatsapp === 'enviado' ? `<div class="envio-ok">✅ Acesso enviado pelo WhatsApp para <b>${formatarCel(c.celular)}</b></div>`
+      : `<button type="button" class="envio-btn wpp" data-ac="whatsapp">Enviar acesso pelo WhatsApp para <b>${formatarCel(c.celular)}</b></button>${ev.whatsapp === 'falhou' ? '<small class="envio-falha">O envio automático falhou; envie com um toque.</small>' : ''}`);
+    if (c.email) linhas.push(ev.email === 'enviado' ? `<div class="envio-ok">✅ Acesso enviado por e-mail para <b>${esc(c.email)}</b></div>`
+      : `<button type="button" class="envio-btn mail" data-ac="email">Enviar acesso por e-mail para <b>${esc(c.email)}</b></button>`);
+    return `<div class="acesso-envio">${linhas.join('')}</div>`;
+  }
+  mascararCel($('#nu-celular'));
   function cartaoAcesso(c) {
     const comUsuario = !!c.usuario;
     const ic = { wpp: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z"/><path d="M8.8 8.5c.2-.5.5-.5.8-.5h.5c.2 0 .4 0 .6.5l.7 1.6c.1.2.1.4 0 .6l-.5.7c-.1.2-.1.4 0 .5.6 1 1.4 1.8 2.4 2.3.2.1.4.1.5 0l.7-.8c.2-.2.4-.2.6-.1l1.6.8c.2.1.3.3.3.5 0 .9-.7 1.8-1.7 1.9-1 .1-2.4-.3-4-1.6-1.6-1.4-2.6-3-2.7-4.1 0-.6.1-1 .2-1.3z"/></svg>',
@@ -3284,8 +3317,8 @@
     const extra = `<div class="acesso-cartao${comUsuario ? '' : ' acesso-padrao'}">
         ${comUsuario ? `<div class="acesso-qr">${qrSvg(linkAcesso(), 220)}</div>
         <div class="acesso-link">${esc(linkAcesso())}</div>
-        <div class="acesso-dados"><div><span>Nome</span><b>${esc(c.nome || c.usuario)}</b></div><div><span>Usuário</span><b>${esc(c.usuario)}</b></div><div><span>Senha</span><b>${SENHA_PADRAO}</b></div></div>
-        <p class="texto-ajuda">No primeiro acesso o CTA pede para criar a senha pessoal.</p>`
+        <div class="acesso-dados"><div><span>Nome</span><b>${esc(c.nome || c.usuario)}</b></div><div><span>Usuário</span><b>${esc(c.usuario)}</b></div><div><span>Senha</span><b>${c.acessou ? 'pessoal' : SENHA_PADRAO}</b></div></div>
+        <p class="texto-ajuda">No primeiro acesso o CTA pede para criar a senha pessoal.</p>${htmlEnvio(c)}`
         : `<img class="acesso-arte" src="${ARTE_PORTAL}" alt="Acesse o portal CTA: escaneie o QR Code">`}
         <div class="acesso-botoes">
           <button type="button" class="acesso-principal" data-ac="compartilhar">${ic.enviar}<span>Compartilhar</span></button>

@@ -47,6 +47,7 @@ function lerToken(token) {
 // ---------------- usuários: banco (Supabase) ou arquivo local ----------------
 const db = require('./db');
 const perfis = require('./perfis');
+const mensageiro = require('./mensageiro');
 let cache = { quando: 0, lista: null };
 
 async function usuarios() {
@@ -267,8 +268,11 @@ async function gerenciar(dados, quem) {
       const nivel = validarNivel(nivelPedido);
       // sem chefe informado, quem cadastrou (gerente, coordenador ou supervisor) vira o chefe imediato
       const sup = superiorOk(dados.superior) || (souAdmin ? '' : quemObj.usuario);
+      const cel = mensageiro.normalizarCelular(dados.celular), mail = mensageiro.normalizarEmail(dados.email);
       u = { usuario: usuario.trim(), nome: String(nome || usuario).trim().slice(0, 60), senha: hashSenha(senhaIni), papel: nivel === 'admin' ? 'admin' : 'tecnico', ativo: true, trocar_senha: true, modulos: limparModulos(modulos) };
-      mudarPerfil = p => { for (const k of Object.keys(p)) delete p[k]; p.nivel = nivel; if (sup) p.superior = sup; p.criadoPor = quemObj.usuario; p.criadoEm = new Date().toISOString(); };
+      mudarPerfil = p => { for (const k of Object.keys(p)) delete p[k]; p.nivel = nivel; if (sup) p.superior = sup; p.criadoPor = quemObj.usuario; p.criadoEm = new Date().toISOString(); if (cel) p.celular = cel; if (mail) p.email = mail; };
+      // dados do primeiro acesso, para enviar por WhatsApp / e-mail depois de salvar
+      dados._boasVindas = (cel || mail) ? { usuario: u.usuario, nome: u.nome, celular: cel, email: mail, senha: senhaIni, senhaPadrao: SENHA_PADRAO } : null;
       break;
     }
     case 'modulos': {
@@ -334,6 +338,12 @@ async function gerenciar(dados, quem) {
       mudarPerfil = p => { p.nivel = nivel; };
       break;
     }
+    case 'contato': {
+      u = exigir(alvo);
+      const cel = mensageiro.normalizarCelular(dados.celular), mail = mensageiro.normalizarEmail(dados.email);
+      mudarPerfil = p => { if (cel) p.celular = cel; else delete p.celular; if (mail) p.email = mail; else delete p.email; };
+      break;
+    }
     case 'superior': {
       u = exigir(alvo);
       const sup = superiorOk(dados.superior);
@@ -365,7 +375,7 @@ async function listarPublico() {
   const pf = await perfis.todosPerfis();
   return (await usuarios()).map(({ senha, ...u }) => {
     const p = pf[u.usuario.toLowerCase()] || {};
-    return { ...u, papel: u.papel || 'tecnico', nivel: perfis.nivelDe(u, p), superior: p.superior || '', bloqueado: !!p.bloqueado, bloqueadoEm: p.bloqueadoEm || null, bloqueadoPor: p.bloqueadoPor || '',
+    return { ...u, papel: u.papel || 'tecnico', nivel: perfis.nivelDe(u, p), superior: p.superior || '', celular: p.celular || '', email: p.email || '', bloqueado: !!p.bloqueado, bloqueadoEm: p.bloqueadoEm || null, bloqueadoPor: p.bloqueadoPor || '',
       desativadoPor: p.desativadoPor || '', desativadoEm: p.desativadoEm || null, justificativa: p.justificativa || '',
       tentativas: p.tentativas || 0, pedido: p.pedido || null, excluido: !!p.excluido, modulos: modulosDe(u),
       // já fez o primeiro acesso: registrado no login (V.80) ou, para contas antigas, já trocou a senha inicial
@@ -381,4 +391,4 @@ function leituraHub(u) {
   if (['admin', 'diretor', 'gerente', 'coordenador', 'supervisor'].includes(u.nivel)) return false;
   return !(Array.isArray(u.modulos) && u.modulos.includes('hub-editar'));
 }
-module.exports = { leituraHub, registrarAcesso, SENHA_PADRAO, GERENCIA, RX_LOGIN, rank, usuarioPorLogin, pedirRestauracao, senhaDeAdmin, podeHub, podeAbaHub, todosProjetosImpl, podeProjetoImpl, podeAbrir, definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };
+module.exports = { mensageiro, leituraHub, registrarAcesso, SENHA_PADRAO, GERENCIA, RX_LOGIN, rank, usuarioPorLogin, pedirRestauracao, senhaDeAdmin, podeHub, podeAbaHub, todosProjetosImpl, podeProjetoImpl, podeAbrir, definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };
