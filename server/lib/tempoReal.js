@@ -59,6 +59,10 @@ ABRIR APLICAÇÕES (você é a "mão" do técnico quando ele estiver ocupado):
   alguma aplicação (ex.: "On, abre o CTA Screen", "abre o Supply", "vai para o painel de implantação", "abre o CTA HUB", "volta para a tela principal",
   "abre as minhas transcrições"), chame abrir_aplicacao na hora, sem anunciar antes. Depois confirme em poucas palavras
   ("Pronto, abri o CTA Screen."). Se o resultado disser que não tem acesso ou não existe, explique em uma frase.
+- Conteúdo do CTA: para QUALQUER pergunta sobre o que tem no CTA (abas de um projeto, Lista de Ativos, Lista Consolidada,
+  pendências de um pavimento/andar, equipamentos, cronograma, contratos, equipe, chamados, reuniões, cursos), chame
+  consultar_cta em silêncio e responda com os números e os itens principais (ex.: "No 12º pavimento há 8 itens na Lista
+  Consolidada: 5 reprovados e 3 com pendência; os principais são…"). "12º pavimento", "pavimento 12" e "12º andar" são o mesmo.
 - Nomes: o sistema inteiro se chama "CTA" (sigla de Central Técnica Arpol) e a tela inicial é a "tela principal do CTA". "CTA HUB" (ou "HUB") NÃO é a tela
   principal: é o módulo HUB, o painel com a Visão geral e a Implantação. "Abre o CTA HUB" / "vai para o HUB" → destino "hub".
   "Volta para o início / tela principal / CTA" → destino "principal".
@@ -120,6 +124,12 @@ const FERRAMENTAS = [
       },
       required: ['destino'],
     },
+  },
+  {
+    type: 'function',
+    name: 'consultar_cta',
+    description: 'Consulta o CONTEÚDO do CTA: projetos de implantação (Lista de Ativos, Lista Consolidada / pendências, pavimentos/andares, cronograma, premissas), CTA Team (contratos, equipe), chamados, reuniões e cursos. Use sempre que perguntarem o que tem em alguma aba, pavimento, equipamento, contrato ou ocorrência do CTA.',
+    parameters: { type: 'object', properties: { pergunta: { type: 'string', description: 'A pergunta como a pessoa fez, com o pavimento/equipamento/aba citados (ex.: "lista consolidada 12º pavimento").' } }, required: ['pergunta'] },
   },
   {
     type: 'function',
@@ -221,6 +231,10 @@ async function criarSessao(usuario, { ambiente, voz } = {}) {
 
 // Ferramentas chamadas pela IA durante a conversa (o app repassa para cá)
 async function executarFerramenta(nome, args = {}, usuario = null) {
+  if (nome === 'consultar_cta') {
+    if (!usuario) return { resultado: 'Sem usuário identificado.' };
+    return require('./consultaCta').consultar(String(args.pergunta || ''), usuario);
+  }
   if (nome === 'consultar_ferramentas') {
     if (!usuario || !auth.podeAbrir(usuario, 'supply')) return { resultado: 'Este usuário não tem acesso ao CTA Supply; o moderador precisa liberar.' };
     const nomes = Object.fromEntries((await auth.listarPublico()).map(u => [u.usuario, u.nome || u.usuario]));

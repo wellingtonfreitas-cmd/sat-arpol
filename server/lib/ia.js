@@ -65,13 +65,13 @@ function montarContexto(trechos, videos) {
   return `TRECHOS DOS MANUAIS:\n${t}\n\nVÍDEOS DISPONÍVEIS:\n${v}`;
 }
 
-async function responder({ historico, pergunta, trechos, videos, voz, nome }) {
+async function responder({ historico, pergunta, trechos, videos, voz, nome, dadosCta }) {
   const chave = process.env.ANTHROPIC_API_KEY;
   if (!chave) throw new Error('ANTHROPIC_API_KEY não configurada no servidor.');
 
   const mensagens = [
     ...historico.slice(-10).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content).slice(0, 4000) })),
-    { role: 'user', content: `${montarContexto(trechos, videos)}\n\nPERGUNTA DO TÉCNICO:\n${pergunta}` },
+    { role: 'user', content: `${montarContexto(trechos, videos)}${dadosCta ? `\n\nDADOS DO CTA (conteúdo real do sistema; use para responder perguntas sobre abas, pavimentos, listas, projetos, contratos e chamados; "12º pavimento" = "12º andar"):\n${JSON.stringify(dadosCta).slice(0, 9000)}` : ''}\n\nPERGUNTA DO TÉCNICO:\n${pergunta}` },
   ];
   // A API exige que a conversa comece pelo usuário
   while (mensagens.length && mensagens[0].role !== 'user') mensagens.shift();

@@ -536,7 +536,12 @@ const servidor = http.createServer(async (req, res) => {
         const doBanco = await baseDados.buscar(consulta, 10);
         const trechos = [...doBanco, ...base.buscarTrechos(consulta, doBanco.length ? 3 : 6)].slice(0, 12);
         const candidatos = base.buscarVideos(consulta, 6);
-        const { texto, idsVideos, web } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos, voz, nome: usuario.nome });
+        // Pergunta sobre o conteúdo do CTA (pavimentos, Lista Consolidada, projetos, contratos, chamados…): busca os dados antes
+        let dadosCta = null;
+        if (/pavimento|andar|consolidad|lista de ativo|ativos|pendenc|reprov|cronograma|premissa|implanta|projeto|contrato|chamado|reuni|curso|cobertura|terreo|equipamento|\bcta\b/i.test(mensagem)) {
+          dadosCta = await require('./lib/consultaCta').consultar(mensagem, usuario).then(r => r.resultado).catch(() => null);
+        }
+        const { texto, idsVideos, web } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos, voz, nome: usuario.nome, dadosCta });
         const videos = idsVideos.map(id => candidatos.find(v => String(v.id) === id)).filter(Boolean).map(yt.publico);
         const fontes = [...new Map(trechos.map(t => [t.fonte + (t.pagina || '') + (t.inicio_seg ?? ''),
           { arquivo: t.fonte, pagina: t.pagina, tipo: t.tipo, inicio_seg: t.inicio_seg,
