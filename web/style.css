@@ -1795,3 +1795,6 @@ html.tema-claro .amd-kpi, html.tema-claro .amd-card { background: #fff; }
 .tema-escuro .cr-av-lista button.novo { color: #FBCB03; }
 .cr-av-total { font-size: 12px; color: var(--suave, #8a94a6); }
 .link-mini { border: 0; background: none; color: #c0392b; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; padding: 0; }
+.im-tag-nova { color: #c46a00 !important; font-weight: 700; }
+.im-tag-ok { color: #1f8a4c !important; }
+.im-rev-tabela td textarea.im-rev-itens { margin-top: 4px; background: rgba(251,203,3,.08); }

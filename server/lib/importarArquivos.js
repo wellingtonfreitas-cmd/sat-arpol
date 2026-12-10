@@ -47,8 +47,8 @@ function lerCsv(txt) {
 const SIS_PLANILHA = `Você analisa planilhas de projetos de implantação de manutenção HVAC (climatização) da Arpol.
 Receberá o começo de uma planilha (linhas numeradas a partir de 0, separadas por " | ").
 Responda SÓ com JSON:
-{"tipo":"ativos"|"pavimentos"|"atividades"|"outro","cabecalho":<número da linha do cabeçalho>,
- "colunas":{"t":idx,"d":idx,"p":idx,"l":idx,"s":idx,"te":idx,"f":idx,"c":idx,"v":idx,"o":[idx,...]},
+{"tipo":"ativos"|"verificacoes"|"pavimentos"|"atividades"|"outro","cabecalho":<número da linha do cabeçalho>,
+ "colunas":{"t":idx,"d":idx,"p":idx,"l":idx,"s":idx,"te":idx,"f":idx,"c":idx,"v":idx,"dt":idx,"ap":idx,"o":[idx,...]},
  "pavimentoFixo":"texto ou vazio","cliente":"","empreendimento":"","resumo":"1 frase sobre o que é a planilha"}
 Significado das colunas (use null se não existir):
 - t: TAG / código / identificação do equipamento
@@ -58,13 +58,16 @@ Significado das colunas (use null se não existir):
 - s: número de série
 - te: tipo de equipamento (fancoil, split, chiller, VRF, self, exaustor…)
 - f: família/sistema (HVAC, elétrica…); c: empresa responsável; v: status de verificação (aprovado/reprovado)
+- dt: data da verificação/inspeção; ap: apontamentos / problemas encontrados / não conformidades
 - o: lista de outras colunas úteis (capacidade, tensão, observação) para juntar nas observações
-"ativos" = lista de equipamentos (cada linha um equipamento). "atividades" = cronograma/plano de ação.`;
+"ativos" = lista de equipamentos (cada linha um equipamento, cadastro/inventário).
+"verificacoes" = relatório/checklist de verificação, inspeção ou comissionamento: cada linha um equipamento (TAG) com resultado (aprovado, reprovado, pendência) e/ou problemas encontrados.
+"atividades" = cronograma/plano de ação. Na dúvida entre ativos e verificacoes: se a planilha traz resultado de inspeção ou problemas por equipamento, é "verificacoes".`;
 
 async function planilhaParaImp(arq) {
   const linhas = lerCsv(arq.texto);
   if (linhas.length < 2) return null;
-  const amostra = linhas.slice(0, 15).map((l, i) => i + ': ' + l.map(v => String(v).trim().slice(0, 60)).join(' | ')).join('\n');
+  const amostra = linhas.slice(0, 25).map((l, i) => i + ': ' + l.map(v => String(v).trim().slice(0, 60)).join(' | ')).join('\n');
   const m = await ia(SIS_PLANILHA, `Arquivo: ${arq.nome}\nTotal de linhas: ${linhas.length}\n\n${amostra}`, 1200);
   const imp = { emp: { cliente: m.cliente || '', nome: m.empreendimento || '' }, at: [], rows: [], prem: [], pav: [] };
   const C = m.colunas || {}, h = Number(m.cabecalho) || 0, cab = linhas[h] || [];
@@ -78,6 +81,17 @@ async function planilhaParaImp(arq) {
       imp.at.push({ p: (val(l, 'p') || m.pavimentoFixo || 'GERAL').toUpperCase(), l: val(l, 'l'), t, d, s: val(l, 's'), te: val(l, 'te'), f: val(l, 'f') || 'HVAC', c: val(l, 'c') || 'Arpol', st: '', v, r: 'Planilha ' + arq.nome, o: obs, a: '' });
     }
     imp.prem.push({ b: `Lista de ativos importada de "${arq.nome}"`, c: 'Informativo', d: `${imp.at.length} equipamentos. ${m.resumo || ''}`.trim() });
+  } else if (m.tipo === 'verificacoes') {
+    // cada linha vira uma verificação (entra na revisão como evento, para conferir antes de incluir)
+    imp.ver = [];
+    for (const l of linhas.slice(h + 1)) {
+      const t = val(l, 't'); if (!t) continue;
+      const bruto = val(l, 'v'), ap = val(l, 'ap');
+      const v = /reprov|não conforme|nao conforme|nc|falh/i.test(bruto) ? 'Reprov.' : /pend|ressalva/i.test(bruto) ? 'Aprov. com Pendência' : /aprov|conforme|ok/i.test(bruto) ? 'Aprov.' : (ap ? 'Aprov. com Pendência' : '');
+      const obs = (Array.isArray(C.o) ? C.o : []).map(i => { const x = String(l[i] ?? '').trim(); return x ? `${String(cab[i] || '').trim() || 'Info'}: ${x}` : ''; }).filter(Boolean).join(' · ');
+      let dt = val(l, 'dt'); const md = dt.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/); dt = md ? `${md[3].length === 2 ? '20' + md[3] : md[3]}-${md[2].padStart(2, '0')}-${md[1].padStart(2, '0')}` : (/^\d{4}-\d{2}-\d{2}/.test(dt) ? dt.slice(0, 10) : '');
+      imp.ver.push({ t, p: val(l, 'p'), l: val(l, 'l'), d: val(l, 'd'), s: val(l, 's'), te: val(l, 'te'), v, ap, o: obs, dt });
+    }
   } else if (m.tipo === 'pavimentos') {
     for (const l of linhas.slice(h + 1)) { const p = val(l, 'p') || String(l[0] || '').trim(); if (p) imp.pav.push([p.toUpperCase(), p, val(l, 'l')]); }
   } else {

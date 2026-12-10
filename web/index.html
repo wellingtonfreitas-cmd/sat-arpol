@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=161">
+  <link rel="stylesheet" href="style.css?v=162">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -354,9 +354,9 @@
         <label class="op-modelo campo-largo im-so-novo"><input type="radio" name="im-modelo" value="arquivos"><span><b>Criar a partir dos arquivos baixados</b><small>Envie conversas do WhatsApp e planilhas: o CTA lê tudo e preenche as abas do projeto.</small></span></label>
         <div id="im-arquivos" class="im-arquivos campo-largo oculto">
           <label class="im-solta" id="im-solta">
-            <input type="file" id="im-arq" multiple accept=".txt,.zip,.csv,.xlsx,.xls,.xlsm,.tsv">
+            <input type="file" id="im-arq" multiple accept=".txt,.zip,.csv,.xlsx,.xls,.xlsm,.tsv,.html,.htm">
             <b>📎 Incluir arquivos</b>
-            <small>Conversa do WhatsApp exportada (.txt ou .zip) · planilhas (.xlsx, .xls, .csv) · pode escolher vários</small>
+            <small>Conversa do WhatsApp exportada (.txt ou .zip) · planilhas (.xlsx, .xls, .csv) · HTML/CSV de eventos salvo e revisado aqui · pode escolher vários</small>
           </label>
           <ul id="im-lista" class="im-lista"></ul>
         </div>
@@ -370,11 +370,12 @@
           <input type="search" id="im-rev-busca" placeholder="🔎 Buscar na lista…">
         </div>
         <div class="im-rev-tabela-caixa"><table class="im-rev-tabela"><thead><tr>
-          <th><input type="checkbox" id="im-rev-todos" checked title="Marcar/desmarcar todos"></th><th>Data</th><th>Tipo</th><th>Local / TAG</th><th>O que aconteceu</th><th>Situação</th><th>Retorno / solução</th><th></th>
+          <th><input type="checkbox" id="im-rev-todos" checked title="Marcar/desmarcar todos"></th><th>Data</th><th>Tipo</th><th>Pavimento / Local / TAG</th><th>O que aconteceu</th><th>Situação</th><th>Retorno / solução</th><th></th>
         </tr></thead><tbody id="im-rev-lista"></tbody></table></div>
         <div class="im-rev-rodape">
           <button type="button" class="btn-mini" id="im-rev-voltar">← Voltar</button>
-          <button type="button" class="btn-mini" id="im-rev-planilha">⬇️ Baixar planilha da conversa (.xlsx)</button>
+          <button type="button" class="btn-mini" id="im-rev-csv" title="Conversa e eventos em CSV (abre no Excel)">⬇️ Salvar CSV</button>
+          <button type="button" class="btn-mini" id="im-rev-html" title="Página que você edita no navegador e salva; pode ser enviada de volta em Novas informações">⬇️ Salvar HTML editável</button>
           <button type="button" class="btn-primario" id="im-rev-aplicar">✅ Incluir no projeto</button>
         </div>
       </div>
@@ -752,10 +753,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=161"></script>
+  <script src="versao.js?v=162"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=161"></script>
+  <script src="app.js?v=162"></script>
 </body>
 </html>

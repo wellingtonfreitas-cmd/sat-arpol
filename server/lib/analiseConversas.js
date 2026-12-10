@@ -22,27 +22,37 @@ const chaveTag = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const ddmm = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '';
 const isoOk = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '';
 
-function sisEventos(fases, tags, abertos) {
+function sisEventos(fases, tags, abertos, pavs = []) {
   return `Você é o analista de implantação da Arpol (manutenção de climatização/HVAC).
 Recebe um trecho de conversa do WhatsApp de um projeto. Cada mensagem vem numa linha: "#N DD/MM/AAAA HH:MM Autor: texto".
 Extraia os EVENTOS do projeto. Responda SÓ com JSON: {"emp":{"nome":"","cliente":"","local":""},"eventos":[ ... ]}
 Cada evento:
 {"m":[N,...],"data":"AAAA-MM-DD","hora":"HH:MM","tipo":"chamado|ocorrencia|atividade|verificacao|decisao|pendencia|informativo|atualizacao",
- "local":"pavimento / ambiente","tag":"TAG do equipamento, se citada","equip":"tipo de equipamento","desc":"o que foi pedido/aconteceu (até 200 caracteres, claro e objetivo)",
+ "autor":"quem relatou","pav":"pavimento/andar (use a lista de pavimentos do projeto)","local":"ambiente/sala","tag":"TAG do equipamento, se citada","equip":"tipo de equipamento","serie":"nº de série, se citado",
+ "desc":"o que foi pedido/aconteceu (até 200 caracteres, claro e objetivo)","itens":["cada problema/apontamento técnico separado, curto"],
  "status":"aberto|andamento|aguardando|resolvido","retorno":"resposta/solução dada e quando (DD/MM HH:MM)","resp":"Contratada|Cliente|Contratada / Cliente",
  "fase":"só para atividade: uma das fases da lista","ref":"só para atualizacao: id do item já aberto (ex.: E12, CH-01, OC-03, AT-02)","resultado":"só para verificacao: Aprov.|Reprov.|Aprov. com Pendência"}
 Como classificar:
 - chamado: pedido de atendimento do cliente/usuário (sala quente, vazamento, ruído, equipamento desligado…). Se a solução aparece depois no trecho, junte no MESMO evento (status "resolvido", retorno com a solução e o horário).
 - ocorrencia: falha técnica relevante, troca de peça, problema de obra/infraestrutura, acidente, pendência técnica.
 - atividade: etapa do plano de implantação (mobilização, inventário, cadastro, comissionamento, treinamento, documentação, entrega…). Fases: ${fases.join(' | ')}
-- verificacao: resultado de inspeção/teste de um equipamento com TAG (aprovado, reprovado, aprovado com pendência).
+- verificacao: resultado de inspeção/teste/comissionamento de um equipamento com TAG (aprovado, reprovado, aprovado com pendência). Um evento por equipamento.
+  Em "itens" liste cada problema encontrado, um por item, usando de preferência ESTAS expressões (os painéis classificam por elas):
+  elétrica: "sem energia", "sem alimentação", "quadro elétrico não encontrado", "quadro desligado", "cabeamento solto", "falta ligar a parte elétrica", "limpeza do quadro";
+  componente: "botoeira com mau contato", "bloco de contato com defeito"; comunicação: "falta cabo de comunicação", "não está ligada no sistema de automação";
+  funcionamento: "equipamento não liga", "não está climatizando", "climatiza pouco", "ruído anormal", "motoventilador desligado";
+  controle: "termostato sem parametrização", "controlador com defeito"; hidráulica: "registro fechado", "sem saída de dreno", "válvula não modula", "atuador com defeito";
+  isolamento/filtros: "isolamento danificado", "sem filtro"; acesso/obra: "sem acesso para manutenção", "alçapão a ampliar", "acesso inadequado", "rack próximo ao equipamento";
+  cadastro: "série divergente do cadastro", "código não consta na planilha"; identificação: "sem etiqueta TAG", "placa de identificação ausente"; teste: "não testado", "reverificar".
 - decisao (acordo/definição), pendencia (algo em aberto que depende de alguém), informativo (escopo, contatos-chave SEM telefone, horários, regras do local).
 - atualizacao: a mensagem resolve ou muda a situação de um item JÁ ABERTO da lista abaixo. Use "ref" com o id e NÃO crie outro evento.
 - Ignore cumprimentos, "ok", "obrigado", figurinhas, mídia sem contexto e conversa pessoal.
 - Seja fiel ao texto: não invente nada. Todo evento precisa listar em "m" os números das mensagens de origem.
 - "data"/"hora" = da primeira mensagem do evento. Datas sempre AAAA-MM-DD.
+- Ocorrência ou chamado ligado a um equipamento: preencha "tag", "pav" e "local" sempre que der para saber pelo texto ou pela lista de TAGs.
 - Nunca copie telefones, CPF, RG, placas, e-mails ou senhas.${tags.length ? `
-TAGs conhecidas do projeto (use exatamente esta escrita quando o equipamento citado for um deles): ${tags.slice(0, 400).join(', ')}` : ''}${abertos.length ? `
+TAGs conhecidas do projeto (use exatamente esta escrita quando o equipamento citado for um deles): ${tags.slice(0, 400).join(', ')}` : ''}${pavs.length ? `
+Pavimentos do projeto (use exatamente estes códigos em "pav"): ${pavs.join(', ')}` : ''}${abertos.length ? `
 Itens JÁ ABERTOS (para "atualizacao"):
 ${abertos.slice(-120).join('\n')}` : ''}`;
 }
@@ -55,6 +65,34 @@ function acharTag(ev, conhecidas) {
   const texto = chaveTag(`${ev.tag} ${ev.desc}`);
   if (texto) for (const [kk, t] of mapa) if (kk.length >= 3 && /\d/.test(kk) && texto.includes(kk)) return t;
   return String(ev.tag || '').trim().slice(0, 40);
+}
+
+// "2º andar", "segundo pavimento", "2 pav", "térreo", "subsolo 1" → código do pavimento do projeto
+const ORD = { primeiro: 1, segundo: 2, terceiro: 3, quarto: 4, quinto: 5, sexto: 6, setimo: 7, oitavo: 8, nono: 9, decimo: 10 };
+const semAc = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function chavePav(t) {
+  const x = semAc(t).replace(/º|°|ª/g, ' ');
+  if (/terreo|\bterr\b/.test(x)) return 'T';
+  if (/cobertura|\bcob\b|telhado|casa de maquinas/.test(x)) return 'C';
+  if (/mezanino/.test(x)) return 'M' + ((x.match(/\d+/) || [''])[0]);
+  const num = (x.match(/\d+/) || [ORD[Object.keys(ORD).find(k => x.includes(k))] || ''])[0];
+  if (/subsolo|\bss\b|intermedi/.test(x)) return 'S' + num;
+  if (/andar|pav|piso|\bnivel\b/.test(x) && num) return 'A' + num;
+  return '';
+}
+function normalizarPav(texto, pavs) {
+  if (!texto) return '';
+  const alvo = String(texto).trim(), k = chavePav(alvo);
+  for (const p of pavs) if (semAc(p[0]) === semAc(alvo) || semAc(p[1]) === semAc(alvo)) return p[0];
+  if (k) for (const p of pavs) if (chavePav(p[0]) === k || chavePav(p[1]) === k || chavePav(p[2]) === k) return p[0];
+  // pavimento novo no padrão do projeto ("3 andar" → "3º ANDAR")
+  const n = k.slice(1);
+  if (k === 'T') return 'TÉRREO';
+  if (k === 'C') return 'COBERTURA';
+  if (k[0] === 'A' && n) return `${n}º ANDAR`;
+  if (k[0] === 'S') return n ? `${n}º SUBSOLO` : 'SUBSOLO';
+  if (k[0] === 'M') return n ? `MEZANINO ${n}` : 'MEZANINO';
+  return alvo.toUpperCase().slice(0, 40);
 }
 
 function blocos(msgs) {
@@ -71,12 +109,34 @@ function blocos(msgs) {
 const limparEvento = (e, fases) => ({
   tipo: TIPOS.includes(e.tipo) ? e.tipo : 'informativo',
   data: isoOk(e.data), hora: /^\d{2}:\d{2}$/.test(e.hora || '') ? e.hora : '',
+  autor: String(e.autor || '').slice(0, 60), pav: String(e.pav || '').slice(0, 40), serie: String(e.serie || '').slice(0, 40),
+  itens: (Array.isArray(e.itens) ? e.itens : []).map(x => limparPessoal(String(x || '')).trim().slice(0, 160)).filter(Boolean).slice(0, 12),
   local: String(e.local || '').slice(0, 80), tag: String(e.tag || '').slice(0, 40), equip: String(e.equip || '').slice(0, 60),
   desc: limparPessoal(String(e.desc || '')).slice(0, 300), retorno: limparPessoal(String(e.retorno || '')).slice(0, 300),
   status: STATUS[e.status] ? e.status : 'aberto', resp: ['Contratada', 'Cliente', 'Contratada / Cliente'].includes(e.resp) ? e.resp : 'Contratada',
   fase: fases.includes(e.fase) ? e.fase : '', ref: String(e.ref || '').slice(0, 12), resultado: VERIF.includes(e.resultado) ? e.resultado : '',
   m: (Array.isArray(e.m) ? e.m : []).map(Number).filter(Number.isFinite).slice(0, 30),
 });
+
+// lê de volta o CSV/HTML de eventos salvo pela revisão (cabeçalho: ID; Incluir; Data; …; O que aconteceu; …)
+const TIPO_DE = { chamado: 'chamado', ocorrencia: 'ocorrencia', atividade: 'atividade', verificacao: 'verificacao', atualizacao: 'atualizacao', decisao: 'decisao', pendencia: 'pendencia', informativo: 'informativo' };
+const SIT_DE = { aberto: 'aberto', 'em andamento': 'andamento', andamento: 'andamento', aguardando: 'aguardando', resolvido: 'resolvido' };
+function eventosSalvos(texto, fases) {
+  const linhas = lerCsv(texto.replace(/^\ufeff/, ''));
+  if (linhas.length < 2) return null;
+  const cab = linhas[0].map(c => semAc(c).trim());
+  if (cab[0] !== 'id' || !cab.includes('tipo') || !cab.includes('o que aconteceu')) return null;
+  const col = n => cab.indexOf(n), v = (l, n) => col(n) >= 0 ? String(l[col(n)] ?? '').replace(/ ⏎ /g, '\n').trim() : '';
+  const iso = t => { const m = String(t).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
+  return linhas.slice(1).filter(l => v(l, 'o que aconteceu') || v(l, 'retorno / solucao')).map(l => {
+    const e = limparEvento({ tipo: TIPO_DE[semAc(v(l, 'tipo'))] || 'informativo', data: iso(v(l, 'data')), hora: v(l, 'hora'), pav: v(l, 'pavimento'), local: v(l, 'local'), tag: v(l, 'tag'),
+      desc: v(l, 'o que aconteceu'), itens: v(l, 'apontamentos').split('|').map(x => x.trim()).filter(Boolean), status: SIT_DE[semAc(v(l, 'situacao'))] || 'aberto',
+      resultado: v(l, 'resultado'), retorno: v(l, 'retorno / solucao'), resp: v(l, 'responsavel'), autor: v(l, 'autor'), ref: v(l, 'atualiza'), fase: v(l, 'fase'),
+      m: v(l, 'mensagens').split(',').map(x => Number(x.trim())).filter(Boolean) }, fases);
+    e.sel = !/^n(a|ã)o$/i.test(v(l, 'incluir'));
+    return e;
+  });
+}
 
 // ---------- 1) ANALISAR ----------
 async function analisar({ id, arquivos }, progresso = () => {}) {
@@ -86,18 +146,38 @@ async function analisar({ id, arquivos }, progresso = () => {}) {
   const d = (atual && atual.dados) || {};
   const fases = [...new Set([...implantacao.modelo('estrutura').rows.map(r => r.f), ...(d.rows || []).map(r => r.f).filter(Boolean)])];
   let tags = (d.at || []).map(a => a.t).filter(Boolean);
+  const pavs = (Array.isArray(d.pav) ? d.pav : []).map(p => [String(p[0] || ''), String(p[1] || ''), String(p[2] || '')]).filter(p => p[0]);
+  const ativoPor = new Map((d.at || []).map(a => [chaveTag(a.t), a]));
   const res = { conversas: [], planilhas: [], eventos: [], emp: {}, avisos: [] };
+  const evs = [];
   const textos = [];
 
   // planilhas primeiro: a Lista de Ativos ajuda a reconhecer as TAGs das conversas
   for (const a of arquivos) {
     if (!a || !a.texto) continue;
     if (a.tipo === 'planilha') {
+      // planilha/HTML de eventos salvo na revisão (e corrigido pelo usuário): volta direto, sem IA
+      const ev = eventosSalvos(String(a.texto), fases);
+      if (ev) { for (const e of ev) { e.id = 'E' + (evs.length + 1); e.arquivo = a.nome; e.origem = `Arquivo ${a.nome}`; evs.push(e); } res.planilhas.push({ nome: a.nome, ativos: 0, novos: 0, eventos: ev.length, imp: null }); continue; }
       try {
         const imp = await planilhaParaImp({ nome: String(a.nome), texto: String(a.texto) });
         if (!imp) continue;
         if (imp.texto) { textos.push({ nome: a.nome, msgs: lerCsv(a.texto).slice(0, 600).map((l, i) => ({ n: i + 1, data: '', hora: '', autor: 'planilha', msg: l.join(' | ') })) }); continue; }
-        if (!imp.pav.length && imp.at.length) imp.pav = [...new Set(imp.at.map(x => x.p))].map(p => [p, p.charAt(0) + p.slice(1).toLowerCase(), '']);
+        if (imp.ver) {
+          // relatório de verificação: cada linha vira um evento de verificação (revisado na tela)
+          for (const v of imp.ver) {
+            const itens = String(v.ap || '').split(/;|\n|\s•\s/).map(x => x.trim()).filter(Boolean).slice(0, 12);
+            evs.push({ id: 'E' + (evs.length + 1), tipo: 'verificacao', data: v.dt, hora: '', autor: 'Planilha', pav: v.p, local: v.l, tag: v.t, equip: v.te || v.d, serie: v.s,
+              desc: (itens[0] || (v.v ? `Verificação: ${v.v}` : 'Verificação registrada')).slice(0, 300), itens, retorno: v.o.slice(0, 300), status: v.v === 'Aprov.' ? 'resolvido' : 'aberto',
+              resp: 'Contratada', fase: '', ref: '', resultado: v.v, m: [], arquivo: a.nome, origem: `Planilha ${a.nome}` });
+          }
+          res.planilhas.push({ nome: a.nome, ativos: 0, novos: 0, verificacoes: imp.ver.length, resumo: '', imp: null });
+          continue;
+        }
+        // pavimentos da planilha no padrão do projeto ("2º andar" = "2º ANDAR")
+        if (pavs.length) for (const x of imp.at) x.p = normalizarPav(x.p, pavs);
+        if (!imp.pav.length && imp.at.length) imp.pav = [...new Set(imp.at.map(x => x.p))].filter(p => !pavs.some(q => q[0] === p)).map(p => [p, p.charAt(0) + p.slice(1).toLowerCase(), '']);
+        for (const x of imp.at) if (!ativoPor.has(chaveTag(x.t))) ativoPor.set(chaveTag(x.t), x);
         const existentes = new Set(tags.map(chaveTag));
         const novos = imp.at.filter(x => !existentes.has(chaveTag(x.t))).length;
         res.planilhas.push({ nome: a.nome, ativos: imp.at.length, novos, resumo: (imp.prem[0] || {}).d || '', imp });
@@ -137,8 +217,8 @@ async function analisar({ id, arquivos }, progresso = () => {}) {
   }
 
   // leitura pela IA, bloco a bloco, levando a lista do que está em aberto
+  const codPavs = [...new Set([...pavs.map(p => p[0]), ...res.planilhas.flatMap(p => p.imp ? p.imp.at.map(x => x.p) : [])])];
   const abertosProj = (d.rows || []).filter(r => r.st !== 'Concluído').map(r => `${r.id} · ${String(r.n).slice(0, 90)} · ${r.st || 'A Iniciar'}`);
-  const evs = [];
   let nBlocos = 0;
   const todos = textos.map(t => ({ ...t, partes: blocos(t.msgs) }));
   const totalBlocos = todos.reduce((s, t) => s + t.partes.length, 0);
@@ -149,7 +229,7 @@ async function analisar({ id, arquivos }, progresso = () => {}) {
       const abertos = [...abertosProj, ...evs.filter(e => e.tipo !== 'atualizacao' && !['resolvido'].includes(e.status) && ['chamado', 'ocorrencia', 'atividade', 'pendencia'].includes(e.tipo))
         .map(e => `${e.id} · ${ddmm(e.data)} · ${e.tipo} · ${e.tag ? e.tag + ' · ' : ''}${e.desc.slice(0, 90)} · ${e.status}`)];
       let r;
-      try { r = await ia(sisEventos(fases, tags, abertos), `Arquivo: ${t.nome}\n\n${parte}`, 12000); }
+      try { r = await ia(sisEventos(fases, tags, abertos, codPavs), `Arquivo: ${t.nome}\n\n${parte}`, 12000); }
       catch (e) { res.avisos.push(`${t.nome} (parte ${nBlocos}): ${e.message}`); continue; }
       if (r.emp && typeof r.emp === 'object') for (const k of ['nome', 'cliente', 'local']) if (!res.emp[k] && r.emp[k]) res.emp[k] = String(r.emp[k]).slice(0, 120);
       for (const bruto of Array.isArray(r.eventos) ? r.eventos : []) {
@@ -164,6 +244,10 @@ async function analisar({ id, arquivos }, progresso = () => {}) {
         const m0 = porN.get(e.m[0]);
         if (!e.data && m0) { e.data = m0.data; e.hora = m0.hora; }
         e.tag = acharTag(e, tags);
+        const at = e.tag && ativoPor.get(chaveTag(e.tag));
+        e.pav = e.pav ? normalizarPav(e.pav, pavs.length ? pavs : codPavs.map(c => [c, c, ''])) : (at ? at.p : '');
+        if (!e.local && at) e.local = at.l || '';
+        if (!e.autor && m0) e.autor = m0.autor;
         e.id = 'E' + (evs.length + 1);
         e.arquivo = t.nome;
         evs.push(e);
@@ -179,7 +263,11 @@ async function analisar({ id, arquivos }, progresso = () => {}) {
     const set = new Set(e.m);
     for (const m of c.msgs) if (set.has(m.n)) m.evento = m.evento ? m.evento + ', ' + e.id : e.id;
   }
+  // TAG que ainda não está na Lista de Ativos (vira ativo novo ao incluir)
+  for (const e of evs) { if (e.autor === 'Planilha') e.tag = acharTag(e, tags); if (e.tipo === 'verificacao' && e.pav) e.pav = normalizarPav(e.pav, pavs.length ? pavs : codPavs.map(c => [c, c, ''])); e.tagNova = !!(e.tag && !ativoPor.has(chaveTag(e.tag))); }
   res.eventos = evs;
+  res.pavs = codPavs;
+  res.conhecidas = [...ativoPor.keys()].filter(Boolean).slice(0, 20000);
   res.tags = tags.length;
   return res;
 }
@@ -193,6 +281,42 @@ function semanaDe(iso) {
   return { ini: f(ini), fim: f(fim), rotulo: `Chamados semana ${ddmm(f(ini))} a ${ddmm(f(fim))}` };
 }
 const proximoId = (ids, pre) => { let n = 1; while (ids.has(`${pre}-${String(n).padStart(2, '0')}`)) n++; const id = `${pre}-${String(n).padStart(2, '0')}`; ids.add(id); return id; };
+
+// Lista de Ativos a partir de um evento com TAG: cria o ativo se faltar, completa campos vazios,
+// registra o histórico nas Observações (formato "DD/MM/AAAA HH:MM · autor: texto", lido pelos painéis)
+// e, nas verificações, o resultado e os apontamentos (base do Painel Req. Normativos, Dashboards e Controle/Lista Consolidada).
+function ativoDoEvento(d, e, resumo) {
+  d.at = Array.isArray(d.at) ? d.at : []; d.pav = Array.isArray(d.pav) ? d.pav : [];
+  const pavs = d.pav.map(p => [String(p[0]), String(p[1] || ''), String(p[2] || '')]);
+  let a = d.at.find(x => chaveTag(x.t) === chaveTag(e.tag));
+  const pav = e.pav ? normalizarPav(e.pav, pavs) : '';
+  if (!a) {
+    if (!['verificacao', 'ocorrencia', 'chamado'].includes(e.tipo)) return;
+    a = { p: pav || 'GERAL', l: e.local, t: e.tag, d: e.equip || '', s: e.serie || '', te: e.equip || '', f: 'HVAC', c: 'Arpol', st: '', v: '', r: e.autor === 'Planilha' ? 'Relatório de verificação' : 'WhatsApp', o: '', a: '' };
+    d.at.push(a); resumo.ativos++;
+  } else {
+    if (!a.p && pav) a.p = pav;
+    if (!a.l && e.local) a.l = e.local;
+    if (!a.s && e.serie) a.s = e.serie;
+    if (!a.te && e.equip) a.te = e.equip;
+  }
+  if (a.p && !d.pav.some(p => p[0] === a.p)) d.pav.push([a.p, a.p.charAt(0) + a.p.slice(1).toLowerCase(), '']);
+  const quando = e.data ? `${e.data.split('-').reverse().join('/')} ${e.hora || '00:00'}` : new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + ' 00:00';
+  const texto = e.tipo === 'verificacao'
+    ? [e.resultado ? `Verificação ${e.resultado}` : 'Verificação', (e.itens.length ? e.itens : [e.desc]).join('; '), e.retorno].filter(Boolean).join(' — ')
+    : `${ROT[e.tipo] || e.tipo}: ${e.desc}${e.retorno ? ' — ' + e.retorno : ''}`;
+  const linha = `${quando} · ${e.autor || 'WhatsApp'}: ${texto}`.slice(0, 600);
+  if (!String(a.o || '').includes(texto)) a.o = a.o ? `${a.o}\n${linha}` : linha;
+  if (e.tipo === 'verificacao' && e.resultado) {
+    a.v = e.resultado; resumo.verificacoes++;
+    // apontamentos: um problema por linha (aprovado sem ressalvas não gera apontamento)
+    if (e.resultado !== 'Aprov.') {
+      let ap = String(a.a || '');
+      for (const it of (e.itens.length ? e.itens : [e.desc])) if (it && !ap.toLowerCase().includes(it.toLowerCase())) { ap = ap ? ap + '\n' + it : it; resumo.apontamentos++; }
+      a.a = ap;
+    }
+  } else resumo.historicos = (resumo.historicos || 0) + 1;
+}
 
 async function aplicar({ id, nome, eventos = [], planilhas = [], conversas = [], emp = {} }, autor) {
   let projId = id, criado = false;
@@ -208,8 +332,9 @@ async function aplicar({ id, nome, eventos = [], planilhas = [], conversas = [],
     const r = await implantacao.aplicarImp(projId, imp, autor, pl.nome);
     if (r) { resumo.ativos += r.ativos; resumo.premissas += r.premissas; }
   }
-  const evs = (Array.isArray(eventos) ? eventos : []).slice(0, 3000).map(e => ({ ...limparEvento(e, [...new Set([e.fase].filter(Boolean))]), fase: String(e.fase || '').slice(0, 80), id: e.id }));
-  const prem = [], status = {}, apont = {};
+  const evs = (Array.isArray(eventos) ? eventos : []).slice(0, 3000).map(e => ({ ...limparEvento(e, [...new Set([e.fase].filter(Boolean))]), fase: String(e.fase || '').slice(0, 80), id: e.id }))
+    .sort((x, y) => `${x.data} ${x.hora}`.localeCompare(`${y.data} ${y.hora}`));
+  const prem = [];
   await implantacao.editarDados(projId, d => {
     d.rows = Array.isArray(d.rows) ? d.rows : [];
     const ids = new Set(d.rows.map(r => r.id));
@@ -244,8 +369,7 @@ async function aplicar({ id, nome, eventos = [], planilhas = [], conversas = [],
       } else if (['decisao', 'pendencia', 'informativo'].includes(e.tipo)) {
         prem.push({ b: `[${ddmm(e.data) || 's/ data'}] ${e.desc.slice(0, 180)}`, c: { decisao: 'Decisão', pendencia: 'Pendência', informativo: 'Informativo' }[e.tipo], d: e.retorno || null });
       }
-      if (e.tipo === 'verificacao' && e.tag && e.resultado) { status[e.tag] = { v: e.resultado, o: e.desc.slice(0, 200) }; resumo.verificacoes++; }
-      if (e.tag) { const l = `[${ddmm(e.data)}] ${ROT[e.tipo] || e.tipo}: ${e.desc}`.slice(0, 300); apont[e.tag] = apont[e.tag] ? apont[e.tag] + '\n' + l : l; resumo.apontamentos++; }
+      if (e.tag) ativoDoEvento(d, e, resumo);
     }
     // lembra até onde cada conversa foi lida (no próximo envio só entram as mensagens novas)
     d.whats = d.whats && typeof d.whats === 'object' ? d.whats : {};
@@ -254,9 +378,9 @@ async function aplicar({ id, nome, eventos = [], planilhas = [], conversas = [],
   // premissas, status e apontamentos pelo caminho já existente (casa a TAG com a Lista de Ativos)
   const nomes = [...(planilhas || []).map(p => p.nome), ...(conversas || []).map(c => c.nome)].filter(Boolean);
   prem.unshift({ b: `${criado ? 'PROJETO CRIADO A PARTIR DOS ARQUIVOS' : 'NOVAS INFORMAÇÕES ADICIONADAS'} (${new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })})`, c: null, d: nomes.join(' · ') });
-  const r = await implantacao.aplicarImp(projId, { chave: 'rev:' + Date.now(), emp: emp || {}, prem, status, apont, rows: [], at: [], pav: [] }, autor, 'revisão de conversas');
+  const r = await implantacao.aplicarImp(projId, { chave: 'rev:' + Date.now(), emp: emp || {}, prem, rows: [], at: [], pav: [] }, autor, 'revisão de conversas');
   if (r) { resumo.premissas += r.premissas; }
   return { id: projId, criado, resumo };
 }
 
-module.exports = { analisar, aplicar, acharTag, semanaDe };
+module.exports = { analisar, aplicar, acharTag, semanaDe, normalizarPav, eventosSalvos };

@@ -2190,6 +2190,12 @@
           else if (ehPlan(n)) await planilha(`${f.name} › ${n.split('/').pop()}`, await ent.async('uint8array'));
           else if (ehCsv(n)) saida.push({ nome: n, tipo: 'planilha', texto: (await ent.async('string')).slice(0, 3e6) });
         }
+      } else if (/\.html?$/i.test(f.name)) {
+        // HTML salvo na revisão (e editado): a tabela de eventos volta como planilha, sem passar pela IA
+        const doc = new DOMParser().parseFromString(await f.text(), 'text/html'), tb = doc.querySelector('table[data-cta-eventos]');
+        if (!tb) throw new Error(`${f.name}: não é um arquivo de análise salvo pelo CTA.`);
+        const cel = t => { t = String(t || '').replace(/\s+/g, ' ').trim(); return /[;"]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+        saida.push({ nome: f.name, tipo: 'planilha', texto: [...tb.querySelectorAll('tr')].map(tr => [...tr.children].map(c => cel(c.textContent)).join(';')).join('\n') });
       } else saida.push({ nome: f.name, tipo: 'conversa', texto: (await f.text()).slice(0, 4e6) });
     }
     return saida;
@@ -2203,12 +2209,13 @@
     $('#modal-impl .caixa').classList.toggle('larga', on);
     if (on) desenharRevisaoImpl(); else IMPL_AN = null;
   }
+  const tagNovaImpl = t => { const k = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return !!k && !(IMPL_AN.conhecidas || []).includes(k); };
   function desenharRevisaoImpl() {
     const a = IMPL_AN, br = iso => iso ? iso.split('-').reverse().join('/') : '';
     $('#modal-impl .titulo-mod').textContent = `🔎 Revisar antes de incluir${implAdd ? ' · ' + implAdd.nome : ' · novo projeto ' + (a.nome || '')}`;
     $('#im-rev-fontes').innerHTML = [
       ...a.conversas.map(c => `<div class="im-fonte"><b>💬 ${esc(c.nome.split('›').pop().trim())}</b><span>${c.novas} ${c.novas === 1 ? 'mensagem' : 'mensagens'} ${c.jaLidas ? (c.novas === 1 ? 'nova' : 'novas') : (c.novas === 1 ? 'lida' : 'lidas')}${c.de ? ` · ${br(c.de)} a ${br(c.ate)}` : ''}${c.jaLidas ? ` · ${c.jaLidas} já incluídas antes (ignoradas)` : ''} · ${c.participantes.length} participante(s)</span></div>`),
-      ...a.planilhas.map(p => `<div class="im-fonte"><b>📊 ${esc(p.nome)}</b><span>${p.ativos} equipamentos · ${p.novos} novos na Lista de Ativos</span></div>`),
+      ...a.planilhas.map(p => `<div class="im-fonte"><b>📊 ${esc(p.nome)}</b><span>${p.eventos ? `${p.eventos} eventos revisados (arquivo salvo aqui)` : p.verificacoes ? `${p.verificacoes} verificações de equipamentos` : `${p.ativos} equipamentos · ${p.novos} novos na Lista de Ativos`}</span></div>`),
       ...(a.avisos || []).map(t => `<div class="im-fonte aviso"><span>⚠️ ${esc(t)}</span></div>`),
     ].join('') || '<div class="im-fonte"><span>Nada encontrado.</span></div>';
     const cont = {}; for (const e of a.eventos) cont[e.tipo] = (cont[e.tipo] || 0) + 1;
@@ -2220,42 +2227,61 @@
       <td><input type="checkbox" data-k="sel" ${e.sel ? 'checked' : ''}></td>
       <td class="im-rev-data">${br(e.data).slice(0, 5)}<small>${esc(e.hora || '')}</small></td>
       <td><select data-k="tipo">${Object.entries(TIPOS_EV).filter(([k]) => k !== 'atualizacao' || e.tipo === 'atualizacao').map(([k, [ic, n]]) => `<option value="${k}" ${e.tipo === k ? 'selected' : ''}>${ic} ${n}</option>`).join('')}</select>${e.tipo === 'atualizacao' ? `<small>de ${esc(e.ref)}</small>` : ''}</td>
-      <td><input data-k="local" value="${esc(e.local)}" placeholder="local"><input data-k="tag" value="${esc(e.tag)}" placeholder="TAG" class="im-rev-tag"></td>
-      <td><textarea data-k="desc" rows="2">${esc(e.desc)}</textarea></td>
+      <td><input data-k="pav" value="${esc(e.pav || '')}" placeholder="pavimento" list="im-rev-pavs"><input data-k="local" value="${esc(e.local)}" placeholder="local / ambiente"><input data-k="tag" value="${esc(e.tag)}" placeholder="TAG" class="im-rev-tag">${e.tag ? (tagNovaImpl(e.tag) ? '<small class="im-tag-nova">➕ ativo novo na lista</small>' : '<small class="im-tag-ok">✔ na Lista de Ativos</small>') : ''}</td>
+      <td><textarea data-k="desc" rows="2">${esc(e.desc)}</textarea>${['verificacao', 'ocorrencia'].includes(e.tipo) ? `<textarea data-k="itens" rows="2" placeholder="Apontamentos técnicos (um por linha)" class="im-rev-itens">${esc((e.itens || []).join('\n'))}</textarea>` : ''}</td>
       <td><select data-k="status">${Object.entries(SIT_EV).map(([k, n]) => `<option value="${k}" ${e.status === k ? 'selected' : ''}>${n}</option>`).join('')}</select>${e.tipo === 'verificacao' ? `<select data-k="resultado">${['', 'Aprov.', 'Reprov.', 'Aprov. com Pendência'].map(v => `<option ${e.resultado === v ? 'selected' : ''} value="${v}">${v || 'resultado…'}</option>`).join('')}</select>` : ''}</td>
       <td><textarea data-k="retorno" rows="2" placeholder="—">${esc(e.retorno)}</textarea></td>
       <td><button type="button" class="im-rev-origem" title="${esc(e.origem || 'sem mensagem de origem')}">💬</button></td></tr>`).join('') || '<tr><td colspan="8" class="vazio">Nenhum item.</td></tr>';
     const n = a.eventos.filter(e => e.sel).length;
     $('#im-rev-aplicar').textContent = `✅ Incluir no projeto (${n} ite${n === 1 ? 'm' : 'ns'}${a.planilhas.length ? ` + ${a.planilhas.reduce((s, p) => s + p.novos, 0)} ativos` : ''})`;
-    $('#im-rev-planilha').classList.toggle('oculto', !a.conversas.length);
+    let dl = $('#im-rev-pavs'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'im-rev-pavs'; document.body.appendChild(dl); }
+    dl.innerHTML = (a.pavs || []).map(p => `<option value="${esc(p)}">`).join('');
   }
   $('#im-rev-filtros').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { IMPL_FILTRO = b.dataset.f; desenharRevisaoImpl(); } });
   $('#im-rev-busca').addEventListener('input', () => desenharRevisaoImpl());
   $('#im-rev-lista').addEventListener('change', e => {
     const tr = e.target.closest('[data-ev]'), k = e.target.dataset.k; if (!tr || !k) return;
     const ev = IMPL_AN.eventos.find(x => x.id === tr.dataset.ev);
-    ev[k] = k === 'sel' ? e.target.checked : e.target.value;
-    if (k === 'sel' || k === 'tipo') desenharRevisaoImpl();
+    ev[k] = k === 'sel' ? e.target.checked : k === 'itens' ? e.target.value.split('\n').map(x => x.trim()).filter(Boolean) : e.target.value;
+    if (k === 'sel' || k === 'tipo' || k === 'tag') desenharRevisaoImpl();
   });
   $('#im-rev-lista').addEventListener('click', e => { const b = e.target.closest('.im-rev-origem'); if (b) dialogo({ titulo: '💬 Mensagens de origem', texto: `<div class="im-origem-txt">${esc(b.title).replace(/\n/g, '<br>')}</div>`, botoes: [['ok', 'Fechar', 'primario']] }); });
   $('#im-rev-todos').addEventListener('change', e => { const vis = new Set([...document.querySelectorAll('#im-rev-lista [data-ev]')].map(x => x.dataset.ev)); IMPL_AN.eventos.forEach(ev => { if (vis.has(ev.id)) ev.sel = e.target.checked; }); desenharRevisaoImpl(); });
   $('#im-rev-voltar').addEventListener('click', () => { mostrarRevisaoImpl(false); abrirJanelaImpl(implAdd); });
-  // a conversa convertida em planilha: aba Conversa (mensagem a mensagem) + aba Eventos (o que foi extraído)
-  $('#im-rev-planilha').addEventListener('click', async () => {
-    const b = $('#im-rev-planilha'), txt = b.textContent; b.disabled = true; b.textContent = 'Gerando…';
-    try {
-      if (!window.XLSX) await carregarScript(['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js']);
-      const wb = XLSX.utils.book_new(), br = iso => iso ? iso.split('-').reverse().join('/') : '';
-      const conv = [['Nº', 'Data', 'Hora', 'Autor', 'Mensagem', 'Anexo', 'Evento', 'Conversa']];
-      for (const c of IMPL_AN.conversas) for (const m of c.msgs) conv.push([m.n, br(m.data), m.hora, m.autor, m.msg, m.anexo, m.evento, c.nome]);
-      const ws1 = XLSX.utils.aoa_to_sheet(conv); ws1['!cols'] = [{ wch: 6 }, { wch: 11 }, { wch: 7 }, { wch: 22 }, { wch: 90 }, { wch: 18 }, { wch: 10 }, { wch: 30 }];
-      const evs = [['ID', 'Incluir', 'Data', 'Hora', 'Tipo', 'Local', 'TAG', 'O que aconteceu', 'Situação', 'Retorno / solução', 'Responsável', 'Resultado', 'Atualiza', 'Mensagens']];
-      for (const e of IMPL_AN.eventos) evs.push([e.id, e.sel ? 'Sim' : 'Não', br(e.data), e.hora, (TIPOS_EV[e.tipo] || [, e.tipo])[1], e.local, e.tag, e.desc, SIT_EV[e.status] || e.status, e.retorno, e.resp, e.resultado, e.ref, e.m.join(', ')]);
-      const ws2 = XLSX.utils.aoa_to_sheet(evs); ws2['!cols'] = [{ wch: 6 }, { wch: 7 }, { wch: 11 }, { wch: 7 }, { wch: 13 }, { wch: 20 }, { wch: 12 }, { wch: 60 }, { wch: 13 }, { wch: 45 }, { wch: 14 }, { wch: 18 }, { wch: 9 }, { wch: 14 }];
-      XLSX.utils.book_append_sheet(wb, ws1, 'Conversa'); XLSX.utils.book_append_sheet(wb, ws2, 'Eventos');
-      XLSX.writeFile(wb, `Conversa_${(implAdd ? implAdd.nome : IMPL_AN.nome || 'projeto').replace(/[^\w-]+/g, '_')}_${new Date().toISOString().slice(0, 10)}.xlsx`);
-    } catch (er) { $('#impl-msg').textContent = 'Não consegui gerar a planilha: ' + er.message; }
-    finally { b.disabled = false; b.textContent = txt; }
+  // ---------- salvar a análise: CSV (Excel) e HTML editável (pode voltar em "Novas informações") ----------
+  const CAB_EV = ['ID', 'Incluir', 'Data', 'Hora', 'Tipo', 'Pavimento', 'Local', 'TAG', 'O que aconteceu', 'Apontamentos', 'Situação', 'Resultado', 'Retorno / solução', 'Responsável', 'Autor', 'Atualiza', 'Fase', 'Mensagens'];
+  const brData = iso => iso ? iso.split('-').reverse().join('/') : '';
+  const linhasEventos = () => IMPL_AN.eventos.map(e => [e.id, e.sel ? 'Sim' : 'Não', brData(e.data), e.hora || '', (TIPOS_EV[e.tipo] || [, e.tipo])[1], e.pav || '', e.local || '', e.tag || '', e.desc || '', (e.itens || []).join(' | '),
+    SIT_EV[e.status] || e.status || '', e.resultado || '', e.retorno || '', e.resp || '', e.autor || '', e.ref || '', e.fase || '', (e.m || []).join(', ')]);
+  const linhasConversa = () => IMPL_AN.conversas.flatMap(c => c.msgs.map(m => [m.n, brData(m.data), m.hora, m.autor, m.msg, m.anexo, m.evento, c.nome]));
+  const CAB_CONV = ['Nº', 'Data', 'Hora', 'Autor', 'Mensagem', 'Anexo', 'Evento', 'Conversa'];
+  const nomeBaseImpl = () => `${(implAdd ? implAdd.nome : IMPL_AN.nome || 'projeto').replace(/[^\w-]+/g, '_')}_${new Date().toISOString().slice(0, 10)}`;
+  const baixarTexto = (nome, txt, tipo) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: tipo })); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); };
+  const paraCsv = (cab, linhas) => '\ufeff' + [cab, ...linhas].map(l => l.map(v => { const t = String(v ?? '').replace(/\r?\n/g, ' ⏎ '); return /[;"]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; }).join(';')).join('\r\n');
+  $('#im-rev-csv').addEventListener('click', () => {
+    baixarTexto(`Eventos_${nomeBaseImpl()}.csv`, paraCsv(CAB_EV, linhasEventos()), 'text/csv;charset=utf-8');
+    if (IMPL_AN.conversas.length) setTimeout(() => baixarTexto(`Conversa_${nomeBaseImpl()}.csv`, paraCsv(CAB_CONV, linhasConversa()), 'text/csv;charset=utf-8'), 600);
+  });
+  $('#im-rev-html').addEventListener('click', () => {
+    const tabela = (id, cab, linhas, edit) => `<table id="${id}"${id === 'eventos' ? ' data-cta-eventos="1"' : ''}><thead><tr>${cab.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${linhas.map(l => `<tr>${l.map((v, i) => `<td${edit && i > 0 ? ' contenteditable="true"' : ''}>${esc(String(v ?? '')).replace(/\n/g, '<br>')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    const titulo = `Análise de arquivos · ${implAdd ? implAdd.nome : IMPL_AN.nome || 'novo projeto'} · ${new Date().toLocaleDateString('pt-BR')}`;
+    const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(titulo)}</title>
+<style>body{font-family:Segoe UI,Arial,sans-serif;margin:0;background:#f4f6fb;color:#1d2433}header{background:#2B347B;color:#fff;padding:14px 20px;border-bottom:4px solid #FBCB03;position:sticky;top:0;z-index:3}
+h1{font-size:18px;margin:0 0 4px}header p{margin:0;font-size:12.5px;opacity:.85}.barra{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}button,input{font:inherit;font-size:13px;border-radius:8px;border:0;padding:7px 12px}
+button{background:#FBCB03;color:#1d2433;font-weight:700;cursor:pointer}button.sec{background:#fff}input{min-width:220px}main{padding:16px 20px}h2{font-size:15px;margin:18px 0 8px}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:12.5px;box-shadow:0 1px 4px rgba(0,0,0,.08)}th{background:#e8ebf5;text-align:left;padding:7px;position:sticky;top:92px}td{border-top:1px solid #e3e7ef;padding:6px 7px;vertical-align:top}
+td[contenteditable]:hover{background:#fffbe6}td[contenteditable]:focus{outline:2px solid #FBCB03;background:#fffdf3}.dica{font-size:12.5px;color:#555;margin:0 0 6px}</style></head><body>
+<header><h1>${esc(titulo)}</h1><p>Clique em qualquer célula de <b>Eventos</b> para corrigir. Depois use <b>💾 Salvar alterações</b> e envie este arquivo de volta em <b>Novas informações</b> no CTA.</p>
+<div class="barra"><button onclick="salvar()">💾 Salvar alterações</button><button class="sec" onclick="csv('eventos')">⬇️ CSV dos eventos</button>${IMPL_AN.conversas.length ? '<button class="sec" onclick="csv(\'conversa\')">⬇️ CSV da conversa</button>' : ''}<input id="busca" placeholder="🔎 Filtrar linhas…" oninput="filtrar(this.value)"></div></header>
+<main><h2>Eventos extraídos (${IMPL_AN.eventos.length})</h2><p class="dica">Tipo: Chamado, Ocorrência, Atividade, Verificação, Atualização, Decisão, Pendência ou Informativo · Situação: Aberto, Em andamento, Aguardando, Resolvido · Resultado: Aprov., Reprov., Aprov. com Pendência · Incluir: Sim/Não · Apontamentos separados por |</p>
+${tabela('eventos', CAB_EV, linhasEventos(), true)}
+${IMPL_AN.conversas.length ? `<h2>Conversa convertida em planilha</h2>${tabela('conversa', CAB_CONV, linhasConversa(), false)}` : ''}</main>
+<script>
+function filtrar(q){q=q.toLowerCase();document.querySelectorAll('tbody tr').forEach(function(t){t.style.display=!q||t.textContent.toLowerCase().indexOf(q)>=0?'':'none'})}
+function salvar(){var a=document.createElement('a');document.getElementById('busca').value='';filtrar('');a.href=URL.createObjectURL(new Blob(['<!DOCTYPE html>\\n'+document.documentElement.outerHTML],{type:'text/html'}));a.download=document.title.replace(/[^\\w\\u00C0-\\u00FF-]+/g,'_')+'.html';a.click()}
+function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),function(tr){return [].map.call(tr.children,function(c){var t=c.innerText.replace(/\\r?\\n/g,' ');return /[;"]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t}).join(';')});var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\\ufeff'+l.join('\\r\\n')],{type:'text/csv'}));a.download=id+'.csv';a.click()}
+</` + `script></body></html>`;
+    baixarTexto(`Analise_${nomeBaseImpl()}.html`, html, 'text/html;charset=utf-8');
   });
   $('#im-rev-aplicar').addEventListener('click', async () => {
     const b = $('#im-rev-aplicar'), msg = $('#impl-msg');
@@ -2290,7 +2316,7 @@
         try { IMPL_AN = await api('/api/implantacoes/analisar-arquivos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: implAdd ? implAdd.id : undefined, arquivos }) }); }
         finally { clearInterval(relogio); }
         IMPL_AN.nome = implAdd ? '' : $('#im-nome').value;
-        IMPL_AN.eventos.forEach(ev => { ev.sel = true; });
+        IMPL_AN.eventos.forEach(ev => { ev.sel = ev.sel !== false; });
         aviso(''); mostrarRevisaoImpl(true);
         return;
       } else {
