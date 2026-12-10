@@ -3014,7 +3014,9 @@
   const tmCampo = n => (TM.dados.campo || ['tecnico']).includes(n);
   // ---------- 🪪 Crachás (CTA Team) ----------
   // Os crachás LEEM os cadastros (nome, nível, celular, login, foto): para mudar um crachá, edite o usuário.
-  const CR = { sel: new Set(), ativo: null, busca: '' };
+  const CR = { sel: new Set(), ativo: null, busca: '', modo: 'cadastro', copias: 1,
+    av: { nome: '', sobrenome: '', setor: '', cel: '', id: '', foto: '' } }; // crachá avulso: só na tela, nada é salvo
+  const crDadosAvulso = () => { const a = CR.av, dig = celularDigitos(a.cel); return { nome: a.nome || 'Nome', sobrenome: a.sobrenome, setor: a.setor, tel: a.cel.trim(), cel: dig.length >= 10 ? dig : '', id: a.id.trim() }; };
   const crPartes = nome => { const p = String(nome || '').trim().split(/\s+/); return p.length < 2 ? [p[0] || '', ''] : [p[0], p.slice(1).join(' ')]; };
   const crId = p => 'ID: ' + String(p.usuario || '').toUpperCase();
   const crLinkWa = cel => { let d = String(cel || '').replace(/\D/g, ''); if (d.length === 10 || d.length === 11) d = '55' + d; return d.length >= 12 && d.length <= 15 ? 'https://wa.me/' + d : ''; };
@@ -3041,7 +3043,11 @@
     return w > maxW ? Math.max(12, Math.floor(base * maxW / w)) : base;
   }
   function htmlCracha(p, foto) {
-    const [nome, sobrenome] = crPartes(p.nome || p.usuario), setor = tmNivel(p.nivel), tel = formatarCel(p.celular), qr = crQr(crLinkWa(p.celular));
+    const [nome, sobrenome] = crPartes(p.nome || p.usuario);
+    return htmlCrachaDados({ nome, sobrenome, setor: tmNivel(p.nivel), tel: formatarCel(p.celular), cel: p.celular, id: crId(p) }, foto);
+  }
+  function htmlCrachaDados(d, foto) {
+    const { nome = '', sobrenome = '', setor = '', tel = '' } = d, qr = crQr(crLinkWa(d.cel));
     const fN = crTam(nome, 70, 540, 400, "'DM Serif Display', Georgia, serif"), fS = crTam(sobrenome, 50, 540, 500, 'Montserrat, sans-serif'),
       fD = crTam(setor, 31, 520, 800, 'Montserrat, sans-serif', true, .5), fT = crTam(tel, 38, 320, 600, 'Montserrat, sans-serif');
     return `<div class="cr-card">
@@ -3057,7 +3063,7 @@
       <div class="cr-setor" style="font-size:${fD}px">${esc(setor)}</div>
       ${tel ? `<div class="cr-tel-ic"><svg viewBox="0 0 24 24" fill="#1a2d4f"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg></div><div class="cr-tel" style="font-size:${fT}px">${esc(tel)}</div>` : ''}
       ${qr ? `<img class="cr-qr" src="${qr}" alt="">` : ''}
-      <div class="cr-id">${esc(crId(p))}</div>
+      <div class="cr-id">${esc(d.id || '')}</div>
       <div class="cr-linha"></div><div class="cr-sombra"></div>
     </div>`;
   }
@@ -3070,19 +3076,51 @@
     for (const u of [...CR.sel]) if (!todos.some(p => tmK(p.usuario) === u)) CR.sel.delete(u);
     box.innerHTML = `<div class="cr-tela">
       <aside class="cr-lado">
+        <div class="cr-modos"><button type="button" class="${CR.modo === 'cadastro' ? 'ativo' : ''}" data-cr-modo="cadastro">👥 Cadastrados</button><button type="button" class="${CR.modo === 'avulso' ? 'ativo' : ''}" data-cr-modo="avulso">➕ Crachá avulso</button></div>
+        ${CR.modo === 'avulso' ? `<div class="cr-avulso">
+          <label class="cr-av-foto" title="Carregar foto"><input type="file" id="cr-av-arq" accept="image/*" hidden>${CR.av.foto ? `<img src="${CR.av.foto}" alt="">` : '<span>📷<br>Carregar foto</span>'}</label>
+          ${CR.av.foto ? '<button type="button" class="btn-mini" id="cr-av-tirar">Remover foto</button>' : ''}
+          <div class="cr-av-grade">
+            <label>Nome <input data-av="nome" maxlength="30" value="${esc(CR.av.nome)}" placeholder="Ex.: Mariana"></label>
+            <label>Sobrenome <input data-av="sobrenome" maxlength="40" value="${esc(CR.av.sobrenome)}" placeholder="Ex.: Costa Almeida"></label>
+          </div>
+          <label>Setor / Cargo <input data-av="setor" maxlength="40" value="${esc(CR.av.setor)}" placeholder="Ex.: Visitante, Comercial…"></label>
+          <div class="cr-av-grade">
+            <label>Telefone (WhatsApp) <input data-av="cel" maxlength="16" inputmode="tel" value="${esc(CR.av.cel)}" placeholder="(11) 98765-4321"></label>
+            <label>ID <input data-av="id" maxlength="30" value="${esc(CR.av.id)}" placeholder="ID: BR-SP-104"></label>
+          </div>
+          <label>Cópias na folha A4 <input type="number" id="cr-copias" min="1" max="10" value="${CR.copias}"></label>
+          <div class="cr-nota">🗒️ O crachá avulso <b>não é salvo</b> e não cria usuário. Os dados e a foto ficam só nesta tela e somem ao fechar o CTA.</div>
+          <button type="button" class="btn-mini" id="cr-av-limpar">Limpar tudo</button>
+        </div>` : `
         <div class="cr-lado-cab"><b>Colaboradores</b><span>${todos.length} cadastro(s)</span></div>
         <input type="search" id="cr-busca" placeholder="🔎 Pesquisar nome, login ou nível…" value="${esc(CR.busca)}">
         <div class="cr-sel-acoes"><button type="button" class="btn-mini" id="cr-todos">Marcar todos</button><button type="button" class="btn-mini" id="cr-nenhum">Limpar</button><span id="cr-nsel"></span></div>
         <div id="cr-lista" class="cr-lista"></div>
-        <div class="cr-nota">ℹ️ Os dados do crachá vêm do <b>cadastro do usuário</b> (nome, nível, celular, login e foto). Para alterar um crachá, edite o usuário em <b>Cadastros</b>.</div>
+        <div class="cr-nota">ℹ️ Os dados do crachá vêm do <b>cadastro do usuário</b> (nome, nível, celular, login e foto). Para alterar um crachá, edite o usuário em <b>Cadastros</b>.</div>`}
       </aside>
       <section class="cr-palco">
         <div class="cr-palco-cab"><span id="cr-quem"></span>
-          <div class="cr-botoes"><button type="button" class="btn-mini" id="cr-png">⬇️ Baixar PNG</button><button type="button" class="btn-primario" id="cr-pdf">🖨️ Imprimir selecionados (A4)</button></div></div>
+          <div class="cr-botoes"><button type="button" class="btn-mini" id="cr-png">⬇️ Baixar PNG</button><button type="button" class="btn-primario" id="cr-pdf">🖨️ ${CR.modo === 'avulso' ? 'Imprimir (A4)' : 'Imprimir selecionados (A4)'}</button></div></div>
         <div class="cr-escala" id="cr-escala"><div class="cr-escala-in" id="cr-previa"></div></div>
-        <div class="cr-dica">Folha A4 com até 10 crachás (85,6 × 54 mm) e linhas de corte. Marque os colaboradores na lista para imprimir em lote.</div>
+        <div class="cr-dica">${CR.modo === 'avulso' ? 'Folha A4 com as cópias escolhidas (até 10 por folha, 85,6 × 54 mm) e linhas de corte.' : 'Folha A4 com até 10 crachás (85,6 × 54 mm) e linhas de corte. Marque os colaboradores na lista para imprimir em lote.'}</div>
       </section>
     </div>`;
+    box.querySelectorAll('[data-cr-modo]').forEach(b => b.addEventListener('click', () => { if (CR.modo !== b.dataset.crModo) { CR.modo = b.dataset.crModo; desenharCrachas(box); } }));
+    const ajustarAv = () => { const e = $('#cr-escala'); if (!e) return; const s = Math.min(1, (e.clientWidth || 1012) / 1012); $('#cr-previa').style.transform = `scale(${s})`; e.style.height = (638 * s) + 'px'; };
+    if (CR.modo === 'avulso') {
+      const previaAv = () => { $('#cr-quem').innerHTML = '<b>Crachá avulso</b> · não é salvo'; $('#cr-previa').innerHTML = htmlCrachaDados(crDadosAvulso(), CR.av.foto); ajustarAv(); };
+      box.querySelectorAll('[data-av]').forEach(i => { if (i.dataset.av === 'cel') mascararCel(i); i.addEventListener('input', () => { CR.av[i.dataset.av] = i.value; previaAv(); }); });
+      $('#cr-copias').addEventListener('input', e => { CR.copias = Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 1)); });
+      $('#cr-av-arq').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return;
+        try { CR.av.foto = await fotoParaDataUrl(f, 640); desenharCrachas(box); } catch (er) { $('#tm-msg').textContent = er.message; } });
+      $('#cr-av-tirar')?.addEventListener('click', () => { CR.av.foto = ''; desenharCrachas(box); });
+      $('#cr-av-limpar').addEventListener('click', () => { CR.av = { nome: '', sobrenome: '', setor: '', cel: '', id: '', foto: '' }; CR.copias = 1; desenharCrachas(box); });
+      $('#cr-png').addEventListener('click', () => crExportar('png', $('#cr-png')));
+      $('#cr-pdf').addEventListener('click', () => crExportar('pdf', $('#cr-pdf')));
+      window.removeEventListener('resize', CR.redim || (() => {})); CR.redim = ajustarAv; window.addEventListener('resize', ajustarAv);
+      return previaAv();
+    }
     const lista = $('#cr-lista');
     const pinta = () => {
       const t = semAcento(CR.busca.toLowerCase());
@@ -3117,7 +3155,7 @@
   // desenha cada crachá fora da tela em tamanho real (1012×638 ≈ 300 dpi em 85,6 mm) e captura
   async function crCapturar(p) {
     const area = document.createElement('div'); area.className = 'cr-captura';
-    area.innerHTML = htmlCracha(p, await fotoDe(p.usuario)); document.body.appendChild(area);
+    area.innerHTML = p.avulso ? htmlCrachaDados(p.dados, p.foto) : htmlCracha(p, await fotoDe(p.usuario)); document.body.appendChild(area);
     try {
       await Promise.all([...area.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
@@ -3126,7 +3164,7 @@
   }
   async function crExportar(tipo, botao) {
     const todos = crPessoas();
-    const alvo = tipo === 'png' ? todos.filter(p => tmK(p.usuario) === tmK(CR.ativo)) : (CR.sel.size ? todos.filter(p => CR.sel.has(tmK(p.usuario))) : todos.filter(p => tmK(p.usuario) === tmK(CR.ativo)));
+    const alvo = CR.modo === 'avulso' ? Array(tipo === 'png' ? 1 : CR.copias).fill({ avulso: true, dados: crDadosAvulso(), foto: CR.av.foto, nome: CR.av.nome + ' ' + CR.av.sobrenome }) : tipo === 'png' ? todos.filter(p => tmK(p.usuario) === tmK(CR.ativo)) : (CR.sel.size ? todos.filter(p => CR.sel.has(tmK(p.usuario))) : todos.filter(p => tmK(p.usuario) === tmK(CR.ativo)));
     if (!alvo.length) return;
     const txt = botao.textContent; botao.disabled = true; botao.textContent = 'Gerando…';
     try {
@@ -3146,7 +3184,7 @@
         pdf.addImage(c.toDataURL('image/jpeg', 0.95), 'JPEG', x, y, W, H);
         pdf.setDrawColor(160); pdf.setLineWidth(0.15); pdf.setLineDashPattern([1, 1], 0); pdf.rect(x, y, W, H);
       }
-      pdf.save(alvo.length === 1 ? `Cracha_${nomeArq(alvo[0].nome || alvo[0].usuario)}.pdf` : `Crachas_${alvo.length}.pdf`);
+      if (CR.modo === 'avulso') pdf.save(`Cracha_${nomeArq(CR.av.nome || 'avulso')}.pdf`); else pdf.save(alvo.length === 1 ? `Cracha_${nomeArq(alvo[0].nome || alvo[0].usuario)}.pdf` : `Crachas_${alvo.length}.pdf`);
     } catch (e) { $('#tm-msg').textContent = 'Não consegui gerar: ' + e.message; }
     finally { botao.disabled = false; botao.textContent = txt; }
   }

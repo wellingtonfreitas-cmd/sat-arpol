@@ -1,3 +1,3 @@
-CTA V.150
+CTA V.151
 
-Cadastro: escolher as abas do CTA Team (Estrutura, Reuniões, Ação / Providência, Crachás) para cada usuário
+Crachás: crachá avulso (sem cadastro e sem salvar) com foto
