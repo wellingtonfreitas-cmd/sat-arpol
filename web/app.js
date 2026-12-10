@@ -3021,7 +3021,7 @@
   const crId = p => 'ID: ' + String(p.usuario || '').toUpperCase();
   const crLinkWa = cel => { let d = String(cel || '').replace(/\D/g, ''); if (d.length === 10 || d.length === 11) d = '55' + d; return d.length >= 12 && d.length <= 15 ? 'https://wa.me/' + d : ''; };
   const crQrCache = new Map();
-  function crQr(link, fundo = '#f3c316', cor = '#132744') { // QR dourado/azul igual ao modelo, como imagem (sai certo no PNG e no PDF)
+  function crQr(link, fundo = '#FFFFFF', cor = '#132744') { // QR dourado/azul igual ao modelo, como imagem (sai certo no PNG e no PDF)
     const ch = link + '|' + fundo + '|' + cor; if (!link) return ''; if (crQrCache.has(ch)) return crQrCache.get(ch);
     const m = CTAQR.matriz(link), n = m.length, q = 2, lado = 540, c = document.createElement('canvas'); c.width = c.height = lado;
     const x = c.getContext('2d'), cel = lado / (n + q * 2), r = lado * 0.06;
@@ -3054,7 +3054,7 @@
       // círculos (anel da foto e ícone do telefone) seguem a cor da faixa
       anel: { 1: `radial-gradient(circle at 35% 30%, #4a54a0, ${CR_P[1]} 55%, #1a2050 100%)`, 2: `radial-gradient(circle at 35% 30%, #ffe066, ${CR_P[2]} 45%, #d4a900 100%)`,
         3: `radial-gradient(circle at 35% 30%, #fdc778, ${CR_P[3]} 50%, #e08d14 100%)`, 4: `radial-gradient(circle at 35% 30%, #f9a94a, ${CR_P[4]} 50%, #c96f05 100%)`, 5: 'radial-gradient(circle at 35% 30%, #ffffff, #f4f5f8 55%, #d9dce6 100%)' }[c],
-      tel: ac, telIc: CR_P[c], telIcCor: CR_P[d], id: ac, qrFundo: escuro ? CR_P[2] : CR_P[5], qrCor: CR_P[1] };
+      tel: ac, telIc: CR_P[c], telIcCor: CR_P[d], id: ac, qrFundo: CR_P[5], qrCor: CR_P[1] };
   };
   const CR_TEMAS = {
     padrao: null, // modelo original (CTA Administrador)
@@ -3069,7 +3069,7 @@
     return htmlCrachaDados({ nome, sobrenome, setor: tmNivel(p.nivel), tel: formatarCel(p.celular), cel: p.celular, id: crId(p), tema: crTemaDe(p.nivel) }, foto);
   }
   function htmlCrachaDados(d, foto) {
-    const { nome = '', sobrenome = '', setor = '', tel = '' } = d, t = CR_TEMAS[d.tema] || null, qr = crQr(crLinkWa(d.cel), t && t.qrFundo, t && t.qrCor);
+    const { nome = '', sobrenome = '', setor = '', tel = '' } = d, t = CR_TEMAS[d.tema] || null, qr = crQr(crLinkWa(d.cel), t ? t.qrFundo : undefined, t ? t.qrCor : undefined);
     const st = (k, prop) => t ? ` style="${prop}:${t[k]}"` : '';
     const fN = crTam(nome, 70, 540, 400, "'DM Serif Display', Georgia, serif"), fS = crTam(sobrenome, 50, 540, 500, 'Montserrat, sans-serif'),
       fD = crTam(setor, 31, 520, 800, 'Montserrat, sans-serif', true, .5), fT = crTam(tel, 38, 320, 600, 'Montserrat, sans-serif');
