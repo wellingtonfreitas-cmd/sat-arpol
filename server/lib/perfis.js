@@ -11,7 +11,7 @@ const CAMPO = ['lider', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-of
 // Cliente: só visualiza o que for liberado; não altera nada e não usa o CyberBot
 const NIVEIS = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor', ...CAMPO, 'cliente'];
 const ROTULO = { admin: 'CTA Administrador', diretor: 'Diretor', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', lider: 'Líder', tecnico: 'Técnico',
-  'mecanico-especialista': 'Mecânico Especialista', mecanico: 'Mecânico', 'meio-oficial': '1/2 Oficial', assistente: 'Assistente', auxiliar: 'Auxiliar', cliente: 'Cliente' };
+  'mecanico-especialista': 'Mecânico Especialista', mecanico: 'Mecânico de Ref.', 'meio-oficial': '1/2 Oficial de Ref.', assistente: 'Assistente', auxiliar: 'Auxiliar', cliente: 'Cliente' };
 
 // Onde guardar: 1) tabela "conexoes"; 2) se ela não existir, uma linha da tabela "implantacoes" (sempre existe);
 // 3) sem banco, arquivo local. O arquivo do servidor do Render é apagado a cada publicação, então só serve sem banco.

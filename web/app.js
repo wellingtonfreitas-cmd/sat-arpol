@@ -912,7 +912,7 @@
   // ---------- painel do moderador (cadastros: administrador, gerente e coordenador) ----------
   let souAdmin = false, souGerencia = false, souCliente = false, meuUsuario = '', meuNivel = 'tecnico';
   let usuariosMod = [], niveisMod = { admin: 'CTA Administrador', diretor: 'Diretor', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', lider: 'Líder', tecnico: 'Técnico',
-    'mecanico-especialista': 'Mecânico Especialista', mecanico: 'Mecânico', 'meio-oficial': '1/2 Oficial', assistente: 'Assistente', auxiliar: 'Auxiliar', cliente: 'Cliente' };
+    'mecanico-especialista': 'Mecânico Especialista', mecanico: 'Mecânico de Ref.', 'meio-oficial': '1/2 Oficial de Ref.', assistente: 'Assistente', auxiliar: 'Auxiliar', cliente: 'Cliente' };
   let projetosImplMod = null; // projetos de implantação para marcar acesso por projeto
   const ORDEM_NIVEL = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor', 'lider', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente', 'auxiliar', 'cliente'];
   function msgMod(t, erro = false) {
@@ -3015,20 +3015,20 @@
   // ---------- 🪪 Crachás (CTA Team) ----------
   // Os crachás LEEM os cadastros (nome, nível, celular, login, foto): para mudar um crachá, edite o usuário.
   const CR = { sel: new Set(), ativo: null, busca: '', modo: 'cadastro', copias: 1,
-    av: { nome: '', sobrenome: '', setor: '', cel: '', id: '', foto: '' } }; // crachá avulso: só na tela, nada é salvo
-  const crDadosAvulso = () => { const a = CR.av, dig = celularDigitos(a.cel); return { nome: a.nome || 'Nome', sobrenome: a.sobrenome, setor: a.setor, tel: a.cel.trim(), cel: dig.length >= 10 ? dig : '', id: a.id.trim() }; };
+    av: { nome: '', sobrenome: '', setor: '', cel: '', id: '', foto: '', tema: 'campo' } }; // crachá avulso: só na tela, nada é salvo
+  const crDadosAvulso = () => { const a = CR.av, dig = celularDigitos(a.cel); return { nome: a.nome || 'Nome', sobrenome: a.sobrenome, setor: a.setor, tel: a.cel.trim(), cel: dig.length >= 10 ? dig : '', id: a.id.trim(), tema: a.tema || 'campo' }; };
   const crPartes = nome => { const p = String(nome || '').trim().split(/\s+/); return p.length < 2 ? [p[0] || '', ''] : [p[0], p.slice(1).join(' ')]; };
   const crId = p => 'ID: ' + String(p.usuario || '').toUpperCase();
   const crLinkWa = cel => { let d = String(cel || '').replace(/\D/g, ''); if (d.length === 10 || d.length === 11) d = '55' + d; return d.length >= 12 && d.length <= 15 ? 'https://wa.me/' + d : ''; };
   const crQrCache = new Map();
-  function crQr(link) { // QR dourado/azul igual ao modelo, como imagem (sai certo no PNG e no PDF)
-    if (!link) return ''; if (crQrCache.has(link)) return crQrCache.get(link);
+  function crQr(link, fundo = '#f3c316', cor = '#132744') { // QR dourado/azul igual ao modelo, como imagem (sai certo no PNG e no PDF)
+    const ch = link + '|' + fundo + '|' + cor; if (!link) return ''; if (crQrCache.has(ch)) return crQrCache.get(ch);
     const m = CTAQR.matriz(link), n = m.length, q = 2, lado = 540, c = document.createElement('canvas'); c.width = c.height = lado;
     const x = c.getContext('2d'), cel = lado / (n + q * 2), r = lado * 0.06;
-    x.fillStyle = '#f3c316'; x.beginPath(); x.moveTo(r, 0); x.arcTo(lado, 0, lado, lado, r); x.arcTo(lado, lado, 0, lado, r); x.arcTo(0, lado, 0, 0, r); x.arcTo(0, 0, lado, 0, r); x.fill();
-    x.fillStyle = '#132744';
+    x.fillStyle = fundo; x.beginPath(); x.moveTo(r, 0); x.arcTo(lado, 0, lado, lado, r); x.arcTo(lado, lado, 0, lado, r); x.arcTo(0, lado, 0, 0, r); x.arcTo(0, 0, lado, 0, r); x.fill();
+    x.fillStyle = cor;
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (m[i][j]) x.fillRect(Math.floor((j + q) * cel), Math.floor((i + q) * cel), Math.ceil(cel), Math.ceil(cel));
-    const url = c.toDataURL('image/png'); crQrCache.set(link, url); return url;
+    const url = c.toDataURL('image/png'); crQrCache.set(ch, url); return url;
   }
   let crFontes = false;
   function crCarregarFontes() {
@@ -3042,29 +3042,42 @@
     const w = crMedidor.measureText(t).width + esp * t.length;
     return w > maxW ? Math.max(12, Math.floor(base * maxW / w)) : base;
   }
+  // Cores do crachá por nível (paleta Arpol: 1 azul-marinho, 2 azul-petróleo, 3 amarelo-dourado, 5 branco)
+  // A = nome · B = fundo · C = faixa · D = texto da faixa
+  const CR_P = { 1: '#1C2E49', 2: '#293F5A', 3: '#DAB426', 4: '#CBAE6E', 5: '#FFFFFF' };
+  const CR_TEMAS = {
+    padrao: null, // modelo original (Supervisor e CTA Administrador)
+    gestao: { nome: CR_P[1], sobrenome: CR_P[1], fundo: `radial-gradient(ellipse 70% 80% at 42% 48%, #e6c443 0%, ${CR_P[3]} 50%, #c29d18 100%)`, faixa: CR_P[1], setor: CR_P[5],
+      destaque: CR_P[1], cab: 'rgba(255,255,255,.22)', anel: `radial-gradient(circle at 35% 30%, #3a5680, ${CR_P[1]} 55%, #121e31 100%)`, tel: CR_P[1], telIc: CR_P[1], telIcCor: CR_P[3], id: CR_P[1], qrFundo: CR_P[5], qrCor: CR_P[1] },
+    campo: { nome: CR_P[5], sobrenome: '#e8edf5', fundo: `radial-gradient(ellipse 70% 80% at 42% 48%, #2a4266 0%, ${CR_P[1]} 50%, #15233a 100%)`, faixa: CR_P[2], setor: CR_P[1],
+      destaque: CR_P[3], cab: 'rgba(41,63,90,.55)', anel: `radial-gradient(circle at 35% 30%, #ecd05a, ${CR_P[3]} 45%, #b8960f 100%)`, tel: CR_P[3], telIc: CR_P[3], telIcCor: CR_P[1], id: CR_P[3], qrFundo: CR_P[3], qrCor: CR_P[1] },
+  };
+  CR_TEMAS.lider = { ...CR_TEMAS.campo, faixa: CR_P[5] };
+  const crTemaDe = nivel => ['diretor', 'gerente', 'coordenador'].includes(nivel) ? 'gestao' : nivel === 'lider' ? 'lider' : (TM.dados && (TM.dados.campo || []).includes(nivel)) || ['tecnico', 'mecanico', 'mecanico-especialista', 'meio-oficial', 'assistente', 'auxiliar'].includes(nivel) ? 'campo' : 'padrao';
   function htmlCracha(p, foto) {
     const [nome, sobrenome] = crPartes(p.nome || p.usuario);
-    return htmlCrachaDados({ nome, sobrenome, setor: tmNivel(p.nivel), tel: formatarCel(p.celular), cel: p.celular, id: crId(p) }, foto);
+    return htmlCrachaDados({ nome, sobrenome, setor: tmNivel(p.nivel), tel: formatarCel(p.celular), cel: p.celular, id: crId(p), tema: crTemaDe(p.nivel) }, foto);
   }
   function htmlCrachaDados(d, foto) {
-    const { nome = '', sobrenome = '', setor = '', tel = '' } = d, qr = crQr(crLinkWa(d.cel));
+    const { nome = '', sobrenome = '', setor = '', tel = '' } = d, t = CR_TEMAS[d.tema] || null, qr = crQr(crLinkWa(d.cel), t && t.qrFundo, t && t.qrCor);
+    const st = (k, prop) => t ? ` style="${prop}:${t[k]}"` : '';
     const fN = crTam(nome, 70, 540, 400, "'DM Serif Display', Georgia, serif"), fS = crTam(sobrenome, 50, 540, 500, 'Montserrat, sans-serif'),
       fD = crTam(setor, 31, 520, 800, 'Montserrat, sans-serif', true, .5), fT = crTam(tel, 38, 320, 600, 'Montserrat, sans-serif');
-    return `<div class="cr-card">
-      <div class="cr-top"></div>
-      <svg class="cr-cab" viewBox="0 0 1012 150"><defs><linearGradient id="crh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a4b7e" stop-opacity=".55"/><stop offset="1" stop-color="#1d3961" stop-opacity="0"/></linearGradient></defs>
+    return `<div class="cr-card"${t ? ` style="background:${t.fundo}"` : ''}>
+      <div class="cr-top"${st('destaque', 'background')}></div>
+      <svg class="cr-cab" viewBox="0 0 1012 150"><defs><linearGradient id="crh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t ? t.cab : '#2a4b7e'}" stop-opacity="${t ? 1 : .55}"/><stop offset="1" stop-color="#1d3961" stop-opacity="0"/></linearGradient></defs>
         <path d="M0,9 H1012 V76 H650 C612,76 604,84 584,104 C565,123 556,130 524,130 H488 C456,130 447,123 428,104 C408,84 400,76 362,76 H0 Z" fill="url(#crh)"/>
-        <path d="M0,76 H362 C400,76 408,84 428,104 C447,123 456,130 488,130 H524 C556,130 565,123 584,104 C604,84 612,76 650,76 H1012" fill="none" stroke="#f3c316" stroke-width="4"/></svg>
+        <path d="M0,76 H362 C400,76 408,84 428,104 C447,123 456,130 488,130 H524 C556,130 565,123 584,104 C604,84 612,76 650,76 H1012" fill="none" stroke="${t ? t.destaque : '#f3c316'}" stroke-width="4"/></svg>
       <img class="cr-logo" src="assets/cracha-logo.png" alt="">
-      <div class="cr-faixa"></div>
-      <div class="cr-anel"><div class="cr-anel-in">${foto ? `<img class="cr-foto" src="${foto}" alt="">` : `<div class="cr-sem-foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>Sem foto</div>`}</div></div>
-      <div class="cr-nome" style="font-size:${fN}px">${esc(nome)}</div>
-      <div class="cr-sobrenome" style="font-size:${fS}px">${esc(sobrenome)}</div>
-      <div class="cr-setor" style="font-size:${fD}px">${esc(setor)}</div>
-      ${tel ? `<div class="cr-tel-ic"><svg viewBox="0 0 24 24" fill="#1a2d4f"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg></div><div class="cr-tel" style="font-size:${fT}px">${esc(tel)}</div>` : ''}
+      <div class="cr-faixa"${st('faixa', 'background')}></div>
+      <div class="cr-anel"${st('anel', 'background')}><div class="cr-anel-in">${foto ? `<img class="cr-foto" src="${foto}" alt="">` : `<div class="cr-sem-foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>Sem foto</div>`}</div></div>
+      <div class="cr-nome" style="font-size:${fN}px${t ? `;color:${t.nome};text-shadow:none` : ''}">${esc(nome)}</div>
+      <div class="cr-sobrenome" style="font-size:${fS}px${t ? `;color:${t.sobrenome}` : ''}">${esc(sobrenome)}</div>
+      <div class="cr-setor" style="font-size:${fD}px${t ? `;color:${t.setor}` : ''}">${esc(setor)}</div>
+      ${tel ? `<div class="cr-tel-ic"${st('telIc', 'background')}><svg viewBox="0 0 24 24" fill="${t ? t.telIcCor : '#1a2d4f'}"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg></div><div class="cr-tel" style="font-size:${fT}px${t ? `;color:${t.tel}` : ''}">${esc(tel)}</div>` : ''}
       ${qr ? `<img class="cr-qr" src="${qr}" alt="">` : ''}
-      <div class="cr-id">${esc(d.id || '')}</div>
-      <div class="cr-linha"></div><div class="cr-sombra"></div>
+      <div class="cr-id"${st('id', 'color')}>${esc(d.id || '')}</div>
+      <div class="cr-linha"${st('destaque', 'background')}></div><div class="cr-sombra"></div>
     </div>`;
   }
   const crPessoas = () => (TM.dados.pessoas || []).slice().sort((a, b) => String(a.nome || a.usuario).localeCompare(String(b.nome || b.usuario), 'pt-BR'));
@@ -3089,6 +3102,7 @@
             <label>Telefone (WhatsApp) <input data-av="cel" maxlength="16" inputmode="tel" value="${esc(CR.av.cel)}" placeholder="(11) 98765-4321"></label>
             <label>ID <input data-av="id" maxlength="30" value="${esc(CR.av.id)}" placeholder="ID: BR-SP-104"></label>
           </div>
+          <label>Modelo de cores <select data-av="tema">${[['campo', 'Equipe de campo (Técnico, Mecânico, Auxiliar…)'], ['lider', 'Líder'], ['gestao', 'Diretor, Gerente e Coordenador'], ['padrao', 'Padrão (Supervisor)']].map(([v, n]) => `<option value="${v}" ${CR.av.tema === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
           <label>Cópias na folha A4 <input type="number" id="cr-copias" min="1" max="10" value="${CR.copias}"></label>
           <div class="cr-nota">🗒️ O crachá avulso <b>não é salvo</b> e não cria usuário. Os dados e a foto ficam só nesta tela e somem ao fechar o CTA.</div>
           <button type="button" class="btn-mini" id="cr-av-limpar">Limpar tudo</button>
@@ -3115,7 +3129,7 @@
       $('#cr-av-arq').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return;
         try { CR.av.foto = await fotoParaDataUrl(f, 640); desenharCrachas(box); } catch (er) { $('#tm-msg').textContent = er.message; } });
       $('#cr-av-tirar')?.addEventListener('click', () => { CR.av.foto = ''; desenharCrachas(box); });
-      $('#cr-av-limpar').addEventListener('click', () => { CR.av = { nome: '', sobrenome: '', setor: '', cel: '', id: '', foto: '' }; CR.copias = 1; desenharCrachas(box); });
+      $('#cr-av-limpar').addEventListener('click', () => { CR.av = { nome: '', sobrenome: '', setor: '', cel: '', id: '', foto: '', tema: 'campo' }; CR.copias = 1; desenharCrachas(box); });
       $('#cr-png').addEventListener('click', () => crExportar('png', $('#cr-png')));
       $('#cr-pdf').addEventListener('click', () => crExportar('pdf', $('#cr-pdf')));
       window.removeEventListener('resize', CR.redim || (() => {})); CR.redim = ajustarAv; window.addEventListener('resize', ajustarAv);

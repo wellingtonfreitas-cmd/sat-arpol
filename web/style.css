@@ -1749,7 +1749,7 @@ html.tema-claro .amd-kpi, html.tema-claro .amd-card { background: #fff; }
 .cr-modos button.ativo { background: #f3c316; color: #1a2d4f; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
 .cr-avulso { display: grid; gap: 10px; }
 .cr-avulso label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--suave, #8a94a6); }
-.cr-avulso input:not([type=file]) { width: 100%; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 9px; background: var(--fundo, transparent); color: var(--texto, inherit); font: inherit; font-size: 13.5px; }
+.cr-avulso select, .cr-avulso input:not([type=file]) { width: 100%; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 9px; background: var(--fundo, transparent); color: var(--texto, inherit); font: inherit; font-size: 13.5px; }
 .cr-avulso input:focus { outline: 2px solid #f3c316; border-color: #f3c316; }
 .cr-av-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .cr-avulso .cr-av-foto { justify-self: center; width: 130px; height: 130px; border-radius: 50%; overflow: hidden; cursor: pointer; display: flex; align-items: center; justify-content: center; text-align: center;
