@@ -3044,16 +3044,24 @@
   }
   // Cores do crachá por nível (paleta Arpol: 1 azul-marinho, 2 azul-petróleo, 3 amarelo-dourado, 5 branco)
   // A = nome · B = fundo · C = faixa · D = texto da faixa
-  const CR_P = { 1: '#1C2E49', 2: '#293F5A', 3: '#DAB426', 4: '#CBAE6E', 5: '#FFFFFF' };
-  const CR_TEMAS = {
-    padrao: null, // modelo original (Supervisor e CTA Administrador)
-    gestao: { nome: CR_P[1], sobrenome: CR_P[1], fundo: `radial-gradient(ellipse 70% 80% at 42% 48%, #e6c443 0%, ${CR_P[3]} 50%, #c29d18 100%)`, faixa: CR_P[1], setor: CR_P[5],
-      destaque: CR_P[1], cab: 'rgba(255,255,255,.22)', anel: `radial-gradient(circle at 35% 30%, #3a5680, ${CR_P[1]} 55%, #121e31 100%)`, tel: CR_P[1], telIc: CR_P[1], telIcCor: CR_P[3], id: CR_P[1], qrFundo: CR_P[5], qrCor: CR_P[1] },
-    campo: { nome: CR_P[5], sobrenome: '#e8edf5', fundo: `radial-gradient(ellipse 70% 80% at 42% 48%, #2a4266 0%, ${CR_P[1]} 50%, #15233a 100%)`, faixa: CR_P[2], setor: CR_P[1],
-      destaque: CR_P[3], cab: 'rgba(41,63,90,.55)', anel: `radial-gradient(circle at 35% 30%, #ecd05a, ${CR_P[3]} 45%, #b8960f 100%)`, tel: CR_P[3], telIc: CR_P[3], telIcCor: CR_P[1], id: CR_P[3], qrFundo: CR_P[3], qrCor: CR_P[1] },
+  const CR_P = { 1: '#2B347B', 2: '#FBCB03', 3: '#FBA82F', 4: '#F48A0D', 5: '#FFFFFF' }; // paleta Arpol
+  // tema: a nome, b fundo, c faixa, d texto da faixa (números da paleta); os detalhes acompanham o fundo
+  const crTema = (a, b, c, d) => {
+    const escuro = b === 1, fundo = { 1: ['#3a4594', '#2B347B', '#1d2458'], 2: ['#ffd93a', '#FBCB03', '#d9ae00'], 3: ['#fdbb55', '#FBA82F', '#e08d14'] }[b] || ['#fff', CR_P[b], CR_P[b]];
+    const ac = escuro ? CR_P[2] : CR_P[1], acTxt = escuro ? CR_P[1] : CR_P[2];
+    return { nome: CR_P[a], sobrenome: CR_P[a], fundo: `radial-gradient(ellipse 70% 80% at 42% 48%, ${fundo[0]} 0%, ${fundo[1]} 50%, ${fundo[2]} 100%)`, faixa: CR_P[c], setor: CR_P[d],
+      destaque: ac, cab: escuro ? 'rgba(80,92,170,.45)' : 'rgba(255,255,255,.25)',
+      anel: escuro ? `radial-gradient(circle at 35% 30%, #ffe066, ${CR_P[2]} 45%, #d4a900 100%)` : `radial-gradient(circle at 35% 30%, #4a54a0, ${CR_P[1]} 55%, #1a2050 100%)`,
+      tel: ac, telIc: ac, telIcCor: acTxt, id: ac, qrFundo: escuro ? CR_P[2] : CR_P[5], qrCor: CR_P[1] };
   };
-  CR_TEMAS.lider = { ...CR_TEMAS.campo, faixa: CR_P[5] };
-  const crTemaDe = nivel => ['diretor', 'gerente', 'coordenador'].includes(nivel) ? 'gestao' : nivel === 'lider' ? 'lider' : (TM.dados && (TM.dados.campo || []).includes(nivel)) || ['tecnico', 'mecanico', 'mecanico-especialista', 'meio-oficial', 'assistente', 'auxiliar'].includes(nivel) ? 'campo' : 'padrao';
+  const CR_TEMAS = {
+    padrao: null, // modelo original (CTA Administrador)
+    gestao: crTema(1, 3, 1, 5),     // Diretor, Gerente e Coordenador
+    supervisor: crTema(1, 2, 1, 5), // Supervisor
+    campo: crTema(5, 1, 2, 1),      // Técnico, Mecânico de Ref., Mec. Especialista, 1/2 Oficial de Ref., Assistente, Auxiliar
+    lider: crTema(5, 1, 5, 1),      // Líder
+  };
+  const crTemaDe = nivel => ['diretor', 'gerente', 'coordenador'].includes(nivel) ? 'gestao' : nivel === 'supervisor' ? 'supervisor' : nivel === 'lider' ? 'lider' : (TM.dados && (TM.dados.campo || []).includes(nivel)) || ['tecnico', 'mecanico', 'mecanico-especialista', 'meio-oficial', 'assistente', 'auxiliar'].includes(nivel) ? 'campo' : 'padrao';
   function htmlCracha(p, foto) {
     const [nome, sobrenome] = crPartes(p.nome || p.usuario);
     return htmlCrachaDados({ nome, sobrenome, setor: tmNivel(p.nivel), tel: formatarCel(p.celular), cel: p.celular, id: crId(p), tema: crTemaDe(p.nivel) }, foto);
@@ -3102,7 +3110,7 @@
             <label>Telefone (WhatsApp) <input data-av="cel" maxlength="16" inputmode="tel" value="${esc(CR.av.cel)}" placeholder="(11) 98765-4321"></label>
             <label>ID <input data-av="id" maxlength="30" value="${esc(CR.av.id)}" placeholder="ID: BR-SP-104"></label>
           </div>
-          <label>Modelo de cores <select data-av="tema">${[['campo', 'Equipe de campo (Técnico, Mecânico, Auxiliar…)'], ['lider', 'Líder'], ['gestao', 'Diretor, Gerente e Coordenador'], ['padrao', 'Padrão (Supervisor)']].map(([v, n]) => `<option value="${v}" ${CR.av.tema === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+          <label>Modelo de cores <select data-av="tema">${[['campo', 'Equipe de campo (Técnico, Mecânico, Auxiliar…)'], ['lider', 'Líder'], ['gestao', 'Diretor, Gerente e Coordenador'], ['supervisor', 'Supervisor'], ['padrao', 'Padrão']].map(([v, n]) => `<option value="${v}" ${CR.av.tema === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
           <label>Cópias na folha A4 <input type="number" id="cr-copias" min="1" max="10" value="${CR.copias}"></label>
           <div class="cr-nota">🗒️ O crachá avulso <b>não é salvo</b> e não cria usuário. Os dados e a foto ficam só nesta tela e somem ao fechar o CTA.</div>
           <button type="button" class="btn-mini" id="cr-av-limpar">Limpar tudo</button>
