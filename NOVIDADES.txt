@@ -1,3 +1,3 @@
-CTA V.158
+CTA V.159
 
-Crachás: quadro do QR-Code branco em todos os modelos
+Novas informações: conversa do WhatsApp convertida em planilha, leitura em partes pela IA, revisão antes de incluir e só mensagens novas a cada envio

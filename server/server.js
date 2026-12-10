@@ -328,6 +328,19 @@ const servidor = http.createServer(async (req, res) => {
             if (!auth.todosProjetosImpl(usuario)) return enviar(res, 403, { erro: 'Somente quem tem acesso a todos os projetos pode criar um novo.' });
             return enviar(res, 200, await require('./lib/importarArquivos').criarDeArquivos(await lerJson(req, 15 * 1024 * 1024), usuario.usuario));
           }
+          // Novas informações em duas etapas: analisar (não grava nada) → revisar na tela → aplicar
+          if (rota === '/api/implantacoes/analisar-arquivos' && req.method === 'POST') {
+            if (auth.leituraHub(usuario)) return enviar(res, 403, { erro: 'No CTA HUB, só Supervisor ou acima pode criar ou alterar arquivos.' });
+            const corpo = await lerJson(req, 15 * 1024 * 1024);
+            if (corpo.id) exigirProjeto(corpo.id); else if (!auth.todosProjetosImpl(usuario)) return enviar(res, 403, { erro: 'Somente quem tem acesso a todos os projetos pode criar um novo.' });
+            return enviar(res, 200, await require('./lib/analiseConversas').analisar(corpo));
+          }
+          if (rota === '/api/implantacoes/aplicar-analise' && req.method === 'POST') {
+            if (auth.leituraHub(usuario)) return enviar(res, 403, { erro: 'No CTA HUB, só Supervisor ou acima pode criar ou alterar arquivos.' });
+            const corpo = await lerJson(req, 15 * 1024 * 1024);
+            if (corpo.id) exigirProjeto(corpo.id); else if (!auth.todosProjetosImpl(usuario)) return enviar(res, 403, { erro: 'Somente quem tem acesso a todos os projetos pode criar um novo.' });
+            return enviar(res, 200, await require('./lib/analiseConversas').aplicar(corpo, usuario.usuario));
+          }
           if (rota === '/api/implantacoes/adicionar-arquivos' && req.method === 'POST') {
             if (auth.leituraHub(usuario)) return enviar(res, 403, { erro: 'No CTA HUB, só Supervisor ou acima pode criar ou alterar arquivos.' });
             const corpo = await lerJson(req, 15 * 1024 * 1024);

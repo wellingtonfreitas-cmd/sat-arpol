@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=158">
+  <link rel="stylesheet" href="style.css?v=159">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -362,6 +362,22 @@
         </div>
         <button class="btn-primario" type="submit" id="im-enviar">Criar projeto</button>
       </form>
+      <!-- revisão do que a IA encontrou: nada é gravado antes de "Incluir no projeto" -->
+      <div id="im-revisao" class="im-revisao oculto">
+        <div id="im-rev-fontes" class="im-rev-fontes"></div>
+        <div class="im-rev-barra">
+          <div id="im-rev-filtros" class="im-rev-filtros"></div>
+          <input type="search" id="im-rev-busca" placeholder="🔎 Buscar na lista…">
+        </div>
+        <div class="im-rev-tabela-caixa"><table class="im-rev-tabela"><thead><tr>
+          <th><input type="checkbox" id="im-rev-todos" checked title="Marcar/desmarcar todos"></th><th>Data</th><th>Tipo</th><th>Local / TAG</th><th>O que aconteceu</th><th>Situação</th><th>Retorno / solução</th><th></th>
+        </tr></thead><tbody id="im-rev-lista"></tbody></table></div>
+        <div class="im-rev-rodape">
+          <button type="button" class="btn-mini" id="im-rev-voltar">← Voltar</button>
+          <button type="button" class="btn-mini" id="im-rev-planilha">⬇️ Baixar planilha da conversa (.xlsx)</button>
+          <button type="button" class="btn-primario" id="im-rev-aplicar">✅ Incluir no projeto</button>
+        </div>
+      </div>
       <div id="impl-msg" class="mod-msg"></div>
     </div>
   </div>
@@ -736,10 +752,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=158"></script>
+  <script src="versao.js?v=159"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=158"></script>
+  <script src="app.js?v=159"></script>
 </body>
 </html>

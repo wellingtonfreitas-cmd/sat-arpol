@@ -375,6 +375,20 @@ async function atualizarAtividades(projId, muda, autor) {
   return n;
 }
 
+// Edita os dados de um projeto com uma função (usado na inclusão das conversas revisadas)
+async function editarDados(projId, fn, autor) {
+  const atual = await obter(projId); if (!atual) throw new Error('Projeto não encontrado.');
+  const d = atual.dados || modelo('estrutura');
+  const ret = await fn(d);
+  d.rev = Date.now();
+  const mud = { dados: d, rev: d.rev, atualizado_por: autor, atualizado_em: new Date().toISOString() };
+  await comFallback(async banco => {
+    if (banco) await db.atualizar('implantacoes', `id=eq.${db.q(projId)}`, mud);
+    else memoria.set(projId, { ...memoria.get(projId), ...mud });
+  });
+  return ret;
+}
+
 // Aplica um pacote de importação { chave, emp, pav, at, prem, rows, apont, status, statusPorTipo } num projeto.
 // Só acrescenta: não apaga nem troca o que já existe. Usado pelas planilhas do servidor e pelo "Criar a partir dos arquivos".
 async function aplicarImp(projId, imp, autor = 'importação de planilhas', arq = '') {
@@ -450,4 +464,4 @@ async function aplicarImp(projId, imp, autor = 'importação de planilhas', arq 
   }
 }
 
-module.exports = { historico, restaurar, sincronizar, aplicarImportacoes, aplicarImp, atualizarAtividades, modelo, idDe, listar, obter, criar, renomear, apagar, servir, persistente: () => tabelaOk };
+module.exports = { editarDados, historico, restaurar, sincronizar, aplicarImportacoes, aplicarImp, atualizarAtividades, modelo, idDe, listar, obter, criar, renomear, apagar, servir, persistente: () => tabelaOk };

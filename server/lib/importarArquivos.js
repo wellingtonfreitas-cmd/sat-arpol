@@ -221,4 +221,4 @@ async function processar(projId, arquivos, autor, existente) {
   return resumo;
 }
 
-module.exports = { criarDeArquivos, adicionarArquivos, lerCsv, limparPessoal };
+module.exports = { criarDeArquivos, adicionarArquivos, lerCsv, limparPessoal, planilhaParaImp, ia };
