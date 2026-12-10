@@ -416,6 +416,13 @@ const servidor = http.createServer(async (req, res) => {
             v.pessoas = v.pessoas.map(p => ({ ...p, online: Date.now() - (vistos.get(String(p.usuario).toLowerCase()) || 0) < ONLINE_MS }));
             return enviar(res, 200, v);
           }
+          // Crachás: quem tem a aba liberada vê a lista completa de usuários ativos (só os dados do crachá)
+          if (rota === '/api/team/crachas' && req.method === 'GET') {
+            if (!auth.abasTeam(usuario).includes('crachas')) return enviar(res, 403, { erro: 'A aba Crachás não está liberada no seu cadastro.' });
+            const lista = (await auth.listarPublico()).filter(u => u.ativo && !u.excluido && u.nivel !== 'cliente')
+              .map(u => ({ usuario: u.usuario, nome: u.nome || u.usuario, nivel: u.nivel, celular: u.celular || '' }));
+            return enviar(res, 200, { pessoas: lista });
+          }
           if (rota === '/api/team/contrato' && req.method === 'POST' && !auth.abasTeam(usuario).includes('estrutura')) return enviar(res, 403, { erro: 'A Estrutura Operacional não está liberada no seu cadastro.' });
           if (rota === '/api/team/contrato' && req.method === 'POST') return enviar(res, 200, await team.contrato(await lerJson(req, 20_000), usuario));
         } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }

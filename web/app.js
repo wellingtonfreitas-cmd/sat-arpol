@@ -3172,10 +3172,11 @@
       <div class="cr-linha"${st('destaque', 'background')}></div><div class="cr-sombra"></div>
     </div>`;
   }
-  const crPessoas = () => (TM.dados.pessoas || []).slice().sort((a, b) => String(a.nome || a.usuario).localeCompare(String(b.nome || b.usuario), 'pt-BR'));
+  // lista completa de usuários (vem do servidor ao abrir a aba Crachás)
+  const crPessoas = () => (CR.pessoas || TM.dados.pessoas || []).slice().sort((a, b) => String(a.nome || a.usuario).localeCompare(String(b.nome || b.usuario), 'pt-BR'));
   async function desenharCrachas(box) {
     crCarregarFontes();
-    await carregarIndiceFotos();
+    await Promise.all([carregarIndiceFotos(), api('/api/team/crachas').then(r => { CR.pessoas = r.pessoas; }).catch(() => {})]);
     const todos = crPessoas();
     if (!CR.ativo || !todos.some(p => tmK(p.usuario) === tmK(CR.ativo))) CR.ativo = (todos[0] || {}).usuario || null;
     for (const u of [...CR.sel]) if (!todos.some(p => tmK(p.usuario) === u)) CR.sel.delete(u);

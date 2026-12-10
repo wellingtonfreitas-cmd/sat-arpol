@@ -1,3 +1,3 @@
-CTA V.159
+CTA V.160
 
-Novas informações: conversa do WhatsApp convertida em planilha, leitura em partes pela IA, revisão antes de incluir e só mensagens novas a cada envio
+Crachás: quem tem a aba liberada vê a lista completa de usuários
