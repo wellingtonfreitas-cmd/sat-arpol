@@ -912,9 +912,9 @@
   // ---------- painel do moderador (cadastros: administrador, gerente e coordenador) ----------
   let souAdmin = false, souGerencia = false, souCliente = false, meuUsuario = '', meuNivel = 'tecnico';
   let usuariosMod = [], niveisMod = { admin: 'CTA Administrador', diretor: 'Diretor', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', tecnico: 'Técnico',
-    'mecanico-especialista': 'Mecânico Especialista', mecanico: 'Mecânico', 'meio-oficial': '1/2 Oficial', assistente: 'Assistente', cliente: 'Cliente' };
+    'mecanico-especialista': 'Mecânico Especialista', mecanico: 'Mecânico', 'meio-oficial': '1/2 Oficial', assistente: 'Assistente', auxiliar: 'Auxiliar', cliente: 'Cliente' };
   let projetosImplMod = null; // projetos de implantação para marcar acesso por projeto
-  const ORDEM_NIVEL = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente', 'cliente'];
+  const ORDEM_NIVEL = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente', 'auxiliar', 'cliente'];
   function msgMod(t, erro = false) {
     // a Base de conhecimento fica no CTA HUB: a mensagem aparece onde a pessoa está
     const noHub = !$('#tela-painel').classList.contains('oculto') && $('#pn-conhec').classList.contains('ativo');
@@ -3604,7 +3604,7 @@
       <input id="tc-cliente" placeholder="Cliente" maxlength="80" value="${esc(c.cliente || '')}">
       <input id="tc-local" placeholder="Local / cidade" maxlength="120" value="${esc(c.local || '')}">
       ${d.eu.nivel === 'supervisor' ? '' : `<select id="tc-sup" class="campo-largo"><option value="">Supervisor responsável…</option>${sups.map(p => `<option value="${esc(p.usuario)}" ${tmK(p.usuario) === tmK(c.supervisor) ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select>`}
-      <div class="campo-largo rotulo-acessos">Equipe alocada (técnicos, mecânicos, 1/2 oficiais, assistentes)</div>
+      <div class="campo-largo rotulo-acessos">Equipe alocada (técnicos, mecânicos, 1/2 oficiais, assistentes, auxiliares)</div>
       <div class="campo-largo tm-tecs">${tecs.length ? tecs.map(p => `<label class="chip-mod ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'marcado' : ''}"><input type="checkbox" value="${esc(p.usuario)}" ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('') : '<span class="tm-nada">Nenhum técnico na sua equipe ainda.</span>'}</div>
       <textarea id="tc-obs" class="campo-largo" rows="2" maxlength="400" placeholder="Observações (opcional)">${esc(c.obs || '')}</textarea></div>`;
     await dialogo({ titulo: id ? '✏️ Editar contrato' : '📄 Novo contrato', extra, botoes: [['nao', 'Cancelar'], ['sim', 'Salvar', 'primario']],
