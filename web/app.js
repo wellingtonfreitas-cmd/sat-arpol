@@ -995,6 +995,35 @@
     return raiz;
   }
   const marcadosEm = el => [...el.querySelectorAll('.chip-mod input:checked')].filter(i => !i.disabled || i.value === 'impl-todos').map(i => i.value);
+  // ---------- Fotos dos usuários (cadastro e crachá) ----------
+  let FOTOS = {}; const fotosUrl = new Map();
+  async function carregarIndiceFotos() { try { FOTOS = (await api('/api/usuarios/fotos')).fotos || {}; } catch { FOTOS = {}; } return FOTOS; }
+  async function fotoDe(login) {
+    const k = String(login || '').toLowerCase(); const v = FOTOS[k]; if (!v) return null;
+    const ch = k + ':' + v; if (fotosUrl.has(ch)) return fotosUrl.get(ch);
+    try { const r = await fetch(API + '/api/usuarios/foto?u=' + encodeURIComponent(k), { headers: token ? { authorization: 'Bearer ' + token } : {} });
+      if (!r.ok) return null; const url = URL.createObjectURL(await r.blob()); fotosUrl.set(ch, url); return url; } catch { return null; }
+  }
+  // recorte quadrado no centro, 480 px, JPEG: leve para guardar e nítido no crachá
+  function fotoParaDataUrl(arq, tam = 480) {
+    return new Promise((ok, erro) => {
+      const img = new Image();
+      img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = tam; const x = c.getContext('2d');
+        const lado = Math.min(img.naturalWidth, img.naturalHeight), sx = (img.naturalWidth - lado) / 2, sy = (img.naturalHeight - lado) / 2.6;
+        x.imageSmoothingQuality = 'high'; x.drawImage(img, sx, Math.max(0, sy), lado, lado, 0, 0, tam, tam); ok(c.toDataURL('image/jpeg', 0.88)); URL.revokeObjectURL(img.src); };
+      img.onerror = () => erro(new Error('Não consegui abrir esta imagem.'));
+      img.src = URL.createObjectURL(arq);
+    });
+  }
+  async function salvarFoto(login, img) {
+    const r = await api('/api/usuarios/foto', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ usuario: login, img }) });
+    const k = String(login).toLowerCase(); if (img) FOTOS[k] = r.versao; else delete FOTOS[k];
+    return r;
+  }
+  let novaFoto = '';
+  const mostrarNovaFoto = () => { $('#nu-foto-img').src = novaFoto || ''; $('#nu-foto-img').classList.toggle('oculto', !novaFoto); $('#nu-foto-vazia').classList.toggle('oculto', !!novaFoto); $('#nu-foto-tirar').classList.toggle('oculto', !novaFoto); };
+  $('#nu-foto').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { novaFoto = await fotoParaDataUrl(f); mostrarNovaFoto(); } catch (er) { msgMod(er.message, true); } });
+  $('#nu-foto-tirar').addEventListener('click', () => { novaFoto = ''; mostrarNovaFoto(); });
   function desenharChipsNovo() {
     const box = $('#nu-modulos'), antes = box.firstChild ? marcadosEm(box) : [];
     const nv = $('#nu-papel').value;
@@ -1135,6 +1164,18 @@
         cab.className = 'cad-cab'; det.className = 'cad-det';
         const nome = l.querySelector('.info > b'); while (l.firstChild) det.appendChild(l.firstChild); cab.appendChild(nome);
         tg.type = 'button'; tg.className = 'cad-tg'; tg.title = 'Mostrar opções'; tg.setAttribute('aria-label', 'Mostrar opções de ' + (u.nome || u.usuario)); tg.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+        // foto do cadastro: miniatura no cabeçalho e "trocar foto" nas opções
+        const av = document.createElement('span'); av.className = 'cad-av nv-' + u.nivel; av.textContent = String(u.nome || u.usuario).trim().charAt(0).toUpperCase();
+        cab.insertBefore(av, nome);
+        fotoDe(u.usuario).then(url => { if (url) { av.style.backgroundImage = `url(${url})`; av.textContent = ''; av.classList.add('com-foto'); } });
+        if (mexe || u.usuario === meuUsuario) {
+          const fb = document.createElement('div'); fb.className = 'cad-foto-linha';
+          fb.innerHTML = `<label class="btn-mini">📷 ${FOTOS[u.usuario.toLowerCase()] ? 'Trocar foto' : 'Incluir foto'}<input type="file" accept="image/*" hidden></label>${FOTOS[u.usuario.toLowerCase()] ? '<button type="button" class="btn-mini" data-tirar-foto>Remover foto</button>' : ''}`;
+          fb.querySelector('input').addEventListener('change', async ev => { const f = ev.target.files[0]; if (!f) return;
+            try { await salvarFoto(u.usuario, await fotoParaDataUrl(f)); msgMod(`Foto de ${u.nome || u.usuario} salva.`); desenharUsuarios(); } catch (er) { msgMod(er.message, true); } });
+          fb.querySelector('[data-tirar-foto]')?.addEventListener('click', async () => { try { await salvarFoto(u.usuario, ''); msgMod('Foto removida.'); desenharUsuarios(); } catch (er) { msgMod(er.message, true); } });
+          det.prepend(fb);
+        }
         const meta = document.createElement('span'); meta.className = 'cad-meta';
         meta.innerHTML = `<span class="cad-nivel nv-${esc(u.nivel)}">${esc(nomeNivel(u.nivel))}</span>${chefe ? `<span class="cad-chefe">Gestor: ${esc(chefe.nome || chefe.usuario)}</span>` : ''}`;
         cab.append(meta, tg); l.append(cab, det);
@@ -1248,6 +1289,7 @@
   async function abrirModerador(aba) {
     $('#modal-sobre').classList.add('oculto');
     $('#modal-moderador').classList.remove('oculto');
+    carregarIndiceFotos().then(() => { if (!$('#modal-moderador').classList.contains('oculto')) desenharUsuarios(); });
     document.querySelectorAll('#modal-moderador .so-admin').forEach(el => el.classList.toggle('oculto', !souAdmin));
     $('#modal-moderador .titulo-mod').textContent = souAdmin ? 'Painel do CTA Administrador' : 'Cadastros de usuários';
     $('#modal-moderador .mod-cab-sub').textContent = souAdmin ? 'Cadastros e acessos da Central Técnica Arpol' : 'Cadastros e acessos da sua equipe';
@@ -1400,6 +1442,8 @@
     if (celular && celularDigitos(celular).length < 12) { msgMod('Celular incompleto: use DDD + número, ex.: (11) 98765-4321.', true); $('#nu-celular').focus(); return; }
     const feito = await acaoUsuario({ acao: 'adicionar', ...novo, celular, email, nivel: $('#nu-papel').value, superior: $('#nu-superior').value, modulos: marcadosEm($('#nu-modulos')) }, `Usuário adicionado com a senha padrão ${SENHA_PADRAO}.`);
     if (feito) {
+      if (novaFoto) { try { await salvarFoto(novo.usuario, novaFoto); desenharUsuarios(); } catch (er) { msgMod('Usuário criado, mas a foto não foi salva: ' + er.message, true); } }
+      novaFoto = ''; mostrarNovaFoto();
       e.target.reset(); desenharChipsNovo(); preencherNovo();
       cartaoAcesso({ ...novo, celular: celularDigitos(celular), email, envio: feito.envio, novo: true, titulo: '✅ Cadastro concluído' });
     }
@@ -2955,9 +2999,147 @@
   const tmContratosDe = sup => (TM.dados.contratos || []).filter(c => tmK(c.supervisor) === tmK(sup));
   const tmNivel = n => (TM.dados.niveis || {})[n] || n;
   const tmCampo = n => (TM.dados.campo || ['tecnico']).includes(n);
+  // ---------- 🪪 Crachás (CTA Team) ----------
+  // Os crachás LEEM os cadastros (nome, nível, celular, login, foto): para mudar um crachá, edite o usuário.
+  const CR = { sel: new Set(), ativo: null, busca: '' };
+  const crPartes = nome => { const p = String(nome || '').trim().split(/\s+/); return p.length < 2 ? [p[0] || '', ''] : [p[0], p.slice(1).join(' ')]; };
+  const crId = p => 'ID: ' + String(p.usuario || '').toUpperCase();
+  const crLinkWa = cel => { let d = String(cel || '').replace(/\D/g, ''); if (d.length === 10 || d.length === 11) d = '55' + d; return d.length >= 12 && d.length <= 15 ? 'https://wa.me/' + d : ''; };
+  const crQrCache = new Map();
+  function crQr(link) { // QR dourado/azul igual ao modelo, como imagem (sai certo no PNG e no PDF)
+    if (!link) return ''; if (crQrCache.has(link)) return crQrCache.get(link);
+    const m = CTAQR.matriz(link), n = m.length, q = 2, lado = 540, c = document.createElement('canvas'); c.width = c.height = lado;
+    const x = c.getContext('2d'), cel = lado / (n + q * 2), r = lado * 0.06;
+    x.fillStyle = '#f3c316'; x.beginPath(); x.moveTo(r, 0); x.arcTo(lado, 0, lado, lado, r); x.arcTo(lado, lado, 0, lado, r); x.arcTo(0, lado, 0, 0, r); x.arcTo(0, 0, lado, 0, r); x.fill();
+    x.fillStyle = '#132744';
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (m[i][j]) x.fillRect(Math.floor((j + q) * cel), Math.floor((i + q) * cel), Math.ceil(cel), Math.ceil(cel));
+    const url = c.toDataURL('image/png'); crQrCache.set(link, url); return url;
+  }
+  let crFontes = false;
+  function crCarregarFontes() {
+    if (crFontes) return; crFontes = true;
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Montserrat:wght@500;600;700;800&display=swap'; document.head.appendChild(l);
+  }
+  const crMedidor = document.createElement('canvas').getContext('2d');
+  function crTam(texto, base, maxW, peso, familia, maiusc, esp = 0) {
+    const t = maiusc ? String(texto).toUpperCase() : String(texto);
+    crMedidor.font = `${peso} ${base}px ${familia}`;
+    const w = crMedidor.measureText(t).width + esp * t.length;
+    return w > maxW ? Math.max(12, Math.floor(base * maxW / w)) : base;
+  }
+  function htmlCracha(p, foto) {
+    const [nome, sobrenome] = crPartes(p.nome || p.usuario), setor = tmNivel(p.nivel), tel = formatarCel(p.celular), qr = crQr(crLinkWa(p.celular));
+    const fN = crTam(nome, 70, 540, 400, "'DM Serif Display', Georgia, serif"), fS = crTam(sobrenome, 50, 540, 500, 'Montserrat, sans-serif'),
+      fD = crTam(setor, 31, 520, 800, 'Montserrat, sans-serif', true, .5), fT = crTam(tel, 38, 320, 600, 'Montserrat, sans-serif');
+    return `<div class="cr-card">
+      <div class="cr-top"></div>
+      <svg class="cr-cab" viewBox="0 0 1012 150"><defs><linearGradient id="crh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a4b7e" stop-opacity=".55"/><stop offset="1" stop-color="#1d3961" stop-opacity="0"/></linearGradient></defs>
+        <path d="M0,9 H1012 V76 H650 C612,76 604,84 584,104 C565,123 556,130 524,130 H488 C456,130 447,123 428,104 C408,84 400,76 362,76 H0 Z" fill="url(#crh)"/>
+        <path d="M0,76 H362 C400,76 408,84 428,104 C447,123 456,130 488,130 H524 C556,130 565,123 584,104 C604,84 612,76 650,76 H1012" fill="none" stroke="#f3c316" stroke-width="4"/></svg>
+      <img class="cr-logo" src="assets/cracha-logo.png" alt="">
+      <div class="cr-faixa"></div>
+      <div class="cr-anel"><div class="cr-anel-in">${foto ? `<img class="cr-foto" src="${foto}" alt="">` : `<div class="cr-sem-foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>Sem foto</div>`}</div></div>
+      <div class="cr-nome" style="font-size:${fN}px">${esc(nome)}</div>
+      <div class="cr-sobrenome" style="font-size:${fS}px">${esc(sobrenome)}</div>
+      <div class="cr-setor" style="font-size:${fD}px">${esc(setor)}</div>
+      ${tel ? `<div class="cr-tel-ic"><svg viewBox="0 0 24 24" fill="#1a2d4f"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg></div><div class="cr-tel" style="font-size:${fT}px">${esc(tel)}</div>` : ''}
+      ${qr ? `<img class="cr-qr" src="${qr}" alt="">` : ''}
+      <div class="cr-id">${esc(crId(p))}</div>
+      <div class="cr-linha"></div><div class="cr-sombra"></div>
+    </div>`;
+  }
+  const crPessoas = () => (TM.dados.pessoas || []).slice().sort((a, b) => String(a.nome || a.usuario).localeCompare(String(b.nome || b.usuario), 'pt-BR'));
+  async function desenharCrachas(box) {
+    crCarregarFontes();
+    await carregarIndiceFotos();
+    const todos = crPessoas();
+    if (!CR.ativo || !todos.some(p => tmK(p.usuario) === tmK(CR.ativo))) CR.ativo = (todos[0] || {}).usuario || null;
+    for (const u of [...CR.sel]) if (!todos.some(p => tmK(p.usuario) === u)) CR.sel.delete(u);
+    box.innerHTML = `<div class="cr-tela">
+      <aside class="cr-lado">
+        <div class="cr-lado-cab"><b>Colaboradores</b><span>${todos.length} cadastro(s)</span></div>
+        <input type="search" id="cr-busca" placeholder="🔎 Pesquisar nome, login ou nível…" value="${esc(CR.busca)}">
+        <div class="cr-sel-acoes"><button type="button" class="btn-mini" id="cr-todos">Marcar todos</button><button type="button" class="btn-mini" id="cr-nenhum">Limpar</button><span id="cr-nsel"></span></div>
+        <div id="cr-lista" class="cr-lista"></div>
+        <div class="cr-nota">ℹ️ Os dados do crachá vêm do <b>cadastro do usuário</b> (nome, nível, celular, login e foto). Para alterar um crachá, edite o usuário em <b>Cadastros</b>.</div>
+      </aside>
+      <section class="cr-palco">
+        <div class="cr-palco-cab"><span id="cr-quem"></span>
+          <div class="cr-botoes"><button type="button" class="btn-mini" id="cr-png">⬇️ Baixar PNG</button><button type="button" class="btn-primario" id="cr-pdf">🖨️ Imprimir selecionados (A4)</button></div></div>
+        <div class="cr-escala" id="cr-escala"><div class="cr-escala-in" id="cr-previa"></div></div>
+        <div class="cr-dica">Folha A4 com até 10 crachás (85,6 × 54 mm) e linhas de corte. Marque os colaboradores na lista para imprimir em lote.</div>
+      </section>
+    </div>`;
+    const lista = $('#cr-lista');
+    const pinta = () => {
+      const t = semAcento(CR.busca.toLowerCase());
+      const vis = todos.filter(p => !t || semAcento(`${p.nome} ${p.usuario} ${tmNivel(p.nivel)}`.toLowerCase()).includes(t));
+      lista.innerHTML = vis.map(p => `<div class="cr-item ${tmK(p.usuario) === tmK(CR.ativo) ? 'ativo' : ''}" data-u="${esc(p.usuario)}">
+        <input type="checkbox" ${CR.sel.has(tmK(p.usuario)) ? 'checked' : ''} title="Incluir na impressão">
+        <span class="cr-av" data-av="${esc(p.usuario)}">${esc(String(p.nome || p.usuario).charAt(0).toUpperCase())}</span>
+        <span class="cr-item-txt"><b>${esc(p.nome || p.usuario)}</b><small>${esc(tmNivel(p.nivel))}${p.celular ? '' : ' · <i>sem celular</i>'}${FOTOS[tmK(p.usuario)] ? '' : ' · <i>sem foto</i>'}</small></span></div>`).join('') || '<div class="vazio">Ninguém encontrado.</div>';
+      lista.querySelectorAll('[data-av]').forEach(el => fotoDe(el.dataset.av).then(u => { if (u) { el.style.backgroundImage = `url(${u})`; el.textContent = ''; } }));
+      $('#cr-nsel').textContent = CR.sel.size ? `${CR.sel.size} selecionado(s)` : '';
+    };
+    const previa = async () => {
+      const p = todos.find(x => tmK(x.usuario) === tmK(CR.ativo));
+      $('#cr-quem').innerHTML = p ? `<b>${esc(p.nome || p.usuario)}</b> · ${esc(tmNivel(p.nivel))}` : '';
+      $('#cr-previa').innerHTML = p ? htmlCracha(p, await fotoDe(p.usuario)) : '<div class="vazio">Nenhum colaborador.</div>';
+      ajustar();
+    };
+    const ajustar = () => { const e = $('#cr-escala'); if (!e) return; const s = Math.min(1, (e.clientWidth || 1012) / 1012); $('#cr-previa').style.transform = `scale(${s})`; e.style.height = (638 * s) + 'px'; };
+    window.removeEventListener('resize', CR.redim || (() => {})); CR.redim = ajustar; window.addEventListener('resize', ajustar);
+    lista.addEventListener('click', e => {
+      const it = e.target.closest('.cr-item'); if (!it) return; const u = tmK(it.dataset.u);
+      if (e.target.type === 'checkbox') { if (e.target.checked) CR.sel.add(u); else CR.sel.delete(u); $('#cr-nsel').textContent = CR.sel.size ? `${CR.sel.size} selecionado(s)` : ''; return; }
+      CR.ativo = it.dataset.u; lista.querySelectorAll('.cr-item').forEach(x => x.classList.toggle('ativo', x === it)); previa();
+    });
+    $('#cr-busca').addEventListener('input', e => { CR.busca = e.target.value; pinta(); });
+    $('#cr-todos').addEventListener('click', () => { lista.querySelectorAll('.cr-item').forEach(x => CR.sel.add(tmK(x.dataset.u))); pinta(); });
+    $('#cr-nenhum').addEventListener('click', () => { CR.sel.clear(); pinta(); });
+    $('#cr-png').addEventListener('click', () => crExportar('png', $('#cr-png')));
+    $('#cr-pdf').addEventListener('click', () => crExportar('pdf', $('#cr-pdf')));
+    pinta(); await previa();
+  }
+  // desenha cada crachá fora da tela em tamanho real (1012×638 ≈ 300 dpi em 85,6 mm) e captura
+  async function crCapturar(p) {
+    const area = document.createElement('div'); area.className = 'cr-captura';
+    area.innerHTML = htmlCracha(p, await fotoDe(p.usuario)); document.body.appendChild(area);
+    try {
+      await Promise.all([...area.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      return await html2canvas(area.firstElementChild, { scale: 1, backgroundColor: null, useCORS: true, logging: false });
+    } finally { area.remove(); }
+  }
+  async function crExportar(tipo, botao) {
+    const todos = crPessoas();
+    const alvo = tipo === 'png' ? todos.filter(p => tmK(p.usuario) === tmK(CR.ativo)) : (CR.sel.size ? todos.filter(p => CR.sel.has(tmK(p.usuario))) : todos.filter(p => tmK(p.usuario) === tmK(CR.ativo)));
+    if (!alvo.length) return;
+    const txt = botao.textContent; botao.disabled = true; botao.textContent = 'Gerando…';
+    try {
+      await carregarScript(['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js']);
+      const nomeArq = s => semAcento(String(s)).replace(/[^A-Za-z0-9_-]+/g, '_');
+      if (tipo === 'png') {
+        const c = await crCapturar(alvo[0]); const a = document.createElement('a');
+        a.href = c.toDataURL('image/png'); a.download = `Cracha_${nomeArq(alvo[0].nome || alvo[0].usuario)}.png`; a.click(); return;
+      }
+      await carregarScript(['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js']);
+      const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+      const W = 85.6, H = 54, gap = 3, x0 = 17.9, y0 = 7.5;
+      for (let i = 0; i < alvo.length; i++) {
+        if (i && i % 10 === 0) pdf.addPage();
+        botao.textContent = `Gerando ${i + 1}/${alvo.length}…`;
+        const c = await crCapturar(alvo[i]), col = i % 2, lin = Math.floor((i % 10) / 2), x = x0 + col * (W + gap), y = y0 + lin * (H + gap);
+        pdf.addImage(c.toDataURL('image/jpeg', 0.95), 'JPEG', x, y, W, H);
+        pdf.setDrawColor(160); pdf.setLineWidth(0.15); pdf.setLineDashPattern([1, 1], 0); pdf.rect(x, y, W, H);
+      }
+      pdf.save(alvo.length === 1 ? `Cracha_${nomeArq(alvo[0].nome || alvo[0].usuario)}.pdf` : `Crachas_${alvo.length}.pdf`);
+    } catch (e) { $('#tm-msg').textContent = 'Não consegui gerar: ' + e.message; }
+    finally { botao.disabled = false; botao.textContent = txt; }
+  }
   function desenharTeam() {
     const d = TM.dados, niveis = NIVEIS_TM.filter(n => (d.abas || []).includes(n[0]));
-    const abas = niveis.length ? ['dashboard', 'estrutura', 'reunioes', 'chamados'] : [];
+    const abas = niveis.length ? ['dashboard', 'estrutura', 'reunioes', 'chamados', 'crachas'] : [];
     // número de reuniões e chamados abertos nas abas
     for (const el of document.querySelectorAll('[data-tm-n]')) { const n = ((TM.av || {}).itens || []).filter(a => a.tipo === el.dataset.tmN && !a.encerrado).length; el.textContent = n; el.classList.toggle('oculto', !n); }
     $('#tm-sub').textContent = `${d.eu.nome || d.eu.usuario} · ${tmNivel(d.eu.nivel)}`;
@@ -2973,6 +3155,7 @@
     const box = $('#tm-conteudo');
     $('#tela-team').dataset.aba = TM.aba;
     if (TM.aba === 'dashboard') { $('#tm-sub-abas').innerHTML = ''; box.innerHTML = htmlDashboardTeam(); return; }
+    if (TM.aba === 'crachas') { $('#tm-sub-abas').innerHTML = ''; return desenharCrachas(box); }
     if (TM.aba === 'reunioes' || TM.aba === 'chamados') { $('#tm-sub-abas').innerHTML = ''; return desenharAvisosTeam(TM.aba === 'reunioes' ? 'reuniao' : 'chamado', box); }
     // Estrutura Operacional: nível (cartões) + sub-abas do nível
     if (!niveis.some(n => n[0] === TM.nivel)) TM.nivel = niveis[niveis.length - 1][0];

@@ -1,3 +1,3 @@
-CTA V.148
+CTA V.149
 
-Projetos de implantação: botão Novas informações (WhatsApp e planilhas) que inclui só o que é novo e atualiza o que mudou
+Crachás no CTA Team (ligados aos cadastros), foto no cadastro de usuário e novo formulário de cadastro

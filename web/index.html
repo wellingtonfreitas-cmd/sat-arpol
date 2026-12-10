@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=148">
+  <link rel="stylesheet" href="style.css?v=149">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -260,6 +260,7 @@
       <button class="painel-aba tm-aba" data-tm="estrutura">🏢 Estrutura Operacional</button>
       <button class="painel-aba tm-aba" data-tm="reunioes">📅 Reuniões <span class="tm-aba-n oculto" data-tm-n="reuniao"></span></button>
       <button class="painel-aba tm-aba" data-tm="chamados">🛠️ Ações / Providências <span class="tm-aba-n oculto" data-tm-n="chamado"></span></button>
+      <button class="painel-aba tm-aba" data-tm="crachas">🪪 Crachás</button>
     </nav>
     <div class="painel-corpo tm-corpo">
       <div id="tm-sub-abas" class="tm-sub-abas"></div>
@@ -610,20 +611,40 @@
         <div id="lista-bloqueados" class="lista-usuarios"></div>
       </section>
       <section class="painel-mod ativo" id="mod-usuarios">
-        <form id="form-novo-usuario" class="form-mod" autocomplete="off">
-          <div class="rotulo-mod linha-titulo-mod">Adicionar usuário <button type="button" id="btn-qr-acesso-mod" class="btn-mini">📱 QR Code de acesso</button></div>
-          <div class="campo-largo texto-ajuda nu-aviso">A senha inicial é a padrão <b>Cta@Arpol</b>. No primeiro acesso a pessoa cria a senha pessoal.</div>
-          <input id="nu-usuario" placeholder="Login no padrão Nome_L (ex.: Wellington_A)" title="Nome com inicial maiúscula, sublinhado e a inicial do sobrenome. Ex.: Wellington_A" autocapitalize="off" required>
-          <input id="nu-nome" placeholder="Nome completo">
-          <select id="nu-papel" title="Nível de acesso"><option value="tecnico">Técnico</option><option value="supervisor">Supervisor</option><option value="coordenador">Coordenador</option><option value="gerente">Gerente</option><option value="diretor">Diretor</option><option value="admin">CTA Administrador (acesso especial)</option></select>
-          <select id="nu-superior" class="campo-largo" title="Superior imediato"><option value="">Superior imediato</option></select>
-          <input id="nu-celular" type="tel" inputmode="tel" autocomplete="off" maxlength="16" placeholder="📱 Celular (WhatsApp) — (11) 98765-4321" title="O acesso é enviado por WhatsApp para este número">
-          <input id="nu-email" type="email" inputmode="email" autocomplete="off" autocapitalize="off" maxlength="120" placeholder="✉️ E-mail">
-          <div class="campo-largo acessos-novo">
-            <div class="rotulo-acessos">Módulos que este usuário pode abrir</div>
-            <div id="nu-modulos" class="chips-modulos"></div>
+        <form id="form-novo-usuario" class="form-mod nu-form" autocomplete="off">
+          <div class="nu-topo campo-largo">
+            <div><div class="nu-titulo">Novo usuário</div><div class="nu-sub">A senha inicial é a padrão <b>Cta@Arpol</b>; no primeiro acesso a pessoa cria a senha pessoal.</div></div>
+            <button type="button" id="btn-qr-acesso-mod" class="btn-mini">📱 QR Code de acesso</button>
           </div>
-          <button class="btn-primario" type="submit">Adicionar</button>
+          <div class="nu-grade campo-largo">
+            <div class="nu-foto-col">
+              <label class="nu-foto" id="nu-foto-area" title="Incluir foto (aparece no cadastro e no crachá)">
+                <input type="file" id="nu-foto" accept="image/*">
+                <img id="nu-foto-img" alt="" class="oculto">
+                <span class="nu-foto-vazia" id="nu-foto-vazia"><b>📷</b>Incluir foto</span>
+              </label>
+              <button type="button" id="nu-foto-tirar" class="btn-mini oculto">Remover foto</button>
+              <small class="nu-foto-dica">Usada no cadastro e no crachá</small>
+            </div>
+            <div class="nu-campos">
+              <fieldset class="nu-sec"><legend><span>1</span> Identificação</legend>
+                <label>Login <input id="nu-usuario" placeholder="Nome_L (ex.: Wellington_A)" title="Nome com inicial maiúscula, sublinhado e a inicial do sobrenome. Ex.: Wellington_A" autocapitalize="off" required></label>
+                <label>Nome completo <input id="nu-nome" placeholder="Ex.: Wellington Alves"></label>
+              </fieldset>
+              <fieldset class="nu-sec"><legend><span>2</span> Função na hierarquia</legend>
+                <label>Nível de acesso <select id="nu-papel" title="Nível de acesso"><option value="tecnico">Técnico</option><option value="supervisor">Supervisor</option><option value="coordenador">Coordenador</option><option value="gerente">Gerente</option><option value="diretor">Diretor</option><option value="admin">CTA Administrador (acesso especial)</option></select></label>
+                <label>Superior imediato <select id="nu-superior" title="Superior imediato"><option value="">Superior imediato</option></select></label>
+              </fieldset>
+              <fieldset class="nu-sec"><legend><span>3</span> Contato</legend>
+                <label>Celular (WhatsApp) <input id="nu-celular" type="tel" inputmode="tel" autocomplete="off" maxlength="16" placeholder="(11) 98765-4321" title="O acesso é enviado por WhatsApp para este número"></label>
+                <label>E-mail <input id="nu-email" type="email" inputmode="email" autocomplete="off" autocapitalize="off" maxlength="120" placeholder="nome@empresa.com.br"></label>
+              </fieldset>
+            </div>
+          </div>
+          <fieldset class="nu-sec campo-largo acessos-novo"><legend><span>4</span> Módulos que este usuário pode abrir</legend>
+            <div id="nu-modulos" class="chips-modulos"></div>
+          </fieldset>
+          <button class="btn-primario campo-largo nu-enviar" type="submit">➕ Adicionar usuário</button>
         </form>
       </section>
 
@@ -715,10 +736,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=148"></script>
+  <script src="versao.js?v=149"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=148"></script>
+  <script src="app.js?v=149"></script>
 </body>
 </html>

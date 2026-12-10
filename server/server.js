@@ -424,6 +424,28 @@ const servidor = http.createServer(async (req, res) => {
         return enviar(res, 200, { url: `/modulo/${chave}?passe=${encodeURIComponent(passe)}` });
       }
 
+      // ----- Fotos dos usuários (cadastro e crachás do CTA Team) -----
+      if (rota === '/api/usuarios/fotos' && req.method === 'GET') return enviar(res, 200, { fotos: await require('./lib/fotos').indice() });
+      if (rota === '/api/usuarios/foto' && req.method === 'GET') {
+        const img = await require('./lib/fotos').obter(url.searchParams.get('u') || '');
+        if (!img) return enviar(res, 404, { erro: 'Sem foto.' });
+        const m = /^data:(image\/[a-z]+);base64,(.*)$/.exec(img);
+        const buf = Buffer.from(m[2], 'base64');
+        res.writeHead(200, { 'content-type': m[1], 'content-length': buf.length, 'cache-control': 'private, max-age=600' });
+        return res.end(buf);
+      }
+      if (rota === '/api/usuarios/foto' && req.method === 'POST') {
+        try {
+          const { usuario: alvo, img } = await lerJson(req, 700000);
+          const eu = String(alvo || '').toLowerCase() === usuario.usuario.toLowerCase();
+          const outro = (await auth.listarPublico()).find(x => x.usuario.toLowerCase() === String(alvo || '').toLowerCase());
+          if (!outro) return enviar(res, 404, { erro: 'Usuário não encontrado.' });
+          // a própria pessoa, o CTA Administrador ou quem está acima dela na hierarquia
+          if (!eu && usuario.nivel !== 'admin' && !(usuario.gerencia && auth.rank(usuario.nivel) < auth.rank(outro.nivel))) return enviar(res, 403, { erro: 'Você não pode alterar a foto deste usuário.' });
+          return enviar(res, 200, await require('./lib/fotos').definir(outro.usuario, img));
+        } catch (e) { return enviar(res, 400, { erro: e.message }); }
+      }
+
       // ----- Moderador (papel admin) -----
       if (rota.startsWith('/api/moderador/')) {
         // Cadastros: administrador, gerente, coordenador e supervisor (cada um só abaixo do seu nível). O resto do painel: só administrador.
