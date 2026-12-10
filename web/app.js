@@ -3048,11 +3048,13 @@
   // tema: a nome, b fundo, c faixa, d texto da faixa (números da paleta); os detalhes acompanham o fundo
   const crTema = (a, b, c, d) => {
     const escuro = b === 1, fundo = { 1: ['#3a4594', '#2B347B', '#1d2458'], 2: ['#ffd93a', '#FBCB03', '#d9ae00'], 3: ['#fdbb55', '#FBA82F', '#e08d14'] }[b] || ['#fff', CR_P[b], CR_P[b]];
-    const ac = escuro ? CR_P[2] : CR_P[1], acTxt = escuro ? CR_P[1] : CR_P[2];
+    const ac = escuro ? CR_P[2] : CR_P[1];
     return { nome: CR_P[a], sobrenome: CR_P[a], fundo: `radial-gradient(ellipse 70% 80% at 42% 48%, ${fundo[0]} 0%, ${fundo[1]} 50%, ${fundo[2]} 100%)`, faixa: CR_P[c], setor: CR_P[d],
       destaque: ac, cab: escuro ? 'rgba(80,92,170,.45)' : 'rgba(255,255,255,.25)',
-      anel: escuro ? `radial-gradient(circle at 35% 30%, #ffe066, ${CR_P[2]} 45%, #d4a900 100%)` : `radial-gradient(circle at 35% 30%, #4a54a0, ${CR_P[1]} 55%, #1a2050 100%)`,
-      tel: ac, telIc: ac, telIcCor: acTxt, id: ac, qrFundo: escuro ? CR_P[2] : CR_P[5], qrCor: CR_P[1] };
+      // círculos (anel da foto e ícone do telefone) seguem a cor da faixa
+      anel: { 1: `radial-gradient(circle at 35% 30%, #4a54a0, ${CR_P[1]} 55%, #1a2050 100%)`, 2: `radial-gradient(circle at 35% 30%, #ffe066, ${CR_P[2]} 45%, #d4a900 100%)`,
+        3: `radial-gradient(circle at 35% 30%, #fdc778, ${CR_P[3]} 50%, #e08d14 100%)`, 4: `radial-gradient(circle at 35% 30%, #f9a94a, ${CR_P[4]} 50%, #c96f05 100%)`, 5: 'radial-gradient(circle at 35% 30%, #ffffff, #f4f5f8 55%, #d9dce6 100%)' }[c],
+      tel: ac, telIc: CR_P[c], telIcCor: CR_P[d], id: ac, qrFundo: escuro ? CR_P[2] : CR_P[5], qrCor: CR_P[1] };
   };
   const CR_TEMAS = {
     padrao: null, // modelo original (CTA Administrador)
@@ -3082,7 +3084,7 @@
       <div class="cr-nome" style="font-size:${fN}px${t ? `;color:${t.nome};text-shadow:none` : ''}">${esc(nome)}</div>
       <div class="cr-sobrenome" style="font-size:${fS}px${t ? `;color:${t.sobrenome}` : ''}">${esc(sobrenome)}</div>
       <div class="cr-setor" style="font-size:${fD}px${t ? `;color:${t.setor}` : ''}">${esc(setor)}</div>
-      ${tel ? `<div class="cr-tel-ic"${st('telIc', 'background')}><svg viewBox="0 0 24 24" fill="${t ? t.telIcCor : '#1a2d4f'}"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg></div><div class="cr-tel" style="font-size:${fT}px${t ? `;color:${t.tel}` : ''}">${esc(tel)}</div>` : ''}
+      ${tel ? `<div class="cr-tel-ic"${st('telIc', 'background')}><svg viewBox="0 0 24 24"><path style="fill:${t ? t.telIcCor : '#1a2d4f'};stroke:none" d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg></div><div class="cr-tel" style="font-size:${fT}px${t ? `;color:${t.tel}` : ''}">${esc(tel)}</div>` : ''}
       ${qr ? `<img class="cr-qr" src="${qr}" alt="">` : ''}
       <div class="cr-id"${st('id', 'color')}>${esc(d.id || '')}</div>
       <div class="cr-linha"${st('destaque', 'background')}></div><div class="cr-sombra"></div>
