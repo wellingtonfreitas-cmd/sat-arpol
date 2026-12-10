@@ -1651,3 +1651,8 @@ html.tema-claro .amd-kpi, html.tema-claro .amd-card { background: #fff; }
 .im-lista li small { color: var(--suave); white-space: nowrap; }
 .im-lista li button { border: 0; background: none; font-size: 18px; color: var(--suave); cursor: pointer; }
 .im-lista li button:hover { color: #e0473c; }
+.proj-impl .cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.btn-add-info { flex: none; border: 1px dashed var(--azul-esc); background: rgba(27,143,196,.07); color: var(--azul-esc); border-radius: 999px; padding: 6px 11px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.btn-add-info:hover { background: var(--azul-esc); color: #fff; border-style: solid; }
+.proj-impl .cab .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#modal-impl .titulo-mod { padding-right: 60px; }

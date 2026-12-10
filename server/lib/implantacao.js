@@ -354,6 +354,27 @@ async function aplicarImportacoes() {
   }
 }
 
+// Atualiza situação/observação/fim de atividades existentes (vindo do "Adicionar novas informações")
+async function atualizarAtividades(projId, muda, autor) {
+  const atual = await obter(projId); if (!atual || !atual.dados) return 0;
+  const d = atual.dados; let n = 0;
+  for (const r of d.rows || []) {
+    const u = muda[r.id]; if (!u) continue;
+    if (u.st) r.st = u.st;
+    if (u.fim) r.fim = u.fim;
+    if (u.ob && !String(r.ob || '').includes(u.ob)) r.ob = r.ob ? `${r.ob} · ${u.ob}` : u.ob;
+    n++;
+  }
+  if (!n) return 0;
+  d.rev = Date.now();
+  const mud = { dados: d, rev: d.rev, atualizado_por: autor, atualizado_em: new Date().toISOString() };
+  await comFallback(async banco => {
+    if (banco) await db.atualizar('implantacoes', `id=eq.${db.q(projId)}`, mud);
+    else memoria.set(projId, { ...memoria.get(projId), ...mud });
+  });
+  return n;
+}
+
 // Aplica um pacote de importação { chave, emp, pav, at, prem, rows, apont, status, statusPorTipo } num projeto.
 // Só acrescenta: não apaga nem troca o que já existe. Usado pelas planilhas do servidor e pelo "Criar a partir dos arquivos".
 async function aplicarImp(projId, imp, autor = 'importação de planilhas', arq = '') {
@@ -429,4 +450,4 @@ async function aplicarImp(projId, imp, autor = 'importação de planilhas', arq 
   }
 }
 
-module.exports = { historico, restaurar, sincronizar, aplicarImportacoes, aplicarImp, modelo, idDe, listar, obter, criar, renomear, apagar, servir, persistente: () => tabelaOk };
+module.exports = { historico, restaurar, sincronizar, aplicarImportacoes, aplicarImp, atualizarAtividades, modelo, idDe, listar, obter, criar, renomear, apagar, servir, persistente: () => tabelaOk };

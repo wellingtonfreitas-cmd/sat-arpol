@@ -2002,13 +2002,14 @@
     $('#pn-mods').innerHTML = mods.slice(0, 8).map(p => `<div class="pn-mod"><span class="pn-mod-av">${esc(quemMod(p).trim().charAt(0).toUpperCase())}</span>
       <div class="pn-mod-t"><b>${esc(quemMod(p))}</b> modificou <b>${esc(p.nome)}</b></div><span class="pn-mod-d">${fmtData(p.atualizado_em)}</span></div>`).join('') || '<p class="pn-sub">Nenhuma modificação registrada ainda.</p>';
     $('#pn-lista').innerHTML = projetosImpl.map(p => { const r = p.resumo;
-      return `<div class="proj-impl"><div class="cab"><div class="nm">${esc(p.nome)}</div></div>
+      return `<div class="proj-impl"><div class="cab"><div class="nm">${esc(p.nome)}</div>${painelInfo.leitura ? '' : `<button type="button" class="btn-add-info" data-add-info="${esc(p.id)}" title="Adicionar novas informações: carregar conversas do WhatsApp e planilhas com novidades deste projeto">➕ Novas informações</button>`}</div>
         <div class="tr"><i style="width:${r.pct}%"></i></div>
         <div class="nums"><div><b>${r.atividades}</b><span>Atividades</span></div><div><b>${r.pct}%</b><span>Concluído</span></div><div><b>${r.atrasadas}</b><span>Atrasadas</span></div><div><b>${r.ativos}</b><span>Ativos</span></div></div>
         <div class="rod">Última modificação ${fmtData(p.atualizado_em)}${p.atualizado_nome ? ' por ' + esc(p.atualizado_nome) : ''}${painelInfo.admin ? ` · <a href="#" data-hist="${esc(p.id)}" class="link-hist">🕘 Versões</a>` : ''}</div>
         <div class="acoes"><button class="btn-primario" data-abrir="${esc(p.id)}">Abrir projeto</button>${painelInfo.leitura ? '' : `<button class="btn-sec btn-lixeira" data-apg="${esc(p.id)}" title="Excluir projeto" aria-label="Excluir projeto">🗑️</button>`}</div></div>`; }).join('') || '<p class="pn-sub">Nenhum projeto liberado para você.</p>';
     $('#pn-lista').querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => abrirImpl(b.dataset.abrir));
     $('#pn-lista').querySelectorAll('[data-apg]').forEach(b => b.onclick = () => apagarImpl(b.dataset.apg));
+    $('#pn-lista').querySelectorAll('[data-add-info]').forEach(b => b.onclick = () => abrirJanelaImpl(projetosImpl.find(p => p.id === b.dataset.addInfo)));
     $('#pn-lista').querySelectorAll('[data-hist]').forEach(b => b.onclick = e => { e.preventDefault(); versoesImpl(b.dataset.hist); });
   }
   async function abrirImpl(id) {
@@ -2088,7 +2089,21 @@
   const desenharArqsImpl = () => {
     $('#im-lista').innerHTML = arqsImpl.map((f, i) => `<li><span>${/\.(xlsx?|xlsm|csv|tsv)$/i.test(f.name) ? '📊' : /\.zip$/i.test(f.name) ? '🗜️' : '💬'}</span><b>${esc(f.name)}</b><small>${(f.size / 1024 / 1024).toFixed(f.size > 1048576 ? 1 : 2).replace('.', ',')} MB</small><button type="button" data-im-tirar="${i}" aria-label="Tirar">×</button></li>`).join('');
   };
-  $('#btn-impl-novo').addEventListener('click', () => { $('#form-impl').reset(); arqsImpl = []; desenharArqsImpl(); $('#im-arquivos').classList.add('oculto'); $('#impl-msg').textContent = ''; $('#modal-impl').classList.remove('oculto'); setTimeout(() => $('#im-nome').focus(), 50); });
+  // a mesma janela serve para criar projeto e para "Adicionar novas informações" num projeto existente
+  let implAdd = null;
+  function abrirJanelaImpl(proj) {
+    implAdd = proj || null;
+    $('#form-impl').reset(); arqsImpl = []; desenharArqsImpl(); $('#impl-msg').textContent = ''; $('#impl-msg').classList.remove('erro');
+    $('#modal-impl .titulo-mod').textContent = implAdd ? `➕ Adicionar novas informações · ${implAdd.nome}` : '🏗️ Novo projeto de implantação';
+    document.querySelectorAll('#form-impl .im-so-novo').forEach(el => el.classList.toggle('oculto', !!implAdd));
+    $('#im-add-txt').classList.toggle('oculto', !implAdd);
+    $('#im-nome').classList.toggle('oculto', !!implAdd); $('#im-nome').required = !implAdd;
+    $('#im-arquivos').classList.toggle('oculto', !implAdd);
+    $('#im-enviar').textContent = implAdd ? 'Adicionar ao projeto' : 'Criar projeto';
+    $('#modal-impl').classList.remove('oculto');
+    if (!implAdd) setTimeout(() => $('#im-nome').focus(), 50);
+  }
+  $('#btn-impl-novo').addEventListener('click', () => abrirJanelaImpl(null));
   document.querySelectorAll('input[name=im-modelo]').forEach(r => r.addEventListener('change', () => $('#im-arquivos').classList.toggle('oculto', r.value !== 'arquivos' || !r.checked)));
   $('#im-arq').addEventListener('change', e => { for (const f of e.target.files) if (!arqsImpl.some(x => x.name === f.name && x.size === f.size)) arqsImpl.push(f); e.target.value = ''; desenharArqsImpl(); });
   $('#im-lista').addEventListener('click', e => { const b = e.target.closest('[data-im-tirar]'); if (b) { arqsImpl.splice(Number(b.dataset.imTirar), 1); desenharArqsImpl(); } });
@@ -2123,7 +2138,7 @@
   }
   $('#form-impl').addEventListener('submit', async e => {
     e.preventDefault();
-    const modeloEsc = (document.querySelector('input[name=im-modelo]:checked') || {}).value, msg = $('#impl-msg'), bt = e.target.querySelector('button[type=submit]');
+    const modeloEsc = implAdd ? 'arquivos' : (document.querySelector('input[name=im-modelo]:checked') || {}).value, msg = $('#impl-msg'), bt = e.target.querySelector('button[type=submit]');
     try {
       let r;
       if (modeloEsc === 'arquivos') {
@@ -2133,9 +2148,11 @@
         const arquivos = await lerArquivosImpl(arqsImpl, aviso);
         if (!arquivos.length) throw new Error('Não encontrei conversas (.txt) nem planilhas nos arquivos escolhidos.');
         aviso(`🤖 Analisando ${arquivos.length} arquivo${arquivos.length > 1 ? 's' : ''} e preenchendo o projeto… isso pode levar 1 a 3 minutos.`);
-        r = await api('/api/implantacoes/criar-arquivos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nome: $('#im-nome').value, arquivos }) });
+        r = implAdd
+          ? await api('/api/implantacoes/adicionar-arquivos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: implAdd.id, arquivos }) })
+          : await api('/api/implantacoes/criar-arquivos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nome: $('#im-nome').value, arquivos }) });
         const z = r.resumo || {};
-        aviso(`✅ Projeto criado: ${z.ativos || 0} ativos, ${z.atividades || 0} atividades/chamados, ${z.premissas || 0} premissas.${(z.avisos || []).length ? ' Atenção: ' + z.avisos.join(' · ') : ''}`);
+        aviso(`✅ ${implAdd ? 'Incluído no projeto' : 'Projeto criado'}: ${z.ativos || 0} ativos novos, ${z.atividades || 0} atividades/chamados novos${z.atualizadas ? `, ${z.atualizadas} atividades atualizadas` : ''}, ${z.premissas || 0} premissas.${(z.avisos || []).length ? ' Atenção: ' + z.avisos.join(' · ') : ''}`);
         await new Promise(t => setTimeout(t, (z.avisos || []).length ? 3500 : 1500));
       } else {
         r = await api('/api/implantacoes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nome: $('#im-nome').value, modelo: modeloEsc }) });

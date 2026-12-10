@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=147">
+  <link rel="stylesheet" href="style.css?v=148">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -346,10 +346,11 @@
       <button class="fechar" data-fechar>&times;</button>
       <h3 class="titulo-mod">🏗️ Novo projeto de implantação</h3>
       <form id="form-impl" class="form-mod" autocomplete="off">
+        <p id="im-add-txt" class="campo-largo texto-ajuda oculto">Envie conversas do WhatsApp e planilhas com as novidades do projeto: o CTA reconhece o que é novo e inclui nas abas correspondentes, sem apagar nada do que já existe.</p>
         <input id="im-nome" placeholder="Nome do projeto (ex.: MELICIDADE)" maxlength="60" class="campo-largo" required>
-        <div class="campo-largo rotulo-acessos">Começar com</div>
-        <label class="op-modelo campo-largo"><input type="radio" name="im-modelo" value="estrutura" checked><span><b>Estrutura do UACE</b><small>Mesmas atividades, fases, equipes e tarefas — sem datas, status ou observações.</small></span></label>
-        <label class="op-modelo campo-largo"><input type="radio" name="im-modelo" value="arquivos"><span><b>Criar a partir dos arquivos baixados</b><small>Envie conversas do WhatsApp e planilhas: o CTA lê tudo e preenche as abas do projeto.</small></span></label>
+        <div class="campo-largo rotulo-acessos im-so-novo">Começar com</div>
+        <label class="op-modelo campo-largo im-so-novo"><input type="radio" name="im-modelo" value="estrutura" checked><span><b>Estrutura do UACE</b><small>Mesmas atividades, fases, equipes e tarefas — sem datas, status ou observações.</small></span></label>
+        <label class="op-modelo campo-largo im-so-novo"><input type="radio" name="im-modelo" value="arquivos"><span><b>Criar a partir dos arquivos baixados</b><small>Envie conversas do WhatsApp e planilhas: o CTA lê tudo e preenche as abas do projeto.</small></span></label>
         <div id="im-arquivos" class="im-arquivos campo-largo oculto">
           <label class="im-solta" id="im-solta">
             <input type="file" id="im-arq" multiple accept=".txt,.zip,.csv,.xlsx,.xls,.xlsm,.tsv">
@@ -358,7 +359,7 @@
           </label>
           <ul id="im-lista" class="im-lista"></ul>
         </div>
-        <button class="btn-primario" type="submit">Criar projeto</button>
+        <button class="btn-primario" type="submit" id="im-enviar">Criar projeto</button>
       </form>
       <div id="impl-msg" class="mod-msg"></div>
     </div>
@@ -714,10 +715,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=147"></script>
+  <script src="versao.js?v=148"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=147"></script>
+  <script src="app.js?v=148"></script>
 </body>
 </html>

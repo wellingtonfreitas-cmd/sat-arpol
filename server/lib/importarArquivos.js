@@ -88,7 +88,7 @@ async function planilhaParaImp(arq) {
 }
 
 // ---------- conversas e textos: a IA extrai atividades, chamados, ocorrências, premissas e apontamentos ----------
-function sisTexto(fases, tags) {
+function sisTexto(fases, tags, existentes) {
   return `Você é o analista de implantação da Arpol (manutenção de climatização/HVAC). Recebe conversas exportadas do WhatsApp
 e outros textos de um projeto e preenche o "Gerenciamento de Implantação". Seja fiel ao que está escrito: não invente.
 Responda SÓ com JSON neste formato:
@@ -106,7 +106,10 @@ Regras:
 - prem: resumo do projeto (contatos-chave sem telefone, escopo, decisões, riscos, pendências em aberto). No máximo 15 linhas.
 - apont/status: só para TAGs que aparecem no texto${tags.length ? ' (TAGs conhecidas do projeto: ' + tags.slice(0, 120).join(', ') + ')' : ''}.
 - Nunca copie telefones, CPF, RG, placas, e-mails ou senhas.
-- Datas sempre AAAA-MM-DD. Se o ano não aparecer, use o ano da conversa.`;
+- Datas sempre AAAA-MM-DD. Se o ano não aparecer, use o ano da conversa.${existentes && existentes.length ? `
+- O PROJETO JÁ EXISTE e já tem estas atividades (id · título · situação). Inclua SÓ informações NOVAS: não repita o que já está registrado.
+  Use ids NOVOS (continue a numeração). Se uma atividade existente mudou de situação, crie em "atualizar" {"ID":{"st":"...","ob":"nova situação","fim":"AAAA-MM-DD"}}.
+${existentes.join('\n')}` : ''}`;
 }
 
 const limparPessoal = t => String(t || '')
@@ -114,26 +117,56 @@ const limparPessoal = t => String(t || '')
   .replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, '[cpf]')
   .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[e-mail]');
 
-async function textoParaImp(textos, fases, tags) {
+async function textoParaImp(textos, fases, tags, existentes) {
   // WhatsApp: fica com o fim da conversa se for muito longa (o mais recente importa mais)
   const LIM = 150000;
   let corpo = textos.map(t => `===== ARQUIVO: ${t.nome} =====\n${limparPessoal(t.texto)}`).join('\n\n');
   let cortado = false;
   if (corpo.length > LIM) { corpo = corpo.slice(-LIM); cortado = true; }
-  const imp = await ia(sisTexto(fases, tags), (cortado ? '(Conversa longa: segue a parte mais recente.)\n\n' : '') + corpo, 16000);
+  const imp = await ia(sisTexto(fases, tags, existentes), (cortado ? '(Conversa longa: segue a parte mais recente.)\n\n' : '') + corpo, 16000);
   return { imp, cortado };
 }
 
 // ---------- tudo junto ----------
-async function criarDeArquivos({ nome, arquivos }, autor) {
+const limparArquivos = arquivos => {
   if (!Array.isArray(arquivos) || !arquivos.length) throw new Error('Inclua pelo menos um arquivo.');
   arquivos = arquivos.filter(a => a && a.texto && String(a.texto).trim()).map(a => ({ nome: String(a.nome || 'arquivo').slice(0, 120), texto: String(a.texto), tipo: a.tipo || '' }));
   if (!arquivos.length) throw new Error('Não consegui ler nenhum conteúdo dos arquivos enviados.');
+  return arquivos;
+};
+
+async function criarDeArquivos({ nome, arquivos }, autor) {
+  arquivos = limparArquivos(arquivos);
   const proj = await implantacao.criar({ nome, modelo: 'estrutura' }, autor);
+  const resumo = await processar(proj.id, arquivos, autor, false);
+  // nada foi lido (IA fora do ar, arquivos ilegíveis): desfaz o projeto vazio e mostra o motivo
+  if (!resumo.ativos && !resumo.atividades && !resumo.verificacoes && resumo.avisos.length) {
+    try { await implantacao.apagar(proj.id, autor); } catch {}
+    throw new Error('Não consegui preencher o projeto: ' + resumo.avisos.join(' · '));
+  }
+  return { id: proj.id, nome: proj.nome, resumo };
+}
+
+// "Adicionar novas informações" num projeto que já existe: só acrescenta o que é novo e atualiza o que mudou
+async function adicionarArquivos({ id, arquivos }, autor) {
+  arquivos = limparArquivos(arquivos);
+  const proj = await implantacao.obter(id);
+  if (!proj) throw new Error('Projeto não encontrado.');
+  const resumo = await processar(id, arquivos, autor, true);
+  if (!resumo.ativos && !resumo.atividades && !resumo.verificacoes && !resumo.atualizadas && resumo.avisos.length) throw new Error('Não consegui ler as novas informações: ' + resumo.avisos.join(' · '));
+  return { id, nome: proj.nome, resumo };
+}
+
+async function processar(projId, arquivos, autor, existente) {
+  const proj = { id: projId };
   const fases = [...new Set(implantacao.modelo('estrutura').rows.map(r => r.f))];
-  const resumo = { arquivos: arquivos.length, ativos: 0, atividades: 0, premissas: 0, verificacoes: 0, avisos: [] };
+  const resumo = { arquivos: arquivos.length, ativos: 0, atividades: 0, atualizadas: 0, premissas: 0, verificacoes: 0, avisos: [] };
   const textos = [];
-  let tags = [];
+  const atual = existente ? (await implantacao.obter(projId))?.dados || {} : {};
+  let tags = (atual.at || []).map(a => a.t).filter(Boolean);
+  for (const f of atual.rows || []) if (f.f && !fases.includes(f.f)) fases.push(f.f);
+  const existentes = (atual.rows || []).slice(-150).map(r => `${r.id} · ${String(r.n).slice(0, 90)} · ${r.st || ''}`);
+  const idsUsados = new Set((atual.rows || []).map(r => r.id));
   // 1) planilhas primeiro (a Lista de Ativos ajuda a reconhecer as TAGs citadas nas conversas)
   for (const a of arquivos) {
     if (a.tipo !== 'planilha') { textos.push(a); continue; }
@@ -151,7 +184,7 @@ async function criarDeArquivos({ nome, arquivos }, autor) {
   // 2) conversas e textos
   if (textos.length) {
     try {
-      const { imp, cortado } = await textoParaImp(textos, fases, tags);
+      const { imp, cortado } = await textoParaImp(textos, fases, tags, existentes);
       if (cortado) resumo.avisos.push('A conversa era muito longa: foi lida a parte mais recente.');
       imp.chave = 'txt:' + Date.now();
       imp.rows = (Array.isArray(imp.rows) ? imp.rows : []).filter(r => r && r.n).map((r, i) => ({
@@ -159,8 +192,21 @@ async function criarDeArquivos({ nome, arquivos }, autor) {
         st: ST.includes(r.st) ? r.st : 'A Iniciar', ob: String(r.ob || '').slice(0, 800), ini: /^\d{4}-\d{2}-\d{2}$/.test(r.ini) ? r.ini : '', fim: /^\d{4}-\d{2}-\d{2}$/.test(r.fim) ? r.fim : '',
         tk: (Array.isArray(r.tk) ? r.tk : []).slice(0, 60).map(t => ({ t: String(t.t || '').slice(0, 300), p: /^\d{4}-\d{2}-\d{2}$/.test(t.p) ? t.p : '', ok: !!t.ok })),
       }));
+      // ids que já existem no projeto ganham o próximo número livre do mesmo prefixo
+      for (const r of imp.rows) {
+        if (!idsUsados.has(r.id)) { idsUsados.add(r.id); continue; }
+        const pre = (r.id.match(/^[A-Z]+/) || ['AT'])[0];
+        let n = 1; while (idsUsados.has(`${pre}-${String(n).padStart(2, '0')}`)) n++;
+        r.id = `${pre}-${String(n).padStart(2, '0')}`; idsUsados.add(r.id);
+      }
+      // atividades que já existiam e mudaram de situação
+      if (existente && imp.atualizar && typeof imp.atualizar === 'object') {
+        const muda = {};
+        for (const [rid, u] of Object.entries(imp.atualizar)) if (u && (atual.rows || []).some(x => x.id === rid)) muda[rid] = { st: ST.includes(u.st) ? u.st : undefined, ob: u.ob ? String(u.ob).slice(0, 800) : undefined, fim: /^\d{4}-\d{2}-\d{2}$/.test(u.fim || '') ? u.fim : undefined };
+        if (Object.keys(muda).length) { resumo.atualizadas += await implantacao.atualizarAtividades(projId, muda, autor); }
+      }
       imp.prem = (Array.isArray(imp.prem) ? imp.prem : []).slice(0, 20).map(p => ({ b: String(p.b || '').slice(0, 200), c: p.c || null, d: p.d ? String(p.d).slice(0, 1000) : null }));
-      imp.prem.unshift({ b: `IMPORTADO DOS ARQUIVOS ENVIADOS (${new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })})`, c: null, d: arquivos.map(a => a.nome).join(' · ') });
+      imp.prem.unshift({ b: `${existente ? 'NOVAS INFORMAÇÕES ADICIONADAS' : 'IMPORTADO DOS ARQUIVOS ENVIADOS'} (${new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })})`, c: null, d: arquivos.map(a => a.nome).join(' · ') });
       const st = {};
       for (const [t, v] of Object.entries(imp.status || {})) if (v && VERIF.includes(v.v)) st[t] = { v: v.v, o: v.o ? String(v.o).slice(0, 300) : '' };
       imp.status = st;
@@ -172,12 +218,7 @@ async function criarDeArquivos({ nome, arquivos }, autor) {
       if (r) { resumo.atividades += r.atividades; resumo.premissas += r.premissas; resumo.verificacoes += r.verificacoes; }
     } catch (e) { resumo.avisos.push('Conversas: ' + e.message); }
   }
-  // nada foi lido (IA fora do ar, arquivos ilegíveis): desfaz o projeto vazio e mostra o motivo
-  if (!resumo.ativos && !resumo.atividades && !resumo.verificacoes && resumo.avisos.length) {
-    try { await implantacao.apagar(proj.id, autor); } catch {}
-    throw new Error('Não consegui preencher o projeto: ' + resumo.avisos.join(' · '));
-  }
-  return { id: proj.id, nome: proj.nome, resumo };
+  return resumo;
 }
 
-module.exports = { criarDeArquivos, lerCsv, limparPessoal };
+module.exports = { criarDeArquivos, adicionarArquivos, lerCsv, limparPessoal };
