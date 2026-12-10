@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=146">
+  <link rel="stylesheet" href="style.css?v=147">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -349,7 +349,15 @@
         <input id="im-nome" placeholder="Nome do projeto (ex.: MELICIDADE)" maxlength="60" class="campo-largo" required>
         <div class="campo-largo rotulo-acessos">Começar com</div>
         <label class="op-modelo campo-largo"><input type="radio" name="im-modelo" value="estrutura" checked><span><b>Estrutura do UACE</b><small>Mesmas atividades, fases, equipes e tarefas — sem datas, status ou observações.</small></span></label>
-        <label class="op-modelo campo-largo"><input type="radio" name="im-modelo" value="vazio"><span><b>Em branco</b><small>Todas as abas vazias, para montar do zero.</small></span></label>
+        <label class="op-modelo campo-largo"><input type="radio" name="im-modelo" value="arquivos"><span><b>Criar a partir dos arquivos baixados</b><small>Envie conversas do WhatsApp e planilhas: o CTA lê tudo e preenche as abas do projeto.</small></span></label>
+        <div id="im-arquivos" class="im-arquivos campo-largo oculto">
+          <label class="im-solta" id="im-solta">
+            <input type="file" id="im-arq" multiple accept=".txt,.zip,.csv,.xlsx,.xls,.xlsm,.tsv">
+            <b>📎 Incluir arquivos</b>
+            <small>Conversa do WhatsApp exportada (.txt ou .zip) · planilhas (.xlsx, .xls, .csv) · pode escolher vários</small>
+          </label>
+          <ul id="im-lista" class="im-lista"></ul>
+        </div>
         <button class="btn-primario" type="submit">Criar projeto</button>
       </form>
       <div id="impl-msg" class="mod-msg"></div>
@@ -706,10 +714,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=146"></script>
+  <script src="versao.js?v=147"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=146"></script>
+  <script src="app.js?v=147"></script>
 </body>
 </html>

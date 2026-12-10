@@ -1638,3 +1638,16 @@ html.tema-claro .amd-kpi, html.tema-claro .amd-card { background: #fff; }
 .tav-rel select, .tav-rel input[type=date] { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel); color: var(--texto); font: inherit; }
 .tav-rel-datas { display: inline-flex; gap: 8px; flex-wrap: wrap; } .tav-rel-datas.oculto { display: none; }
 .tav-rel-datas label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--suave); }
+
+/* Novo projeto a partir dos arquivos */
+.im-arquivos { display: flex; flex-direction: column; gap: 8px; }
+.im-solta { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 14px; border: 2px dashed #8fb3e6; border-radius: 14px; background: rgba(27,143,196,.05); cursor: pointer; text-align: center; }
+.im-solta.sobre, .im-solta:hover { border-color: var(--azul-esc); background: rgba(27,143,196,.1); }
+.im-solta input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.im-solta b { font-size: 15px; color: var(--azul-esc); } .im-solta small { font-size: 12px; color: var(--suave); }
+.im-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; }
+.im-lista li { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel); font-size: 13px; }
+.im-lista li b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.im-lista li small { color: var(--suave); white-space: nowrap; }
+.im-lista li button { border: 0; background: none; font-size: 18px; color: var(--suave); cursor: pointer; }
+.im-lista li button:hover { color: #e0473c; }

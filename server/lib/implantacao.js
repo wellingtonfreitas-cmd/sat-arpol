@@ -350,10 +350,19 @@ async function aplicarImportacoes() {
     const lista = await listar();
     let proj = lista.find(p => p.id === alvo || idDe(p.nome) === alvo || idDe(p.nome).includes(alvo));
     if (!proj) { await criar({ nome: alvo.toUpperCase(), modelo: 'estrutura' }, 'sistema'); proj = { id: alvo }; }
+    await aplicarImp(proj.id, imp, 'importação de planilhas', arq);
+  }
+}
+
+// Aplica um pacote de importação { chave, emp, pav, at, prem, rows, apont, status, statusPorTipo } num projeto.
+// Só acrescenta: não apaga nem troca o que já existe. Usado pelas planilhas do servidor e pelo "Criar a partir dos arquivos".
+async function aplicarImp(projId, imp, autor = 'importação de planilhas', arq = '') {
+  {
+    const proj = { id: projId };
     const atual = await obter(proj.id);
     const d = atual && atual.dados ? atual.dados : modelo('estrutura');
     d.importados = Array.isArray(d.importados) ? d.importados : [];
-    if (d.importados.includes(imp.chave)) continue;
+    if (d.importados.includes(imp.chave)) return null;
     // empreendimento: preenche só os campos vazios (a imagem nunca é trocada)
     d.emp = d.emp && typeof d.emp === 'object' ? d.emp : { nome: '', cliente: '', local: '', img: '' };
     for (const k of ['nome', 'cliente', 'local']) if (!d.emp[k] && imp.emp && imp.emp[k]) d.emp[k] = imp.emp[k];
@@ -410,13 +419,14 @@ async function aplicarImportacoes() {
     if (verif) console.log(`[implantação] ${verif} ativos com verificação lançada.`);
     d.importados.push(imp.chave);
     d.rev = Date.now();
-    const mud = { dados: d, rev: d.rev, atualizado_por: 'importação de planilhas', atualizado_em: new Date().toISOString() };
+    const mud = { dados: d, rev: d.rev, atualizado_por: autor, atualizado_em: new Date().toISOString() };
     await comFallback(async banco => {
       if (banco) await db.atualizar('implantacoes', `id=eq.${db.q(proj.id)}`, mud);
       else memoria.set(proj.id, { ...memoria.get(proj.id), ...mud });
     });
-    console.log(`[implantação] ${arq} importado em "${proj.id}": ${novos} ativos, ${ativ} atividades, ${(imp.pav || []).length} pavimentos, ${(imp.prem || []).length} linhas de premissas.`);
+    console.log(`[implantação] ${arq || imp.chave} importado em "${proj.id}": ${novos} ativos, ${ativ} atividades, ${(imp.pav || []).length} pavimentos, ${(imp.prem || []).length} linhas de premissas.`);
+    return { ativos: novos, atividades: ativ, pavimentos: d.pav.length, premissas: (imp.prem || []).length, verificacoes: verif };
   }
 }
 
-module.exports = { historico, restaurar, sincronizar, aplicarImportacoes, listar, obter, criar, renomear, apagar, servir, persistente: () => tabelaOk };
+module.exports = { historico, restaurar, sincronizar, aplicarImportacoes, aplicarImp, modelo, idDe, listar, obter, criar, renomear, apagar, servir, persistente: () => tabelaOk };

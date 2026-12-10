@@ -1,3 +1,3 @@
-CTA V.146
+CTA V.147
 
-Relatório de ações / providências também por ano e por data (calendário De/Até)
+Novo projeto de implantação a partir dos arquivos baixados (WhatsApp e planilhas): a IA lê e preenche as abas

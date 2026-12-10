@@ -2083,16 +2083,68 @@
 
   $('#btn-painel-voltar').addEventListener('click', () => { $('#tela-painel').classList.add('oculto'); abrirHub(); });
   document.querySelectorAll('#tela-painel .painel-aba').forEach(b => b.addEventListener('click', () => trocarAbaPainel(b.dataset.pn)));
-  $('#btn-impl-novo').addEventListener('click', () => { $('#form-impl').reset(); $('#impl-msg').textContent = ''; $('#modal-impl').classList.remove('oculto'); setTimeout(() => $('#im-nome').focus(), 50); });
+  // ----- Novo projeto: estrutura padrão ou "a partir dos arquivos" (WhatsApp + planilhas, lidos pela IA) -----
+  let arqsImpl = [];
+  const desenharArqsImpl = () => {
+    $('#im-lista').innerHTML = arqsImpl.map((f, i) => `<li><span>${/\.(xlsx?|xlsm|csv|tsv)$/i.test(f.name) ? '📊' : /\.zip$/i.test(f.name) ? '🗜️' : '💬'}</span><b>${esc(f.name)}</b><small>${(f.size / 1024 / 1024).toFixed(f.size > 1048576 ? 1 : 2).replace('.', ',')} MB</small><button type="button" data-im-tirar="${i}" aria-label="Tirar">×</button></li>`).join('');
+  };
+  $('#btn-impl-novo').addEventListener('click', () => { $('#form-impl').reset(); arqsImpl = []; desenharArqsImpl(); $('#im-arquivos').classList.add('oculto'); $('#impl-msg').textContent = ''; $('#modal-impl').classList.remove('oculto'); setTimeout(() => $('#im-nome').focus(), 50); });
+  document.querySelectorAll('input[name=im-modelo]').forEach(r => r.addEventListener('change', () => $('#im-arquivos').classList.toggle('oculto', r.value !== 'arquivos' || !r.checked)));
+  $('#im-arq').addEventListener('change', e => { for (const f of e.target.files) if (!arqsImpl.some(x => x.name === f.name && x.size === f.size)) arqsImpl.push(f); e.target.value = ''; desenharArqsImpl(); });
+  $('#im-lista').addEventListener('click', e => { const b = e.target.closest('[data-im-tirar]'); if (b) { arqsImpl.splice(Number(b.dataset.imTirar), 1); desenharArqsImpl(); } });
+  const solta = $('#im-solta');
+  ['dragover', 'dragenter'].forEach(t => solta.addEventListener(t, e => { e.preventDefault(); solta.classList.add('sobre'); }));
+  ['dragleave', 'drop'].forEach(t => solta.addEventListener(t, () => solta.classList.remove('sobre')));
+  solta.addEventListener('drop', e => { e.preventDefault(); for (const f of e.dataTransfer.files) arqsImpl.push(f); desenharArqsImpl(); });
+  // lê os arquivos aqui no aparelho e manda só o texto (planilhas viram CSV, .zip do WhatsApp é aberto)
+  async function lerArquivosImpl(arqs, aviso) {
+    const saida = [], ehPlan = n => /\.(xlsx?|xlsm)$/i.test(n), ehCsv = n => /\.(csv|tsv)$/i.test(n), ehTxt = n => /\.txt$/i.test(n);
+    const planilha = async (nome, buf) => {
+      if (!window.XLSX) { aviso('Carregando o leitor de planilhas…'); await carregarScript(['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js']); }
+      const wb = XLSX.read(buf, { type: 'array' });
+      for (const aba of wb.SheetNames) { const csv = XLSX.utils.sheet_to_csv(wb.Sheets[aba], { blankrows: false }); if (csv.trim()) saida.push({ nome: `${nome} › ${aba}`, tipo: 'planilha', texto: csv.slice(0, 3e6) }); }
+    };
+    for (const f of arqs) {
+      aviso(`Lendo ${f.name}…`);
+      if (ehPlan(f.name)) await planilha(f.name, new Uint8Array(await f.arrayBuffer()));
+      else if (ehCsv(f.name)) saida.push({ nome: f.name, tipo: 'planilha', texto: (await f.text()).replace(/\t/g, ';').slice(0, 3e6) });
+      else if (/\.zip$/i.test(f.name)) {
+        if (!window.JSZip) { aviso('Carregando o leitor de .zip…'); await carregarScript(['https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js']); }
+        const z = await JSZip.loadAsync(f);
+        for (const [n, ent] of Object.entries(z.files)) {
+          if (ent.dir) continue;
+          if (ehTxt(n)) saida.push({ nome: `${f.name} › ${n.split('/').pop()}`, tipo: 'conversa', texto: (await ent.async('string')).slice(0, 4e6) });
+          else if (ehPlan(n)) await planilha(`${f.name} › ${n.split('/').pop()}`, await ent.async('uint8array'));
+          else if (ehCsv(n)) saida.push({ nome: n, tipo: 'planilha', texto: (await ent.async('string')).slice(0, 3e6) });
+        }
+      } else saida.push({ nome: f.name, tipo: 'conversa', texto: (await f.text()).slice(0, 4e6) });
+    }
+    return saida;
+  }
   $('#form-impl').addEventListener('submit', async e => {
     e.preventDefault();
+    const modeloEsc = (document.querySelector('input[name=im-modelo]:checked') || {}).value, msg = $('#impl-msg'), bt = e.target.querySelector('button[type=submit]');
     try {
-      const r = await api('/api/implantacoes', { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ nome: $('#im-nome').value, modelo: (document.querySelector('input[name=im-modelo]:checked') || {}).value }) });
+      let r;
+      if (modeloEsc === 'arquivos') {
+        if (!arqsImpl.length) { msg.textContent = 'Inclua pelo menos um arquivo (conversa do WhatsApp ou planilha).'; return; }
+        bt.disabled = true; msg.classList.remove('erro');
+        const aviso = t => { msg.textContent = t; };
+        const arquivos = await lerArquivosImpl(arqsImpl, aviso);
+        if (!arquivos.length) throw new Error('Não encontrei conversas (.txt) nem planilhas nos arquivos escolhidos.');
+        aviso(`🤖 Analisando ${arquivos.length} arquivo${arquivos.length > 1 ? 's' : ''} e preenchendo o projeto… isso pode levar 1 a 3 minutos.`);
+        r = await api('/api/implantacoes/criar-arquivos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nome: $('#im-nome').value, arquivos }) });
+        const z = r.resumo || {};
+        aviso(`✅ Projeto criado: ${z.ativos || 0} ativos, ${z.atividades || 0} atividades/chamados, ${z.premissas || 0} premissas.${(z.avisos || []).length ? ' Atenção: ' + z.avisos.join(' · ') : ''}`);
+        await new Promise(t => setTimeout(t, (z.avisos || []).length ? 3500 : 1500));
+      } else {
+        r = await api('/api/implantacoes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nome: $('#im-nome').value, modelo: modeloEsc }) });
+      }
       $('#modal-impl').classList.add('oculto');
       await abrirPainel('impl');
       abrirImpl(r.id);
-    } catch (err) { $('#impl-msg').textContent = err.message; }
+    } catch (err) { msg.textContent = err.message; msg.classList.add('erro'); }
+    finally { bt.disabled = false; }
   });
 
   $('#projeto-editar').addEventListener('click', () => editarProjeto(projetoAberto));

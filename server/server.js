@@ -322,6 +322,12 @@ const servidor = http.createServer(async (req, res) => {
             if (!auth.todosProjetosImpl(usuario)) return enviar(res, 403, { erro: 'Somente quem tem acesso a todos os projetos pode criar um novo.' });
             return enviar(res, 200, await implantacao.criar(await lerJson(req, 5000), usuario.usuario));
           }
+          // Criar a partir dos arquivos (conversas do WhatsApp e planilhas): a IA preenche o projeto novo
+          if (rota === '/api/implantacoes/criar-arquivos' && req.method === 'POST') {
+            if (auth.leituraHub(usuario)) return enviar(res, 403, { erro: 'No CTA HUB, só Supervisor ou acima pode criar ou alterar arquivos.' });
+            if (!auth.todosProjetosImpl(usuario)) return enviar(res, 403, { erro: 'Somente quem tem acesso a todos os projetos pode criar um novo.' });
+            return enviar(res, 200, await require('./lib/importarArquivos').criarDeArquivos(await lerJson(req, 15 * 1024 * 1024), usuario.usuario));
+          }
           if (rota === '/api/implantacoes/abrir' && req.method === 'POST') {
             const { id } = await lerJson(req, 1000);
             if (!verImpl) return enviar(res, 403, { erro: 'Você não tem acesso à aba Implantação.' });
