@@ -1635,3 +1635,6 @@ html.tema-claro .amd-kpi, html.tema-claro .amd-card { background: #fff; }
 .tav-rel-t { font-weight: 700; margin-right: auto; }
 .tav-rel select { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--borda); background: var(--fundo, transparent); color: var(--texto); font: inherit; }
 .tav-rel .btn-primario { width: auto; margin: 0; padding: 9px 18px; }
+.tav-rel select, .tav-rel input[type=date] { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel); color: var(--texto); font: inherit; }
+.tav-rel-datas { display: inline-flex; gap: 8px; flex-wrap: wrap; } .tav-rel-datas.oculto { display: none; }
+.tav-rel-datas label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--suave); }

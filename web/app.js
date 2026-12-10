@@ -2945,7 +2945,9 @@
       <div id="tav-form"></div>
       <div class="tav-lista">${lista.length ? lista.map(card).join('') : `<div class="tm-nada">${reu ? 'Nenhuma reunião marcada.' : 'Nenhuma ação / providência aberta.'}</div>`}</div>
       ${reu ? '' : `<div class="tav-rel"><span class="tav-rel-t">📄 Relatório de ações / providências</span>
-        <select id="tav-rel-dias" aria-label="Período do relatório"><option value="30">Últimos 30 dias</option><option value="60">Últimos 60 dias</option><option value="90">Últimos 90 dias</option><option value="180">Últimos 6 meses</option><option value="365">Último ano</option></select>
+        <select id="tav-rel-dias" aria-label="Período do relatório"><option value="30">Últimos 30 dias</option><option value="60">Últimos 60 dias</option><option value="90">Últimos 90 dias</option><option value="180">Últimos 6 meses</option><option value="365">Último ano</option><option value="ano">Por ano…</option><option value="datas">Por data…</option></select>
+        <select id="tav-rel-ano" class="oculto" aria-label="Ano do relatório">${(() => { const a0 = new Date().getFullYear(); let o = ''; for (let a = a0; a >= a0 - 5; a--) o += `<option value="${a}">${a}</option>`; return o; })()}</select>
+        <span id="tav-rel-datas" class="tav-rel-datas oculto"><label>De <input type="date" id="tav-rel-de"></label><label>Até <input type="date" id="tav-rel-ate"></label></span>
         <button type="button" class="btn-primario" data-av-relatorio>Gerar PDF</button></div>`}
       ${fechados.length ? `<details class="tav-fechados"><summary>${reu ? 'Reuniões encerradas' : 'Ações / Providências encerradas'} (${fechados.length})</summary>${fechados.map(card).join('')}</details>` : ''}`;
   }
@@ -2990,7 +2992,19 @@
   }
   document.addEventListener('click', async e => {
     const n = e.target.closest('[data-av-novo]'); if (n) return formAvisoTeam(n.dataset.avNovo);
-    if (e.target.closest('[data-av-relatorio]')) return relatorioChamados(Number($('#tav-rel-dias').value) || 30, e.target.closest('[data-av-relatorio]'));
+    if (e.target.closest('[data-av-relatorio]')) {
+      const modo = $('#tav-rel-dias').value, bt = e.target.closest('[data-av-relatorio]');
+      if (modo === 'ano') { const a = Number($('#tav-rel-ano').value); return relatorioChamados({ desde: new Date(a, 0, 1).getTime(), ate: new Date(a + 1, 0, 1).getTime() - 1, rotulo: 'ano de ' + a, arq: 'ano-' + a }, bt); }
+      if (modo === 'datas') {
+        const de = $('#tav-rel-de').value, ate = $('#tav-rel-ate').value;
+        if (!de || !ate) { $('#tm-msg').textContent = 'Escolha as duas datas (De e Até) no calendário.'; return; }
+        const d1 = new Date(de + 'T00:00:00').getTime(), d2 = new Date(ate + 'T23:59:59').getTime();
+        if (d2 < d1) { $('#tm-msg').textContent = 'A data "Até" precisa ser depois da data "De".'; return; }
+        return relatorioChamados({ desde: d1, ate: d2, rotulo: 'período escolhido', arq: de + '_a_' + ate }, bt);
+      }
+      const dias = Number(modo) || 30;
+      return relatorioChamados({ desde: Date.now() - dias * 864e5, ate: Date.now(), rotulo: dias === 365 ? 'último ano' : dias === 180 ? 'últimos 6 meses' : 'últimos ' + dias + ' dias', arq: dias + 'dias' }, bt);
+    }
     const ap = e.target.closest('[data-av-apagar]');
     if (ap) {
       if (await dialogo({ titulo: 'Excluir registro', texto: 'Tem certeza que quer excluir?', botoes: [['nao', 'Não'], ['sim', 'Sim, excluir', 'perigo']] }) !== 'sim') return;
@@ -3009,13 +3023,24 @@
       const s = document.createElement('script'); s.src = urls[i++]; s.onload = ok; s.onerror = () => { s.remove(); prox(); }; document.head.appendChild(s); }; prox(); });
   }
   const imgDataUrl = src => fetch(src).then(r => r.blob()).then(b => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); })).catch(() => null);
-  async function relatorioChamados(dias, botao) {
+  // mostrar ano ou calendário conforme a escolha do período
+  document.addEventListener('change', e => {
+    if (e.target.id !== 'tav-rel-dias') return;
+    $('#tav-rel-ano').classList.toggle('oculto', e.target.value !== 'ano');
+    $('#tav-rel-datas').classList.toggle('oculto', e.target.value !== 'datas');
+    if (e.target.value === 'datas' && !$('#tav-rel-de').value) {
+      const hoje = new Date(), iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+      $('#tav-rel-ate').value = iso(hoje); $('#tav-rel-de').value = iso(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
+      try { $('#tav-rel-de').showPicker(); } catch {}
+    }
+  });
+  async function relatorioChamados(per, botao) {
     const msg = $('#tm-msg'); const txtBtn = botao ? botao.textContent : '';
     try {
       if (botao) { botao.disabled = true; botao.textContent = 'Gerando…'; }
       if (!window.jspdf) await carregarScript(['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js', 'https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js']);
-      const desde = Date.now() - dias * 864e5;
-      const lista = ((TM.av || {}).itens || []).filter(a => a.tipo === 'chamado' && Date.parse(a.criadoEm) >= desde).sort((a, b) => String(a.criadoEm).localeCompare(String(b.criadoEm)));
+      const { desde, ate } = per;
+      const lista = ((TM.av || {}).itens || []).filter(a => a.tipo === 'chamado' && Date.parse(a.criadoEm) >= desde && Date.parse(a.criadoEm) <= ate).sort((a, b) => String(a.criadoEm).localeCompare(String(b.criadoEm)));
       const { jsPDF } = window.jspdf; const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
       const W = 210, M = 14; let y = 0;
       const dt = s => s ? new Date(s).toLocaleDateString('pt-BR') : '—';
@@ -3029,7 +3054,7 @@
         if (logo) try { pdf.addImage(logo, 'PNG', M, 5, 32, 16); } catch {}
         pdf.setTextColor(255, 255, 255); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(15); pdf.text('Relatório de ações / providências', logo ? M + 38 : M, 12);
         pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9.5);
-        pdf.text(`CTA Team · Central Técnica Arpol · ${dt(desde)} a ${dt(Date.now())} (${dias === 365 ? 'último ano' : 'últimos ' + dias + ' dias'})`, logo ? M + 38 : M, 18.5);
+        pdf.text(`CTA Team · Central Técnica Arpol · ${dt(desde)} a ${dt(Math.min(ate, Date.now()))} (${per.rotulo})`, logo ? M + 38 : M, 18.5);
         y = 36; pdf.setTextColor(29, 36, 51);
       };
       const logo = await imgDataUrl('assets/arpol-logo.png');
@@ -3086,7 +3111,7 @@
       const n = pdf.getNumberOfPages();
       for (let p = 1; p <= n; p++) { pdf.setPage(p); pdf.setFontSize(7.5); pdf.setTextColor(140, 147, 160);
         pdf.text(`Gerado em ${dtH(Date.now())} por ${NOME || meuUsuario} · CTA – Central Técnica Arpol`, M, 292); pdf.text(`${p}/${n}`, W - M, 292, { align: 'right' }); }
-      const nomeArq = `CTA-relatorio-providencias-${dias}dias-${new Date().toISOString().slice(0, 10)}.pdf`;
+      const nomeArq = `CTA-relatorio-providencias-${per.arq}-${new Date().toISOString().slice(0, 10)}.pdf`;
       if (NATIVO && cap?.Plugins?.Filesystem && cap?.Plugins?.Share) {
         const b64 = pdf.output('datauristring').split(',')[1];
         const w = await cap.Plugins.Filesystem.writeFile({ path: nomeArq, data: b64, directory: 'CACHE' });
