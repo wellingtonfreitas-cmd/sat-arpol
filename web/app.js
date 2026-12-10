@@ -3174,9 +3174,34 @@
         const c = await crCapturar(alvo[0]); const a = document.createElement('a');
         a.href = c.toDataURL('image/png'); a.download = `Cracha_${nomeArq(alvo[0].nome || alvo[0].usuario)}.png`; a.click(); return;
       }
+      const W = 85.6, H = 54, gap = 3, x0 = 17.9, y0 = 7.5;
+      // computador e navegador: abre a janela de impressão com as folhas A4 prontas
+      // (no app Android não há janela de impressão: gera o PDF para imprimir pelo celular)
+      const nativo = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+      if (!nativo) {
+        const imgs = [];
+        for (let i = 0; i < alvo.length; i++) { botao.textContent = `Preparando ${i + 1}/${alvo.length}…`; imgs.push((await crCapturar(alvo[i])).toDataURL('image/png')); }
+        const folhas = [];
+        for (let i = 0; i < imgs.length; i += 10) folhas.push(imgs.slice(i, i + 10));
+        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Crachás</title><style>
+          @page { size: A4 portrait; margin: 0 } html, body { margin: 0 } * { -webkit-print-color-adjust: exact; print-color-adjust: exact }
+          .folha { width: 210mm; height: 297mm; position: relative; overflow: hidden; page-break-after: always; break-after: page }
+          .folha:last-child { page-break-after: auto; break-after: auto }
+          .folha img { position: absolute; width: ${W}mm; height: ${H}mm; outline: 0.15mm dashed #9ca3af }
+        </style></head><body>${folhas.map(f => `<div class="folha">${f.map((src, j) => `<img src="${src}" style="left:${x0 + (j % 2) * (W + gap)}mm;top:${y0 + Math.floor(j / 2) * (H + gap)}mm">`).join('')}</div>`).join('')}</body></html>`;
+        const fr = document.createElement('iframe');
+        fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+        document.body.appendChild(fr);
+        const doc = fr.contentWindow.document; doc.open(); doc.write(html); doc.close();
+        await Promise.all([...doc.images].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+        const tirar = () => setTimeout(() => fr.remove(), 1000);
+        fr.contentWindow.addEventListener('afterprint', tirar);
+        fr.contentWindow.focus(); fr.contentWindow.print();
+        setTimeout(() => fr.isConnected && fr.remove(), 120000);
+        return;
+      }
       await carregarScript(['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js']);
       const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
-      const W = 85.6, H = 54, gap = 3, x0 = 17.9, y0 = 7.5;
       for (let i = 0; i < alvo.length; i++) {
         if (i && i % 10 === 0) pdf.addPage();
         botao.textContent = `Gerando ${i + 1}/${alvo.length}…`;
