@@ -1,3 +1,3 @@
-CTA V.149
+CTA V.150
 
-Crachás no CTA Team (ligados aos cadastros), foto no cadastro de usuário e novo formulário de cadastro
+Cadastro: escolher as abas do CTA Team (Estrutura, Reuniões, Ação / Providência, Crachás) para cada usuário

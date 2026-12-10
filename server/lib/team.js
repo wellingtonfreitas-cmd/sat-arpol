@@ -29,6 +29,7 @@ async function visao(usuario) {
   return {
     eu: { usuario: usuario.usuario, nome: usuario.nome, nivel: usuario.nivel },
     abas: ABAS[usuario.nivel] || [],
+    abasTeam: auth.abasTeam(usuario),
     campo: perfis.CAMPO,
     niveis: perfis.ROTULO,
     pessoas: visiveis,

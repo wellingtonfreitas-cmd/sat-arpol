@@ -370,7 +370,10 @@ const servidor = http.createServer(async (req, res) => {
       }
       if (rota === '/api/avisos') {
         if (req.method === 'GET') return enviar(res, 200, await avisos.listar(usuario));
-        if (req.method === 'POST') { try { return enviar(res, 200, await avisos.acao(await lerJson(req, 20000), usuario)); } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); } }
+        if (req.method === 'POST') { try {
+          const dados = await lerJson(req, 20000), aba = { reuniao: 'reunioes', chamado: 'chamados' }[dados.tipo];
+          if (dados.acao === 'criar' && aba && !auth.abasTeam(usuario).includes(aba)) return enviar(res, 403, { erro: `A aba ${aba === 'reunioes' ? 'Reuniões' : 'Ações / Providências'} do CTA Team não está liberada no seu cadastro.` });
+          return enviar(res, 200, await avisos.acao(dados, usuario)); } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); } }
       }
       if (rota === '/api/activemind') {
         if (!auth.podeAbrir(usuario, 'activemind')) return enviar(res, 403, { erro: 'Você ainda não tem acesso ao Active Mind. Peça a liberação ao administrador.' });
@@ -400,6 +403,7 @@ const servidor = http.createServer(async (req, res) => {
             v.pessoas = v.pessoas.map(p => ({ ...p, online: Date.now() - (vistos.get(String(p.usuario).toLowerCase()) || 0) < ONLINE_MS }));
             return enviar(res, 200, v);
           }
+          if (rota === '/api/team/contrato' && req.method === 'POST' && !auth.abasTeam(usuario).includes('estrutura')) return enviar(res, 403, { erro: 'A Estrutura Operacional não está liberada no seu cadastro.' });
           if (rota === '/api/team/contrato' && req.method === 'POST') return enviar(res, 200, await team.contrato(await lerJson(req, 20_000), usuario));
         } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
         return enviar(res, 404, { erro: 'Rota não encontrada' });

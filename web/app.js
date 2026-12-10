@@ -922,8 +922,11 @@
   }
 
   // Acessos: módulos + "Hub" (com as sub-abas Visão geral e Implantação e, dentro dela, os projetos)
+  const ABAS_TEAM_CAD = [['estrutura', '🏢 Estrutura Operacional'], ['reunioes', '📅 Reuniões'], ['chamados', '🛠️ Ação / Providência'], ['crachas', '🪪 Crachás']];
   function normalizarAcessos(m) {
     const s = new Set(m || []);
+    // Team: cadastro antigo (só o módulo) tinha todas as abas
+    if (s.has('field') && ![...s].some(x => String(x).startsWith('team-'))) ABAS_TEAM_CAD.forEach(([v]) => s.add('team-' + v));
     if (s.has('implantacao')) { s.delete('implantacao'); ['hub', 'hub-visao', 'hub-impl', 'impl-todos'].forEach(x => s.add(x)); }
     return s;
   }
@@ -951,6 +954,14 @@
       subFb.appendChild(chip('feedback-gestao', '📋 Acesso ao Mural (ver todos, responder e liberar)', 'chip-todos'));
       raiz.appendChild(subFb);
     }
+    // Team: quais abas a pessoa pode abrir (o Dashboard acompanha)
+    let subTeam = null;
+    if (linha.querySelector('input[value="field"]')) {
+      subTeam = document.createElement('div'); subTeam.className = 'acessos-sub';
+      subTeam.innerHTML = '<span class="rot-sub">Abas do Team:</span>';
+      for (const [v, nome] of ABAS_TEAM_CAD) subTeam.appendChild(chip('team-' + v, nome));
+      raiz.appendChild(subTeam);
+    }
     const sub = document.createElement('div'); sub.className = 'acessos-sub';
     sub.innerHTML = '<span class="rot-sub">Abas do Hub:</span>';
     const cVisao = chip('hub-visao', '📊 Visão geral'), cImpl = chip('hub-impl', '🏗️ Implantação');
@@ -974,6 +985,7 @@
     const atualizar = () => {
       raiz.querySelectorAll('.chip-mod').forEach(c => c.classList.toggle('marcado', c.querySelector('input').checked));
       sub.classList.toggle('oculto', !cb('hub').checked);
+      if (subTeam) subTeam.classList.toggle('oculto', !cb('field').checked);
       if (subFb) { const fb = cb('feedback'); subFb.classList.toggle('oculto', !(fb && fb.checked)); if (fb && !fb.checked) cb('feedback-gestao').checked = false; }
       sub2.classList.toggle('oculto', !cb('hub').checked || !cb('hub-impl').checked);
       const todos = cb('impl-todos').checked;
@@ -985,6 +997,7 @@
     };
     raiz.addEventListener('change', ev => {
       const v = ev.target.value;
+      if (subTeam && v === 'field') subTeam.querySelectorAll('input').forEach(i => { i.checked = ev.target.checked; });
       if (v === 'hub' && ev.target.checked && !cb('hub-visao').checked && !cb('hub-impl').checked) { cb('hub-visao').checked = true; cb('hub-impl').checked = true; cb('impl-todos').checked = true; }
       if (v === 'hub' && !ev.target.checked) sub.querySelectorAll('input').forEach(i => { i.checked = false; });
       if (v === 'hub' && !ev.target.checked || v === 'hub-impl' && !ev.target.checked) sub2.querySelectorAll('input').forEach(i => { i.checked = false; });
@@ -3139,7 +3152,9 @@
   }
   function desenharTeam() {
     const d = TM.dados, niveis = NIVEIS_TM.filter(n => (d.abas || []).includes(n[0]));
-    const abas = niveis.length ? ['dashboard', 'estrutura', 'reunioes', 'chamados', 'crachas'] : [];
+    // abas liberadas no cadastro da pessoa (Estrutura e Dashboard dependem também do nível)
+    const lib = d.abasTeam || ['estrutura', 'reunioes', 'chamados', 'crachas'];
+    const abas = [...(niveis.length ? ['dashboard'] : []), ...(niveis.length && lib.includes('estrutura') ? ['estrutura'] : []), ...['reunioes', 'chamados', 'crachas'].filter(a => lib.includes(a))];
     // número de reuniões e chamados abertos nas abas
     for (const el of document.querySelectorAll('[data-tm-n]')) { const n = ((TM.av || {}).itens || []).filter(a => a.tipo === el.dataset.tmN && !a.encerrado).length; el.textContent = n; el.classList.toggle('oculto', !n); }
     $('#tm-sub').textContent = `${d.eu.nome || d.eu.usuario} · ${tmNivel(d.eu.nivel)}`;
@@ -3147,7 +3162,7 @@
     $('#tm-abas').classList.toggle('oculto', !abas.length);
     if (!abas.length) {
       $('#tm-sub-abas').innerHTML = '';
-      $('#tm-conteudo').innerHTML = `<div class="tm-vazio">O CTA Team mostra as áreas de <b>Supervisão</b>, <b>Coordenação</b> e <b>Gerência</b>.<br>Seu cadastro é de <b>${esc(tmNivel(d.eu.nivel))}</b>. Se precisar de acesso, fale com o administrador.</div>`;
+      $('#tm-conteudo').innerHTML = `<div class="tm-vazio">Nenhuma aba do CTA Team está liberada para você.<br>Seu cadastro é de <b>${esc(tmNivel(d.eu.nivel))}</b>. Se precisar de acesso, fale com o seu superior imediato.</div>`;
       return;
     }
     if (!abas.includes(TM.aba)) TM.aba = abas[0];

@@ -198,6 +198,15 @@ function modulosDe(u) {
   return Array.isArray(u.modulos) ? u.modulos : ['cyberbot'];
 }
 const podeAbrir = (usuario, chave) => chave === 'hub' ? podeHub(usuario) : (usuario.modulos.includes('*') || usuario.modulos.includes(chave));
+// Abas do CTA Team liberadas no cadastro ("team-estrutura", "team-reunioes"…). Cadastro antigo, só com o módulo, vê todas.
+const ABAS_TEAM = ['estrutura', 'reunioes', 'chamados', 'crachas'];
+function abasTeam(u) {
+  const m = u.modulos || [];
+  if (m.includes('*') || u.nivel === 'admin') return [...ABAS_TEAM];
+  if (!m.includes('field')) return [];
+  const t = ABAS_TEAM.filter(a => m.includes('team-' + a));
+  return m.some(x => String(x).startsWith('team-')) ? t : [...ABAS_TEAM];
+}
 const limparModulos = m => [...new Set((Array.isArray(m) ? m : []).map(x => String(x).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40)).filter(Boolean))];
 
 // Moderador que ainda não informou o próprio nome (ex.: conta "Administrador")
@@ -391,4 +400,4 @@ function leituraHub(u) {
   if (['admin', 'diretor', 'gerente', 'coordenador', 'supervisor'].includes(u.nivel)) return false;
   return !(Array.isArray(u.modulos) && u.modulos.includes('hub-editar'));
 }
-module.exports = { mensageiro, leituraHub, registrarAcesso, SENHA_PADRAO, GERENCIA, RX_LOGIN, rank, usuarioPorLogin, pedirRestauracao, senhaDeAdmin, podeHub, podeAbaHub, todosProjetosImpl, podeProjetoImpl, podeAbrir, definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };
+module.exports = { abasTeam, ABAS_TEAM, mensageiro, leituraHub, registrarAcesso, SENHA_PADRAO, GERENCIA, RX_LOGIN, rank, usuarioPorLogin, pedirRestauracao, senhaDeAdmin, podeHub, podeAbaHub, todosProjetosImpl, podeProjetoImpl, podeAbrir, definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };
