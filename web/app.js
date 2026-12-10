@@ -3097,8 +3097,14 @@
   // ---------- 🪪 Crachás (CTA Team) ----------
   // Os crachás LEEM os cadastros (nome, nível, celular, login, foto): para mudar um crachá, edite o usuário.
   const CR = { sel: new Set(), ativo: null, busca: '', modo: 'cadastro', copias: 1,
-    av: { nome: '', sobrenome: '', setor: '', cel: '', id: '', foto: '', tema: 'campo' } }; // crachá avulso: só na tela, nada é salvo
-  const crDadosAvulso = () => { const a = CR.av, dig = celularDigitos(a.cel); return { nome: a.nome || 'Nome', sobrenome: a.sobrenome, setor: a.setor, tel: a.cel.trim(), cel: dig.length >= 10 ? dig : '', id: a.id.trim(), tema: a.tema || 'campo' }; };
+    av: null, avs: [], avI: 0 };
+  // crachás avulsos: até 10 diferentes, cada um com suas cópias (só na tela, nada é salvo)
+  const crNovoAv = (nivel = 'tecnico') => ({ nome: '', sobrenome: '', setor: '', cel: '', id: '', foto: '', nivel, copias: 1 });
+  // modelos do avulso por nível da hierarquia (as cores seguem o nível)
+  const CR_NIVEIS_AV = ['diretor', 'gerente', 'coordenador', 'supervisor', 'lider', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente', 'auxiliar'];
+  CR.avs = [crNovoAv()]; CR.av = CR.avs[0]; // crachá avulso: só na tela, nada é salvo
+  const crTotalAv = () => CR.avs.reduce((t, a) => t + (a.copias || 0), 0);
+  const crDadosAvulso = (a = CR.av) => { const dig = celularDigitos(a.cel); return { nome: a.nome || 'Nome', sobrenome: a.sobrenome, setor: a.setor || tmNivel(a.nivel || 'tecnico'), tel: a.cel.trim(), cel: dig.length >= 10 ? dig : '', id: a.id.trim(), tema: crTemaDe(a.nivel || 'tecnico') }; };
   const crPartes = nome => { const p = String(nome || '').trim().split(/\s+/); return p.length < 2 ? [p[0] || '', ''] : [p[0], p.slice(1).join(' ')]; };
   const crId = p => 'ID: ' + String(p.usuario || '').toUpperCase();
   const crLinkWa = cel => { let d = String(cel || '').replace(/\D/g, ''); if (d.length === 10 || d.length === 11) d = '55' + d; return d.length >= 12 && d.length <= 15 ? 'https://wa.me/' + d : ''; };
@@ -3184,6 +3190,8 @@
       <aside class="cr-lado">
         <div class="cr-modos"><button type="button" class="${CR.modo === 'cadastro' ? 'ativo' : ''}" data-cr-modo="cadastro">👥 Cadastrados</button><button type="button" class="${CR.modo === 'avulso' ? 'ativo' : ''}" data-cr-modo="avulso">➕ Crachá avulso</button></div>
         ${CR.modo === 'avulso' ? `<div class="cr-avulso">
+          <div class="cr-av-lista">${CR.avs.map((a, i) => `<button type="button" data-av-i="${i}" class="${i === CR.avI ? 'ativo' : ''}" title="Editar este crachá">${i + 1}. ${esc((a.nome || 'Sem nome').slice(0, 14))}${a.copias > 1 ? ` ×${a.copias}` : ''}</button>`).join('')}${CR.avs.length < 10 ? '<button type="button" data-crav-novo class="novo">➕ Novo crachá</button>' : ''}</div>
+          <div class="cr-av-total">Crachá ${CR.avI + 1} de ${CR.avs.length} · ${crTotalAv()} para imprimir${crTotalAv() > 10 ? ` (${Math.ceil(crTotalAv() / 10)} folhas)` : ''}${CR.avs.length > 1 ? ' · <button type="button" class="link-mini" id="cr-av-remover">🗑️ Remover este</button>' : ''}</div>
           <label class="cr-av-foto" title="Carregar foto"><input type="file" id="cr-av-arq" accept="image/*" hidden>${CR.av.foto ? `<img src="${CR.av.foto}" alt="">` : '<span>📷<br>Carregar foto</span>'}</label>
           ${CR.av.foto ? '<button type="button" class="btn-mini" id="cr-av-tirar">Remover foto</button>' : ''}
           <div class="cr-av-grade">
@@ -3195,8 +3203,8 @@
             <label>Telefone (WhatsApp) <input data-av="cel" maxlength="16" inputmode="tel" value="${esc(CR.av.cel)}" placeholder="(11) 98765-4321"></label>
             <label>ID <input data-av="id" maxlength="30" value="${esc(CR.av.id)}" placeholder="ID: BR-SP-104"></label>
           </div>
-          <label>Modelo de cores <select data-av="tema">${[['campo', 'Equipe de campo (Técnico, Mecânico, Auxiliar…)'], ['lider', 'Líder'], ['gestao', 'Diretor, Gerente e Coordenador'], ['supervisor', 'Supervisor'], ['padrao', 'Padrão']].map(([v, n]) => `<option value="${v}" ${CR.av.tema === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-          <label>Cópias na folha A4 <input type="number" id="cr-copias" min="1" max="10" value="${CR.copias}"></label>
+          <label>Modelo (nível da hierarquia) <select data-av="nivel">${CR_NIVEIS_AV.map(v => `<option value="${v}" ${CR.av.nivel === v ? 'selected' : ''}>${esc(tmNivel(v))}</option>`).join('')}</select></label>
+          <label>Cópias deste crachá <input type="number" id="cr-copias" min="0" max="10" value="${CR.av.copias}"></label>
           <div class="cr-nota">🗒️ O crachá avulso <b>não é salvo</b> e não cria usuário. Os dados e a foto ficam só nesta tela e somem ao fechar o CTA.</div>
           <button type="button" class="btn-mini" id="cr-av-limpar">Limpar tudo</button>
         </div>` : `
@@ -3208,21 +3216,27 @@
       </aside>
       <section class="cr-palco">
         <div class="cr-palco-cab"><span id="cr-quem"></span>
-          <div class="cr-botoes"><button type="button" class="btn-mini" id="cr-png">⬇️ Baixar PNG</button><button type="button" class="btn-primario" id="cr-pdf">🖨️ ${CR.modo === 'avulso' ? 'Imprimir (A4)' : 'Imprimir selecionados (A4)'}</button></div></div>
+          <div class="cr-botoes"><button type="button" class="btn-mini" id="cr-png">⬇️ Baixar PNG</button><button type="button" class="btn-primario" id="cr-pdf">🖨️ ${CR.modo === 'avulso' ? `Imprimir todos (${crTotalAv()})` : 'Imprimir selecionados (A4)'}</button></div></div>
         <div class="cr-escala" id="cr-escala"><div class="cr-escala-in" id="cr-previa"></div></div>
-        <div class="cr-dica">${CR.modo === 'avulso' ? 'Folha A4 com as cópias escolhidas (até 10 por folha, 85,6 × 54 mm) e linhas de corte.' : 'Folha A4 com até 10 crachás (85,6 × 54 mm) e linhas de corte. Marque os colaboradores na lista para imprimir em lote.'}</div>
+        <div class="cr-dica">${CR.modo === 'avulso' ? 'Até 10 crachás avulsos diferentes, cada um com suas cópias. Folha A4 com até 10 crachás (85,6 × 54 mm) e linhas de corte.' : 'Folha A4 com até 10 crachás (85,6 × 54 mm) e linhas de corte. Marque os colaboradores na lista para imprimir em lote.'}</div>
       </section>
     </div>`;
     box.querySelectorAll('[data-cr-modo]').forEach(b => b.addEventListener('click', () => { if (CR.modo !== b.dataset.crModo) { CR.modo = b.dataset.crModo; desenharCrachas(box); } }));
     const ajustarAv = () => { const e = $('#cr-escala'); if (!e) return; const s = Math.min(1, (e.clientWidth || 1012) / 1012); $('#cr-previa').style.transform = `scale(${s})`; e.style.height = (638 * s) + 'px'; };
     if (CR.modo === 'avulso') {
       const previaAv = () => { $('#cr-quem').innerHTML = '<b>Crachá avulso</b> · não é salvo'; $('#cr-previa').innerHTML = htmlCrachaDados(crDadosAvulso(), CR.av.foto); ajustarAv(); };
-      box.querySelectorAll('[data-av]').forEach(i => { if (i.dataset.av === 'cel') mascararCel(i); i.addEventListener('input', () => { CR.av[i.dataset.av] = i.value; previaAv(); }); });
-      $('#cr-copias').addEventListener('input', e => { CR.copias = Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 1)); });
+      box.querySelectorAll('[data-av]').forEach(i => { if (i.dataset.av === 'cel') mascararCel(i); i.addEventListener('input', () => {
+        // ao trocar o nível, o setor acompanha (se ainda estiver vazio ou com o nome do nível anterior)
+        if (i.dataset.av === 'nivel') { const ant = tmNivel(CR.av.nivel); if (!CR.av.setor || CR.av.setor === ant) { CR.av.setor = tmNivel(i.value); const st = box.querySelector('[data-av="setor"]'); if (st) st.value = CR.av.setor; } }
+        CR.av[i.dataset.av] = i.value; previaAv(); }); });
+      $('#cr-copias').addEventListener('change', e => { const v = parseInt(e.target.value, 10); CR.av.copias = Math.max(0, Math.min(10, Number.isFinite(v) ? v : 1)); desenharCrachas(box); });
+      box.querySelectorAll('[data-av-i]').forEach(b => b.addEventListener('click', () => { CR.avI = Number(b.dataset.avI); CR.av = CR.avs[CR.avI]; desenharCrachas(box); }));
+      box.querySelector('[data-crav-novo]')?.addEventListener('click', () => { if (CR.avs.length >= 10) return; const n = crNovoAv(CR.av.nivel); CR.avs.push(n); CR.avI = CR.avs.length - 1; CR.av = n; desenharCrachas(box); });
+      $('#cr-av-remover')?.addEventListener('click', () => { CR.avs.splice(CR.avI, 1); CR.avI = Math.min(CR.avI, CR.avs.length - 1); CR.av = CR.avs[CR.avI]; desenharCrachas(box); });
       $('#cr-av-arq').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return;
         try { CR.av.foto = await fotoParaDataUrl(f, 640); desenharCrachas(box); } catch (er) { $('#tm-msg').textContent = er.message; } });
       $('#cr-av-tirar')?.addEventListener('click', () => { CR.av.foto = ''; desenharCrachas(box); });
-      $('#cr-av-limpar').addEventListener('click', () => { CR.av = { nome: '', sobrenome: '', setor: '', cel: '', id: '', foto: '', tema: 'campo' }; CR.copias = 1; desenharCrachas(box); });
+      $('#cr-av-limpar').addEventListener('click', () => { CR.avs = [crNovoAv()]; CR.avI = 0; CR.av = CR.avs[0]; desenharCrachas(box); });
       $('#cr-png').addEventListener('click', () => crExportar('png', $('#cr-png')));
       $('#cr-pdf').addEventListener('click', () => crExportar('pdf', $('#cr-pdf')));
       window.removeEventListener('resize', CR.redim || (() => {})); CR.redim = ajustarAv; window.addEventListener('resize', ajustarAv);
@@ -3271,7 +3285,8 @@
   }
   async function crExportar(tipo, botao) {
     const todos = crPessoas();
-    const alvo = CR.modo === 'avulso' ? Array(tipo === 'png' ? 1 : CR.copias).fill({ avulso: true, dados: crDadosAvulso(), foto: CR.av.foto, nome: CR.av.nome + ' ' + CR.av.sobrenome }) : tipo === 'png' ? todos.filter(p => tmK(p.usuario) === tmK(CR.ativo)) : (CR.sel.size ? todos.filter(p => CR.sel.has(tmK(p.usuario))) : todos.filter(p => tmK(p.usuario) === tmK(CR.ativo)));
+    const itemAv = a => ({ avulso: true, dados: crDadosAvulso(a), foto: a.foto, nome: `${a.nome} ${a.sobrenome}`.trim() || 'avulso' });
+    const alvo = CR.modo === 'avulso' ? (tipo === 'png' ? [itemAv(CR.av)] : CR.avs.flatMap(a => Array(a.copias || 0).fill(0).map(() => itemAv(a)))) : tipo === 'png' ? todos.filter(p => tmK(p.usuario) === tmK(CR.ativo)) : (CR.sel.size ? todos.filter(p => CR.sel.has(tmK(p.usuario))) : todos.filter(p => tmK(p.usuario) === tmK(CR.ativo)));
     if (!alvo.length) return;
     const txt = botao.textContent; botao.disabled = true; botao.textContent = 'Gerando…';
     try {
@@ -3316,7 +3331,7 @@
         pdf.addImage(c.toDataURL('image/jpeg', 0.95), 'JPEG', x, y, W, H);
         pdf.setDrawColor(160); pdf.setLineWidth(0.15); pdf.setLineDashPattern([1, 1], 0); pdf.rect(x, y, W, H);
       }
-      if (CR.modo === 'avulso') pdf.save(`Cracha_${nomeArq(CR.av.nome || 'avulso')}.pdf`); else pdf.save(alvo.length === 1 ? `Cracha_${nomeArq(alvo[0].nome || alvo[0].usuario)}.pdf` : `Crachas_${alvo.length}.pdf`);
+      if (CR.modo === 'avulso') pdf.save(CR.avs.length > 1 ? `Crachas_avulsos_${alvo.length}.pdf` : `Cracha_${nomeArq(CR.av.nome || 'avulso')}.pdf`); else pdf.save(alvo.length === 1 ? `Cracha_${nomeArq(alvo[0].nome || alvo[0].usuario)}.pdf` : `Crachas_${alvo.length}.pdf`);
     } catch (e) { $('#tm-msg').textContent = 'Não consegui gerar: ' + e.message; }
     finally { botao.disabled = false; botao.textContent = txt; }
   }

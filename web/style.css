@@ -1788,3 +1788,10 @@ html.tema-claro .amd-kpi, html.tema-claro .amd-card { background: #fff; }
 .im-rev-rodape .btn-primario { width: auto; margin: 0; padding: 10px 18px; }
 .im-rev-rodape #im-rev-voltar { margin-right: auto; }
 .im-origem-txt { text-align: left; font-size: 13px; line-height: 1.5; max-height: 50vh; overflow: auto; }
+.cr-av-lista { display: flex; flex-wrap: wrap; gap: 5px; }
+.cr-av-lista button { border: 1px solid var(--borda); background: transparent; color: inherit; font: inherit; font-size: 12px; font-weight: 600; padding: 5px 9px; border-radius: 8px; cursor: pointer; }
+.cr-av-lista button.ativo { background: #2B347B; border-color: #2B347B; color: #fff; }
+.cr-av-lista button.novo { border-style: dashed; color: #2B347B; }
+.tema-escuro .cr-av-lista button.novo { color: #FBCB03; }
+.cr-av-total { font-size: 12px; color: var(--suave, #8a94a6); }
+.link-mini { border: 0; background: none; color: #c0392b; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; padding: 0; }
