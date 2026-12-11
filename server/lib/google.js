@@ -53,9 +53,19 @@ const espera = pausa;   // setTimeout dentro de uma Promise (lib/pausa.js)
 const ESGOTADO = new Map(), LOG429 = {};
 // modelos de texto em ordem: o escolhido e, se a cota dele acabar, os estáveis (cada um tem cota própria no Google)
 async function modelosTexto() {
-  const pref = await modelo('texto'), lista = [...new Set([pref, PADRAO.texto, 'gemini-2.5-flash-lite', 'gemini-2.0-flash'])];
+  const pref = await modelo('texto');
+  // reservas: só as que a conta tem de verdade (um modelo que não existe devolve 404 e escondia o motivo real)
+  let tem = null; try { tem = new Set((await conta()).modelos.map(m => m.nome)); } catch {}
+  const reservas = [PADRAO.texto, 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(m => !tem || !tem.size || tem.has(m));
+  const lista = [...new Set([pref, ...reservas])];
   const livres = lista.filter(m => !(ESGOTADO.get(m) > Date.now()));
   return livres.length ? livres : lista;
+}
+// de vários erros (um por modelo), devolve o que explica de verdade: limite de cota (429) vem antes de "modelo não encontrado"
+function erroPrincipal(erros) {
+  const lim = erros.filter(e => e.limite && e.status === 429);
+  if (lim.length) return Object.assign(lim[0], { diaria: lim.every(e => e.diaria) });
+  return erros.find(e => e.status === 503) || erros[erros.length - 1];
 }
 const LIMITE = { ate: 0 };   // depois de um 429, as escutas de "bot ativar" esperam 30 s antes de chamar de novo
 async function chamar(model, metodo, corpo, tentativas = 1) {
@@ -90,12 +100,12 @@ const textoDe = j => ((((j.candidates || [])[0] || {}).content || {}).parts || [
 // ---------- texto e JSON ----------
 async function gerarTexto(opc) {
   // modelo mais novo ocupado (503) ou indisponível: tenta de novo e depois cai para um modelo estável
-  const lista = await modelosTexto(); let ult;
+  const lista = await modelosTexto(), erros = [];
   for (const [i, m] of lista.entries()) {
     try { return await gerarTextoCom(m, opc, i === lista.length - 1 ? 2 : 1); }
-    catch (e) { ult = e; if (!e.status || ![404, 400, 429, 503].includes(e.status)) throw e; }
+    catch (e) { erros.push(e); if (!e.status || ![404, 400, 429, 503].includes(e.status)) throw e; }
   }
-  throw ult;
+  throw erroPrincipal(erros);
 }
 async function gerarTextoCom(model, { sistema = '', usuario = '', json = false, maxTokens }, tent = 1) {
   const j = await chamar(model, 'generateContent', {
@@ -129,17 +139,17 @@ async function conversar({ sistema = '', mensagens = [], maxTokens, json = false
     generationConfig: { ...(json && !buscaWeb ? { responseMimeType: 'application/json' } : {}), ...(maxTokens ? { maxOutputTokens: maxTokens } : {}) },
   });
   const lista = await modelosTexto();
-  let j, model, ult;
+  let j, model; const erros = [];
   for (const [i, m] of lista.entries()) {
     model = m;
     try { j = await chamar(m, 'generateContent', corpo(m), i === lista.length - 1 ? 2 : 1); break; }
     catch (e) {
       // sem a busca na internet (não liberada): tenta de novo sem ela
       if (buscaWeb && e.status === 400) return conversar({ sistema, mensagens, maxTokens, json });
-      ult = e; if (!e.status || ![404, 400, 429, 503].includes(e.status)) throw e;
+      erros.push(e); if (!e.status || ![404, 400, 429, 503].includes(e.status)) throw e;
     }
   }
-  if (!j) throw ult;
+  if (!j) throw erroPrincipal(erros);
   const c = (j.candidates || [])[0] || {};
   if (c.finishReason === 'MAX_TOKENS' && !textoDe(j)) throw new Error('a resposta da IA ficou grande demais; envie menos coisa por vez.');
   const web = ((c.groundingMetadata || {}).groundingChunks || []).map(g => g.web).filter(w => w && w.uri)
