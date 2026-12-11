@@ -159,7 +159,7 @@ const FERRAMENTAS = [
   {
     type: 'function',
     name: 'mostrar_cracha',
-    description: 'Mostra na tela, ampliado, o CRACHÁ de um colaborador. Use SEMPRE que o usuário disser o nome de um colaborador (sozinho ou pedindo para ver/mostrar o crachá, a foto ou "quem é"). Se não achar, o resultado manda dizer "Registro não localizado".',
+    description: 'Mostra na tela, ampliado, o CRACHÁ de um colaborador. Use SEMPRE que o usuário disser o nome de um colaborador (sozinho ou pedindo para ver/mostrar o crachá, a foto ou "quem é"). Se não achar, o resultado manda dizer "Registro não localizado". Com o crachá na tela, "voltar", "fecha", "fechar" ou "fechar crachá" só FECHAM o crachá (o app já fecha sozinho; responda no máximo "Fechado").',
     parameters: { type: 'object', properties: { nome: { type: 'string', description: 'O nome do colaborador como foi dito (ex.: "Thiago Souza", "Wellington").' } }, required: ['nome'] },
   },
   {

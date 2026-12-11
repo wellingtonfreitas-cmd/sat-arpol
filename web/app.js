@@ -344,6 +344,7 @@
       adicionar('sat', 'Abri a janela de edição: escolha o arquivo, confira o pedido e toque em ✨ Editar com IA. Antes de substituir o original, você vê como ficou.');
       ocupado = false; return;
     }
+    if (fecharCrachaSePedir(texto)) { adicionar('sat', 'Crachá fechado.'); ocupado = false; return; }
     // "mostra o crachá do João" ou só o nome de um colaborador: crachá ampliado na tela
     if (/\bcrach[aá]/i.test(texto) || texto.split(/\s+/).length <= 4 && !/[?]/.test(texto)) {
       const lista = await pessoasCracha();
@@ -724,6 +725,8 @@
         estadoConversa('Pensando…', 'pensando'); break;
       case 'conversation.item.input_audio_transcription.completed': {
         const t = (ev.transcript || '').trim();
+        // crachá ampliado na tela + "voltar"/"fechar": fecha na hora e o bot não navega para outra tela
+        if (t && fecharCrachaSePedir(t)) { try { RT.dc?.readyState === 'open' && RT.dc.send(JSON.stringify({ type: 'response.cancel' })); } catch {} legenda('usuario', t); break; }
         if (t && RX_DESATIVAR.test(semAcento(t))) {
           try { RT.dc?.readyState === 'open' && RT.dc.send(JSON.stringify({ type: 'response.cancel' })); } catch {}
           desativarBot(); break;
@@ -761,7 +764,10 @@
       case 'response.function_call_arguments.done': {
         if (ev.name === 'abrir_aplicacao') {
           let args = {}; try { args = JSON.parse(ev.arguments || '{}'); } catch {}
-          const resultado = await irPara(args.destino || '', args.nome || '', args.aba || '');
+          // com o crachá ampliado aberto, "voltar"/"fechar" (destino principal) só fecha o crachá
+          const fechaCrz = crachaAberto() && /^(principal|inicio|voltar|fechar|home|tela principal)?$/i.test(semAcento(args.destino || '').trim());
+          if (fechaCrz) $('#modal-crz').classList.add('oculto');
+          const resultado = fechaCrz ? { ok: true, aberto: 'crachá fechado' } : await irPara(args.destino || '', args.nome || '', args.aba || '');
           if (RT.dc?.readyState === 'open') {
             RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id, output: JSON.stringify(resultado) } }));
             RT.dc.send(JSON.stringify({ type: 'response.create' }));
@@ -3572,6 +3578,13 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     }).filter(x => x.s >= 0.8).sort((a, b) => b.s - a.s);
     const topo = res.length ? res[0].s : 0;
     return { melhor: res.length ? res[0].p : null, outros: res.filter(x => x !== res[0] && topo - x.s < 0.05).map(x => x.p) };
+  }
+  // "voltar", "fecha", "fechar", "fechar crachá" (o reconhecimento às vezes ouve "carrão") fecham o crachá ampliado
+  const RX_FECHAR_CRZ = /^(?:(?:bot|cyberbot|one|ok)[, ]+)?(?:pode\s+|por favor\s+)?(?:volta|voltar|fecha|fechar|fechou|sair|sai|tira|tirar)(?:\s+(?:o|a|esse|essa|este|esta))?(?:\s+(?:cracha|crachas|carrao|carao|craxa|crach|tela|janela|isso|foto|imagem))?(?:\s+(?:por favor|ai|aí))?[.!]*$/;
+  const crachaAberto = () => !$('#modal-crz').classList.contains('oculto');
+  function fecharCrachaSePedir(texto) {
+    if (!crachaAberto() || !RX_FECHAR_CRZ.test(semAcento(String(texto || '').trim()).replace(/[.!?,]+$/, ''))) return false;
+    $('#modal-crz').classList.add('oculto'); return true;
   }
   async function mostrarCrachaDe(frase) {
     crCarregarFontes();

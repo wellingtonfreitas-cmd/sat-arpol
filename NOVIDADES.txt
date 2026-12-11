@@ -1,3 +1,3 @@
-CTA V.171
+CTA V.172
 
-Relatório de ações / providências: botão Visualizar relatório; mensagem clara quando a OpenAI limita a voz (429)
+Crachá ampliado fecha ao falar ou digitar voltar, fecha, fechar ou fechar crachá
