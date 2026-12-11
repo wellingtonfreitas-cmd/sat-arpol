@@ -49,6 +49,7 @@ const team = require('./lib/team');
 const feedback = require('./lib/feedback');
 const activemind = require('./lib/activemind');
 const avisos = require('./lib/avisos');
+const matriz = require('./lib/matriz');
 const perfis = require('./lib/perfis');
 const crypto = require('crypto');
 
@@ -387,6 +388,12 @@ const servidor = http.createServer(async (req, res) => {
           const dados = await lerJson(req, 20000), aba = { reuniao: 'reunioes', chamado: 'chamados' }[dados.tipo];
           if (dados.acao === 'criar' && aba && !auth.abasTeam(usuario).includes(aba)) return enviar(res, 403, { erro: `A aba ${aba === 'reunioes' ? 'Reuniões' : 'Ações / Providências'} do CTA Team não está liberada no seu cadastro.` });
           return enviar(res, 200, await avisos.acao(dados, usuario)); } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); } }
+      }
+      if (rota === '/api/matriz') {
+        try {
+          if (req.method === 'GET') return enviar(res, 200, await matriz.listar(usuario));
+          if (req.method === 'POST') return enviar(res, 200, await matriz.acao(await lerJson(req, 8000), usuario));
+        } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
       }
       if (rota === '/api/activemind') {
         if (!auth.podeAbrir(usuario, 'activemind')) return enviar(res, 403, { erro: 'Você ainda não tem acesso ao Active Mind. Peça a liberação ao administrador.' });

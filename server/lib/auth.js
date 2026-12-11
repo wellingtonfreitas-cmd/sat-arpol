@@ -200,18 +200,22 @@ function modulosDe(u) {
 const podeAbrir = (usuario, chave) => chave === 'hub' ? podeHub(usuario) : (usuario.modulos.includes('*') || usuario.modulos.includes(chave));
 // Abas do CTA Team liberadas no cadastro ("team-estrutura", "team-reunioes"…). Cadastro antigo, só com o módulo, vê todas.
 const ABAS_TEAM = ['estrutura', 'reunioes', 'chamados', 'matriz', 'crachas'];
+const MATRIZ_AUTO = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor'];
 function abasTeam(u) {
   const m = u.modulos || [];
   if (m.includes('*') || u.nivel === 'admin') return [...ABAS_TEAM];
   if (!m.includes('field')) return [];
-  // Matriz de Eisenhower (aba nova): quem já tinha Ação / Providência ganha, a menos que tenha sido desmarcada ("team-matriz-off")
-  const t = ABAS_TEAM.filter(a => m.includes('team-' + a) || (a === 'matriz' && m.includes('team-chamados') && !m.includes('team-matriz-off')));
-  return m.some(x => String(x).startsWith('team-')) ? t : ABAS_TEAM.filter(a => a !== 'matriz' || !m.includes('team-matriz-off'));
+  // Matriz de Eisenhower (individual): Supervisor ou acima sempre; abaixo, só com "team-matriz" (o CTA Administrador libera)
+  const matriz = MATRIZ_AUTO.includes(u.nivel) || m.includes('team-matriz');
+  const antigo = !m.some(x => String(x).startsWith('team-') && x !== 'team-matriz');
+  return ABAS_TEAM.filter(a => a === 'matriz' ? matriz : antigo || m.includes('team-' + a));
 }
 // Edição com IA pelo bot: só o CTA Administrador libera ou tira, no cadastro de cada pessoa
 const PARTES_IA = ['arquivos', 'impl', 'conhec', 'avisos', 'cracha'];
 const podeIA = (u, parte) => u && (u.nivel === 'admin' || (u.modulos || []).includes('*') || (u.modulos || []).includes('ia-' + parte));
-const manterIA = (novos, antigos, souAdmin) => souAdmin ? novos : [...novos.filter(m => !m.startsWith('ia-')), ...(antigos || []).filter(m => String(m).startsWith('ia-'))];
+// Só o CTA Administrador mexe em "Editar com IA" (ia-*) e na Matriz de Eisenhower abaixo de Supervisor (team-matriz)
+const soAdmin = m => String(m).startsWith('ia-') || m === 'team-matriz';
+const manterIA = (novos, antigos, souAdmin) => (souAdmin ? novos : [...novos.filter(m => !soAdmin(m)), ...(antigos || []).filter(soAdmin)]).filter(m => m !== 'team-matriz-off');
 const limparModulos = m => [...new Set((Array.isArray(m) ? m : []).map(x => String(x).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40)).filter(Boolean))];
 
 // Moderador que ainda não informou o próprio nome (ex.: conta "Administrador")

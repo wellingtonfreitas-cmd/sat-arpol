@@ -1246,14 +1246,13 @@
   }
 
   // Acessos: módulos + "Hub" (com as sub-abas Visão geral e Implantação e, dentro dela, os projetos)
-  const ABAS_TEAM_CAD = [['estrutura', '🏢 Estrutura Operacional'], ['reunioes', '📅 Reuniões'], ['chamados', '🛠️ Ação / Providência'], ['matriz', '🎯 Matriz de Eisenhower'], ['crachas', '🪪 Crachás']];
+  const ABAS_TEAM_CAD = [['estrutura', '🏢 Estrutura Operacional'], ['reunioes', '📅 Reuniões'], ['chamados', '🛠️ Ação / Providência'], ['crachas', '🪪 Crachás']];
+  const NIVEIS_MATRIZ = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor'];
   function normalizarAcessos(m) {
     const s = new Set(m || []);
     // Team: cadastro antigo (só o módulo) tinha todas as abas
     if (s.has('field') && ![...s].some(x => String(x).startsWith('team-'))) ABAS_TEAM_CAD.forEach(([v]) => s.add('team-' + v));
-    // Matriz de Eisenhower: quem já tinha Ação / Providência ganha a aba nova, a menos que tenha sido desmarcada
-    if (s.has('team-chamados') && !s.has('team-matriz-off')) s.add('team-matriz');
-    if (s.has('team-matriz-off')) s.delete('team-matriz');
+    s.delete('team-matriz-off');
     if (s.has('implantacao')) { s.delete('implantacao'); ['hub', 'hub-visao', 'hub-impl', 'impl-todos'].forEach(x => s.add(x)); }
     return s;
   }
@@ -1294,6 +1293,9 @@
       subTeam = document.createElement('div'); subTeam.className = 'acessos-sub';
       subTeam.innerHTML = '<span class="rot-sub">Abas do Team:</span>';
       for (const [v, nome] of ABAS_TEAM_CAD) subTeam.appendChild(chip('team-' + v, nome));
+      // Matriz de Eisenhower: Supervisor ou acima já tem; abaixo, só o CTA Administrador libera
+      if (NIVEIS_MATRIZ.includes(opc.nivel)) subTeam.insertAdjacentHTML('beforeend', '<span class="chip-mod marcado desligado" title="Supervisor ou acima já tem a sua matriz">🎯 Matriz de Eisenhower (automática)</span>');
+      else if (souAdmin) subTeam.appendChild(chip('team-matriz', '🎯 Matriz de Eisenhower', 'chip-matriz'));
       raiz.appendChild(subTeam);
     }
     const sub = document.createElement('div'); sub.className = 'acessos-sub';
@@ -1331,7 +1333,8 @@
     };
     raiz.addEventListener('change', ev => {
       const v = ev.target.value;
-      if (subTeam && v === 'field') subTeam.querySelectorAll('input').forEach(i => { i.checked = ev.target.checked; });
+      if (subTeam && v === 'field') subTeam.querySelectorAll('input:not([value="team-matriz"])').forEach(i => { i.checked = ev.target.checked; });
+      if (subTeam && v === 'field' && !ev.target.checked && cb('team-matriz')) cb('team-matriz').checked = false;
       if (v === 'hub' && ev.target.checked && !cb('hub-visao').checked && !cb('hub-impl').checked) { cb('hub-visao').checked = true; cb('hub-impl').checked = true; cb('impl-todos').checked = true; }
       if (v === 'hub' && !ev.target.checked) sub.querySelectorAll('input').forEach(i => { i.checked = false; });
       if (v === 'hub' && !ev.target.checked || v === 'hub-impl' && !ev.target.checked) sub2.querySelectorAll('input').forEach(i => { i.checked = false; });
@@ -1341,10 +1344,7 @@
     atualizar();
     return raiz;
   }
-  const marcadosEm = el => { const v = [...el.querySelectorAll('.chip-mod input:checked')].filter(i => !i.disabled || i.value === 'impl-todos').map(i => i.value);
-    // Matriz desmarcada com o Team marcado: guarda a escolha (senão quem tem Ação / Providência ganharia a aba de novo)
-    if (v.includes('field') && el.querySelector('.chip-mod input[value="team-matriz"]') && !v.includes('team-matriz')) v.push('team-matriz-off');
-    return v; };
+  const marcadosEm = el => [...el.querySelectorAll('.chip-mod input:checked')].filter(i => !i.disabled || i.value === 'impl-todos').map(i => i.value);
   // ---------- Fotos dos usuários (cadastro e crachá) ----------
   let FOTOS = {}; const fotosUrl = new Map();
   async function carregarIndiceFotos() { try { FOTOS = (await api('/api/usuarios/fotos')).fotos || {}; } catch { FOTOS = {}; } return FOTOS; }
@@ -1377,7 +1377,7 @@
   function desenharChipsNovo() {
     const box = $('#nu-modulos'), antes = box.firstChild ? marcadosEm(box) : [];
     const nv = $('#nu-papel').value;
-    box.innerHTML = ''; box.appendChild(chipsModulos(antes, null, { cliente: nv === 'cliente', hubEditar: !['admin', 'diretor', 'gerente', 'coordenador', 'supervisor', 'cliente'].includes(nv) }));
+    box.innerHTML = ''; box.appendChild(chipsModulos(antes, null, { nivel: nv, cliente: nv === 'cliente', hubEditar: !['admin', 'diretor', 'gerente', 'coordenador', 'supervisor', 'cliente'].includes(nv) }));
   }
   $('#nu-papel').addEventListener('change', desenharChipsNovo);
 
@@ -1460,7 +1460,7 @@
               usuariosMod = r.usuarios; msgMod(`Acessos de ${u.nome || u.usuario} salvos.`);
             } catch (e) { msgMod(e.message, true); }
           }, 500);
-        }, { cliente: u.nivel === 'cliente', hubEditar: abaixoSup && u.nivel !== 'cliente', gestaoFb: (souAdmin || ['diretor', 'gerente'].includes(meuNivel)) && u.nivel !== 'cliente' }));
+        }, { nivel: u.nivel, cliente: u.nivel === 'cliente', hubEditar: abaixoSup && u.nivel !== 'cliente', gestaoFb: (souAdmin || ['diretor', 'gerente'].includes(meuNivel)) && u.nivel !== 'cliente' }));
       }
       l.querySelectorAll('select[data-c]').forEach(sel => sel.addEventListener('change', () => {
         const c = sel.dataset.c;
@@ -3445,8 +3445,8 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   }
   async function carregarTeam() {
     try {
-      const [dt, av] = await Promise.all([api('/api/team'), api('/api/avisos').catch(() => null)]);
-      TM.dados = dt; TM.av = av || { itens: [], pessoas: [], podeCriar: false };
+      const [dt, av, mz] = await Promise.all([api('/api/team'), api('/api/avisos').catch(() => null), api('/api/matriz').catch(() => null)]);
+      TM.dados = dt; TM.av = av || { itens: [], pessoas: [], podeCriar: false }; TM.mz = mz || { tarefas: [] };
       $('#tm-msg').textContent = ''; desenharTeam();
     }
     catch (e) { $('#tm-conteudo').innerHTML = ''; $('#tm-msg').textContent = e.message; }
@@ -3758,7 +3758,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     // abas liberadas no cadastro da pessoa (Estrutura e Dashboard dependem também do nível)
     const lib = d.abasTeam || ['estrutura', 'reunioes', 'chamados', 'matriz', 'crachas'];
     const abas = [...(niveis.length ? ['dashboard'] : []), ...(niveis.length && lib.includes('estrutura') ? ['estrutura'] : []), ...['reunioes', 'chamados', 'matriz', 'crachas'].filter(a => lib.includes(a))];
-    { const n = ((TM.av || {}).itens || []).filter(a => a.tipo === 'chamado' && !a.encerrado && eisClassificar(a).q === 'q1').length, el = document.querySelector('[data-tm-n15]');
+    { const n = eisItens().filter(a => eisClassificar(a).q === 'q1').length, el = document.querySelector('[data-tm-n15]');
       if (el) { el.textContent = n; el.classList.toggle('oculto', !n); el.title = n + ' para os próximos 15 dias'; } }
     // número de reuniões e chamados abertos nas abas
     for (const el of document.querySelectorAll('[data-tm-n]')) { const n = ((TM.av || {}).itens || []).filter(a => a.tipo === el.dataset.tmN && !a.encerrado).length; el.textContent = n; el.classList.toggle('oculto', !n); }
@@ -3884,27 +3884,35 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
           ${a.meu || tmAdmin() ? `<button type="button" class="btn-mini" data-av-encerrar="${esc(a.id)}">Encerrar</button>` : ''}</div>
       </div></article>`;
   }
+  // Matriz individual: as tarefas da própria pessoa + as Ações / Providências que ela abriu ou em que está envolvida
+  const MZ_PRI = { alta: ['0', 'vermelho', '🔴 Alta'], media: ['1', 'amarelo', '🟡 Média'], baixa: ['2', 'verde', '🟢 Baixa'] };
+  const mzTarefa = t => ({ ...t, _tarefa: true, criticidade: (MZ_PRI[t.prioridade] || MZ_PRI.media)[0], nivel: (MZ_PRI[t.prioridade] || MZ_PRI.media)[1] });
+  function eisItens(filtro = 'todas') {
+    const eu = tmK(meuUsuario);
+    const tarefas = ((TM.mz || {}).tarefas || []).filter(t => !t.feito).map(mzTarefa);
+    const acoes = ((TM.av || {}).itens || []).filter(a => a.tipo === 'chamado' && !a.encerrado
+      && (tmK(a.de?.usuario) === eu || (a.participantes ? a.participantes.some(p => tmK(p.usuario) === eu) : true)));
+    return filtro === 'tarefas' ? tarefas : filtro === 'acoes' ? acoes : [...tarefas, ...acoes];
+  }
   function htmlMatrizEis() {
-    const eu = tmK(meuUsuario), q = semAcento(EIS_ST.busca || '');
-    const todas = ((TM.av || {}).itens || []).filter(a => a.tipo === 'chamado' && !a.encerrado);
-    const lista = todas.filter(a => EIS_ST.filtro === 'minhas' ? tmK(a.de?.usuario) === eu : EIS_ST.filtro === 'envolvido' ? (a.participantes ? a.participantes.some(p => tmK(p.usuario) === eu) : tmK(a.de?.usuario) !== eu) : true)
-      .filter(a => !q || semAcento(`${a.titulo} ${a.texto} ${a.local} ${a.de?.nome}`).includes(q));
+    const q = semAcento(EIS_ST.busca || '');
+    const lista = eisItens(EIS_ST.filtro).filter(a => !q || semAcento(`${a.titulo} ${a.texto} ${a.local || ''} ${a.de?.nome || ''}`).includes(q));
     const grupos = { q1: [], q2: [], q3: [], q4: [] };
     for (const a of lista) { const k = eisClassificar(a); grupos[k.q].push([a, k]); }
     for (const g of Object.values(grupos)) g.sort((x, y) => y[1].ordem - x[1].ordem);
     const n = Object.fromEntries(Object.entries(grupos).map(([k, v]) => [k, v.length])), tot = lista.length;
     const venc = lista.filter(a => a.quando && new Date(a.quando) < new Date()).length, semPrazo = lista.filter(a => !a.quando).length;
-    const semCi = lista.filter(a => a.cientes < a.total).length;
-    const saude = !tot ? '' : venc ? `<span class="eis-saude alerta">⚠️ ${venc} ${venc === 1 ? 'ação / providência está vencida' : 'ações / providências estão vencidas'}: estão no quadro de 15 dias. Resolva ou ajuste o prazo.</span>`
-      : `<span class="eis-saude ok">✅ Nenhuma ação / providência vencida. ${n.q1} para os próximos 15 dias.</span>`;
+    const feitas30 = ((TM.mz || {}).tarefas || []).filter(t => t.feito && t.feitoEm && Date.now() - new Date(t.feitoEm) < 30 * 864e5).length;
+    const saude = !tot ? '' : venc ? `<span class="eis-saude alerta">⚠️ ${venc} ${venc === 1 ? 'item vencido' : 'itens vencidos'}: estão no quadro de 15 dias. Resolva ou ajuste o prazo.</span>`
+      : `<span class="eis-saude ok">✅ Nada vencido. ${n.q1} ${n.q1 === 1 ? 'item' : 'itens'} para os próximos 15 dias.</span>`;
     const quad = id => `<section class="eis-q ${id}" data-eis-q="${id}" aria-label="${EIS[id].t}">
         <header class="eis-q-cab"><span class="eis-q-n">${EIS[id].n}</span><div class="eis-q-t"><b>${EIS[id].ic} ${EIS[id].t}</b><small>${EIS[id].s} · ${EIS[id].de ? EIS[id].de + ' a ' + EIS[id].d + ' dias' : 'vencidas até 15 dias'}</small></div><span class="eis-q-cont">${n[id]}</span></header>
         <div class="eis-q-dica">${EIS[id].dica}</div>
-        <div class="eis-q-lista">${grupos[id].length ? grupos[id].map(([a, k]) => eisCard(a, k)).join('') : `<div class="eis-vazio"><span>${id === 'q1' ? '🎉' : '✨'}</span>${id === 'q1' ? 'Nenhuma urgência agora.' : 'Nada por aqui.'}</div>`}</div>
+        <div class="eis-q-lista">${grupos[id].length ? grupos[id].map(([a, k]) => a._tarefa ? mzCard(a, k) : eisCard(a, k)).join('') : `<div class="eis-vazio"><span>${id === 'q1' ? '🎉' : '✨'}</span>${id === 'q1' ? 'Nada para os próximos 15 dias.' : 'Nada por aqui.'}</div>`}</div>
       </section>`;
     return `<div class="eis-resumo">
         <div class="eis-kpis">${['q1', 'q2', 'q3', 'q4'].map(id => `<button type="button" class="eis-kpi ${id}" data-eis-foco="${id}"><b>${n[id]}</b><span>${EIS[id].ic} ${EIS[id].t}</span></button>`).join('')}
-          <div class="eis-kpi neutro"><b>${venc}</b><span>⏰ Vencidas</span></div><div class="eis-kpi neutro"><b>${semPrazo}</b><span>🗓️ Sem prazo</span></div><div class="eis-kpi neutro"><b>${semCi}</b><span>👀 Sem ciente de todos</span></div></div>
+          <div class="eis-kpi neutro"><b>${venc}</b><span>⏰ Vencidas</span></div><div class="eis-kpi neutro"><b>${semPrazo}</b><span>🗓️ Sem prazo</span></div><div class="eis-kpi neutro"><b>${feitas30}</b><span>✅ Concluídas em 30 dias</span></div></div>
         ${tot ? `<div class="eis-barra-dist" role="img" aria-label="Distribuição por quadrante">${['q1', 'q2', 'q3', 'q4'].filter(id => n[id]).map(id => `<span class="${id}" style="flex:${n[id]}" title="${EIS[id].t}: ${n[id]} (${Math.round(n[id] * 100 / tot)}%)">${Math.round(n[id] * 100 / tot)}%</span>`).join('')}</div>` : ''}
         ${saude}</div>
       <div class="eis-linha-tempo" aria-hidden="true"><span class="q1">Hoje</span><span class="q1">15 dias</span><span class="q2">30 dias</span><span class="q3">60 dias</span><span class="q4">90 dias</span></div>
@@ -3916,17 +3924,65 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
         <li><b>2 · Até 30 dias</b> (superior direito): vence de 16 a 30 dias.</li>
         <li><b>3 · Até 60 dias</b> (inferior esquerdo): vence de 31 a 60 dias.</li>
         <li><b>4 · Até 90 dias</b> (inferior direito): vence de 61 a 90 dias ou mais.</li>
-        <li><b>Sem prazo</b>: Extrema urgência e 0 · Crítico vão para 15 dias, 1 · Regular para 30 dias e 2 · Mínimo para 60 dias.</li>
-        <li>Quem abriu a ação / providência, o Diretor ou o CTA Administrador pode <b>arrastar o cartão</b> (ou usar ↔️ Mover) para outro quadro: o prazo passa a ser o fim daquela janela. Também pode definir o 📅 prazo exato.</li>
-        <li>Toque no cartão para ver detalhes, envolvidos e dar ciente.</li></ul></details>`;
+        <li><b>Sem prazo</b>: prioridade Alta (ou ação Crítica / Extrema) vai para 15 dias, Média (ou Regular) para 30 dias e Baixa (ou Mínimo) para 60 dias.</li>
+        <li><b>Arraste o cartão</b> (ou use ↔️ Mover) para outro quadro: o prazo passa a ser o fim daquela janela. Também dá para definir o 📅 prazo exato.</li>
+        <li>A matriz é <b>só sua</b>: suas tarefas não aparecem para ninguém. As Ações / Providências que você abriu ou em que está envolvido entram aqui também (o prazo delas só muda quem as abriu).</li></ul></details>
+      ${mzConcluidas()}`;
+  }
+  function mzCard(t, k) {
+    const [pc, pt] = eisPrazo(k.dias), pr = MZ_PRI[t.prioridade] || MZ_PRI.media;
+    return `<article class="eis-card mz-card ${t.nivel}${pc === 'vencido' ? ' vencido' : ''}" data-eis-id="${esc(t.id)}" draggable="true" tabindex="0">
+      <div class="eis-card-top"><span class="eis-crit mz-tag">📝 Minha tarefa · ${pr[2]}</span><span class="eis-prazo ${pc}">${pt}</span></div>
+      <div class="eis-card-tit">${esc(t.titulo)}</div>
+      <div class="eis-motivo">🤖 ${esc(k.motivo)}</div>
+      <div class="eis-rod mz-rod"><button type="button" class="mz-feito" data-mz-concluir="${esc(t.id)}" title="Marcar como concluída">✓ Concluir</button></div>
+      <div class="eis-det">
+        ${t.texto ? `<p>${esc(t.texto)}</p>` : ''}
+        <div class="eis-det-m">criada em ${new Date(t.criadoEm).toLocaleDateString('pt-BR')}${t.quando ? ' · prazo ' + new Date(t.quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</div>
+        <div class="eis-bts"><button type="button" class="btn-mini" data-eis-prazo="${esc(t.id)}">📅 Prazo</button><button type="button" class="btn-mini" data-eis-mover="${esc(t.id)}">↔️ Mover</button>
+          <button type="button" class="btn-mini" data-mz-editar="${esc(t.id)}">✏️ Editar</button><button type="button" class="btn-mini" data-mz-apagar="${esc(t.id)}">🗑️ Excluir</button></div>
+      </div></article>`;
+  }
+  function mzConcluidas() {
+    const f = ((TM.mz || {}).tarefas || []).filter(t => t.feito).sort((a, b) => String(b.feitoEm).localeCompare(String(a.feitoEm)));
+    if (!f.length) return '';
+    return `<details class="tav-fechados mz-feitas"><summary>✅ Tarefas concluídas (${f.length})</summary>${f.slice(0, 60).map(t => `<div class="mz-feita"><span><b>${esc(t.titulo)}</b><small>concluída em ${new Date(t.feitoEm).toLocaleDateString('pt-BR')}</small></span>
+      <button type="button" class="btn-mini" data-mz-reabrir="${esc(t.id)}">↩️ Reabrir</button><button type="button" class="btn-mini" data-mz-apagar="${esc(t.id)}">🗑️</button></div>`).join('')}</details>`;
+  }
+  function mzForm(t) {
+    const loc = t?.quando ? new Date(new Date(t.quando).getTime() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : '';
+    const pri = t?.prioridade || 'media';
+    $('#mz-form').innerHTML = `<form class="tav-novo mz-novo" id="mz-novo" autocomplete="off">
+      <div class="tav-tit2">${t ? '✏️ Editar tarefa' : '📝 Nova tarefa na minha matriz'}</div>
+      <input id="mz-titulo" maxlength="120" placeholder="O que precisa ser feito? (ex.: Revisar orçamento do contrato Norte)" value="${esc(t?.titulo || '')}" required>
+      <textarea id="mz-texto" rows="2" maxlength="1000" placeholder="Detalhes (opcional)">${esc(t?.texto || '')}</textarea>
+      <div class="tav-linha"><label>Prazo (opcional) <input type="datetime-local" id="mz-quando" value="${loc}"></label>
+        <label>Prioridade <span class="eis-seg peq mz-pri">${Object.entries(MZ_PRI).map(([v, p]) => `<button type="button" data-mz-pri="${v}" class="${v === pri ? 'ativa' : ''}">${p[2]}</button>`).join('')}</span></label></div>
+      <div class="mz-atalhos"><span>Prazo rápido:</span>${['q1', 'q2', 'q3', 'q4'].map(q => `<button type="button" data-mz-janela="${q}">${EIS[q].ic} ${EIS[q].d} dias</button>`).join('')}<button type="button" data-mz-janela="">Sem prazo</button></div>
+      <div class="tav-botoes"><button type="button" class="btn-sec" data-mz-cancelar>Cancelar</button><button type="submit" class="btn-primario">${t ? 'Salvar' : 'Incluir na matriz'}</button></div>
+      <div id="mz-msg" class="mod-msg"></div></form>`;
+    const f = $('#mz-novo'); f.dataset.pri = pri;
+    f.addEventListener('click', e => {
+      const b = e.target.closest('[data-mz-pri]'); if (b) { f.dataset.pri = b.dataset.mzPri; f.querySelectorAll('[data-mz-pri]').forEach(x => x.classList.toggle('ativa', x === b)); return; }
+      const j = e.target.closest('[data-mz-janela]'); if (j) { const d = j.dataset.mzJanela ? eisFimJanela(j.dataset.mzJanela) : null;
+        $('#mz-quando').value = d ? new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : ''; return; }
+      if (e.target.closest('[data-mz-cancelar]')) $('#mz-form').innerHTML = '';
+    });
+    f.addEventListener('submit', async e => {
+      e.preventDefault(); const q = $('#mz-quando').value;
+      try { await api('/api/matriz', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: t ? 'editar' : 'criar', id: t?.id, titulo: $('#mz-titulo').value, texto: $('#mz-texto').value, quando: q ? new Date(q).toISOString() : '', prioridade: f.dataset.pri }) });
+        await carregarTeam(); $('#tm-msg').textContent = t ? 'Tarefa salva.' : '✅ Tarefa incluída na sua matriz.'; }
+      catch (er) { $('#mz-msg').textContent = er.message; }
+    });
+    f.scrollIntoView({ behavior: 'smooth', block: 'start' }); $('#mz-titulo').focus();
   }
   function eisPreencherFotos(box) {
     const fazer = () => box.querySelectorAll('.eis-av[data-foto]').forEach(async el => { const url = await fotoDe(el.dataset.foto); if (url) { el.style.backgroundImage = `url("${url}")`; el.classList.add('foto'); } });
     if (Object.keys(FOTOS).length) fazer(); else carregarIndiceFotos().then(fazer);
   }
   function desenharMatrizEis() { const box = $('#eis-box'); if (!box) return; box.innerHTML = htmlMatrizEis(); eisPreencherFotos(box); }
-  async function eisMudar(corpo, msgOk) {
-    try { await api('/api/avisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) }); await carregarTeam(); if (msgOk) $('#tm-msg').textContent = msgOk; }
+  async function eisMudar(corpo, msgOk, url = '/api/avisos') {
+    try { await api(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) }); await carregarTeam(); if (msgOk) $('#tm-msg').textContent = msgOk; }
     catch (er) { $('#tm-msg').textContent = er.message; carregarTeam(); }
   }
   // Bot: identifica o quadrante pedido ("matriz de 15 dias", "primeiro quadrante", "superior direito", "planejar"…)
@@ -3940,34 +3996,36 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     return '';
   }
   async function mostrarQuadrante(frase) {
-    const [dt, av] = await Promise.all([api('/api/team').catch(() => null), api('/api/avisos').catch(() => null)]);
-    if (dt && !(dt.abasTeam || []).includes('matriz')) return { ok: false, motivo: 'a aba Matriz de Eisenhower do CTA Team não está liberada no seu cadastro' };
-    if (!av) return { ok: false, motivo: 'não consegui carregar as ações / providências' };
-    if (dt) TM.dados = dt; TM.av = av;
+    const [dt, av, mz] = await Promise.all([api('/api/team').catch(() => null), api('/api/avisos').catch(() => null), api('/api/matriz').catch(e => ({ erro: e.message }))]);
+    if ((dt && !(dt.abasTeam || []).includes('matriz')) || mz?.erro) return { ok: false, motivo: 'a Matriz de Eisenhower não está liberada no seu cadastro' };
+    if (dt) TM.dados = dt; if (av) TM.av = av; TM.mz = mz;
     const q = eisQuadranteDe(frase), ids = q ? [q] : ['q1', 'q2', 'q3', 'q4'];
-    const abertos = (av.itens || []).filter(a => a.tipo === 'chamado' && !a.encerrado).map(a => [a, eisClassificar(a)]);
+    const abertos = eisItens().map(a => [a, eisClassificar(a)]);
     const por = Object.fromEntries(ids.map(id => [id, abertos.filter(([, k]) => k.q === id).sort((x, y) => y[1].ordem - x[1].ordem)]));
     const venc = id => por[id].filter(([, k]) => k.dias != null && k.dias < 0).length;
-    $('#eisz-in').innerHTML = `<div class="eisz-cab"><span class="eisz-tit">🎯 Matriz de Eisenhower</span>${q ? '' : '<span class="eisz-sub">Os 4 quadrantes</span>'}</div>
+    $('#eisz-in').innerHTML = `<div class="eisz-cab"><span class="eisz-tit">🎯 Minha Matriz de Eisenhower</span>${q ? '' : '<span class="eisz-sub">Os 4 quadrantes</span>'}</div>
       <div class="eisz-grade ${q ? 'um' : ''}">${ids.map(id => `<section class="eis-q ${id}">
         <header class="eis-q-cab"><span class="eis-q-n">${EIS[id].n}</span><div class="eis-q-t"><b>${EIS[id].ic} ${EIS[id].t}</b><small>${EIS[id].s} · ${EIS[id].de ? EIS[id].de + ' a ' + EIS[id].d + ' dias' : 'vencidas até 15 dias'}</small></div>
           <span class="eis-q-cont">${por[id].length}</span></header>
         <div class="eis-q-dica">${EIS[id].dica}${venc(id) ? ` <b class="eisz-venc">⏰ ${venc(id)} vencida${venc(id) === 1 ? '' : 's'}</b>` : ''}</div>
-        <div class="eis-q-lista">${por[id].length ? por[id].map(([a, k]) => eisCard(a, k)).join('') : '<div class="eis-vazio"><span>✨</span>Nenhuma ação / providência neste quadrante.</div>'}</div></section>`).join('')}</div>`;
+        <div class="eis-q-lista">${por[id].length ? por[id].map(([a, k]) => a._tarefa ? mzCard(a, k) : eisCard(a, k)).join('') : '<div class="eis-vazio"><span>✨</span>Nada neste quadrante.</div>'}</div></section>`).join('')}</div>`;
     $('#modal-crz').classList.add('oculto'); $('#modal-eisz').classList.remove('oculto'); eisPreencherFotos($('#eisz-in'));
     const n = ids.reduce((s, id) => s + por[id].length, 0), v = ids.reduce((s, id) => s + venc(id), 0);
-    const nome = q ? `o ${EIS[q].n}º quadrante (${EIS[q].t.toLowerCase()})` : 'a Matriz de Eisenhower';
+    const nome = q ? `o ${EIS[q].n}º quadrante (${EIS[q].t.toLowerCase()})` : 'a visão completa';
     return { ok: true, quadrante: q ? EIS[q].n : 'todos', nome: q ? EIS[q].t : 'Matriz completa', total: n, vencidas: v,
       titulos: ids.flatMap(id => por[id].slice(0, 5).map(([a]) => a.titulo)),
-      resumo: `Aqui está ${nome}: ${n} ${n === 1 ? 'ação / providência' : 'ações / providências'}${v ? `, ${v} vencida${v === 1 ? '' : 's'}` : ''}.` };
+      resumo: `Aqui está ${nome} da sua matriz: ${n} ${n === 1 ? 'item' : 'itens'}${v ? `, ${v} vencido${v === 1 ? '' : 's'}` : ''}.` };
   }
   const eisFimJanela = q => { const d = new Date(); d.setDate(d.getDate() + EIS[q].d); d.setHours(18, 0, 0, 0); return d; };
+  const eisAchar = id => ((TM.mz || {}).tarefas || []).find(x => x.id === id) || ((TM.av || {}).itens || []).find(x => x.id === id);
   function eisMoverPara(id, q) {
-    const a = ((TM.av || {}).itens || []).find(x => x.id === id); if (!a || !EIS[q]) return;
-    if (eisClassificar(a).q === q) return;
+    const a = eisAchar(id); if (!a || !EIS[q]) return;
+    const tarefa = !a.tipo;
+    if (!tarefa && !a.podeMover) { $('#tm-msg').textContent = 'O prazo desta ação / providência só muda quem a abriu (ou o Diretor / CTA Administrador).'; return; }
+    if (eisClassificar(tarefa ? mzTarefa(a) : a).q === q) return;
     const novo = eisFimJanela(q);
     a.quando = novo.toISOString(); desenharMatrizEis();
-    eisMudar({ acao: 'prazo', id, quando: a.quando }, `Movida para ${EIS[q].ic} ${EIS[q].t}: prazo ${novo.toLocaleDateString('pt-BR')}.`);
+    eisMudar({ acao: 'prazo', id, quando: a.quando }, `Movida para ${EIS[q].ic} ${EIS[q].t}: prazo ${novo.toLocaleDateString('pt-BR')}.`, tarefa ? '/api/matriz' : '/api/avisos');
   }
   document.addEventListener('click', async e => {
     const t = e.target;
@@ -3976,7 +4034,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     const abrir = t.closest('[data-eis-abrir]'); if (abrir) { TM.aba = 'matriz'; desenharTeam(); setTimeout(() => document.querySelector(`[data-eis-foco="${abrir.dataset.eisAbrir}"]`)?.click(), 60); return; }
     const mv = t.closest('[data-eis-mover]');
     if (mv) {
-      const a = TM.av.itens.find(x => x.id === mv.dataset.eisMover), k = eisClassificar(a);
+      const a0 = eisAchar(mv.dataset.eisMover), a = a0.tipo ? a0 : mzTarefa(a0), k = eisClassificar(a);
       const v = await dialogo({ titulo: '↔️ Mover na matriz', texto: `<b>${esc(a.titulo)}</b><br><small>Agora: ${EIS[k.q].ic} ${EIS[k.q].t} (${esc(k.motivo)}). Ao mover, o prazo passa a ser o fim da janela escolhida.</small>`,
         botoes: [...['q1', 'q2', 'q3', 'q4'].filter(q => q !== k.q).map(q => [q, `${EIS[q].ic} ${EIS[q].t} · ${eisFimJanela(q).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`]), ['nao', 'Cancelar']] });
       if (v && v !== 'nao') eisMoverPara(a.id, v);
@@ -3984,15 +4042,21 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     }
     const pz = t.closest('[data-eis-prazo]');
     if (pz) {
-      const a = TM.av.itens.find(x => x.id === pz.dataset.eisPrazo);
+      const a = eisAchar(pz.dataset.eisPrazo), url = a.tipo ? '/api/avisos' : '/api/matriz';
       const loc = a.quando ? new Date(new Date(a.quando).getTime() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : '';
-      const v = await dialogo({ titulo: '📅 Prazo da ação / providência', texto: esc(a.titulo), extra: `<input type="datetime-local" id="eis-prazo-in" class="eis-prazo-in" value="${loc}">`,
+      const v = await dialogo({ titulo: a.tipo ? '📅 Prazo da ação / providência' : '📅 Prazo da tarefa', texto: esc(a.titulo), extra: `<input type="datetime-local" id="eis-prazo-in" class="eis-prazo-in" value="${loc}">`,
         botoes: [['nao', 'Cancelar'], ...(a.quando ? [['limpar', 'Remover prazo']] : []), ['sim', 'Salvar prazo', 'primario']] });
       const val = document.querySelector('#eis-prazo-in')?.value || '';
-      if (v === 'sim' && val) eisMudar({ acao: 'prazo', id: a.id, quando: new Date(val).toISOString() }, 'Prazo atualizado.');
-      else if (v === 'limpar') eisMudar({ acao: 'prazo', id: a.id, quando: '' }, 'Prazo removido.');
+      if (v === 'sim' && val) eisMudar({ acao: 'prazo', id: a.id, quando: new Date(val).toISOString() }, 'Prazo atualizado.', url);
+      else if (v === 'limpar') eisMudar({ acao: 'prazo', id: a.id, quando: '' }, 'Prazo removido.', url);
       return;
     }
+    if (t.closest('[data-mz-nova]')) return mzForm(null);
+    const ed_ = t.closest('[data-mz-editar]'); if (ed_) return mzForm(eisAchar(ed_.dataset.mzEditar));
+    const cc = t.closest('[data-mz-concluir]'); if (cc) { cc.disabled = true; return eisMudar({ acao: 'concluir', id: cc.dataset.mzConcluir }, '✅ Tarefa concluída.', '/api/matriz'); }
+    const ra = t.closest('[data-mz-reabrir]'); if (ra) return eisMudar({ acao: 'reabrir', id: ra.dataset.mzReabrir }, 'Tarefa reaberta.', '/api/matriz');
+    const ap = t.closest('[data-mz-apagar]');
+    if (ap) { if (await dialogo({ titulo: 'Excluir tarefa', texto: 'Excluir esta tarefa da sua matriz?', botoes: [['nao', 'Não'], ['sim', 'Sim, excluir', 'perigo']] }) === 'sim') eisMudar({ acao: 'apagar', id: ap.dataset.mzApagar }, 'Tarefa excluída.', '/api/matriz'); return; }
     const card = t.closest('.eis-card');
     if (card && !t.closest('button, a, input')) card.classList.toggle('aberto');
   });
@@ -4004,12 +4068,11 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   document.addEventListener('dragover', e => { const q = e.target.closest?.('.eis-q'); if (!q || !e.dataTransfer.types.includes('text/eis')) return; e.preventDefault(); document.querySelectorAll('.eis-q.alvo').forEach(x => x !== q && x.classList.remove('alvo')); q.classList.add('alvo'); });
   document.addEventListener('drop', e => { const q = e.target.closest?.('.eis-q'); const id = e.dataTransfer.getData('text/eis'); if (!q || !id) return; e.preventDefault(); q.classList.remove('alvo'); eisMoverPara(id, q.dataset.eisQ); });
   function desenharMatrizTeam(box) {
-    const A = TM.av || {};
-    box.innerHTML = `<div class="tav-cab eis-cab"><div><b>🎯 Matriz de Eisenhower</b><span>As ações / providências abertas, separadas pelo prazo: 15, 30, 60 e 90 dias. Arraste um cartão para mudar o prazo.</span></div>
-        ${A.podeCriar ? '<button type="button" class="btn-primario" data-av-novo="chamado">🛠️ Abrir ação / providência</button>' : ''}</div>
-      <div id="tav-form"></div>
+    box.innerHTML = `<div class="tav-cab eis-cab"><div><b>🎯 Minha Matriz de Eisenhower</b><span>Só você vê. Suas tarefas e as suas Ações / Providências, separadas pelo prazo: 15, 30, 60 e 90 dias. Arraste um cartão para mudar o prazo.</span></div>
+        <button type="button" class="btn-primario" data-mz-nova>📝 Nova tarefa</button></div>
+      <div id="mz-form"></div>
       <div class="eis-barra">
-        <div class="eis-seg peq">${[['todas', 'Todas'], ['minhas', 'Abertas por mim'], ['envolvido', 'Em que estou envolvido']].map(([v, r]) => `<button type="button" class="${EIS_ST.filtro === v ? 'ativa' : ''}" data-eis-filtro="${v}">${r}</button>`).join('')}</div>
+        <div class="eis-seg peq">${[['todas', 'Tudo'], ['tarefas', '📝 Minhas tarefas'], ['acoes', '🛠️ Ações / Providências']].map(([v, r]) => `<button type="button" class="${EIS_ST.filtro === v ? 'ativa' : ''}" data-eis-filtro="${v}">${r}</button>`).join('')}</div>
         <input type="search" id="eis-busca" placeholder="🔎 Buscar na matriz…" value="${esc(EIS_ST.busca)}"></div>
       <div id="eis-box" class="eis">${htmlMatrizEis()}</div>`;
     eisPreencherFotos(box);
@@ -4279,7 +4342,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       </div>
       <div class="tmd-grade">
         ${cartao('🛠️ Ações / Providências abertas por criticidade', htmlChamados, true)}
-        ${(d.abasTeam || []).includes('matriz') ? cartao('🎯 Matriz de Eisenhower', htmlEisMini(abertos)) : ''}
+        ${(d.abasTeam || []).includes('matriz') ? cartao('🎯 Minha Matriz de Eisenhower', htmlEisMini(eisItens())) : ''}
         ${cartao('Alocação do pessoal de campo', rosca(comContrato, semContrato))}
         ${cartao('Equipe por nível', barras(porNivel, 'pessoas'))}
         ${porSup.length ? cartao('Alocados × Cobertura de Férias por supervisor', htmlPorSup, true) : ''}

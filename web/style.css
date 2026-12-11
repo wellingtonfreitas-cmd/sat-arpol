@@ -1988,3 +1988,19 @@ button.eis-kpi:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(
 .eisz-grade .eis-q-lista { max-height: 28vh; }
 .eisz-venc { color: #ef4444; margin-left: 6px; }
 @media (max-width: 760px) { .eisz-grade { grid-template-columns: 1fr; } .eisz-caixa { padding: 16px 12px; } .eisz-grade.um .eis-q-lista { grid-template-columns: 1fr; } }
+/* Matriz individual: tarefas pessoais */
+.mz-card::before { background: #8b5cf6 !important; }
+.mz-card.vermelho::before { background: #ef4444 !important; } .mz-card.amarelo::before { background: #f5c518 !important; } .mz-card.verde::before { background: #22c55e !important; }
+.eis-crit.mz-tag { background: rgba(139,92,246,.16); color: #8b5cf6; text-transform: none; letter-spacing: 0; }
+html.tema-claro .eis-crit.mz-tag { color: #6d28d9; }
+.mz-rod { justify-content: flex-end; }
+.mz-feito { font: inherit; font-size: 12px; font-weight: 800; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(34,197,94,.5); background: rgba(34,197,94,.1); color: #16a34a; cursor: pointer; }
+.mz-feito:hover { background: #22c55e; color: #fff; }
+.mz-novo { border-color: #8b5cf6; }
+.mz-pri { display: inline-flex; width: fit-content; }
+.mz-atalhos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; color: var(--suave); }
+.mz-atalhos button { font: inherit; font-size: 12px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--borda); background: transparent; color: var(--texto); cursor: pointer; }
+.mz-atalhos button:hover { border-color: #8b5cf6; background: rgba(139,92,246,.08); }
+.mz-feitas { margin-top: 16px; }
+.mz-feita { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--borda); margin-bottom: 6px; color: var(--texto); }
+.mz-feita span { flex: 1; display: flex; flex-direction: column; } .mz-feita b { text-decoration: line-through; opacity: .75; font-size: 13.5px; } .mz-feita small { color: var(--suave); font-size: 11.5px; }
