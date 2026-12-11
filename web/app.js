@@ -1246,11 +1246,14 @@
   }
 
   // Acessos: módulos + "Hub" (com as sub-abas Visão geral e Implantação e, dentro dela, os projetos)
-  const ABAS_TEAM_CAD = [['estrutura', '🏢 Estrutura Operacional'], ['reunioes', '📅 Reuniões'], ['chamados', '🛠️ Ação / Providência'], ['crachas', '🪪 Crachás']];
+  const ABAS_TEAM_CAD = [['estrutura', '🏢 Estrutura Operacional'], ['reunioes', '📅 Reuniões'], ['chamados', '🛠️ Ação / Providência'], ['matriz', '🎯 Matriz de Eisenhower'], ['crachas', '🪪 Crachás']];
   function normalizarAcessos(m) {
     const s = new Set(m || []);
     // Team: cadastro antigo (só o módulo) tinha todas as abas
     if (s.has('field') && ![...s].some(x => String(x).startsWith('team-'))) ABAS_TEAM_CAD.forEach(([v]) => s.add('team-' + v));
+    // Matriz de Eisenhower: quem já tinha Ação / Providência ganha a aba nova, a menos que tenha sido desmarcada
+    if (s.has('team-chamados') && !s.has('team-matriz-off')) s.add('team-matriz');
+    if (s.has('team-matriz-off')) s.delete('team-matriz');
     if (s.has('implantacao')) { s.delete('implantacao'); ['hub', 'hub-visao', 'hub-impl', 'impl-todos'].forEach(x => s.add(x)); }
     return s;
   }
@@ -1338,7 +1341,10 @@
     atualizar();
     return raiz;
   }
-  const marcadosEm = el => [...el.querySelectorAll('.chip-mod input:checked')].filter(i => !i.disabled || i.value === 'impl-todos').map(i => i.value);
+  const marcadosEm = el => { const v = [...el.querySelectorAll('.chip-mod input:checked')].filter(i => !i.disabled || i.value === 'impl-todos').map(i => i.value);
+    // Matriz desmarcada com o Team marcado: guarda a escolha (senão quem tem Ação / Providência ganharia a aba de novo)
+    if (v.includes('field') && el.querySelector('.chip-mod input[value="team-matriz"]') && !v.includes('team-matriz')) v.push('team-matriz-off');
+    return v; };
   // ---------- Fotos dos usuários (cadastro e crachá) ----------
   let FOTOS = {}; const fotosUrl = new Map();
   async function carregarIndiceFotos() { try { FOTOS = (await api('/api/usuarios/fotos')).fotos || {}; } catch { FOTOS = {}; } return FOTOS; }
@@ -2888,8 +2894,8 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   function clicarOpcao(alvo) {
     const a = semAcento(alvo).replace(/^(a |o )?(aba|opcao|botao|menu)\s+(de |do |da )?/, '').trim().replace(/^(os |as )?chamados?$/, 'providencias');
     if (!a) return null;
-    const abaCh = document.querySelector('.tm-aba[data-tm="chamados"]');
-    if (/eisenhower|aisenhower|matriz/.test(a) && abaCh && visivelEl(abaCh)) { TM.aba = 'chamados'; eisVista('matriz'); desenharTeam(); return 'Matriz de Eisenhower'; }
+    const abaMz = document.querySelector('.tm-aba[data-tm="matriz"]');
+    if (/eisenhower|aisenhower|matriz/.test(a) && abaMz && visivelEl(abaMz)) { TM.aba = 'matriz'; desenharTeam(); return 'Matriz de Eisenhower'; }
     const sel = 'button, [role="tab"], a, summary, .aba-mod, [data-aba], [data-mod], [data-sub], .chip, .aba, .sub-aba, label, .card-modulo, .cartao, li[tabindex]';
     let melhor = null, pts = 0;
     for (const el of document.querySelectorAll(sel)) {
@@ -2985,7 +2991,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     }
     return r;
   }
-  const NOMES_DESTINO = { activemind: 'activemind', 'active mind': 'activemind', cursos: 'activemind', ranking: 'activemind', avisos: 'field', reunioes: 'field', chamados: 'field', providencias: 'field', feedback: 'feedback', opiniao: 'feedback', sugestoes: 'feedback', cyberbot: 'cyberbot', chat: 'cyberbot', screen: 'screen', supply: 'supply', ferramentas: 'supply', team: 'field', field: 'field', equipe: 'field' };
+  const NOMES_DESTINO = { activemind: 'activemind', 'active mind': 'activemind', cursos: 'activemind', ranking: 'activemind', avisos: 'field', reunioes: 'field', chamados: 'field', providencias: 'field', matriz: 'field', eisenhower: 'field', feedback: 'feedback', opiniao: 'feedback', sugestoes: 'feedback', cyberbot: 'cyberbot', chat: 'cyberbot', screen: 'screen', supply: 'supply', ferramentas: 'supply', team: 'field', field: 'field', equipe: 'field' };
   async function irParaTela(destino, nome) {
     const d = semAcento(destino || nome).replace(/^cta\s*/, '').trim();
     const fecharTudo = () => {
@@ -3750,8 +3756,10 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   function desenharTeam() {
     const d = TM.dados, niveis = NIVEIS_TM.filter(n => (d.abas || []).includes(n[0]));
     // abas liberadas no cadastro da pessoa (Estrutura e Dashboard dependem também do nível)
-    const lib = d.abasTeam || ['estrutura', 'reunioes', 'chamados', 'crachas'];
-    const abas = [...(niveis.length ? ['dashboard'] : []), ...(niveis.length && lib.includes('estrutura') ? ['estrutura'] : []), ...['reunioes', 'chamados', 'crachas'].filter(a => lib.includes(a))];
+    const lib = d.abasTeam || ['estrutura', 'reunioes', 'chamados', 'matriz', 'crachas'];
+    const abas = [...(niveis.length ? ['dashboard'] : []), ...(niveis.length && lib.includes('estrutura') ? ['estrutura'] : []), ...['reunioes', 'chamados', 'matriz', 'crachas'].filter(a => lib.includes(a))];
+    { const n = ((TM.av || {}).itens || []).filter(a => a.tipo === 'chamado' && !a.encerrado && eisClassificar(a).q === 'q1').length, el = document.querySelector('[data-tm-n15]');
+      if (el) { el.textContent = n; el.classList.toggle('oculto', !n); el.title = n + ' para os próximos 15 dias'; } }
     // número de reuniões e chamados abertos nas abas
     for (const el of document.querySelectorAll('[data-tm-n]')) { const n = ((TM.av || {}).itens || []).filter(a => a.tipo === el.dataset.tmN && !a.encerrado).length; el.textContent = n; el.classList.toggle('oculto', !n); }
     $('#tm-sub').textContent = `${d.eu.nome || d.eu.usuario} · ${tmNivel(d.eu.nivel)}`;
@@ -3768,6 +3776,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     $('#tela-team').dataset.aba = TM.aba;
     if (TM.aba === 'dashboard') { $('#tm-sub-abas').innerHTML = ''; box.innerHTML = htmlDashboardTeam(); return; }
     if (TM.aba === 'crachas') { $('#tm-sub-abas').innerHTML = ''; return desenharCrachas(box); }
+    if (TM.aba === 'matriz') { $('#tm-sub-abas').innerHTML = ''; return desenharMatrizTeam(box); }
     if (TM.aba === 'reunioes' || TM.aba === 'chamados') { $('#tm-sub-abas').innerHTML = ''; return desenharAvisosTeam(TM.aba === 'reunioes' ? 'reuniao' : 'chamado', box); }
     // Estrutura Operacional: nível (cartões) + sub-abas do nível
     if (!niveis.some(n => n[0] === TM.nivel)) TM.nivel = niveis[niveis.length - 1][0];
@@ -3788,7 +3797,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   // ---------- CTA TEAM · Reuniões e Chamados ----------
   const NIVEL_AV_COR = { verde: 'Mínimo', amarelo: 'Regular', vermelho: 'Crítico', extremo: 'Extrema urgência' };
   function desenharAvisosTeam(tipo, box) {
-    const A = TM.av || { itens: [] }, reu = tipo === 'reuniao', matriz = !reu && eisVista() === 'matriz';
+    const A = TM.av || { itens: [] }, reu = tipo === 'reuniao';
     const F = { extremo: 4, vermelho: 3, amarelo: 2, verde: 1 };
     const lista = (A.itens || []).filter(a => a.tipo === tipo && !a.encerrado)
       .sort((a, b) => reu ? String(a.quando).localeCompare(String(b.quando)) : (F[b.nivel] - F[a.nivel] || String(b.criadoEm).localeCompare(String(a.criadoEm))));
@@ -3807,11 +3816,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     box.innerHTML = `<div class="tav-cab"><div><b>${reu ? '📅 Reuniões' : '🛠️ Ações / Providências'}</b><span>${reu ? 'Os convidados recebem um alerta e o cartão do Team vibra. Reunião marcada por Diretor: alerta máximo (vermelho).'
         : 'O alerta segue a criticidade: 2 verde, 1 amarelo, 0 vermelho, Extrema urgência (só Diretor) com sirene.'}</span></div>${botao}</div>
       <div id="tav-form"></div>
-      ${reu ? '' : `<div class="eis-barra">
-        <div class="eis-seg" role="tablist" aria-label="Forma de ver"><button type="button" class="${matriz ? '' : 'ativa'}" data-av-vista="lista">📋 Lista</button><button type="button" class="${matriz ? 'ativa' : ''}" data-av-vista="matriz">🎯 Matriz de Eisenhower</button></div>
-        ${matriz ? `<div class="eis-seg peq">${[['todas', 'Todas'], ['minhas', 'Abertas por mim'], ['envolvido', 'Em que estou envolvido']].map(([v, r]) => `<button type="button" class="${EIS_ST.filtro === v ? 'ativa' : ''}" data-eis-filtro="${v}">${r}</button>`).join('')}</div>
-        <input type="search" id="eis-busca" placeholder="🔎 Buscar na matriz…" value="${esc(EIS_ST.busca)}">` : ''}</div>`}
-      ${matriz ? `<div id="eis-box" class="eis">${htmlMatrizEis()}</div>` : `<div class="tav-lista">${lista.length ? lista.map(card).join('') : `<div class="tm-nada">${reu ? 'Nenhuma reunião marcada.' : 'Nenhuma ação / providência aberta.'}</div>`}</div>`}
+      <div class="tav-lista">${lista.length ? lista.map(card).join('') : `<div class="tm-nada">${reu ? 'Nenhuma reunião marcada.' : 'Nenhuma ação / providência aberta.'}</div>`}</div>
       ${reu ? '' : `<div class="tav-rel"><span class="tav-rel-t">📄 Relatório de ações / providências</span>
         <select id="tav-rel-dias" aria-label="Período do relatório"><option value="30">Últimos 30 dias</option><option value="60">Últimos 60 dias</option><option value="90">Últimos 90 dias</option><option value="180">Últimos 6 meses</option><option value="365">Último ano</option><option value="ano">Por ano…</option><option value="datas">Por data…</option></select>
         <select id="tav-rel-ano" class="oculto" aria-label="Ano do relatório">${(() => { const a0 = new Date().getFullYear(); let o = ''; for (let a = a0; a >= a0 - 5; a--) o += `<option value="${a}">${a}</option>`; return o; })()}</select>
@@ -3819,7 +3824,6 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
         <button type="button" class="btn-sec" data-av-relatorio="ver">👁️ Visualizar relatório</button>
         <button type="button" class="btn-primario" data-av-relatorio>Gerar PDF</button></div>`}
       ${fechados.length ? `<details class="tav-fechados"><summary>${reu ? 'Reuniões encerradas' : 'Ações / Providências encerradas'} (${fechados.length})</summary>${fechados.map(card).join('')}</details>` : ''}`;
-    if (matriz) eisPreencherFotos(box);
   }
   // ---------- CTA TEAM · Matriz de Eisenhower (Ações / Providências) ----------
   // Estrutura por prazo: 1 (sup. esq.) até 15 dias · 2 (sup. dir.) até 30 · 3 (inf. esq.) até 60 · 4 (inf. dir.) até 90 dias.
@@ -3832,7 +3836,6 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     q4: { n: 4, d: 90, de: 61, ic: '🧭', t: 'Até 90 dias', s: 'Acompanhar', dica: 'Vence de 61 a 90 dias (ou mais): mantenha no radar.' },
   };
   const EIS_ST = { filtro: 'todas', busca: '' };
-  const eisVista = v => { try { if (v) localStorage.setItem('cta_av_vista', v); return localStorage.getItem('cta_av_vista') || 'matriz'; } catch { return v || 'matriz'; } };
   const eisQDias = d => d <= 15 ? 'q1' : d <= 30 ? 'q2' : d <= 60 ? 'q3' : 'q4';
   function eisClassificar(a) {
     const agora = Date.now(), c = String(a.criticidade ?? '');
@@ -3938,7 +3941,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   }
   async function mostrarQuadrante(frase) {
     const [dt, av] = await Promise.all([api('/api/team').catch(() => null), api('/api/avisos').catch(() => null)]);
-    if (dt && !(dt.abasTeam || []).includes('chamados')) return { ok: false, motivo: 'a aba Ações / Providências do CTA Team não está liberada no seu cadastro' };
+    if (dt && !(dt.abasTeam || []).includes('matriz')) return { ok: false, motivo: 'a aba Matriz de Eisenhower do CTA Team não está liberada no seu cadastro' };
     if (!av) return { ok: false, motivo: 'não consegui carregar as ações / providências' };
     if (dt) TM.dados = dt; TM.av = av;
     const q = eisQuadranteDe(frase), ids = q ? [q] : ['q1', 'q2', 'q3', 'q4'];
@@ -3968,10 +3971,9 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   }
   document.addEventListener('click', async e => {
     const t = e.target;
-    const vista = t.closest('[data-av-vista]'); if (vista) { eisVista(vista.dataset.avVista); desenharTeam(); return; }
     const fil = t.closest('[data-eis-filtro]'); if (fil) { EIS_ST.filtro = fil.dataset.eisFiltro; document.querySelectorAll('[data-eis-filtro]').forEach(b => b.classList.toggle('ativa', b === fil)); desenharMatrizEis(); return; }
     const foco = t.closest('[data-eis-foco]'); if (foco) { const s = document.querySelector(`.eis-q.${foco.dataset.eisFoco}`); s?.scrollIntoView({ behavior: 'smooth', block: 'center' }); s?.classList.remove('pisca'); void s?.offsetWidth; s?.classList.add('pisca'); return; }
-    const abrir = t.closest('[data-eis-abrir]'); if (abrir) { TM.aba = 'chamados'; eisVista('matriz'); desenharTeam(); setTimeout(() => document.querySelector(`[data-eis-foco="${abrir.dataset.eisAbrir}"]`)?.click(), 60); return; }
+    const abrir = t.closest('[data-eis-abrir]'); if (abrir) { TM.aba = 'matriz'; desenharTeam(); setTimeout(() => document.querySelector(`[data-eis-foco="${abrir.dataset.eisAbrir}"]`)?.click(), 60); return; }
     const mv = t.closest('[data-eis-mover]');
     if (mv) {
       const a = TM.av.itens.find(x => x.id === mv.dataset.eisMover), k = eisClassificar(a);
@@ -4001,6 +4003,17 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   document.addEventListener('dragend', () => { document.querySelectorAll('.arrastando, .eis-q.alvo').forEach(x => x.classList.remove('arrastando', 'alvo')); });
   document.addEventListener('dragover', e => { const q = e.target.closest?.('.eis-q'); if (!q || !e.dataTransfer.types.includes('text/eis')) return; e.preventDefault(); document.querySelectorAll('.eis-q.alvo').forEach(x => x !== q && x.classList.remove('alvo')); q.classList.add('alvo'); });
   document.addEventListener('drop', e => { const q = e.target.closest?.('.eis-q'); const id = e.dataTransfer.getData('text/eis'); if (!q || !id) return; e.preventDefault(); q.classList.remove('alvo'); eisMoverPara(id, q.dataset.eisQ); });
+  function desenharMatrizTeam(box) {
+    const A = TM.av || {};
+    box.innerHTML = `<div class="tav-cab eis-cab"><div><b>🎯 Matriz de Eisenhower</b><span>As ações / providências abertas, separadas pelo prazo: 15, 30, 60 e 90 dias. Arraste um cartão para mudar o prazo.</span></div>
+        ${A.podeCriar ? '<button type="button" class="btn-primario" data-av-novo="chamado">🛠️ Abrir ação / providência</button>' : ''}</div>
+      <div id="tav-form"></div>
+      <div class="eis-barra">
+        <div class="eis-seg peq">${[['todas', 'Todas'], ['minhas', 'Abertas por mim'], ['envolvido', 'Em que estou envolvido']].map(([v, r]) => `<button type="button" class="${EIS_ST.filtro === v ? 'ativa' : ''}" data-eis-filtro="${v}">${r}</button>`).join('')}</div>
+        <input type="search" id="eis-busca" placeholder="🔎 Buscar na matriz…" value="${esc(EIS_ST.busca)}"></div>
+      <div id="eis-box" class="eis">${htmlMatrizEis()}</div>`;
+    eisPreencherFotos(box);
+  }
   function formAvisoTeam(tipo, op = {}) {
     const A = op.av || TM.av, reu = tipo === 'reuniao' || tipo === 'curso', curso = tipo === 'curso', crits = A.criticidades || {};
     const alvo = op.alvo || '#tav-form', depois = op.depois || carregarTeam;
@@ -4266,7 +4279,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       </div>
       <div class="tmd-grade">
         ${cartao('🛠️ Ações / Providências abertas por criticidade', htmlChamados, true)}
-        ${cartao('🎯 Matriz de Eisenhower', htmlEisMini(abertos))}
+        ${(d.abasTeam || []).includes('matriz') ? cartao('🎯 Matriz de Eisenhower', htmlEisMini(abertos)) : ''}
         ${cartao('Alocação do pessoal de campo', rosca(comContrato, semContrato))}
         ${cartao('Equipe por nível', barras(porNivel, 'pessoas'))}
         ${porSup.length ? cartao('Alocados × Cobertura de Férias por supervisor', htmlPorSup, true) : ''}

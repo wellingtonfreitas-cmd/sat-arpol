@@ -199,13 +199,14 @@ function modulosDe(u) {
 }
 const podeAbrir = (usuario, chave) => chave === 'hub' ? podeHub(usuario) : (usuario.modulos.includes('*') || usuario.modulos.includes(chave));
 // Abas do CTA Team liberadas no cadastro ("team-estrutura", "team-reunioes"…). Cadastro antigo, só com o módulo, vê todas.
-const ABAS_TEAM = ['estrutura', 'reunioes', 'chamados', 'crachas'];
+const ABAS_TEAM = ['estrutura', 'reunioes', 'chamados', 'matriz', 'crachas'];
 function abasTeam(u) {
   const m = u.modulos || [];
   if (m.includes('*') || u.nivel === 'admin') return [...ABAS_TEAM];
   if (!m.includes('field')) return [];
-  const t = ABAS_TEAM.filter(a => m.includes('team-' + a));
-  return m.some(x => String(x).startsWith('team-')) ? t : [...ABAS_TEAM];
+  // Matriz de Eisenhower (aba nova): quem já tinha Ação / Providência ganha, a menos que tenha sido desmarcada ("team-matriz-off")
+  const t = ABAS_TEAM.filter(a => m.includes('team-' + a) || (a === 'matriz' && m.includes('team-chamados') && !m.includes('team-matriz-off')));
+  return m.some(x => String(x).startsWith('team-')) ? t : ABAS_TEAM.filter(a => a !== 'matriz' || !m.includes('team-matriz-off'));
 }
 // Edição com IA pelo bot: só o CTA Administrador libera ou tira, no cadastro de cada pessoa
 const PARTES_IA = ['arquivos', 'impl', 'conhec', 'avisos', 'cracha'];
