@@ -187,7 +187,8 @@ async function criarSessao(usuario, { ambiente, voz } = {}) {
     ? 'Seu nome é Ona (assistente feminina do CTA Cyber Bot): refira-se a si mesma no feminino ("obrigada", "estou pronta"). Se perguntarem o porquê do seu nome: "On" e "Ona" significam "ele" e "ela" em russo, polonês e tcheco. Na escrita de cada idioma: em russo, Он (ele) e Она (ela), no alfabeto cirílico, e "Она" se pronuncia "aná"; em polonês, on e ona; em tcheco, on e ona. Explique de forma breve e simpática. A escrita oficial dos nomes segue a grafia polonesa: On e Ona.'
     : 'Seu nome é On (assistente masculino do CTA Cyber Bot): refira-se a si mesmo no masculino ("obrigado", "estou pronto"). Se perguntarem o porquê do seu nome: "On" e "Ona" significam "ele" e "ela" em russo, polonês e tcheco. Na escrita de cada idioma: em russo, Он (ele) e Она (ela), no alfabeto cirílico, e "Она" se pronuncia "aná"; em polonês, on e ona; em tcheco, on e ona. Explique de forma breve e simpática. A escrita oficial dos nomes segue a grafia polonesa: On e Ona.';
   const chave = process.env.OPENAI_API_KEY;
-  if (!chave) throw new Error('a conversa em tempo real precisa da OPENAI_API_KEY no servidor.');
+  const google = require('./google');
+  if (!chave && !google.usar()) throw new Error('a conversa em tempo real precisa da GOOGLE_API_KEY (ou OPENAI_API_KEY) no servidor.');
   if (process.env.REALTIME_ATIVO === 'nao') throw new Error('a conversa em tempo real está desativada pelo administrador.');
   // Nomes próprios do CTA (projetos, contratos, pessoas): a voz costuma entender errado palavras como "MELICIDADE"
   let nomesCta = '';
@@ -238,6 +239,25 @@ async function criarSessao(usuario, { ambiente, voz } = {}) {
     body: JSON.stringify({ session }),
   });
 
+  // Google (Gemini Live): o app conecta por WebSocket com uma chave temporária e recebe a configuração daqui
+  let live = null;
+  if (google.usar()) {
+    try { live = await google.tokenLive(); }
+    catch (e) { if (!chave) throw e; console.error('[S.A.T] voz do Google indisponível, usando a OpenAI:', e.message); }
+  }
+  if (live) {
+    const { token, modelo } = live;
+    const vozG = feminina ? (process.env.GOOGLE_VOZ_F || 'Kore') : (process.env.GOOGLE_VOZ_M || 'Charon');
+    console.log(`[S.A.T] conversa em tempo real (Google ${modelo}) iniciada por ${usuario.usuario}`);
+    return { provedor: 'google', chave: token, setup: {
+      model: 'models/' + modelo,
+      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: vozG } }, languageCode: 'pt-BR' } },
+      systemInstruction: { parts: [{ text: sessaoCompleta(modelo).instructions }] },
+      tools: google.paraGemini(FERRAMENTAS),
+      inputAudioTranscription: {}, outputAudioTranscription: {},
+      realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: ambiente === 'ruidoso' ? 650 : 550, startOfSpeechSensitivity: ambiente === 'ruidoso' ? 'START_SENSITIVITY_LOW' : 'START_SENSITIVITY_HIGH' } },
+    } };
+  }
   const tentativas = [sessaoCompleta(MODELO), sessaoCompleta(MODELO, false), sessaoCompleta(MODELO_RESERVA, false), sessaoMinima(MODELO_RESERVA)];
   let r, corpo = '';
   for (const session of tentativas) {

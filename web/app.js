@@ -260,6 +260,16 @@
       msg.classList.remove('erro'); msg.textContent = `✅ Salvo (${s.salvos} campo${s.salvos > 1 ? 's' : ''}).`; $('#arq-campos-salvar').disabled = true;
     } catch (e) { msg.textContent = e.message; msg.classList.add('erro'); }
   });
+  $('#ia-testar').addEventListener('click', async () => {
+    const out = $('#ia-prov-res'); out.textContent = 'Testando…';
+    try {
+      const r = await api('/api/ia/diagnostico'), g = r.google || {}, rx = r.reindexacao || {};
+      out.innerHTML = `<b>IA em uso:</b> ${esc(r.provedor)}${g.tipo ? ` · ${esc(g.tipo)}` : ''}` +
+        (g.modelos ? `<br>Texto: <code>${esc(g.modelos.texto)}</code> · Voz: <code>${esc(g.modelos.voz)}</code> · Fala: <code>${esc(g.modelos.fala)}</code> · Busca: <code>${esc(g.modelos.vetor)}</code>` : '') +
+        (g.teste ? '<br>✅ A chave respondeu.' : '') + (g.erroTeste || r.erro ? `<br>⚠️ ${esc(g.erroTeste || r.erro)}` : '') +
+        (rx.rodando ? `<br>⏳ Reindexando os manuais: ${rx.feitos} trechos…` : rx.erro ? `<br>⚠️ Reindexação: ${esc(rx.erro)}` : '');
+    } catch (e) { out.textContent = e.message; }
+  });
   async function abrirEditorArquivo(pedido = '', parte = '', alvo = '') {
     const partes = EDIA.partes.length ? EDIA.partes : await carregarPartesIA();
     if (!partes.length) { dialogo({ titulo: '📝 Editar com IA', texto: 'A edição com IA não está liberada no seu cadastro. Peça ao CTA Administrador.', botoes: [['ok', 'OK', 'primario']] }); return; }
@@ -639,6 +649,126 @@
     return div;
   }
 
+  // ---------- Gemini Live (Google): áudio 16 kHz para o Google, voz 24 kHz de volta ----------
+  // Traduz as mensagens do Google para os mesmos eventos que a conversa já entende (os da OpenAI),
+  // e os comandos da conversa (resposta de ferramenta, texto, cancelar) para o formato do Google.
+  const b64DePcm = f32 => { const i16 = new Int16Array(f32.length); for (let i = 0; i < f32.length; i++) { const v = Math.max(-1, Math.min(1, f32[i])); i16[i] = v < 0 ? v * 0x8000 : v * 0x7fff; }
+    let bin = ''; const u8 = new Uint8Array(i16.buffer); for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(bin); };
+  const pcmDeB64 = b64 => { const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const i16 = new Int16Array(u8.buffer, 0, u8.length >> 1), f = new Float32Array(i16.length); for (let i = 0; i < i16.length; i++) f[i] = i16[i] / 0x8000; return f; };
+  function conectarGeminiLive(sess) {
+    return new Promise((ok, falha) => {
+      const versoes = ['v1beta', 'v1alpha'];
+      let tentativa = 0, pronto = false;
+      const G = { nomes: new Map(), inTxt: '', outTxt: '', falando: false, fontes: [], fim: 0, descartar: false, ouvindo: false };
+      // saída (voz do bot)
+      const ctxSai = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+      const ganho = ctxSai.createGain(); ganho.connect(ctxSai.destination);
+      const pararVoz = () => { G.fontes.forEach(f => { try { f.stop(); } catch {} }); G.fontes = []; G.fim = 0; };
+      RT.audio = { pause: () => { pararVoz(); ctxSai.close().catch(() => {}); }, set muted(v) { ganho.gain.value = v ? 0 : 1; }, get muted() { return ganho.gain.value === 0; }, srcObject: null };
+      const tocar = f32 => {
+        if (G.descartar) return;
+        const buf = ctxSai.createBuffer(1, f32.length, 24000); buf.copyToChannel(f32, 0);
+        const fonte = ctxSai.createBufferSource(); fonte.buffer = buf; fonte.connect(ganho);
+        const t = Math.max(ctxSai.currentTime + 0.03, G.fim); fonte.start(t); G.fim = t + buf.duration;
+        G.fontes.push(fonte); fonte.onended = () => { G.fontes = G.fontes.filter(x => x !== fonte); };
+        if (!G.falando) { G.falando = true; eventoTempoReal({ type: 'output_audio_buffer.started' }); }
+      };
+      const fimDaFala = () => { const falta = Math.max(0, (G.fim - ctxSai.currentTime) * 1000);
+        setTimeout(() => { if (G.falando && !G.fontes.length) { G.falando = false; eventoTempoReal({ type: 'output_audio_buffer.stopped' }); } }, falta + 120); };
+      const fecharFalaUsuario = () => { if (G.inTxt.trim()) eventoTempoReal({ type: 'conversation.item.input_audio_transcription.completed', transcript: G.inTxt.trim() }); G.inTxt = ''; G.ouvindo = false; };
+      // entrada (microfone → 16 kHz)
+      let ctxEnt = null, proc = null;
+      const ligarMicrofone = ws => {
+        ctxEnt = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+        const src = ctxEnt.createMediaStreamSource(RT.mic);
+        proc = ctxEnt.createScriptProcessor(2048, 1, 1);
+        proc.onaudioprocess = e => { if (RT.pausado || ws.readyState !== 1) return; ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64DePcm(e.inputBuffer.getChannelData(0)), mimeType: 'audio/pcm;rate=16000' } } })); };
+        src.connect(proc); proc.connect(ctxEnt.destination);
+      };
+      const abrir = () => {
+        const ws = new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.${versoes[tentativa]}.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(sess.chave)}`);
+        RT.dc = {
+          readyState: 'connecting',
+          close: () => { try { ws.close(); } catch {} },
+          send(txt) {
+            let m; try { m = JSON.parse(txt); } catch { return; }
+            if (ws.readyState !== 1) return;
+            if (m.type === 'conversation.item.create' && m.item?.type === 'function_call_output') {
+              let resp; try { resp = JSON.parse(m.item.output); } catch { resp = { resultado: m.item.output }; }
+              ws.send(JSON.stringify({ toolResponse: { functionResponses: [{ id: m.item.call_id, name: G.nomes.get(m.item.call_id) || '', response: resp && typeof resp === 'object' ? resp : { resultado: resp } }] } }));
+            } else if (m.type === 'conversation.item.create' && m.item?.type === 'message') {
+              const t = (m.item.content || []).map(c => c.text || '').join(' ');
+              G.descartar = false; ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: t }] }], turnComplete: true } }));
+            } else if (m.type === 'response.create' && m.response?.instructions && !/^N[aã]o diga nada/i.test(m.response.instructions)) {
+              G.descartar = false; ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: `(Instrução do sistema, não leia em voz alta) ${m.response.instructions}` }] }], turnComplete: true } }));
+            } else if (m.type === 'response.cancel' || m.type === 'output_audio_buffer.clear') {
+              pararVoz(); G.descartar = true; if (G.falando) { G.falando = false; eventoTempoReal({ type: 'output_audio_buffer.cleared' }); }
+            }
+          },
+        };
+        RT.pc = { close: () => { try { ws.close(); } catch {} try { proc && proc.disconnect(); ctxEnt && ctxEnt.close(); } catch {} RT.audio?.pause(); }, connectionState: 'connecting' };
+        ws.onopen = () => ws.send(JSON.stringify({ setup: sess.setup }));
+        ws.onmessage = async e => {
+          let msg; try { msg = JSON.parse(typeof e.data === 'string' ? e.data : await e.data.text()); } catch { return; }
+          if (msg.setupComplete) {
+            pronto = true; RT.dc.readyState = 'open'; RT.pc.connectionState = 'connected';
+            ligarMicrofone(ws); estadoConversa('Pode falar…', 'ouvindo');
+            if (!RT.reconectando) RT.dc.send(JSON.stringify({ type: 'response.create', response: { instructions: `Cumprimente ${NOME ? 'chamando a pessoa pelo nome, ' + NOME + ',' : ''} em uma frase curta e pergunte como pode ajudar.` } }));
+            RT.reconectando = false; ok(); return;
+          }
+          if (msg.toolCall) {
+            fecharFalaUsuario();
+            for (const fc of msg.toolCall.functionCalls || []) { G.nomes.set(fc.id, fc.name); eventoTempoReal({ type: 'response.function_call_arguments.done', name: fc.name, call_id: fc.id, arguments: JSON.stringify(fc.args || {}) }); }
+            return;
+          }
+          const sc = msg.serverContent; if (!sc) return;
+          if (sc.inputTranscription?.text) {
+            if (!G.ouvindo) { G.ouvindo = true; G.descartar = false; eventoTempoReal({ type: 'input_audio_buffer.speech_started' }); }
+            G.inTxt += sc.inputTranscription.text;
+          }
+          if (sc.interrupted) { pararVoz(); if (G.falando) { G.falando = false; eventoTempoReal({ type: 'output_audio_buffer.cleared' }); } }
+          for (const part of sc.modelTurn?.parts || []) {
+            if (part.inlineData?.data && /audio/.test(part.inlineData.mimeType || 'audio')) { if (G.ouvindo) { eventoTempoReal({ type: 'input_audio_buffer.speech_stopped' }); fecharFalaUsuario(); } tocar(pcmDeB64(part.inlineData.data)); }
+          }
+          if (sc.outputTranscription?.text && !G.descartar) { G.outTxt += sc.outputTranscription.text; eventoTempoReal({ type: 'response.output_audio_transcript.delta', delta: sc.outputTranscription.text }); }
+          if (sc.turnComplete || sc.generationComplete) {
+            fecharFalaUsuario();
+            if (G.outTxt) { eventoTempoReal({ type: 'response.output_audio_transcript.done', transcript: G.outTxt }); G.outTxt = ''; }
+            fimDaFala();
+          }
+        };
+        ws.onerror = () => {};
+        ws.onclose = ev => {
+          RT.pc.connectionState = 'closed';
+          if (!pronto) {
+            if (++tentativa < versoes.length && RT.ativo) return abrir();
+            return falha(new Error(`o Google recusou a conversa por voz (${ev.code}${ev.reason ? ': ' + ev.reason.slice(0, 120) : ''}).`));
+          }
+          if (RT.ativo) {
+            if (RT.flutuante) { reconectarFlutuante(); return; }
+            adicionar('sat', `A conversa por voz caiu${ev.reason ? ' (' + ev.reason.slice(0, 100) + ')' : ''}. Toque no botão laranja para conectar de novo.`, { erro: true });
+            encerrarTempoReal();
+          }
+        };
+      };
+      abrir();
+    });
+  }
+
+  function iniciarRelogioRT() {
+    // Relógio e encerramento automático por inatividade (economia)
+    RT.inicio = RT.ultimaAtividade = Date.now();
+    RT.relogio = setInterval(() => {
+      const s = Math.floor((Date.now() - RT.inicio) / 1000);
+      $('#conversa-tempo').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+      if (RT.flutuante) return; // flutuante: só termina quando o técnico tocar de novo no botão
+      if (RT.pausado) { if (Date.now() - RT.pausadoEm > 10 * 60_000) { encerrarTempoReal(); adicionar('sat', 'A conversa pausada foi encerrada depois de 10 minutos. Toque no botão laranja para conversar de novo.'); } return; }
+      if (Date.now() - RT.ultimaAtividade > 90_000) { legenda('sat', 'Conversa encerrada por falta de atividade.'); encerrarTempoReal(); }
+      if (s > 15 * 60) { legenda('sat', 'Conversa encerrada (limite de 15 minutos). Toque de novo para continuar.'); encerrarTempoReal(); }
+    }, 1000);
+  }
+
   async function iniciarTempoReal({ flutuante = false } = {}) {
     if (RT.ativo) return;
     pararFala();
@@ -656,11 +786,14 @@
       // No celular: voz pelo alto-falante durante a conversa
       if (NATIVO) await cap.Plugins.AudioModo?.chamada().catch(() => {});
       // 2) Chave temporária gerada pelo servidor
-      const { chave } = await api('/api/conversa/sessao', {
+      const sess = await api('/api/conversa/sessao', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ ambiente: ruidoso() ? 'ruidoso' : (NATIVO ? 'near_field' : 'far_field'), voz: VOZ }),
       });
+      const { chave } = sess;
       if (!RT.ativo) return encerrarTempoReal();
+      // Google (Gemini Live): conexão por WebSocket, com tradução para os mesmos eventos da conversa
+      if (sess.provedor === 'google') { await conectarGeminiLive(sess); iniciarRelogioRT(); return; }
       // 3) Conexão WebRTC direta com a OpenAI
       const pc = RT.pc = new RTCPeerConnection();
       RT.audio = new Audio(); RT.audio.autoplay = true;
@@ -697,16 +830,7 @@
         throw new Error('o serviço de voz recusou a conexão (' + r.status + ').');
       }
       await pc.setRemoteDescription({ type: 'answer', sdp: await r.text() });
-      // Relógio e encerramento automático por inatividade (economia)
-      RT.inicio = RT.ultimaAtividade = Date.now();
-      RT.relogio = setInterval(() => {
-        const s = Math.floor((Date.now() - RT.inicio) / 1000);
-        $('#conversa-tempo').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
-        if (RT.flutuante) return; // flutuante: só termina quando o técnico tocar de novo no botão
-        if (RT.pausado) { if (Date.now() - RT.pausadoEm > 10 * 60_000) { encerrarTempoReal(); adicionar('sat', 'A conversa pausada foi encerrada depois de 10 minutos. Toque no botão laranja para conversar de novo.'); } return; }
-        if (Date.now() - RT.ultimaAtividade > 90_000) { legenda('sat', 'Conversa encerrada por falta de atividade.'); encerrarTempoReal(); }
-        if (s > 15 * 60) { legenda('sat', 'Conversa encerrada (limite de 15 minutos). Toque de novo para continuar.'); encerrarTempoReal(); }
-      }, 1000);
+      iniciarRelogioRT();
     } catch (e) {
       const msg = /Permission|NotAllowed/i.test(e.name + e.message) ? 'permita o uso do microfone para conversar.' : e.message;
       if (RT.flutuante && FLUT.ligado && !/microfone/.test(msg)) { reconectarFlutuante(); return; }
@@ -4721,6 +4845,7 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
     $('#usuario-logado').textContent = `Conectado como ${u.nome || u.usuario} · ${niveisMod[meuNivel] || 'Técnico'}`;
     $('#btn-moderador').classList.toggle('oculto', !souGerencia);
     carregarPartesIA();
+    $('#ia-prov').classList.toggle('oculto', !souAdmin);
     $('#btn-moderador').textContent = souAdmin ? '🛡️ Painel do CTA Administrador' : '🛡️ Cadastros de usuários';
     abrirHub();
     iniciarAssistente();

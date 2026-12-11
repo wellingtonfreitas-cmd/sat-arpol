@@ -41,6 +41,7 @@ async function prepararAudio(buffer, nome) {
 }
 
 async function transcreverParte(arquivo) {
+  if (require('./google').usar()) return require('./google').transcreverComTempo(fs.readFileSync(arquivo), 'audio/mpeg', 'VRV, VRF, Daikin, condensadora, evaporadora, compressor, R-410A, R-32, superaquecimento');
   const chave = process.env.OPENAI_API_KEY;
   const form = new FormData();
   form.append('file', new Blob([fs.readFileSync(arquivo)], { type: 'audio/mpeg' }), 'parte.mp3');
@@ -105,6 +106,34 @@ async function gravarTrechos(doc, trechos) {
   for (let i = 0; i < linhas.length; i += 100) await db.inserir('trechos', linhas.slice(i, i + 100), { retornar: false });
 }
 
+// ---------------- reindexação: quando o modelo de vetores muda (ex.: OpenAI → Google), refaz os vetores dos manuais ----------------
+const REIDX = { rodando: false, feitos: 0, total: 0, erro: '', modelo: '' };
+async function reindexarSeMudou() {
+  if (!db.ativo || REIDX.rodando) return REIDX;
+  const { modeloAtual } = require('./embeddings');
+  const perfis = require('./perfis');
+  const loja = perfis.criarLoja('ia-config', () => ({}));
+  const atual = await modeloAtual(), cfg = await loja.ler();
+  if (cfg.vetores === atual) return { ...REIDX, modelo: atual, emDia: true };
+  Object.assign(REIDX, { rodando: true, feitos: 0, total: 0, erro: '', modelo: atual });
+  try {
+    const docs = await db.selecionar('documentos', 'select=*&limit=1000');
+    const porId = new Map(docs.map(d => [d.id, d]));
+    let desde = 0;
+    for (;;) {
+      const lote = await db.selecionar('trechos', `select=id,documento_id,texto&id=gt.${desde}&order=id.asc&limit=100`);
+      if (!lote.length) break;
+      const vet = await gerarVetores(lote.map(t => `${cabecalhoDoc(porId.get(t.documento_id) || {})}\n${t.texto}`));
+      for (let i = 0; i < lote.length; i++) await db.atualizar('trechos', `id=eq.${lote[i].id}`, { embedding: paraPg(vet[i]) });
+      REIDX.feitos += lote.length; desde = lote[lote.length - 1].id;
+      console.log(`[S.A.T] reindexando manuais (${atual}): ${REIDX.feitos} trechos`);
+    }
+    await loja.alterar(d => { d.vetores = atual; d.em = new Date().toISOString(); });
+  } catch (e) { REIDX.erro = e.message; console.error('[S.A.T] reindexação falhou:', e.message); }
+  finally { REIDX.rodando = false; }
+  return REIDX;
+}
+
 // ---------------- cadastro de conteúdo ----------------
 async function cadastrar(meta, { buffer, nomeArquivo, tipoArquivo, obter } = {}, usuario) {
   const tipo = meta.tipo;
@@ -159,7 +188,7 @@ async function processar(doc, meta, buffer, nomeArquivo) {
 async function buscar(consulta, limite = 6) {
   if (!db.ativo) return [];
   try {
-    const [vetor] = await gerarVetores([consulta]);
+    const [vetor] = await gerarVetores([consulta], 'RETRIEVAL_QUERY');
     const linhas = await db.rpc('buscar_trechos', { consulta_embedding: paraPg(vetor), consulta_texto: consulta.slice(0, 300), limite });
     return (linhas || []).filter(l => l.pontuacao > 0.3).map(l => ({
       fonte: l.titulo, tipo: l.tipo, pagina: l.pagina, inicio_seg: l.inicio_seg, origem: l.origem,
@@ -224,4 +253,4 @@ async function listarTranscricoes(desde) {
     texto: (porDoc[d.id] || []).sort((a, b) => a.ordem - b.ordem).map(t => t.texto).join('') }));
 }
 
-module.exports = { ativo: () => db.ativo, gravarTrechos, cadastrar, buscar, registrarMensagens, registrarLacuna, aprovarCaso, extrairPdf, picotar, salvarTranscricao, listarTranscricoes };
+module.exports = { reindexarSeMudou, REIDX, ativo: () => db.ativo, gravarTrechos, cadastrar, buscar, registrarMensagens, registrarLacuna, aprovarCaso, extrairPdf, picotar, salvarTranscricao, listarTranscricoes };

@@ -1,7 +1,12 @@
 // Vetores de significado (embeddings) para a busca inteligente — OpenAI text-embedding-3-small (1536 dimensões).
 const MODELO = process.env.EMBEDDING_MODEL || 'text-embedding-3-small';
 
-async function gerarVetores(textos) {
+// qual modelo gerou os vetores (se mudar, os manuais precisam ser reindexados)
+const google = require('./google');
+const modeloAtual = async () => google.usar() ? 'google:' + await google.modelo('vetor') : 'openai:' + MODELO;
+
+async function gerarVetores(textos, tarefa = 'RETRIEVAL_DOCUMENT') {
+  if (google.usar()) return google.vetores(textos, tarefa);
   const chave = process.env.OPENAI_API_KEY;
   if (!chave) throw new Error('OPENAI_API_KEY necessária para a busca inteligente.');
   const saida = [];
@@ -22,4 +27,4 @@ async function gerarVetores(textos) {
 // pgvector aceita o vetor como texto "[0.1,0.2,...]"
 const paraPg = v => `[${v.join(',')}]`;
 
-module.exports = { gerarVetores, paraPg };
+module.exports = { gerarVetores, paraPg, modeloAtual };

@@ -634,6 +634,14 @@ const servidor = http.createServer(async (req, res) => {
       }
       // Editar um arquivo de texto do usuário com a OpenAI (o arquivo é aberto e substituído no aparelho dele)
       // Edição com IA nas partes liberadas pelo CTA Administrador (projetos, conhecimento, avisos, crachá)
+      // Diagnóstico da IA (CTA Administrador): qual provedor, quais modelos, se a chave responde e a reindexação dos manuais
+      if (rota === '/api/ia/diagnostico' && req.method === 'GET') {
+        if (usuario.nivel !== 'admin') return enviar(res, 403, { erro: 'Só o CTA Administrador.' });
+        const g = require('./lib/google'), bd = require('./lib/baseDados');
+        const r = { provedor: g.usar() ? 'Google (Gemini)' : process.env.OPENAI_API_KEY ? 'OpenAI' : 'nenhum', reindexacao: { ...bd.REIDX } };
+        if (g.usar()) { try { r.google = await g.diagnostico(); } catch (e) { r.erro = e.message; } }
+        return enviar(res, 200, r);
+      }
       if (rota.startsWith('/api/ia-editar/')) {
         const ei = require('./lib/edicaoIA');
         try {
@@ -693,7 +701,7 @@ const servidor = http.createServer(async (req, res) => {
         const { texto, voz } = await lerJson(req, 20_000);
         if (!texto || !String(texto).trim()) return enviar(res, 400, { erro: 'Texto vazio' });
         const mp3 = await sintetizar(texto, voz);
-        res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': mp3.length, ...CORS });
+        res.writeHead(200, { 'content-type': mp3.tipo || 'audio/mpeg', 'content-length': mp3.length, ...CORS });
         return res.end(mp3);
       }
 
@@ -730,6 +738,8 @@ const servidor = http.createServer(async (req, res) => {
 base.carregar().then(async () => {
   auth.criarToken({}, 1); // confere se SAT_SEGREDO está configurado antes de abrir
   await auth.migrarParaBanco().catch(e => console.error('[CTA] migração de usuários falhou:', e.message));
+  // troca do provedor de IA: refaz os vetores dos manuais em segundo plano (a busca volta a funcionar quando terminar)
+  setTimeout(() => require('./lib/baseDados').reindexarSeMudou().catch(e => console.error('[S.A.T] reindexação:', e.message)), 15000);
   servidor.listen(PORTA, () => {
   console.log(`[S.A.T] servidor no ar: http://localhost:${PORTA}`);
   setTimeout(() => { perfis.perfil('').catch(() => {}); perfis.team.ler().catch(() => {}); }, 1500);

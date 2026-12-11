@@ -12,7 +12,7 @@ Aplique EXATAMENTE o pedido ao arquivo e devolva SOMENTE o conteúdo completo do
 
 async function editarTexto({ nome = '', texto = '', pedido = '' }) {
   const chave = process.env.OPENAI_API_KEY;
-  if (!chave) throw new Error('a edição de arquivos precisa da OPENAI_API_KEY no servidor.');
+  if (!chave && !require('./google').usar()) throw new Error('a edição de arquivos precisa da GOOGLE_API_KEY (ou OPENAI_API_KEY) no servidor.');
   texto = String(texto); pedido = String(pedido || '').trim();
   if (!pedido) throw new Error('Diga o que fazer no arquivo (ex.: "corrija a ortografia").');
   if (!texto.trim()) throw new Error('O arquivo está vazio.');
@@ -21,6 +21,14 @@ async function editarTexto({ nome = '', texto = '', pedido = '' }) {
     { role: 'system', content: SISTEMA },
     { role: 'user', content: `PEDIDO: ${pedido.slice(0, 4000)}\n\nARQUIVO: ${String(nome).slice(0, 200)}\n<<<INICIO_DO_ARQUIVO>>>\n${texto}\n<<<FIM_DO_ARQUIVO>>>` },
   ];
+  if (require('./google').usar()) {
+    let { texto: saida, modelo } = await require('./google').gerarTexto({ sistema: SISTEMA, usuario: mensagens[1].content });
+    saida = saida.replace(/^\s*<<<INICIO_DO_ARQUIVO>>>\n?/, '').replace(/\n?<<<FIM_DO_ARQUIVO>>>\s*$/, '');
+    const cerca = /^\s*```[\w-]*\n([\s\S]*?)\n```\s*$/.exec(saida);
+    if (cerca && !/^\s*```/.test(texto)) saida = cerca[1];
+    if (!saida.trim()) throw new Error('o Google devolveu um texto vazio.');
+    return { texto: saida, modelo };
+  }
   let ultimoErro;
   for (const model of MODELOS) {
     const r = await fetch((process.env.OPENAI_BASE_URL || 'https://api.openai.com') + '/v1/chat/completions', {
@@ -49,8 +57,12 @@ async function editarTexto({ nome = '', texto = '', pedido = '' }) {
 
 // pedido à OpenAI que devolve JSON (edição de campos do CTA: projetos, avisos, crachá)
 async function iaJson(sistema, usuario) {
+  if (require('./google').usar()) {
+    const { texto } = await require('./google').gerarTexto({ sistema, usuario, json: true });
+    try { return JSON.parse(texto.replace(/^\s*```(json)?\s*|\s*```\s*$/g, '')); } catch { throw new Error('a IA devolveu uma resposta fora do formato.'); }
+  }
   const chave = process.env.OPENAI_API_KEY;
-  if (!chave) throw new Error('a edição com IA precisa da OPENAI_API_KEY no servidor.');
+  if (!chave) throw new Error('a edição com IA precisa da GOOGLE_API_KEY (ou OPENAI_API_KEY) no servidor.');
   let ultimoErro;
   for (const model of MODELOS) {
     const r = await fetch((process.env.OPENAI_BASE_URL || 'https://api.openai.com') + '/v1/chat/completions', {

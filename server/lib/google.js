@@ -1,0 +1,173 @@
+// Google Gemini: texto, JSON, vetores da busca, transcrição, fala e a chave temporária da conversa por voz (Live).
+// Liga sozinho quando existe GOOGLE_API_KEY no servidor (Render → Environment). Aceita a chave do Google AI Studio
+// (Gemini API) e a do Vertex AI em modo express ("AQ."). Os nomes dos modelos são escolhidos pela lista que a
+// própria conta oferece; dá para fixar com GOOGLE_MODELO_TEXTO, GOOGLE_MODELO_VOZ, GOOGLE_MODELO_FALA.
+const GL = process.env.GOOGLE_GL_BASE || 'https://generativelanguage.googleapis.com/v1beta';
+const VX = 'https://aiplatform.googleapis.com/v1/publishers/google/models';
+
+const chave = () => (process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY || '').trim();
+const ativo = () => !!chave();
+
+// ---------- qual API a chave abre (Gemini API ou Vertex express) e quais modelos existem ----------
+let CACHE = null;
+async function conta() {
+  if (CACHE && Date.now() - CACHE.em < 3600e3) return CACHE;
+  if (!ativo()) throw new Error('falta a GOOGLE_API_KEY no servidor.');
+  let modelos = [], tipo = 'gl', erro = '';
+  try {
+    let url = `${GL}/models?pageSize=1000`, todos = [];
+    for (let i = 0; i < 5 && url; i++) {
+      const r = await fetch(url, { headers: { 'x-goog-api-key': chave() } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { erro = `${r.status} ${(j.error && (j.error.status || j.error.message)) || ''}`.trim(); break; }
+      todos.push(...(j.models || []));
+      url = j.nextPageToken ? `${GL}/models?pageSize=1000&pageToken=${j.nextPageToken}` : '';
+    }
+    modelos = todos.map(m => ({ nome: String(m.name || '').replace(/^models\//, ''), metodos: m.supportedGenerationMethods || [] }));
+  } catch (e) { erro = e.message; }
+  if (!modelos.length) tipo = 'vertex';   // chave "AQ." do Vertex express: a lista da Gemini API recusa
+  CACHE = { em: Date.now(), tipo, modelos, erroGl: erro };
+  return CACHE;
+}
+
+// prioridade de cada uso; o primeiro que a conta tiver é o escolhido
+const PREFERE = {
+  texto: [/^gemini-3[.\d]*-flash(-preview)?$/, /^gemini-3[.\d]*-flash/, /^gemini-2\.5-flash$/, /^gemini-2\.5-flash/, /^gemini-.*flash/],
+  voz: [/^gemini-3[.\d]*-flash-live/, /live/, /native-audio/],
+  fala: [/flash.*tts/, /tts/],
+  vetor: [/^gemini-embedding-001$/, /embedding/],
+};
+const PADRAO = { texto: 'gemini-2.5-flash', voz: 'gemini-live-2.5-flash-native-audio', fala: 'gemini-2.5-flash-preview-tts', vetor: 'gemini-embedding-001' };
+const FIXO = { texto: 'GOOGLE_MODELO_TEXTO', voz: 'GOOGLE_MODELO_VOZ', fala: 'GOOGLE_MODELO_FALA', vetor: 'GOOGLE_MODELO_VETOR' };
+async function modelo(uso) {
+  if (process.env[FIXO[uso]]) return process.env[FIXO[uso]];
+  const c = await conta();
+  const nomes = c.modelos.map(m => m.nome).filter(n => uso === 'texto' ? !/(lite|tts|live|image|audio|embedding|vision|thinking-exp)/.test(n) : true);
+  for (const rx of PREFERE[uso]) { const n = nomes.filter(x => rx.test(x)).sort().reverse()[0]; if (n) return n; }
+  return PADRAO[uso];
+}
+
+async function chamar(model, metodo, corpo) {
+  const c = await conta();
+  const url = c.tipo === 'gl' ? `${GL}/models/${model}:${metodo}` : `${VX}/${model}:${metodo}?key=${encodeURIComponent(chave())}`;
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...(c.tipo === 'gl' ? { 'x-goog-api-key': chave() } : {}) }, body: JSON.stringify(corpo) });
+  const txt = await r.text();
+  if (!r.ok) {
+    let m = ''; try { const e = JSON.parse(txt).error; m = e.status || e.message; } catch {}
+    if (r.status === 401 || r.status === 403) throw new Error(`a chave do Google foi recusada (${r.status} ${m}). Confira a GOOGLE_API_KEY e se a API Gemini/Vertex está ativada no projeto.`);
+    if (r.status === 429) throw new Error('o Google limitou o uso agora (429: cota ou créditos). Aguarde um pouco ou confira a cobrança no Google Cloud/AI Studio.');
+    throw new Error(`Google (${model}) respondeu ${r.status}${m ? ': ' + String(m).slice(0, 160) : ''}`);
+  }
+  return JSON.parse(txt);
+}
+const textoDe = j => ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('');
+
+// ---------- texto e JSON ----------
+async function gerarTexto({ sistema = '', usuario = '', json = false, maxTokens }) {
+  const model = await modelo('texto');
+  const j = await chamar(model, 'generateContent', {
+    ...(sistema ? { systemInstruction: { parts: [{ text: sistema }] } } : {}),
+    contents: [{ role: 'user', parts: [{ text: usuario }] }],
+    generationConfig: { ...(json ? { responseMimeType: 'application/json' } : {}), ...(maxTokens ? { maxOutputTokens: maxTokens } : {}) },
+  });
+  const c = (j.candidates || [])[0] || {};
+  if (c.finishReason === 'MAX_TOKENS') throw new Error('a resposta da IA ficou grande demais; peça algo menor ou divida o arquivo.');
+  return { texto: textoDe(j), modelo: model };
+}
+
+// ---------- vetores da busca (1536 números, o mesmo tamanho da coluna do banco) ----------
+async function vetores(textos, tarefa = 'RETRIEVAL_DOCUMENT') {
+  const model = await modelo('vetor'), c = await conta(), saida = [];
+  for (let i = 0; i < textos.length; i += c.tipo === 'gl' ? 100 : 5) {
+    const lote = textos.slice(i, i + (c.tipo === 'gl' ? 100 : 5)).map(t => String(t).slice(0, 8000));
+    if (c.tipo === 'gl') {
+      const j = await chamar(model, 'batchEmbedContents', { requests: lote.map(t => ({ model: `models/${model}`, content: { parts: [{ text: t }] }, taskType: tarefa, outputDimensionality: 1536 })) });
+      for (const e of j.embeddings || []) saida.push(e.values);
+    } else {
+      const j = await chamar(model, 'predict', { instances: lote.map(t => ({ content: t, task_type: tarefa })), parameters: { outputDimensionality: 1536 } });
+      for (const p of j.predictions || []) saida.push((p.embeddings || {}).values);
+    }
+  }
+  return saida;
+}
+
+// ---------- transcrição (áudio → texto) ----------
+async function transcrever(audio, tipo = 'audio/webm', dica = '') {
+  const model = await modelo('texto');
+  const j = await chamar(model, 'generateContent', {
+    contents: [{ role: 'user', parts: [
+      { inlineData: { mimeType: String(tipo).split(';')[0] || 'audio/webm', data: Buffer.from(audio).toString('base64') } },
+      { text: `Transcreva exatamente o que foi falado neste áudio, em português do Brasil. Responda só com o texto falado, sem comentários. Se não houver fala, responda vazio.${dica ? ' Palavras que podem aparecer: ' + dica : ''}` },
+    ] }],
+  });
+  return textoDe(j).trim().replace(/^["“]|["”]$/g, '');
+}
+// transcrição de vídeo/áudio longo com o segundo de início de cada trecho
+async function transcreverComTempo(audio, tipo = 'audio/mpeg', dica = '') {
+  const model = await modelo('texto');
+  const j = await chamar(model, 'generateContent', {
+    contents: [{ role: 'user', parts: [
+      { inlineData: { mimeType: tipo, data: Buffer.from(audio).toString('base64') } },
+      { text: `Transcreva o áudio em português do Brasil, em trechos de até ~1 minuto. Responda só JSON: {"duracao":segundos,"segmentos":[{"start":segundo_inicial,"end":segundo_final,"text":"fala"}]}.${dica ? ' Vocabulário: ' + dica : ''}` },
+    ] }],
+    generationConfig: { responseMimeType: 'application/json' },
+  });
+  try { const d = JSON.parse(textoDe(j)); return { duration: d.duracao || 0, segments: d.segmentos || [], text: (d.segmentos || []).map(s => s.text).join(' ') }; }
+  catch { const t = textoDe(j); return { duration: 0, segments: [{ start: 0, end: 0, text: t }], text: t }; }
+}
+
+// ---------- fala (texto → voz) ----------
+const wav = (pcm, taxa = 24000) => {
+  const h = Buffer.alloc(44);
+  h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVE', 8); h.write('fmt ', 12); h.writeUInt32LE(16, 16);
+  h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(taxa, 24); h.writeUInt32LE(taxa * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34);
+  h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+};
+async function falar(texto, feminina = false) {
+  const model = await modelo('fala');
+  const j = await chamar(model, 'generateContent', {
+    contents: [{ role: 'user', parts: [{ text: `Fale em português do Brasil, tom profissional, claro e cordial: ${String(texto).slice(0, 4000)}` }] }],
+    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: feminina ? (process.env.GOOGLE_VOZ_F || 'Kore') : (process.env.GOOGLE_VOZ_M || 'Charon') } } } },
+  });
+  const p = ((((j.candidates || [])[0] || {}).content || {}).parts || []).find(x => x.inlineData);
+  if (!p) throw new Error('o Google não devolveu o áudio da fala.');
+  const taxa = Number((/rate=(\d+)/.exec(p.inlineData.mimeType || '') || [])[1]) || 24000;
+  return { audio: wav(Buffer.from(p.inlineData.data, 'base64'), taxa), tipo: 'audio/wav' };
+}
+
+// ---------- conversa por voz em tempo real (Gemini Live): chave temporária para o app ----------
+async function tokenLive() {
+  const c = await conta();
+  if (c.tipo !== 'gl') throw new Error('a conversa por voz do Google precisa de uma chave da Gemini API (Google AI Studio). A chave atual é do Vertex AI.');
+  const agora = Date.now();
+  const r = await fetch(`${GL}/auth_tokens`, {
+    method: 'POST', headers: { 'x-goog-api-key': chave(), 'content-type': 'application/json' },
+    body: JSON.stringify({ uses: 1, expireTime: new Date(agora + 30 * 60e3).toISOString(), newSessionExpireTime: new Date(agora + 2 * 60e3).toISOString() }),
+  });
+  const txt = await r.text();
+  if (!r.ok) {
+    if (r.status === 429) throw new Error('o Google limitou a voz agora (429). Aguarde um pouco e tente de novo.');
+    throw new Error(`o Google recusou a chave temporária da voz (${r.status}): ${txt.slice(0, 160)}`);
+  }
+  const j = JSON.parse(txt);
+  return { token: j.name, modelo: await modelo('voz') };
+}
+
+// ferramentas do formato OpenAI → declarações do Gemini
+const paraGemini = ferramentas => [{ functionDeclarations: ferramentas.map(f => ({ name: f.name, description: f.description, parameters: f.parameters })) }];
+
+// diagnóstico (Configurações / teste da chave)
+async function diagnostico() {
+  CACHE = null;
+  const c = await conta();
+  const res = { tipo: c.tipo === 'gl' ? 'Gemini API (AI Studio)' : 'Vertex AI (modo express)', erroLista: c.erroGl || '', modelos: {} };
+  for (const u of ['texto', 'voz', 'fala', 'vetor']) res.modelos[u] = await modelo(u);
+  try { res.teste = (await gerarTexto({ usuario: 'Responda só: ok' })).texto.trim().slice(0, 20); } catch (e) { res.erroTeste = e.message; }
+  return res;
+}
+
+// Google em uso: existe a chave e o administrador não forçou IA_PROVEDOR=openai
+const usar = () => ativo() && String(process.env.IA_PROVEDOR || '').toLowerCase() !== 'openai';
+
+module.exports = { usar, ativo, conta, modelo, gerarTexto, vetores, transcrever, transcreverComTempo, falar, tokenLive, paraGemini, diagnostico };
