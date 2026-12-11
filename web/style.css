@@ -1837,3 +1837,10 @@ html.tema-claro .amd-kpi, html.tema-claro .amd-card { background: #fff; }
 .crz-in { width: 1012px; height: 638px; transform-origin: top left; }
 .crz-nome { color: #e8ecf6; font-size: 14px; text-align: center; }
 .crz-nome .link-arq { color: #FBCB03; padding: 0 4px; }
+/* Configurações · Backup: tamanho do backup atual ao lado de "Escolher pasta" */
+.bkp-tamanho { display: flex; flex-direction: column; justify-content: center; min-width: 110px; padding: 6px 12px; border: 1px dashed var(--borda); border-radius: 10px; font-size: 13px; line-height: 1.25; }
+.bkp-tamanho b { font-size: 15px; color: #2B347B; }
+.tema-claro .bkp-tamanho b { color: #2B347B; }
+html:not(.tema-claro) .bkp-tamanho b { color: #FBCB03; }
+.bkp-tamanho small { font-size: 11px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+.bkp-tamanho .bkp-vazio { font-size: 12px; opacity: .7; }

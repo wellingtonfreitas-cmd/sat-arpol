@@ -4082,6 +4082,9 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
         const w = await fh.createWritable(); await w.write(conteudo); await w.close();
       }
       statusBackup('💾 Backup salvo ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+      // guarda o tamanho do backup atual (aparece em ⚙ Configurações, ao lado de "Escolher pasta")
+      guardar.salvar('cta_bkp_ultimo', JSON.stringify({ projeto: d.nome || d.id, arquivo, bytes: new Blob([conteudo]).size, em: new Date().toISOString() }));
+      mostrarTamanhoBackup();
     } catch (e) { statusBackup('⚠ Backup não salvo: ' + e.message, true); }
   }
   window.addEventListener('message', ev => {
@@ -4092,7 +4095,30 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   });
   // ao sair do projeto, grava o que ficou pendente
   setInterval(() => { if (BKP.pendente) salvarBackup(BKP.pendente, true); }, 60_000);
+  const tamanho = b => b >= 1048576 ? (b / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(b / 1024)).toLocaleString('pt-BR') + ' KB';
+  // tamanho do arquivo de backup atual (o mais recente); no navegador, se não houver registro, procura na pasta escolhida
+  async function mostrarTamanhoBackup() {
+    const el = $('#bkp-tamanho'); if (!el) return;
+    let u = null; try { u = JSON.parse(guardar.ler('cta_bkp_ultimo') || 'null'); } catch {}
+    if (!u && BKP.dir && BKP.permissao) {
+      try {
+        for await (const [, sub] of BKP.dir.entries()) {
+          if (sub.kind !== 'directory') continue;
+          for await (const [nome, fh] of sub.entries()) {
+            if (fh.kind !== 'file' || !/\.json$/i.test(nome)) continue;
+            const f = await fh.getFile();
+            if (!u || f.lastModified > new Date(u.em).getTime()) u = { projeto: sub.name, arquivo: nome, bytes: f.size, em: new Date(f.lastModified).toISOString() };
+          }
+        }
+      } catch {}
+    }
+    if (!u) { el.innerHTML = '<span class="bkp-vazio">Nenhum backup ainda</span>'; return; }
+    const quando = new Date(u.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    el.innerHTML = `<b>${tamanho(u.bytes)}</b><small>${esc(u.projeto)} · ${quando}</small>`;
+    el.title = `Backup atual: ${u.arquivo}`;
+  }
   function prepararCfgBackup() {
+    mostrarTamanhoBackup();
     const info = $('#bkp-info');
     if (window.satDesktop?.salvarBackup) {
       info.textContent = 'Cada projeto de implantação que você altera é salvo automaticamente em Documentos › CTA › Backups (uma cópia a cada 2 minutos de edição; as 100 mais novas de cada projeto ficam guardadas).';

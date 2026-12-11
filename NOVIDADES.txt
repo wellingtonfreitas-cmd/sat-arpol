@@ -1,3 +1,3 @@
-CTA V.167
+CTA V.168
 
-Bot: ao ouvir o nome de um colaborador, mostra o crachá dele ampliado na tela (ou avisa que o registro não foi localizado)
+Configurações › Backup: tamanho do backup atual ao lado de Escolher pasta
