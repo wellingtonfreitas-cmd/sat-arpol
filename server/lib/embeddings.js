@@ -5,8 +5,8 @@ const MODELO = process.env.EMBEDDING_MODEL || 'text-embedding-3-small';
 const google = require('./google');
 const modeloAtual = async () => google.usar() ? 'google:' + await google.modelo('vetor') : 'openai:' + MODELO;
 
-async function gerarVetores(textos, tarefa = 'RETRIEVAL_DOCUMENT') {
-  if (google.usar()) return google.vetores(textos, tarefa);
+async function gerarVetores(textos, tarefa = 'RETRIEVAL_DOCUMENT', provedor = '') {
+  if (provedor ? provedor === 'google' : google.usar()) return google.vetores(textos, tarefa);
   const chave = process.env.OPENAI_API_KEY;
   if (!chave) throw new Error('OPENAI_API_KEY necessária para a busca inteligente.');
   const saida = [];

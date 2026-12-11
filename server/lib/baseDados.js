@@ -108,11 +108,12 @@ async function gravarTrechos(doc, trechos) {
 
 // ---------------- reindexação: quando o modelo de vetores muda (ex.: OpenAI → Google), refaz os vetores dos manuais ----------------
 const REIDX = { rodando: false, feitos: 0, total: 0, erro: '', modelo: '' };
+let _lojaIA = null;
+const lojaIA = () => _lojaIA || (_lojaIA = require('./perfis').criarLoja('ia-config', () => ({})));
 async function reindexarSeMudou() {
   if (!db.ativo || REIDX.rodando) return REIDX;
   const { modeloAtual } = require('./embeddings');
-  const perfis = require('./perfis');
-  const loja = perfis.criarLoja('ia-config', () => ({}));
+  const loja = lojaIA();
   const atual = await modeloAtual(), cfg = await loja.ler();
   if (cfg.vetores === atual) return { ...REIDX, modelo: atual, emDia: true };
   Object.assign(REIDX, { rodando: true, feitos: 0, total: 0, erro: '', modelo: atual });
@@ -129,7 +130,10 @@ async function reindexarSeMudou() {
       console.log(`[S.A.T] reindexando manuais (${atual}): ${REIDX.feitos} trechos`);
     }
     await loja.alterar(d => { d.vetores = atual; d.em = new Date().toISOString(); });
-  } catch (e) { REIDX.erro = e.message; console.error('[S.A.T] reindexação falhou:', e.message); }
+  } catch (e) {
+    REIDX.erro = e.message; console.error('[S.A.T] reindexação falhou (tenta de novo em 10 min):', e.message);
+    setTimeout(() => reindexarSeMudou().catch(() => {}), 10 * 60e3);
+  }
   finally { REIDX.rodando = false; }
   return REIDX;
 }
@@ -188,7 +192,11 @@ async function processar(doc, meta, buffer, nomeArquivo) {
 async function buscar(consulta, limite = 6) {
   if (!db.ativo) return [];
   try {
-    const [vetor] = await gerarVetores([consulta], 'RETRIEVAL_QUERY');
+    // a pergunta usa o mesmo modelo com que os manuais foram indexados (até a reindexação terminar)
+    let prov = '';
+    try { const cfg = await lojaIA().ler(); prov = String(cfg.vetores || 'openai').split(':')[0]; } catch {}
+    if (prov === 'openai' && !process.env.OPENAI_API_KEY) prov = '';
+    const [vetor] = await gerarVetores([consulta], 'RETRIEVAL_QUERY', prov);
     const linhas = await db.rpc('buscar_trechos', { consulta_embedding: paraPg(vetor), consulta_texto: consulta.slice(0, 300), limite });
     return (linhas || []).filter(l => l.pontuacao > 0.3).map(l => ({
       fonte: l.titulo, tipo: l.tipo, pagina: l.pagina, inicio_seg: l.inicio_seg, origem: l.origem,

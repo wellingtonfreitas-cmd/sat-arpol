@@ -47,7 +47,14 @@ async function modelo(uso) {
   return PADRAO[uso];
 }
 
-async function chamar(model, metodo, corpo) {
+const espera = ms => new Promise(r => setTimeout(r, ms));
+async function chamar(model, metodo, corpo, tentativas = 1) {
+  for (let i = 1; ; i++) {
+    try { return await chamarUma(model, metodo, corpo); }
+    catch (e) { if (!e.limite || i >= tentativas) throw e; await espera(Math.min(60000, 8000 * 2 ** (i - 1))); }   // 8 s, 16 s, 32 s, 60 s…
+  }
+}
+async function chamarUma(model, metodo, corpo) {
   const c = await conta();
   const url = c.tipo === 'gl' ? `${GL}/models/${model}:${metodo}` : `${VX}/${model}:${metodo}?key=${encodeURIComponent(chave())}`;
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...(c.tipo === 'gl' ? { 'x-goog-api-key': chave() } : {}) }, body: JSON.stringify(corpo) });
@@ -55,7 +62,7 @@ async function chamar(model, metodo, corpo) {
   if (!r.ok) {
     let m = ''; try { const e = JSON.parse(txt).error; m = e.status || e.message; } catch {}
     if (r.status === 401 || r.status === 403) throw new Error(`a chave do Google foi recusada (${r.status} ${m}). Confira a GOOGLE_API_KEY e se a API Gemini/Vertex está ativada no projeto.`);
-    if (r.status === 429) throw new Error('o Google limitou o uso agora (429: cota ou créditos). Aguarde um pouco ou confira a cobrança no Google Cloud/AI Studio.');
+    if (r.status === 429) throw Object.assign(new Error('o Google limitou o uso agora (429: cota ou créditos). Aguarde um pouco ou confira a cobrança no Google Cloud/AI Studio.'), { limite: true });
     throw new Error(`Google (${model}) respondeu ${r.status}${m ? ': ' + String(m).slice(0, 160) : ''}`);
   }
   return JSON.parse(txt);
@@ -77,14 +84,16 @@ async function gerarTexto({ sistema = '', usuario = '', json = false, maxTokens 
 
 // ---------- vetores da busca (1536 números, o mesmo tamanho da coluna do banco) ----------
 async function vetores(textos, tarefa = 'RETRIEVAL_DOCUMENT') {
-  const model = await modelo('vetor'), c = await conta(), saida = [];
-  for (let i = 0; i < textos.length; i += c.tipo === 'gl' ? 100 : 5) {
-    const lote = textos.slice(i, i + (c.tipo === 'gl' ? 100 : 5)).map(t => String(t).slice(0, 8000));
+  // lotes pequenos e novas tentativas: a cota gratuita do Google limita pedidos por minuto
+  const model = await modelo('vetor'), c = await conta(), saida = [], tam = c.tipo === 'gl' ? 20 : 5, tent = textos.length > 1 ? 6 : 2;
+  for (let i = 0; i < textos.length; i += tam) {
+    const lote = textos.slice(i, i + tam).map(t => String(t).slice(0, 8000));
+    if (i) await espera(1500);
     if (c.tipo === 'gl') {
-      const j = await chamar(model, 'batchEmbedContents', { requests: lote.map(t => ({ model: `models/${model}`, content: { parts: [{ text: t }] }, taskType: tarefa, outputDimensionality: 1536 })) });
+      const j = await chamar(model, 'batchEmbedContents', { requests: lote.map(t => ({ model: `models/${model}`, content: { parts: [{ text: t }] }, taskType: tarefa, outputDimensionality: 1536 })) }, tent);
       for (const e of j.embeddings || []) saida.push(e.values);
     } else {
-      const j = await chamar(model, 'predict', { instances: lote.map(t => ({ content: t, task_type: tarefa })), parameters: { outputDimensionality: 1536 } });
+      const j = await chamar(model, 'predict', { instances: lote.map(t => ({ content: t, task_type: tarefa })), parameters: { outputDimensionality: 1536 } }, tent);
       for (const p of j.predictions || []) saida.push((p.embeddings || {}).values);
     }
   }
