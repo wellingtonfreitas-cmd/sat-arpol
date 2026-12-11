@@ -3,6 +3,7 @@ const MODELO = process.env.EMBEDDING_MODEL || 'text-embedding-3-small';
 
 // qual modelo gerou os vetores (se mudar, os manuais precisam ser reindexados)
 const google = require('./google');
+const { antesDaApi } = require('./pausa');
 const modeloAtual = async () => google.usar() ? 'google:' + await google.modelo('vetor') : 'openai:' + MODELO;
 
 async function gerarVetores(textos, tarefa = 'RETRIEVAL_DOCUMENT', provedor = '') {
@@ -12,6 +13,7 @@ async function gerarVetores(textos, tarefa = 'RETRIEVAL_DOCUMENT', provedor = ''
   const saida = [];
   for (let i = 0; i < textos.length; i += 64) {
     const lote = textos.slice(i, i + 64).map(t => String(t).slice(0, 8000));
+    await antesDaApi('openai');   // pausa antes da chamada da API
     const r = await fetch('https://api.openai.com/v1/embeddings', {
       method: 'POST',
       headers: { authorization: `Bearer ${chave}`, 'content-type': 'application/json' },

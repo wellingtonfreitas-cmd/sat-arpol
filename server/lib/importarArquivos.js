@@ -3,6 +3,7 @@
 // arquivo: planilhas de equipamentos viram a Lista de Ativos; conversas viram chamados, ocorrências,
 // premissas e apontamentos nos ativos.
 const implantacao = require('./implantacao');
+const { antesDaApi } = require('./pausa');
 
 const MODELO = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
 const ST = ['A Iniciar', 'Em Andamento', 'Aguardando', 'Concluído'];
@@ -20,6 +21,7 @@ async function ia(sistema, usuario, maxTokens = 8000) {
   }
   const chave = process.env.ANTHROPIC_API_KEY;
   if (!chave) throw new Error('A IA não está configurada no servidor (ANTHROPIC_API_KEY).');
+  await antesDaApi('anthropic');   // pausa antes da chamada da API
   const r = await fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com') + '/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': chave, 'anthropic-version': '2023-06-01' },

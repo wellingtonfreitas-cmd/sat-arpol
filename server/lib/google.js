@@ -2,6 +2,7 @@
 // Liga sozinho quando existe GOOGLE_API_KEY no servidor (Render → Environment). Aceita a chave do Google AI Studio
 // (Gemini API) e a do Vertex AI em modo express ("AQ."). Os nomes dos modelos são escolhidos pela lista que a
 // própria conta oferece; dá para fixar com GOOGLE_MODELO_TEXTO, GOOGLE_MODELO_VOZ, GOOGLE_MODELO_FALA.
+const { pausa, antesDaApi } = require('./pausa');
 const GL = process.env.GOOGLE_GL_BASE || 'https://generativelanguage.googleapis.com/v1beta';
 const VX = 'https://aiplatform.googleapis.com/v1/publishers/google/models';
 
@@ -48,7 +49,7 @@ async function modelo(uso) {
   return PADRAO[uso];
 }
 
-const espera = ms => new Promise(r => setTimeout(r, ms));
+const espera = pausa;   // setTimeout dentro de uma Promise (lib/pausa.js)
 const ESGOTADO = new Map(), LOG429 = {};
 // modelos de texto em ordem: o escolhido e, se a cota dele acabar, os estáveis (cada um tem cota própria no Google)
 async function modelosTexto() {
@@ -66,6 +67,7 @@ async function chamar(model, metodo, corpo, tentativas = 1) {
 async function chamarUma(model, metodo, corpo) {
   const c = await conta();
   const url = c.tipo === 'gl' ? `${GL}/models/${model}:${metodo}` : `${VX}/${model}:${metodo}?key=${encodeURIComponent(chave())}`;
+  await antesDaApi('google');   // pausa antes da chamada, para respeitar o limite por minuto
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...(c.tipo === 'gl' ? { 'x-goog-api-key': chave() } : {}) }, body: JSON.stringify(corpo) });
   const txt = await r.text();
   if (!r.ok) {
@@ -214,6 +216,7 @@ async function tokenLive() {
   const c = await conta();
   if (c.tipo !== 'gl') throw new Error('a conversa por voz do Google precisa de uma chave da Gemini API (Google AI Studio). A chave atual é do Vertex AI.');
   const agora = Date.now();
+  await antesDaApi('google');
   const r = await fetch(`${GL}/auth_tokens`, {
     method: 'POST', headers: { 'x-goog-api-key': chave(), 'content-type': 'application/json' },
     body: JSON.stringify({ uses: 1, expireTime: new Date(agora + 30 * 60e3).toISOString(), newSessionExpireTime: new Date(agora + 2 * 60e3).toISOString() }),

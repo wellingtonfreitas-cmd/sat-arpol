@@ -1,6 +1,7 @@
 // Base de conhecimento no banco: recebe manuais, áudios, vídeos e notas, transforma em trechos pesquisáveis
 // e faz a busca por significado. Também registra a memória dos atendimentos (mensagens, avaliações, casos).
 const fs = require('fs');
+const { antesDaApi } = require('./pausa');
 const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
@@ -49,6 +50,7 @@ async function transcreverParte(arquivo) {
   form.append('language', 'pt');
   form.append('response_format', 'verbose_json');
   form.append('prompt', 'Climatização e refrigeração HVAC-R: VRV, VRF, Daikin, condensadora, evaporadora, compressor, fluido R-410A, R-32, vácuo, superaquecimento, sub-resfriamento, código de erro.');
+  await antesDaApi('openai');   // pausa antes da chamada da API
   const r = await fetch('https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST', headers: { authorization: `Bearer ${chave}` }, body: form,
   });

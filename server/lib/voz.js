@@ -5,6 +5,7 @@
 async function transcrever(audio, tipo = 'audio/webm', opc = {}) {
   // escuta de "bot ativar" (várias por minuto): continua na OpenAI quando houver chave, para não gastar a cota do Google
   if (require('./google').usar() && !(opc.rapido && process.env.OPENAI_API_KEY)) {
+const { antesDaApi } = require('./pausa');
     const dica = opc.rapido ? '' : (process.env.STT_VOCABULARIO || 'VRV, VRF, EEV, PMOC, R-410A, R-32') + (opc.nomes && opc.nomes.length ? ', ' + opc.nomes.slice(0, 40).join(', ') : '');
     return limparTranscricao(await require('./google').transcrever(audio, tipo, dica, !!opc.rapido));
   }
@@ -23,6 +24,7 @@ async function transcrever(audio, tipo = 'audio/webm', opc = {}) {
   // a própria dica ("Bot ativar.") como se fosse fala, e o bot ativava sozinho.
   // + nomes próprios do CTA (projetos, contratos), para a transcrição acertar palavras como "MELICIDADE"
   if (!opc.rapido) form.append('prompt', (process.env.STT_VOCABULARIO || 'VRV, VRF, EEV, PMOC, R-410A, R-32, superaquecimento, sub-resfriamento.') + (opc.nomes && opc.nomes.length ? ' ' + opc.nomes.slice(0, 40).join(', ') + '.' : ''));
+  await antesDaApi('openai');   // pausa antes da chamada da API
   let r = await fetch('https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST',
     headers: { authorization: `Bearer ${chave}` },

@@ -72,6 +72,7 @@ function montarContexto(trechos, videos) {
 
 async function responder({ historico, pergunta, trechos, videos, voz, nome, dadosCta }) {
   const google = require('./google');
+const { antesDaApi } = require('./pausa');
   const chave = process.env.ANTHROPIC_API_KEY;
   if (!chave && !google.usar()) throw new Error('A IA não está configurada no servidor.');
 
@@ -151,6 +152,7 @@ async function pesquisarInternet(pergunta) {
   }
   const chave = process.env.ANTHROPIC_API_KEY;
   if (!chave || process.env.BUSCA_INTERNET === 'nao') return null;
+  await antesDaApi('anthropic');   // pausa antes da chamada da API
   const r = await fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com') + '/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': chave, 'anthropic-version': '2023-06-01' },

@@ -1,3 +1,3 @@
-CTA V.189
+CTA V.190
 
-IA do Google: quando a cota de um modelo acaba, usa outro modelo do Google automaticamente (leitura de nota, chat e análises)
+Pausa entre as chamadas das APIs de IA (Google, OpenAI e Anthropic) para evitar o limite por minuto

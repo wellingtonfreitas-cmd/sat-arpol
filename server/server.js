@@ -49,6 +49,7 @@ const team = require('./lib/team');
 const feedback = require('./lib/feedback');
 const activemind = require('./lib/activemind');
 const avisos = require('./lib/avisos');
+const { antesDaApi } = require('./lib/pausa');
 const matriz = require('./lib/matriz');
 const perfis = require('./lib/perfis');
 const crypto = require('crypto');
@@ -696,6 +697,7 @@ const servidor = http.createServer(async (req, res) => {
         if (!chave) return enviar(res, 500, { erro: 'A leitura de documentos precisa da variável ANTHROPIC_API_KEY no servidor do CTA (Render).' });
         let corpo; try { corpo = await lerCorpo(req, 9 * 1024 * 1024); } catch { return enviar(res, 413, { erro: 'Arquivo grande demais para uma leitura. Envie fotos das páginas ou um PDF menor.' }); }
         let r;
+        await antesDaApi('anthropic');   // pausa antes da chamada da API
         try { r = await fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com').replace(/\/$/, '') + '/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': chave, 'anthropic-version': '2023-06-01' }, body: corpo }); }
         catch (e) { return enviar(res, 502, { erro: 'O servidor do CTA não conseguiu falar com a IA: ' + (e.message || 'erro de rede') }); }
         if (!r.ok) { const t = await r.text(); let m = t.slice(0, 300); try { m = JSON.parse(t).error.message || m; } catch {} return enviar(res, 502, { erro: `A IA recusou a leitura (${r.status}): ${m}` }); }

@@ -13,6 +13,7 @@ Aplique EXATAMENTE o pedido ao arquivo e devolva SOMENTE o conteúdo completo do
 async function editarTexto({ nome = '', texto = '', pedido = '' }) {
   const chave = process.env.OPENAI_API_KEY;
   if (!chave && !require('./google').usar()) throw new Error('a edição de arquivos precisa da GOOGLE_API_KEY (ou OPENAI_API_KEY) no servidor.');
+const { antesDaApi } = require('./pausa');
   texto = String(texto); pedido = String(pedido || '').trim();
   if (!pedido) throw new Error('Diga o que fazer no arquivo (ex.: "corrija a ortografia").');
   if (!texto.trim()) throw new Error('O arquivo está vazio.');
@@ -31,6 +32,7 @@ async function editarTexto({ nome = '', texto = '', pedido = '' }) {
   }
   let ultimoErro;
   for (const model of MODELOS) {
+    await antesDaApi('openai');   // pausa antes da chamada da API
     const r = await fetch((process.env.OPENAI_BASE_URL || 'https://api.openai.com') + '/v1/chat/completions', {
       method: 'POST', headers: { authorization: `Bearer ${chave}`, 'content-type': 'application/json' },
       body: JSON.stringify({ model, messages: mensagens }),
@@ -65,6 +67,7 @@ async function iaJson(sistema, usuario) {
   if (!chave) throw new Error('a edição com IA precisa da GOOGLE_API_KEY (ou OPENAI_API_KEY) no servidor.');
   let ultimoErro;
   for (const model of MODELOS) {
+    await antesDaApi('openai');   // pausa antes da chamada da API
     const r = await fetch((process.env.OPENAI_BASE_URL || 'https://api.openai.com') + '/v1/chat/completions', {
       method: 'POST', headers: { authorization: `Bearer ${chave}`, 'content-type': 'application/json' },
       body: JSON.stringify({ model, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sistema }, { role: 'user', content: usuario }] }),
