@@ -2871,6 +2871,8 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   function clicarOpcao(alvo) {
     const a = semAcento(alvo).replace(/^(a |o )?(aba|opcao|botao|menu)\s+(de |do |da )?/, '').trim().replace(/^(os |as )?chamados?$/, 'providencias');
     if (!a) return null;
+    const abaCh = document.querySelector('.tm-aba[data-tm="chamados"]');
+    if (/eisenhower|aisenhower|matriz/.test(a) && abaCh && visivelEl(abaCh)) { TM.aba = 'chamados'; eisVista('matriz'); desenharTeam(); return 'Matriz de Eisenhower'; }
     const sel = 'button, [role="tab"], a, summary, .aba-mod, [data-aba], [data-mod], [data-sub], .chip, .aba, .sub-aba, label, .card-modulo, .cartao, li[tabindex]';
     let melhor = null, pts = 0;
     for (const el of document.querySelectorAll(sel)) {
@@ -3769,7 +3771,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   // ---------- CTA TEAM · Reuniões e Chamados ----------
   const NIVEL_AV_COR = { verde: 'Mínimo', amarelo: 'Regular', vermelho: 'Crítico', extremo: 'Extrema urgência' };
   function desenharAvisosTeam(tipo, box) {
-    const A = TM.av || { itens: [] }, reu = tipo === 'reuniao';
+    const A = TM.av || { itens: [] }, reu = tipo === 'reuniao', matriz = !reu && eisVista() === 'matriz';
     const F = { extremo: 4, vermelho: 3, amarelo: 2, verde: 1 };
     const lista = (A.itens || []).filter(a => a.tipo === tipo && !a.encerrado)
       .sort((a, b) => reu ? String(a.quando).localeCompare(String(b.quando)) : (F[b.nivel] - F[a.nivel] || String(b.criadoEm).localeCompare(String(a.criadoEm))));
@@ -3788,7 +3790,11 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     box.innerHTML = `<div class="tav-cab"><div><b>${reu ? '📅 Reuniões' : '🛠️ Ações / Providências'}</b><span>${reu ? 'Os convidados recebem um alerta e o cartão do Team vibra. Reunião marcada por Diretor: alerta máximo (vermelho).'
         : 'O alerta segue a criticidade: 2 verde, 1 amarelo, 0 vermelho, Extrema urgência (só Diretor) com sirene.'}</span></div>${botao}</div>
       <div id="tav-form"></div>
-      <div class="tav-lista">${lista.length ? lista.map(card).join('') : `<div class="tm-nada">${reu ? 'Nenhuma reunião marcada.' : 'Nenhuma ação / providência aberta.'}</div>`}</div>
+      ${reu ? '' : `<div class="eis-barra">
+        <div class="eis-seg" role="tablist" aria-label="Forma de ver"><button type="button" class="${matriz ? '' : 'ativa'}" data-av-vista="lista">📋 Lista</button><button type="button" class="${matriz ? 'ativa' : ''}" data-av-vista="matriz">🎯 Matriz de Eisenhower</button></div>
+        ${matriz ? `<div class="eis-seg peq">${[['todas', 'Todas'], ['minhas', 'Abertas por mim'], ['envolvido', 'Em que estou envolvido']].map(([v, r]) => `<button type="button" class="${EIS_ST.filtro === v ? 'ativa' : ''}" data-eis-filtro="${v}">${r}</button>`).join('')}</div>
+        <input type="search" id="eis-busca" placeholder="🔎 Buscar na matriz…" value="${esc(EIS_ST.busca)}">` : ''}</div>`}
+      ${matriz ? `<div id="eis-box" class="eis">${htmlMatrizEis()}</div>` : `<div class="tav-lista">${lista.length ? lista.map(card).join('') : `<div class="tm-nada">${reu ? 'Nenhuma reunião marcada.' : 'Nenhuma ação / providência aberta.'}</div>`}</div>`}
       ${reu ? '' : `<div class="tav-rel"><span class="tav-rel-t">📄 Relatório de ações / providências</span>
         <select id="tav-rel-dias" aria-label="Período do relatório"><option value="30">Últimos 30 dias</option><option value="60">Últimos 60 dias</option><option value="90">Últimos 90 dias</option><option value="180">Últimos 6 meses</option><option value="365">Último ano</option><option value="ano">Por ano…</option><option value="datas">Por data…</option></select>
         <select id="tav-rel-ano" class="oculto" aria-label="Ano do relatório">${(() => { const a0 = new Date().getFullYear(); let o = ''; for (let a = a0; a >= a0 - 5; a--) o += `<option value="${a}">${a}</option>`; return o; })()}</select>
@@ -3796,7 +3802,153 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
         <button type="button" class="btn-sec" data-av-relatorio="ver">👁️ Visualizar relatório</button>
         <button type="button" class="btn-primario" data-av-relatorio>Gerar PDF</button></div>`}
       ${fechados.length ? `<details class="tav-fechados"><summary>${reu ? 'Reuniões encerradas' : 'Ações / Providências encerradas'} (${fechados.length})</summary>${fechados.map(card).join('')}</details>` : ''}`;
+    if (matriz) eisPreencherFotos(box);
   }
+  // ---------- CTA TEAM · Matriz de Eisenhower (Ações / Providências) ----------
+  // Importante = criticidade Extrema, 0 ou 1. Urgente = Extrema/0, prazo vencido ou em até 2 dias,
+  // ou criticidade 1 sem prazo aberta há 7 dias ou mais. Quem abriu (ou Diretor/Administrador) pode mover à mão.
+  const EIS = {
+    q1: { n: 1, ic: '🔥', t: 'Fazer agora', s: 'Importante e urgente', dica: 'Resolva hoje: crítico ou com prazo estourando.' },
+    q2: { n: 2, ic: '📅', t: 'Agendar', s: 'Importante, não urgente', dica: 'Defina prazo e acompanhe antes que vire urgência.' },
+    q3: { n: 3, ic: '🤝', t: 'Delegar', s: 'Urgente, não importante', dica: 'Passe para a equipe e cobre o ciente.' },
+    q4: { n: 4, ic: '🧹', t: 'Eliminar', s: 'Nem urgente nem importante', dica: 'Reavalie: encerre ou deixe para depois.' },
+  };
+  const EIS_ST = { filtro: 'todas', busca: '' };
+  const eisVista = v => { try { if (v) localStorage.setItem('cta_av_vista', v); return localStorage.getItem('cta_av_vista') || 'matriz'; } catch { return v || 'matriz'; } };
+  function eisClassificar(a) {
+    const agora = Date.now(), c = String(a.criticidade ?? '');
+    const prazo = a.quando ? new Date(a.quando).getTime() : null, dias = prazo != null ? (prazo - agora) / 864e5 : null;
+    const idade = Math.max(0, (agora - new Date(a.criadoEm).getTime()) / 864e5);
+    const imp = c === 'extremo' || c === '0' || c === '1';
+    let urg = true, motivo;
+    if (c === 'extremo') motivo = 'Extrema urgência';
+    else if (c === '0') motivo = 'Crítico: intervenção imediata';
+    else if (dias != null && dias < 0) motivo = 'Prazo vencido';
+    else if (dias != null && dias <= 2) motivo = 'Prazo em até 2 dias';
+    else if (c === '1' && dias == null && idade >= 7) motivo = `Sem prazo há ${Math.floor(idade)} dias`;
+    else { urg = false; motivo = dias != null ? 'Prazo com folga' : imp ? 'Curto prazo, ainda sem data' : 'Médio prazo'; }
+    const auto = imp ? (urg ? 'q1' : 'q2') : (urg ? 'q3' : 'q4');
+    const peso = { extremo: 4, 0: 3, 1: 2, 2: 1 }[c] || 0;
+    return { q: EIS[a.quadrante] ? a.quadrante : auto, auto, manual: !!EIS[a.quadrante] && a.quadrante !== auto, motivo, dias, idade,
+      ordem: peso * 1e4 + (dias != null ? Math.max(0, 5000 - dias * 50) : 0) + Math.min(idade, 365) };
+  }
+  function eisPrazo(dias) {
+    if (dias == null) return ['sem', '🗓️ Sem prazo'];
+    const h = Math.round(Math.abs(dias) * 24), d = Math.round(Math.abs(dias));
+    if (dias < 0) return ['vencido', `⏰ Vencido há ${h < 24 ? h + ' h' : d + (d === 1 ? ' dia' : ' dias')}`];
+    if (h < 24) return ['hoje', `⏳ Vence em ${Math.max(1, h)} h`];
+    if (dias <= 2) return ['logo', `⏳ Vence em ${d} ${d === 1 ? 'dia' : 'dias'}`];
+    return ['folga', `📆 ${new Date(Date.now() + dias * 864e5).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} · ${d} dias`];
+  }
+  const eisIniciais = n => String(n || '?').trim().split(/\s+/).filter(Boolean).map((w, i, a) => i === 0 || i === a.length - 1 ? w[0] : '').join('').slice(0, 2).toUpperCase();
+  const eisCor = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 360; return `hsl(${h} 55% 45%)`; };
+  const eisAv = (login, nome, ok) => `<span class="eis-av${ok === true ? ' ok' : ok === false ? ' pend' : ''}" data-foto="${esc(tmK(login))}" style="--c:${eisCor(login)}" title="${esc(nome)}${ok === true ? ' · ciente' : ok === false ? ' · ainda sem ciente' : ''}">${esc(eisIniciais(nome))}</span>`;
+  function eisCard(a, k) {
+    const [pc, pt] = eisPrazo(k.dias), pct = a.total ? Math.round(a.cientes * 100 / a.total) : 0;
+    const crit = a.criticidade === 'extremo' ? '🚨 Extrema' : `${a.criticidade} · ${esc(a.criticidadeNome)}`;
+    const pess = a.participantes || [];
+    const avs = [eisAv(a.de?.usuario, 'Aberta por ' + (a.de?.nome || ''), undefined).replace('class="eis-av', 'class="eis-av autor'),
+      ...pess.slice(0, 4).map(p => eisAv(p.usuario, p.nome, !!p.ciente))].join('') + (pess.length > 4 ? `<span class="eis-av mais">+${pess.length - 4}</span>` : '');
+    return `<article class="eis-card ${a.nivel}${pc === 'vencido' ? ' vencido' : ''}" data-eis-id="${esc(a.id)}" ${a.podeMover ? 'draggable="true"' : ''} tabindex="0">
+      <div class="eis-card-top"><span class="eis-crit ${a.nivel}">${crit}</span><span class="eis-prazo ${pc}">${pt}</span></div>
+      <div class="eis-card-tit">${esc(a.titulo)}</div>
+      <div class="eis-motivo ${k.manual ? 'manual' : ''}">${k.manual ? `✋ Movida por ${esc(a.quadPor || '')}` : '🤖 ' + esc(k.motivo)}</div>
+      <div class="eis-rod"><span class="eis-avs">${avs}</span>
+        <span class="eis-ci" style="--p:${pct}" title="${a.cientes} de ${a.total} deram ciente"><i></i>${a.cientes}/${a.total}</span></div>
+      <div class="eis-det">
+        ${a.texto ? `<p>${esc(a.texto)}</p>` : ''}
+        <div class="eis-det-m">${a.local ? '📍 ' + esc(a.local) + ' · ' : ''}aberta por <b>${esc(a.de?.nome || '')}</b> em ${new Date(a.criadoEm).toLocaleDateString('pt-BR')}${a.quando ? ' · prazo ' + new Date(a.quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</div>
+        ${pess.length ? `<div class="tav-part">${pess.map(p => `<span class="tav-p ${p.ciente ? 'ok' : ''}">${p.ciente ? '✓' : '•'} ${esc(p.nome)}</span>`).join('')}</div>` : ''}
+        <div class="eis-bts">${a.pendente ? `<button type="button" class="btn-ciente" data-ciente="${esc(a.id)}">✅ Ciente</button>` : ''}
+          ${a.podeMover ? `<button type="button" class="btn-mini" data-eis-prazo="${esc(a.id)}">📅 Prazo</button><button type="button" class="btn-mini" data-eis-mover="${esc(a.id)}">↔️ Mover</button>` : ''}
+          ${a.meu || tmAdmin() ? `<button type="button" class="btn-mini" data-av-encerrar="${esc(a.id)}">Encerrar</button>` : ''}</div>
+      </div></article>`;
+  }
+  function htmlMatrizEis() {
+    const eu = tmK(meuUsuario), q = semAcento(EIS_ST.busca || '');
+    const todas = ((TM.av || {}).itens || []).filter(a => a.tipo === 'chamado' && !a.encerrado);
+    const lista = todas.filter(a => EIS_ST.filtro === 'minhas' ? tmK(a.de?.usuario) === eu : EIS_ST.filtro === 'envolvido' ? (a.participantes ? a.participantes.some(p => tmK(p.usuario) === eu) : tmK(a.de?.usuario) !== eu) : true)
+      .filter(a => !q || semAcento(`${a.titulo} ${a.texto} ${a.local} ${a.de?.nome}`).includes(q));
+    const grupos = { q1: [], q2: [], q3: [], q4: [] };
+    for (const a of lista) { const k = eisClassificar(a); grupos[k.q].push([a, k]); }
+    for (const g of Object.values(grupos)) g.sort((x, y) => y[1].ordem - x[1].ordem);
+    const n = Object.fromEntries(Object.entries(grupos).map(([k, v]) => [k, v.length])), tot = lista.length;
+    const venc = lista.filter(a => a.quando && new Date(a.quando) < new Date()).length, semPrazo = lista.filter(a => !a.quando).length;
+    const semCi = lista.filter(a => a.cientes < a.total).length;
+    const saude = !tot ? '' : n.q1 > n.q2 ? `<span class="eis-saude alerta">⚠️ Há mais urgências (${n.q1}) do que itens agendados (${n.q2}). Dê prazo às do quadrante 2 para evitar novas urgências.</span>`
+      : `<span class="eis-saude ok">✅ Bom equilíbrio: há mais itens agendados (${n.q2}) do que urgências (${n.q1}).</span>`;
+    const quad = id => `<section class="eis-q ${id}" data-eis-q="${id}" aria-label="${EIS[id].t}">
+        <header class="eis-q-cab"><span class="eis-q-n">${EIS[id].n}</span><div class="eis-q-t"><b>${EIS[id].ic} ${EIS[id].t}</b><small>${EIS[id].s}</small></div><span class="eis-q-cont">${n[id]}</span></header>
+        <div class="eis-q-dica">${EIS[id].dica}</div>
+        <div class="eis-q-lista">${grupos[id].length ? grupos[id].map(([a, k]) => eisCard(a, k)).join('') : `<div class="eis-vazio"><span>${id === 'q1' ? '🎉' : '✨'}</span>${id === 'q1' ? 'Nenhuma urgência agora.' : 'Nada por aqui.'}</div>`}</div>
+      </section>`;
+    return `<div class="eis-resumo">
+        <div class="eis-kpis">${['q1', 'q2', 'q3', 'q4'].map(id => `<button type="button" class="eis-kpi ${id}" data-eis-foco="${id}"><b>${n[id]}</b><span>${EIS[id].ic} ${EIS[id].t}</span></button>`).join('')}
+          <div class="eis-kpi neutro"><b>${venc}</b><span>⏰ Vencidas</span></div><div class="eis-kpi neutro"><b>${semPrazo}</b><span>🗓️ Sem prazo</span></div><div class="eis-kpi neutro"><b>${semCi}</b><span>👀 Sem ciente de todos</span></div></div>
+        ${tot ? `<div class="eis-barra-dist" role="img" aria-label="Distribuição por quadrante">${['q1', 'q2', 'q3', 'q4'].filter(id => n[id]).map(id => `<span class="${id}" style="flex:${n[id]}" title="${EIS[id].t}: ${n[id]} (${Math.round(n[id] * 100 / tot)}%)">${Math.round(n[id] * 100 / tot)}%</span>`).join('')}</div>` : ''}
+        ${saude}</div>
+      <div class="eis-grade">
+        <div class="eis-canto"></div><div class="eis-eixo x urg">⚡ URGENTE</div><div class="eis-eixo x">🕰️ NÃO URGENTE</div>
+        <div class="eis-eixo y imp"><span>⭐ IMPORTANTE</span></div>${quad('q1')}${quad('q2')}
+        <div class="eis-eixo y"><span>NÃO IMPORTANTE</span></div>${quad('q3')}${quad('q4')}
+      </div>
+      <details class="eis-regras"><summary>Como a matriz classifica</summary><ul>
+        <li><b>Importante</b>: criticidade Extrema urgência, 0 · Crítico ou 1 · Regular.</li>
+        <li><b>Urgente</b>: Extrema urgência ou Crítico; prazo vencido ou que vence em até 2 dias; ou criticidade 1 sem prazo aberta há 7 dias ou mais.</li>
+        <li>Quem abriu a ação / providência, o Diretor ou o CTA Administrador pode <b>arrastar o cartão</b> (ou usar ↔️ Mover) para outro quadrante e definir o 📅 prazo. Para voltar ao automático, use ↔️ Mover → 🤖 Automático.</li>
+        <li>Toque no cartão para ver detalhes, envolvidos e dar ciente.</li></ul></details>`;
+  }
+  function eisPreencherFotos(box) {
+    const fazer = () => box.querySelectorAll('.eis-av[data-foto]').forEach(async el => { const url = await fotoDe(el.dataset.foto); if (url) { el.style.backgroundImage = `url("${url}")`; el.classList.add('foto'); } });
+    if (Object.keys(FOTOS).length) fazer(); else carregarIndiceFotos().then(fazer);
+  }
+  function desenharMatrizEis() { const box = $('#eis-box'); if (!box) return; box.innerHTML = htmlMatrizEis(); eisPreencherFotos(box); }
+  async function eisMudar(corpo, msgOk) {
+    try { await api('/api/avisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) }); await carregarTeam(); if (msgOk) $('#tm-msg').textContent = msgOk; }
+    catch (er) { $('#tm-msg').textContent = er.message; carregarTeam(); }
+  }
+  function eisMoverPara(id, q) {
+    const a = ((TM.av || {}).itens || []).find(x => x.id === id); if (!a) return;
+    const auto = eisClassificar({ ...a, quadrante: '' }).auto, alvo = q === 'auto' || q === auto ? '' : q;
+    if ((a.quadrante || '') === alvo) return;
+    a.quadrante = alvo; a.quadPor = NOME || meuUsuario; desenharMatrizEis();
+    eisMudar({ acao: 'quadrante', id, quadrante: alvo }, alvo ? `Movida para ${EIS[alvo].ic} ${EIS[alvo].t}.` : 'De volta à classificação automática.');
+  }
+  document.addEventListener('click', async e => {
+    const t = e.target;
+    const vista = t.closest('[data-av-vista]'); if (vista) { eisVista(vista.dataset.avVista); desenharTeam(); return; }
+    const fil = t.closest('[data-eis-filtro]'); if (fil) { EIS_ST.filtro = fil.dataset.eisFiltro; document.querySelectorAll('[data-eis-filtro]').forEach(b => b.classList.toggle('ativa', b === fil)); desenharMatrizEis(); return; }
+    const foco = t.closest('[data-eis-foco]'); if (foco) { const s = document.querySelector(`.eis-q.${foco.dataset.eisFoco}`); s?.scrollIntoView({ behavior: 'smooth', block: 'center' }); s?.classList.remove('pisca'); void s?.offsetWidth; s?.classList.add('pisca'); return; }
+    const abrir = t.closest('[data-eis-abrir]'); if (abrir) { TM.aba = 'chamados'; eisVista('matriz'); desenharTeam(); setTimeout(() => document.querySelector(`[data-eis-foco="${abrir.dataset.eisAbrir}"]`)?.click(), 60); return; }
+    const mv = t.closest('[data-eis-mover]');
+    if (mv) {
+      const a = TM.av.itens.find(x => x.id === mv.dataset.eisMover), k = eisClassificar(a);
+      const v = await dialogo({ titulo: '↔️ Mover na matriz', texto: `<b>${esc(a.titulo)}</b><br><small>Automático: ${EIS[k.auto].ic} ${EIS[k.auto].t} (${esc(k.motivo)})</small>`,
+        botoes: [...['q1', 'q2', 'q3', 'q4'].filter(q => q !== k.q).map(q => [q, `${EIS[q].ic} ${EIS[q].t}`]), ...(k.manual ? [['auto', '🤖 Automático']] : []), ['nao', 'Cancelar']] });
+      if (v && v !== 'nao') eisMoverPara(a.id, v);
+      return;
+    }
+    const pz = t.closest('[data-eis-prazo]');
+    if (pz) {
+      const a = TM.av.itens.find(x => x.id === pz.dataset.eisPrazo);
+      const loc = a.quando ? new Date(new Date(a.quando).getTime() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : '';
+      const v = await dialogo({ titulo: '📅 Prazo da ação / providência', texto: esc(a.titulo), extra: `<input type="datetime-local" id="eis-prazo-in" class="eis-prazo-in" value="${loc}">`,
+        botoes: [['nao', 'Cancelar'], ...(a.quando ? [['limpar', 'Remover prazo']] : []), ['sim', 'Salvar prazo', 'primario']] });
+      const val = document.querySelector('#eis-prazo-in')?.value || '';
+      if (v === 'sim' && val) eisMudar({ acao: 'prazo', id: a.id, quando: new Date(val).toISOString() }, 'Prazo atualizado.');
+      else if (v === 'limpar') eisMudar({ acao: 'prazo', id: a.id, quando: '' }, 'Prazo removido.');
+      return;
+    }
+    const card = t.closest('.eis-card');
+    if (card && !t.closest('button, a, input')) card.classList.toggle('aberto');
+  });
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('eis-card')) { e.preventDefault(); e.target.classList.toggle('aberto'); } });
+  document.addEventListener('input', e => { if (e.target.id === 'eis-busca') { EIS_ST.busca = e.target.value; desenharMatrizEis(); } });
+  // arrastar e soltar entre quadrantes
+  document.addEventListener('dragstart', e => { const c = e.target.closest?.('.eis-card[draggable="true"]'); if (!c) return; e.dataTransfer.setData('text/eis', c.dataset.eisId); e.dataTransfer.effectAllowed = 'move'; c.classList.add('arrastando'); document.querySelector('.eis-grade')?.classList.add('arrastando'); });
+  document.addEventListener('dragend', () => { document.querySelectorAll('.arrastando, .eis-q.alvo').forEach(x => x.classList.remove('arrastando', 'alvo')); });
+  document.addEventListener('dragover', e => { const q = e.target.closest?.('.eis-q'); if (!q || !e.dataTransfer.types.includes('text/eis')) return; e.preventDefault(); document.querySelectorAll('.eis-q.alvo').forEach(x => x !== q && x.classList.remove('alvo')); q.classList.add('alvo'); });
+  document.addEventListener('drop', e => { const q = e.target.closest?.('.eis-q'); const id = e.dataTransfer.getData('text/eis'); if (!q || !id) return; e.preventDefault(); q.classList.remove('alvo'); eisMoverPara(id, q.dataset.eisQ); });
   function formAvisoTeam(tipo, op = {}) {
     const A = op.av || TM.av, reu = tipo === 'reuniao' || tipo === 'curso', curso = tipo === 'curso', crits = A.criticidades || {};
     const alvo = op.alvo || '#tav-form', depois = op.depois || carregarTeam;
@@ -4062,6 +4214,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       </div>
       <div class="tmd-grade">
         ${cartao('🛠️ Ações / Providências abertas por criticidade', htmlChamados, true)}
+        ${cartao('🎯 Matriz de Eisenhower', htmlEisMini(abertos))}
         ${cartao('Alocação do pessoal de campo', rosca(comContrato, semContrato))}
         ${cartao('Equipe por nível', barras(porNivel, 'pessoas'))}
         ${porSup.length ? cartao('Alocados × Cobertura de Férias por supervisor', htmlPorSup, true) : ''}
@@ -4069,6 +4222,12 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
         ${cartao('Quem mais acessa o CTA', barras(topAcessos, 'acessos'))}
         ${cartao('Pontos de atenção', alertas ? `<ul class="tmd-alertas">${alertas}</ul>` : '<div class="tm-nada">✅ Tudo em ordem.</div>')}
       </div></div>`;
+  }
+  function htmlEisMini(abertos) {
+    const n = { q1: 0, q2: 0, q3: 0, q4: 0 }; for (const a of abertos) n[eisClassificar(a).q]++;
+    return `<div class="eis-mini"><span class="eis-mini-e">⚡ Urgente</span><span class="eis-mini-e">🕰️ Não urgente</span>
+      ${['q1', 'q2', 'q3', 'q4'].map(q => `<button type="button" class="eis-mini-q ${q}" data-eis-abrir="${q}" title="${EIS[q].s}"><b>${n[q]}</b><span>${EIS[q].ic} ${EIS[q].t}</span></button>`).join('')}</div>
+      <button type="button" class="btn-mini tmd-ch-ir" data-eis-abrir="q1">Abrir a Matriz de Eisenhower →</button>`;
   }
   function htmlContratos() {
     const d = TM.dados, eu = d.eu.usuario;

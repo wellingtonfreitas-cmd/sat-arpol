@@ -24,6 +24,9 @@ const CRITICIDADE = {
 const LIDERANCA = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor'];
 const podeCriar = u => LIDERANCA.includes(u.nivel);
 const podeExtremo = u => u.nivel === 'diretor' || u.nivel === 'admin';
+// mover na Matriz de Eisenhower / mudar o prazo: quem abriu, Diretor ou CTA Administrador
+const podeMover = (a, u) => k(a.de.usuario) === k(u.usuario) || u.nivel === 'admin' || u.nivel === 'diretor';
+const QUADS = ['q1', 'q2', 'q3', 'q4'];
 const hojeBR = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 const diaDe = iso => iso ? new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }) : '';
 const amanhaBR = () => { const d = new Date(hojeBR() + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
@@ -50,6 +53,8 @@ function publico(a, u) {
     titulo: a.titulo, texto: a.texto, local: a.local || '', quando: a.quando || '', organizador: a.organizador || '',
     de: a.de, criadoEm: a.criadoEm, encerrado: !!a.encerrado, encerradoEm: a.encerradoEm || null, encerradoPor: a.encerradoPor ? (a.nomes?.[k(a.encerradoPor)] || (k(a.encerradoPor) === k(a.de.usuario) ? a.de.nome : a.encerradoPor)) : '', lembrete: lembreteAtivo(a) && !!a.ciente[l],
     meu: k(a.de.usuario) === l, pendente: pendente(a, u.usuario),
+    // Matriz de Eisenhower: quadrante escolhido à mão (vazio = automático) e quem pode mexer
+    quadrante: a.quadrante || '', quadPor: a.quadPor || '', quadEm: a.quadEm || '', podeMover: a.tipo === 'chamado' && podeMover(a, u),
     // quem criou (ou administrador) vê a lista de participantes com o ✓ de ciente
     participantes: (k(a.de.usuario) === l || u.nivel === 'admin' || u.nivel === 'diretor')
       ? a.para.map(p => ({ usuario: p, nome: a.nomes?.[k(p)] || p, ciente: a.ciente[k(p)] || null })) : undefined,
@@ -102,6 +107,27 @@ async function acao(dados, u) {
       av.encerrado = true; av.encerradoEm = new Date().toISOString(); av.encerradoPor = u.usuario;
     });
     return { ok: true };
+  }
+  if (a === 'quadrante' || a === 'prazo') {
+    let ok = false;
+    await loja.alterar(d => {
+      const av = (d.itens || []).find(x => x.id === dados.id);
+      if (!av || av.tipo !== 'chamado') throw new Error('Ação / Providência não encontrada.');
+      if (!podeMover(av, u)) throw new Error('Só quem abriu, o Diretor ou o CTA Administrador pode mudar a prioridade.');
+      if (av.encerrado) throw new Error('Esta ação / providência já foi encerrada.');
+      if (a === 'quadrante') {
+        const q = String(dados.quadrante || '');
+        if (q && !QUADS.includes(q)) throw new Error('Quadrante inválido.');
+        if (q) { av.quadrante = q; av.quadPor = u.nome || u.usuario; av.quadEm = new Date().toISOString(); }
+        else { delete av.quadrante; delete av.quadPor; delete av.quadEm; }
+      } else {
+        const q = dados.quando ? new Date(dados.quando) : null;
+        if (dados.quando && isNaN(q)) throw new Error('Data inválida.');
+        av.quando = q ? q.toISOString() : '';
+      }
+      ok = true;
+    });
+    return { ok };
   }
   // excluir o registro de um chamado/reunião ENCERRADO: só quem abriu ou o CTA Administrador
   if (a === 'apagar') {

@@ -1851,3 +1851,115 @@ html:not(.tema-claro) .bkp-tamanho b { color: #FBCB03; }
 .ia-prov { display: grid; gap: 6px; margin-top: 6px; }
 .ia-prov-res { font-size: 12px; line-height: 1.55; }
 .ia-prov-res code { font-size: 11px; }
+
+/* =====================================================================
+   CTA Team · Matriz de Eisenhower
+   ===================================================================== */
+.eis-barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 14px; }
+.eis-seg { display: inline-flex; padding: 4px; border-radius: 999px; background: rgba(138,148,166,.12); border: 1px solid var(--borda); gap: 2px; }
+.eis-seg button { font: inherit; font-size: 13.5px; font-weight: 700; padding: 8px 16px; border: 0; border-radius: 999px; background: transparent; color: var(--suave); cursor: pointer; transition: background .2s, color .2s; white-space: nowrap; }
+.eis-seg button:hover { color: var(--texto); }
+.eis-seg button.ativa { background: linear-gradient(135deg, #2B347B, #3d4aa8); color: #fff; box-shadow: 0 4px 14px rgba(43,52,123,.35); }
+.eis-seg.peq button { font-size: 12.5px; padding: 6px 12px; }
+.eis-seg.peq button.ativa { background: var(--painel); color: var(--texto); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+#eis-busca { flex: 1 1 200px; min-width: 180px; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--borda); background: var(--painel); color: var(--texto); font: inherit; font-size: 13.5px; }
+.eis { --q1: #e5483b; --q2: #4b5bd6; --q3: #f48a0d; --q4: #8a94a6; }
+html.tema-claro .eis, html.tema-claro .eis-mini { --q2: #2B347B; }
+.eis-mini { --q1: #e5483b; --q2: #4b5bd6; --q3: #f48a0d; --q4: #8a94a6; }
+
+/* resumo */
+.eis-resumo { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.eis-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.eis-kpi { --qc: var(--suave); font: inherit; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--borda);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--qc) 16%, var(--painel)), var(--painel) 70%); color: var(--texto); cursor: pointer; position: relative; overflow: hidden; }
+.eis-kpi::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--qc); }
+.eis-kpi b { font-size: 24px; line-height: 1.1; color: var(--qc); } .eis-kpi span { font-size: 12px; color: var(--suave); font-weight: 600; }
+.eis-kpi.neutro { cursor: default; } .eis-kpi.neutro b { color: var(--texto); } .eis-kpi.neutro::before { background: var(--borda); }
+.eis-kpi.q1 { --qc: var(--q1); } .eis-kpi.q2 { --qc: var(--q2); } .eis-kpi.q3 { --qc: var(--q3); } .eis-kpi.q4 { --qc: var(--q4); }
+button.eis-kpi:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(0,0,0,.12); }
+.eis-barra-dist { display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 2px; background: var(--borda); }
+.eis-barra-dist span { min-width: 26px; font-size: 9.5px; font-weight: 800; color: #fff; display: grid; place-items: center; }
+.eis-barra-dist .q1 { background: var(--q1); } .eis-barra-dist .q2 { background: var(--q2); } .eis-barra-dist .q3 { background: var(--q3); } .eis-barra-dist .q4 { background: var(--q4); }
+.eis-saude { font-size: 13px; padding: 8px 12px; border-radius: 10px; }
+.eis-saude.alerta { background: rgba(244,138,13,.13); color: #c2690a; } .eis-saude.ok { background: rgba(34,197,94,.12); color: #16a34a; }
+
+/* grade 2×2 com eixos */
+.eis-grade { display: grid; grid-template-columns: 30px 1fr 1fr; grid-template-rows: auto auto auto; gap: 12px; }
+.eis-eixo { font-size: 11.5px; font-weight: 800; letter-spacing: .14em; color: var(--suave); display: flex; align-items: center; justify-content: center; }
+.eis-eixo.x { padding: 6px; border-radius: 999px; background: rgba(138,148,166,.1); }
+.eis-eixo.x.urg { color: var(--q1); background: color-mix(in srgb, var(--q1) 10%, transparent); }
+.eis-eixo.y { border-radius: 999px; background: rgba(138,148,166,.1); }
+.eis-eixo.y span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+.eis-eixo.y.imp { color: var(--q2); background: color-mix(in srgb, var(--q2) 12%, transparent); }
+.eis-q { --qc: var(--q4); display: flex; flex-direction: column; min-height: 240px; border-radius: 20px; border: 1px solid color-mix(in srgb, var(--qc) 35%, var(--borda));
+  background: radial-gradient(120% 70% at 100% 0%, color-mix(in srgb, var(--qc) 18%, transparent), transparent 60%), color-mix(in srgb, var(--qc) 5%, var(--painel));
+  box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 8px 24px rgba(0,0,0,.08); overflow: hidden; transition: box-shadow .2s, transform .2s, outline-color .2s; outline: 3px dashed transparent; outline-offset: -6px; }
+.eis-q.q1 { --qc: var(--q1); } .eis-q.q2 { --qc: var(--q2); } .eis-q.q3 { --qc: var(--q3); }
+.eis-q-cab { display: flex; align-items: center; gap: 12px; padding: 14px 16px 8px; }
+.eis-q-n { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 19px; font-weight: 900; color: #fff;
+  background: linear-gradient(140deg, var(--qc), color-mix(in srgb, var(--qc) 65%, #000)); box-shadow: 0 6px 14px color-mix(in srgb, var(--qc) 40%, transparent); flex: none; }
+.eis-q-t { display: flex; flex-direction: column; min-width: 0; } .eis-q-t b { font-size: 16.5px; color: var(--texto); letter-spacing: .01em; } .eis-q-t small { font-size: 12px; color: var(--suave); }
+.eis-q-cont { margin-left: auto; min-width: 34px; padding: 4px 10px; text-align: center; border-radius: 999px; font-weight: 900; font-size: 15px; color: var(--qc); background: color-mix(in srgb, var(--qc) 15%, transparent); }
+.eis-q-dica { font-size: 12px; color: var(--suave); padding: 0 16px 10px; border-bottom: 1px solid color-mix(in srgb, var(--qc) 18%, transparent); }
+.eis-q-lista { display: flex; flex-direction: column; gap: 9px; padding: 12px; max-height: 520px; overflow: auto; flex: 1; }
+.eis-q.alvo { outline-color: var(--qc); transform: scale(1.01); box-shadow: 0 12px 34px color-mix(in srgb, var(--qc) 35%, transparent); }
+.eis-grade.arrastando .eis-q:not(.alvo) { opacity: .85; }
+.eis-q.pisca { animation: eisPisca 1.1s ease; }
+@keyframes eisPisca { 0%, 100% { box-shadow: 0 8px 24px rgba(0,0,0,.08); } 35% { box-shadow: 0 0 0 4px var(--qc), 0 12px 30px color-mix(in srgb, var(--qc) 45%, transparent); } }
+.eis-vazio { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--suave); font-size: 13px; padding: 24px 8px; text-align: center; }
+.eis-vazio span { font-size: 30px; opacity: .8; }
+
+/* cartões */
+.eis-card { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 11px 12px 10px 15px; border-radius: 14px; background: var(--painel); color: var(--texto);
+  border: 1px solid var(--borda); box-shadow: 0 2px 8px rgba(0,0,0,.07); cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.eis-card::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 0 4px 4px 0; background: #f5c518; }
+.eis-card.verde::before { background: #22c55e; } .eis-card.vermelho::before { background: #ef4444; } .eis-card.extremo::before { background: #7a0000; }
+.eis-card.extremo { box-shadow: 0 0 0 2px rgba(122,0,0,.35), 0 4px 14px rgba(122,0,0,.2); }
+.eis-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,.14); }
+.eis-card:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
+.eis-card[draggable="true"] { cursor: grab; } .eis-card.arrastando { opacity: .45; transform: rotate(-1.5deg); }
+.eis-card.vencido { border-color: rgba(239,68,68,.55); }
+.eis-card-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+.eis-crit { font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: #f5c518; color: #3a2a00; }
+.eis-crit.verde { background: #22c55e; color: #fff; } .eis-crit.vermelho { background: #ef4444; color: #fff; } .eis-crit.extremo { background: #7a0000; color: #fff; }
+.eis-prazo { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(138,148,166,.14); color: var(--suave); }
+.eis-prazo.vencido { background: #ef4444; color: #fff; animation: eisPulsa 1.8s infinite; } .eis-prazo.hoje { background: rgba(239,68,68,.16); color: #ef4444; }
+.eis-prazo.logo { background: rgba(244,138,13,.16); color: #e07a00; } .eis-prazo.folga { background: rgba(34,197,94,.13); color: #16a34a; }
+@keyframes eisPulsa { 50% { box-shadow: 0 0 0 4px rgba(239,68,68,.22); } }
+.eis-card-tit { font-size: 14.5px; font-weight: 800; line-height: 1.3; }
+.eis-motivo { font-size: 11.5px; color: var(--suave); } .eis-motivo.manual { color: var(--azul); font-weight: 600; }
+.eis-rod { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.eis-avs { display: flex; align-items: center; }
+.eis-av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 800; color: #fff; background: var(--c, #64748b) center/cover no-repeat;
+  border: 2px solid var(--painel); margin-left: -7px; flex: none; position: relative; }
+.eis-av:first-child { margin-left: 0; } .eis-av.foto { color: transparent; }
+.eis-av.autor { box-shadow: 0 0 0 2px var(--azul); } .eis-av.ok::after, .eis-av.pend::after { content: ''; position: absolute; right: -2px; bottom: -2px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--painel); }
+.eis-av.ok::after { background: #22c55e; } .eis-av.pend::after { background: #f59e0b; }
+.eis-av.mais { background: rgba(138,148,166,.35); color: var(--texto); }
+.eis-ci { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 800; color: var(--suave); }
+.eis-ci i { width: 20px; height: 20px; border-radius: 50%; background: conic-gradient(#22c55e calc(var(--p) * 1%), rgba(138,148,166,.25) 0); -webkit-mask: radial-gradient(circle 6px, transparent 98%, #000 100%); mask: radial-gradient(circle 6px, transparent 98%, #000 100%); }
+.eis-det { display: none; flex-direction: column; gap: 8px; padding-top: 8px; margin-top: 2px; border-top: 1px dashed var(--borda); cursor: default; }
+.eis-card.aberto .eis-det { display: flex; } .eis-card.aberto { cursor: default; transform: none; }
+.eis-det p { margin: 0; font-size: 13px; opacity: .9; white-space: pre-wrap; } .eis-det-m { font-size: 12px; color: var(--suave); }
+.eis-bts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .eis-bts .btn-ciente { margin-top: 0; }
+.eis-regras { margin-top: 14px; font-size: 13px; color: var(--suave); } .eis-regras summary { cursor: pointer; font-weight: 700; }
+.eis-regras ul { margin: 8px 0 0; padding-left: 20px; line-height: 1.55; } .eis-regras b { color: var(--texto); }
+.eis-prazo-in { width: 100%; box-sizing: border-box; margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--borda); background: transparent; color: var(--texto); font: inherit; font-size: 15px; }
+
+/* mini matriz no Dashboard do Team */
+.eis-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.eis-mini-e { font-size: 10.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--suave); text-align: center; }
+.eis-mini-q { --qc: var(--q4); font: inherit; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; border-radius: 14px; cursor: pointer; color: var(--texto);
+  border: 1px solid color-mix(in srgb, var(--qc) 35%, var(--borda)); background: linear-gradient(150deg, color-mix(in srgb, var(--qc) 20%, var(--painel)), var(--painel)); transition: transform .15s; }
+.eis-mini-q:hover { transform: translateY(-2px); }
+.eis-mini-q.q1 { --qc: var(--q1); } .eis-mini-q.q2 { --qc: var(--q2); } .eis-mini-q.q3 { --qc: var(--q3); }
+.eis-mini-q b { font-size: 26px; line-height: 1; color: var(--qc); } .eis-mini-q span { font-size: 12px; font-weight: 700; color: var(--suave); }
+
+@media (max-width: 760px) {
+  .eis-grade { grid-template-columns: 1fr; }
+  .eis-canto, .eis-eixo { display: none; }
+  .eis-q { min-height: 0; } .eis-q-lista { max-height: none; }
+  .eis-barra { flex-direction: column; align-items: stretch; } .eis-seg { overflow-x: auto; }
+  #eis-busca { flex: none; }
+}
+@media (prefers-reduced-motion: reduce) { .eis-prazo.vencido, .eis-q.pisca { animation: none; } .eis-card, .eis-q { transition: none; } }
