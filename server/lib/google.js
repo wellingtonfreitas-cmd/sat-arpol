@@ -90,6 +90,42 @@ async function gerarTextoCom(model, { sistema = '', usuario = '', json = false, 
   return { texto: textoDe(j), modelo: model };
 }
 
+// ---------- conversa no formato da Anthropic (texto, fotos e PDFs) → Gemini ----------
+// mensagens: [{ role: 'user'|'assistant', content: 'texto' | [{type:'text'|'image'|'document', ...}] }]
+function partesDe(content) {
+  if (typeof content === 'string') return [{ text: content }];
+  return (Array.isArray(content) ? content : []).map(b => {
+    if (!b || typeof b !== 'object') return null;
+    if (b.type === 'text') return { text: String(b.text || '') };
+    if ((b.type === 'image' || b.type === 'document') && b.source && b.source.type === 'base64')
+      return { inlineData: { mimeType: b.source.media_type || (b.type === 'document' ? 'application/pdf' : 'image/jpeg'), data: b.source.data } };
+    return null;
+  }).filter(Boolean);
+}
+async function conversar({ sistema = '', mensagens = [], maxTokens, json = false, buscaWeb = false }) {
+  const contents = mensagens.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: partesDe(m.content) })).filter(c => c.parts.length);
+  const corpo = model => ({
+    ...(sistema ? { systemInstruction: { parts: [{ text: sistema }] } } : {}),
+    contents,
+    ...(buscaWeb ? { tools: [{ google_search: {} }] } : {}),
+    generationConfig: { ...(json && !buscaWeb ? { responseMimeType: 'application/json' } : {}), ...(maxTokens ? { maxOutputTokens: maxTokens } : {}) },
+  });
+  const preferido = await modelo('texto');
+  let j, model = preferido;
+  try { j = await chamar(model, 'generateContent', corpo(model), 2); }
+  catch (e) {
+    // sem a busca na internet (não liberada) ou modelo ocupado: tenta de novo de forma mais simples
+    if (buscaWeb && e.status === 400) return conversar({ sistema, mensagens, maxTokens, json });
+    if (!e.status || ![404, 400, 429, 503].includes(e.status) || preferido === PADRAO.texto) throw e;
+    model = PADRAO.texto; j = await chamar(model, 'generateContent', corpo(model), 3);
+  }
+  const c = (j.candidates || [])[0] || {};
+  if (c.finishReason === 'MAX_TOKENS' && !textoDe(j)) throw new Error('a resposta da IA ficou grande demais; envie menos coisa por vez.');
+  const web = ((c.groundingMetadata || {}).groundingChunks || []).map(g => g.web).filter(w => w && w.uri)
+    .map(w => ({ arquivo: w.title || 'página da internet', tipo: 'web', link: w.uri }));
+  return { texto: textoDe(j), web, modelo: model };
+}
+
 // ---------- vetores da busca (1536 números, o mesmo tamanho da coluna do banco) ----------
 async function vetores(textos, tarefa = 'RETRIEVAL_DOCUMENT') {
   // lotes pequenos e novas tentativas: a cota gratuita do Google limita pedidos por minuto
@@ -188,4 +224,4 @@ async function diagnostico() {
 // Google em uso: existe a chave e o administrador não forçou IA_PROVEDOR=openai
 const usar = () => ativo() && String(process.env.IA_PROVEDOR || '').toLowerCase() !== 'openai';
 
-module.exports = { usar, ativo, conta, modelo, gerarTexto, vetores, transcrever, transcreverComTempo, falar, tokenLive, paraGemini, diagnostico };
+module.exports = { usar, ativo, conta, modelo, gerarTexto, conversar, vetores, transcrever, transcreverComTempo, falar, tokenLive, paraGemini, diagnostico };

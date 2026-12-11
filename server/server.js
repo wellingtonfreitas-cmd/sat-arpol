@@ -678,9 +678,21 @@ const servidor = http.createServer(async (req, res) => {
       // GET = diagnóstico; POST = repassa o pedido montado pelo app à API da Anthropic e devolve em streaming.
       if (rota === '/api/ler-documento') {
         if (!auth.podeAbrir(usuario, 'supply')) return enviar(res, 403, { erro: 'O CTA Supply não está liberado no seu cadastro.' });
-        const chave = process.env.ANTHROPIC_API_KEY, modelo = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
-        if (req.method === 'GET') return enviar(res, 200, { ok: !!chave, chave: !!chave, codigo_exigido: false, codigo_ok: true, modelo });
+        const g = require('./lib/google'), pg = g.usar();
+        const chave = process.env.ANTHROPIC_API_KEY, modelo = pg ? 'Google ' + await g.modelo('texto') : process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
+        if (req.method === 'GET') return enviar(res, 200, { ok: pg || !!chave, chave: pg || !!chave, codigo_exigido: false, codigo_ok: true, modelo });
         if (req.method !== 'POST') return enviar(res, 405, { erro: 'Use POST.' });
+        if (pg) {
+          // Google (Gemini): lê o pedido montado pelo app (formato da Anthropic) e devolve no mesmo formato de streaming que o app espera
+          let ped; try { ped = JSON.parse((await lerCorpo(req, 9 * 1024 * 1024)).toString('utf8')); } catch { return enviar(res, 413, { erro: 'Arquivo grande demais para uma leitura. Envie fotos das páginas ou um PDF menor.' }); }
+          let r;
+          try { r = await g.conversar({ sistema: ped.system || '', mensagens: ped.messages || [], maxTokens: Math.max(Number(ped.max_tokens) || 8000, 8000), json: true }); }
+          catch (e) { return enviar(res, 502, { erro: e.limite ? 'O Google limitou o uso agora. Aguarde um minuto e tente de novo.' : 'A IA do Google recusou a leitura: ' + e.message }); }
+          res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache', ...CORS });
+          res.write('data: ' + JSON.stringify({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: r.texto || '' } }) + '\n\n');
+          res.write('data: ' + JSON.stringify({ type: 'message_stop' }) + '\n\n');
+          return res.end();
+        }
         if (!chave) return enviar(res, 500, { erro: 'A leitura de documentos precisa da variável ANTHROPIC_API_KEY no servidor do CTA (Render).' });
         let corpo; try { corpo = await lerCorpo(req, 9 * 1024 * 1024); } catch { return enviar(res, 413, { erro: 'Arquivo grande demais para uma leitura. Envie fotos das páginas ou um PDF menor.' }); }
         let r;

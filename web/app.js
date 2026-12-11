@@ -1297,7 +1297,7 @@
       subTeam.innerHTML = '<span class="rot-sub">Abas do Team:</span>';
       for (const [v, nome] of ABAS_TEAM_CAD) subTeam.appendChild(chip('team-' + v, nome));
       // Matriz de Eisenhower: Supervisor ou acima já tem; abaixo, só o CTA Administrador libera
-      if (NIVEIS_MATRIZ.includes(opc.nivel)) subTeam.insertAdjacentHTML('beforeend', '<span class="chip-mod marcado desligado" title="Supervisor ou acima já tem a sua matriz">🎯 Matriz de Eisenhower (automática)</span>');
+      if (NIVEIS_MATRIZ.includes(opc.nivel)) subTeam.insertAdjacentHTML('beforeend', '<label class="chip-mod marcado desligado" title="Supervisor ou acima já tem a sua matriz"><input type="checkbox" checked disabled> 🎯 Matriz de Eisenhower (automática)</label>');
       else if (souAdmin) subTeam.appendChild(chip('team-matriz', '🎯 Matriz de Eisenhower', 'chip-matriz'));
       raiz.appendChild(subTeam);
     }
@@ -1424,7 +1424,8 @@
     for (const u of ordem) {
       if (u.ativo && !u.bloqueado && (souAdmin || podeMexer(u) || u.usuario === meuUsuario)) totalAtivos++;
     }
-    for (const u of ordem) {
+    // um cadastro com problema não pode esconder os outros: cada linha é montada à parte
+    for (const u of ordem) try {
       // Cadastros ativos: sem os desativados e sem os bloqueados (cada um tem a sua aba)
       if (!u.ativo || u.bloqueado) continue;
       if (!souAdmin && !podeMexer(u) && u.usuario !== meuUsuario) continue;
@@ -1536,7 +1537,7 @@
         abrir(CAD_ABERTOS.has(u.usuario));
         cab.addEventListener('click', () => abrir(!l.classList.contains('aberto'))); }
       box.appendChild(l);
-    }
+    } catch (er) { console.error('Cadastro de ' + u.usuario + ' não pôde ser mostrado:', er); }
     if (!n) box.innerHTML = '<div class="vazio">Nenhum cadastro encontrado.</div>';
     // aviso claro quando um filtro está escondendo cadastros
     const info = $('#cad-filtro-info');

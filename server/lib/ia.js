@@ -71,8 +71,9 @@ function montarContexto(trechos, videos) {
 }
 
 async function responder({ historico, pergunta, trechos, videos, voz, nome, dadosCta }) {
+  const google = require('./google');
   const chave = process.env.ANTHROPIC_API_KEY;
-  if (!chave) throw new Error('ANTHROPIC_API_KEY não configurada no servidor.');
+  if (!chave && !google.usar()) throw new Error('A IA não está configurada no servidor.');
 
   const mensagens = [
     ...historico.slice(-10).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content).slice(0, 4000) })),
@@ -81,6 +82,15 @@ async function responder({ historico, pergunta, trechos, videos, voz, nome, dado
   // A API exige que a conversa comece pelo usuário
   while (mensagens.length && mensagens[0].role !== 'user') mensagens.shift();
 
+  // Google (Gemini) ativo: responde por ele, com a busca do Google quando precisar
+  if (google.usar()) {
+    let g;
+    try { g = await google.conversar({ sistema: PERSONA + GENERO(voz) + (nome ? `\n\nO técnico se chama ${nome}.` : ''), mensagens, maxTokens: 1600, buscaWeb: process.env.BUSCA_INTERNET !== 'nao' }); }
+    catch (e) { console.error('[CTA] Google respondeu com erro:', e.message); throw new Error(e.limite ? 'muitas perguntas ao mesmo tempo. Aguarde alguns segundos e tente de novo.' : 'o serviço de IA está instável agora. Tente de novo em instantes.'); }
+    let ids = [];
+    const limpo = String(g.texto || '').replace(/\n{3,}/g, '\n\n').trim().replace(/^\s*VIDEOS:\s*(.+)$/im, (_, lista) => { ids = lista.split(/[,\s]+/).map(s => s.trim()).filter(Boolean); return ''; }).trim();
+    return { texto: limpo, idsVideos: ids, web: g.web.filter((w, i, a) => a.findIndex(x => x.link === w.link) === i).slice(0, 6) };
+  }
   const BUSCA_WEB = process.env.BUSCA_INTERNET === 'nao' ? [] : [{
     type: 'web_search_20250305', name: 'web_search', max_uses: 3,
     user_location: { type: 'approximate', country: 'BR', timezone: 'America/Sao_Paulo' },
@@ -131,6 +141,14 @@ async function responder({ historico, pergunta, trechos, videos, voz, nome, dado
 
 // Pesquisa na internet para a conversa em tempo real: devolve um resumo técnico curto, sem citar fontes no texto
 async function pesquisarInternet(pergunta) {
+  const google = require('./google');
+  if (google.usar() && process.env.BUSCA_INTERNET !== 'nao') {
+    try {
+      const g = await google.conversar({ sistema: 'Você apoia um técnico de climatização e refrigeração (HVAC-R) no Brasil. Pesquise na internet (priorize fabricantes e manuais) e responda em português, de forma técnica, objetiva e curta (até 8 frases), sem mencionar fontes ou sites no texto. Se houver valores exatos, informe-os.',
+        mensagens: [{ role: 'user', content: pergunta }], maxTokens: 700, buscaWeb: true });
+      return { texto: String(g.texto || '').trim(), web: g.web };
+    } catch (e) { console.error('[CTA] pesquisa no Google falhou', e.message); return null; }
+  }
   const chave = process.env.ANTHROPIC_API_KEY;
   if (!chave || process.env.BUSCA_INTERNET === 'nao') return null;
   const r = await fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com') + '/v1/messages', {

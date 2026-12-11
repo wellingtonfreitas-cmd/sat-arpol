@@ -9,6 +9,15 @@ const ST = ['A Iniciar', 'Em Andamento', 'Aguardando', 'Concluído'];
 const VERIF = ['Aprov.', 'Reprov.', 'Aprov. com Pendência'];
 
 async function ia(sistema, usuario, maxTokens = 8000) {
+  const google = require('./google');
+  if (google.usar()) {
+    let g;
+    try { g = await google.conversar({ sistema, mensagens: [{ role: 'user', content: usuario }], maxTokens: Math.max(maxTokens, 16000), json: true }); }
+    catch (e) { throw new Error(e.limite ? 'O Google limitou o uso agora. Aguarde um minuto e tente de novo.' : 'A IA não respondeu (' + (e.status || e.message) + '). Tente de novo em instantes.'); }
+    const txt = String(g.texto || ''), ini = txt.indexOf('{'), fim = txt.lastIndexOf('}');
+    if (ini < 0 || fim < ini) throw new Error('A IA não devolveu um resultado legível.');
+    try { return JSON.parse(txt.slice(ini, fim + 1)); } catch { throw new Error('A IA devolveu um resultado incompleto (arquivo grande demais?). Tente enviar menos arquivos por vez.'); }
+  }
   const chave = process.env.ANTHROPIC_API_KEY;
   if (!chave) throw new Error('A IA não está configurada no servidor (ANTHROPIC_API_KEY).');
   const r = await fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com') + '/v1/messages', {
