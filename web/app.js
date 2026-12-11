@@ -3903,9 +3903,9 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     const saude = !tot ? '' : venc ? `<span class="eis-saude alerta">⚠️ ${venc} ${venc === 1 ? 'item vencido' : 'itens vencidos'}: estão no quadro de 15 dias. Resolva ou ajuste o prazo.</span>`
       : `<span class="eis-saude ok">✅ Nada vencido. ${n.q1} ${n.q1 === 1 ? 'item' : 'itens'} para os próximos 15 dias.</span>`;
     const quad = id => `<section class="eis-q ${id}" data-eis-q="${id}" aria-label="${EIS[id].t}">
-        <header class="eis-q-cab"><span class="eis-q-n">${EIS[id].n}</span><div class="eis-q-t"><b>${EIS[id].ic} ${EIS[id].t}</b><small>${EIS[id].s} · ${EIS[id].de ? EIS[id].de + ' a ' + EIS[id].d + ' dias' : 'vencidas até 15 dias'}</small></div><span class="eis-q-cont">${n[id]}</span></header>
+        <header class="eis-q-cab"><span class="eis-q-n">${EIS[id].n}</span><div class="eis-q-t"><b>${EIS[id].ic} ${EIS[id].t}</b><small>${EIS[id].s} · ${EIS[id].de ? EIS[id].de + ' a ' + EIS[id].d + ' dias' : 'vencidas até 15 dias'}</small></div><span class="eis-q-cont">${n[id]}</span><button type="button" class="eis-q-mais" data-mz-nova="${id}" title="Incluir tarefa em ${EIS[id].t.toLowerCase()}" aria-label="Incluir tarefa em ${EIS[id].t.toLowerCase()}">+</button></header>
         <div class="eis-q-dica">${EIS[id].dica}</div>
-        <div class="eis-q-lista">${grupos[id].length ? grupos[id].map(([a, k]) => a._tarefa ? mzCard(a, k) : eisCard(a, k)).join('') : `<div class="eis-vazio"><span>${id === 'q1' ? '🎉' : '✨'}</span>${id === 'q1' ? 'Nada para os próximos 15 dias.' : 'Nada por aqui.'}</div>`}</div>
+        <div class="eis-q-lista">${grupos[id].length ? grupos[id].map(([a, k]) => a._tarefa ? mzCard(a, k) : eisCard(a, k)).join('') : `<button type="button" class="eis-vazio mz-vazio" data-mz-nova="${id}"><span>➕</span>Toque para incluir uma tarefa ${id === 'q1' ? 'para os próximos 15 dias' : 'aqui'}</button>`}</div>
       </section>`;
     return `<div class="eis-resumo">
         <div class="eis-kpis">${['q1', 'q2', 'q3', 'q4'].map(id => `<button type="button" class="eis-kpi ${id}" data-eis-foco="${id}"><b>${n[id]}</b><span>${EIS[id].ic} ${EIS[id].t}</span></button>`).join('')}
@@ -3932,12 +3932,12 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       <div class="eis-card-top"><span class="eis-crit mz-tag">📝 Minha tarefa · ${pr[2]}</span><span class="eis-prazo ${pc}">${pt}</span></div>
       <div class="eis-card-tit">${esc(t.titulo)}</div>
       <div class="eis-motivo">🤖 ${esc(k.motivo)}</div>
-      <div class="eis-rod mz-rod"><button type="button" class="mz-feito" data-mz-concluir="${esc(t.id)}" title="Marcar como concluída">✓ Concluir</button></div>
+      <div class="eis-rod mz-rod"><span class="mz-ico"><button type="button" data-mz-editar="${esc(t.id)}" title="Editar" aria-label="Editar">✏️</button><button type="button" data-mz-apagar="${esc(t.id)}" title="Excluir" aria-label="Excluir">🗑️</button></span>
+        <button type="button" class="mz-feito" data-mz-concluir="${esc(t.id)}" title="Marcar como concluída">✓ Concluir</button></div>
       <div class="eis-det">
         ${t.texto ? `<p>${esc(t.texto)}</p>` : ''}
         <div class="eis-det-m">criada em ${new Date(t.criadoEm).toLocaleDateString('pt-BR')}${t.quando ? ' · prazo ' + new Date(t.quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</div>
-        <div class="eis-bts"><button type="button" class="btn-mini" data-eis-prazo="${esc(t.id)}">📅 Prazo</button><button type="button" class="btn-mini" data-eis-mover="${esc(t.id)}">↔️ Mover</button>
-          <button type="button" class="btn-mini" data-mz-editar="${esc(t.id)}">✏️ Editar</button><button type="button" class="btn-mini" data-mz-apagar="${esc(t.id)}">🗑️ Excluir</button></div>
+        <div class="eis-bts"><button type="button" class="btn-mini" data-eis-prazo="${esc(t.id)}">📅 Prazo</button><button type="button" class="btn-mini" data-eis-mover="${esc(t.id)}">↔️ Mover</button></div>
       </div></article>`;
   }
   function mzConcluidas() {
@@ -3946,8 +3946,9 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     return `<details class="tav-fechados mz-feitas"><summary>✅ Tarefas concluídas (${f.length})</summary>${f.slice(0, 60).map(t => `<div class="mz-feita"><span><b>${esc(t.titulo)}</b><small>concluída em ${new Date(t.feitoEm).toLocaleDateString('pt-BR')}</small></span>
       <button type="button" class="btn-mini" data-mz-reabrir="${esc(t.id)}">↩️ Reabrir</button><button type="button" class="btn-mini" data-mz-apagar="${esc(t.id)}">🗑️</button></div>`).join('')}</details>`;
   }
-  function mzForm(t) {
-    const loc = t?.quando ? new Date(new Date(t.quando).getTime() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : '';
+  function mzForm(t, janela) {
+    const q0 = t?.quando ? new Date(t.quando) : EIS[janela] ? eisFimJanela(janela) : null;
+    const loc = q0 ? new Date(q0.getTime() - q0.getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : '';
     const pri = t?.prioridade || 'media';
     $('#mz-form').innerHTML = `<form class="tav-novo mz-novo" id="mz-novo" autocomplete="off">
       <div class="tav-tit2">${t ? '✏️ Editar tarefa' : '📝 Nova tarefa na minha matriz'}</div>
@@ -4000,7 +4001,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     const abertos = eisItens().map(a => [a, eisClassificar(a)]);
     const por = Object.fromEntries(ids.map(id => [id, abertos.filter(([, k]) => k.q === id).sort((x, y) => y[1].ordem - x[1].ordem)]));
     const venc = id => por[id].filter(([, k]) => k.dias != null && k.dias < 0).length;
-    $('#eisz-in').innerHTML = `<div class="eisz-cab"><span class="eisz-tit">🎯 Minha Matriz de Eisenhower</span>${q ? '' : '<span class="eisz-sub">Os 4 quadrantes</span>'}</div>
+    $('#eisz-in').innerHTML = `<div class="eisz-cab"><span class="eisz-tit">🎯 Matriz de Eisenhower</span>${q ? '' : '<span class="eisz-sub">Os 4 quadrantes</span>'}</div>
       <div class="eisz-grade ${q ? 'um' : ''}">${ids.map(id => `<section class="eis-q ${id}">
         <header class="eis-q-cab"><span class="eis-q-n">${EIS[id].n}</span><div class="eis-q-t"><b>${EIS[id].ic} ${EIS[id].t}</b><small>${EIS[id].s} · ${EIS[id].de ? EIS[id].de + ' a ' + EIS[id].d + ' dias' : 'vencidas até 15 dias'}</small></div>
           <span class="eis-q-cont">${por[id].length}</span></header>
@@ -4048,7 +4049,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       else if (v === 'limpar') eisMudar({ acao: 'prazo', id: a.id, quando: '' }, 'Prazo removido.', url);
       return;
     }
-    if (t.closest('[data-mz-nova]')) return mzForm(null);
+    const nv = t.closest('[data-mz-nova]'); if (nv) return mzForm(null, nv.dataset.mzNova);
     const ed_ = t.closest('[data-mz-editar]'); if (ed_) return mzForm(eisAchar(ed_.dataset.mzEditar));
     const cc = t.closest('[data-mz-concluir]'); if (cc) { cc.disabled = true; return eisMudar({ acao: 'concluir', id: cc.dataset.mzConcluir }, '✅ Tarefa concluída.', '/api/matriz'); }
     const ra = t.closest('[data-mz-reabrir]'); if (ra) return eisMudar({ acao: 'reabrir', id: ra.dataset.mzReabrir }, 'Tarefa reaberta.', '/api/matriz');
@@ -4065,7 +4066,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   document.addEventListener('dragover', e => { const q = e.target.closest?.('.eis-q'); if (!q || !e.dataTransfer.types.includes('text/eis')) return; e.preventDefault(); document.querySelectorAll('.eis-q.alvo').forEach(x => x !== q && x.classList.remove('alvo')); q.classList.add('alvo'); });
   document.addEventListener('drop', e => { const q = e.target.closest?.('.eis-q'); const id = e.dataTransfer.getData('text/eis'); if (!q || !id) return; e.preventDefault(); q.classList.remove('alvo'); eisMoverPara(id, q.dataset.eisQ); });
   function desenharMatrizTeam(box) {
-    box.innerHTML = `<div class="tav-cab eis-cab"><div><b>🎯 Minha Matriz de Eisenhower</b><span>Controle individual: só você preenche e só você vê. Suas tarefas separadas pelo prazo: 15, 30, 60 e 90 dias. Arraste um cartão para mudar o prazo.</span></div>
+    box.innerHTML = `<div class="tav-cab eis-cab"><div><b>🎯 Matriz de Eisenhower</b><span>Controle individual: só você preenche e só você vê. Suas tarefas separadas pelo prazo: 15, 30, 60 e 90 dias. Arraste um cartão para mudar o prazo.</span></div>
         <button type="button" class="btn-primario" data-mz-nova>📝 Nova tarefa</button></div>
       <div id="mz-form"></div>
       <div class="eis-barra">
@@ -4338,7 +4339,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       </div>
       <div class="tmd-grade">
         ${cartao('🛠️ Ações / Providências abertas por criticidade', htmlChamados, true)}
-        ${(d.abasTeam || []).includes('matriz') ? cartao('🎯 Minha Matriz de Eisenhower', htmlEisMini(eisItens())) : ''}
+        ${(d.abasTeam || []).includes('matriz') ? cartao('🎯 Matriz de Eisenhower', htmlEisMini(eisItens())) : ''}
         ${cartao('Alocação do pessoal de campo', rosca(comContrato, semContrato))}
         ${cartao('Equipe por nível', barras(porNivel, 'pessoas'))}
         ${porSup.length ? cartao('Alocados × Cobertura de Férias por supervisor', htmlPorSup, true) : ''}

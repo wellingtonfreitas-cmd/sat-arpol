@@ -2004,3 +2004,12 @@ html.tema-claro .eis-crit.mz-tag { color: #6d28d9; }
 .mz-feitas { margin-top: 16px; }
 .mz-feita { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--borda); margin-bottom: 6px; color: var(--texto); }
 .mz-feita span { flex: 1; display: flex; flex-direction: column; } .mz-feita b { text-decoration: line-through; opacity: .75; font-size: 13.5px; } .mz-feita small { color: var(--suave); font-size: 11.5px; }
+/* matriz editável: + por quadro e ícones no cartão */
+.eis-q-mais { width: 34px; height: 34px; border-radius: 10px; border: 1px dashed color-mix(in srgb, var(--qc) 60%, transparent); background: transparent; color: var(--qc); font-size: 22px; font-weight: 800; line-height: 1; cursor: pointer; flex: none; }
+.eis-q-mais:hover { background: var(--qc); color: #fff; border-style: solid; }
+button.mz-vazio { font: inherit; width: 100%; border: 2px dashed color-mix(in srgb, var(--qc) 35%, var(--borda)); border-radius: 14px; background: transparent; cursor: pointer; }
+button.mz-vazio:hover { background: color-mix(in srgb, var(--qc) 8%, transparent); color: var(--texto); }
+.mz-rod { justify-content: space-between !important; }
+.mz-ico { display: flex; gap: 4px; }
+.mz-ico button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--borda); background: transparent; cursor: pointer; font-size: 14px; }
+.mz-ico button:hover { background: rgba(138,148,166,.15); }
