@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=177">
+  <link rel="stylesheet" href="style.css?v=178">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -358,6 +358,14 @@
       <button class="fechar" data-fechar>&times;</button>
       <div class="crz-escala" id="crz-escala"><div class="crz-in" id="crz-in"></div></div>
       <div class="crz-nome" id="crz-nome"></div>
+    </div>
+  </div>
+
+  <!-- Quadrante da Matriz de Eisenhower ampliado (o bot mostra a pedido: "mostra a matriz de 15 dias") -->
+  <div id="modal-eisz" class="modal oculto">
+    <div class="caixa eisz-caixa">
+      <button class="fechar" data-fechar>&times;</button>
+      <div id="eisz-in" class="eis eisz"></div>
     </div>
   </div>
 
@@ -810,10 +818,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=177"></script>
+  <script src="versao.js?v=178"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=177"></script>
+  <script src="app.js?v=178"></script>
 </body>
 </html>

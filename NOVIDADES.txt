@@ -1,3 +1,3 @@
-CTA V.177
+CTA V.178
 
-Matriz de Eisenhower por prazo: 15, 30, 60 e 90 dias; mover um cartão ajusta o prazo
+Bot mostra ampliado o quadrante pedido da Matriz de Eisenhower (15, 30, 60 ou 90 dias, ou a matriz inteira); 'fechar' ou 'voltar' fecha

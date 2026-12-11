@@ -158,6 +158,15 @@ const FERRAMENTAS = [
   },
   {
     type: 'function',
+    name: 'mostrar_matriz',
+    description: 'Mostra AMPLIADO na tela um quadrante da Matriz de Eisenhower das Ações / Providências do CTA Team (ou a matriz inteira). Quadrantes por prazo: 1 = até 15 dias (superior esquerdo, "fazer agora", inclui vencidas); 2 = até 30 dias (superior direito, "programar"); 3 = até 60 dias (inferior esquerdo, "planejar"); 4 = até 90 dias (inferior direito, "acompanhar"). Use SEMPRE que pedirem a matriz, um quadrante ou quadro (ex.: "mostra a matriz de 15 dias", "primeiro quadrante", "quadro de 60 dias", "o de baixo à direita"). Com a matriz na tela, "voltar"/"fechar" só fecham (o app já fecha).',
+    parameters: { type: 'object', properties: {
+      quadrante: { type: 'string', enum: ['1', '2', '3', '4', 'todos'], description: '1 = 15 dias, 2 = 30 dias, 3 = 60 dias, 4 = 90 dias; todos = matriz inteira.' },
+      pedido: { type: 'string', description: 'O pedido nas palavras do usuário.' },
+    }, required: ['quadrante'] },
+  },
+  {
+    type: 'function',
     name: 'mostrar_cracha',
     description: 'Mostra na tela, ampliado, o CRACHÁ de um colaborador. Use SEMPRE que o usuário disser o nome de um colaborador (sozinho ou pedindo para ver/mostrar o crachá, a foto ou "quem é"). Se não achar, o resultado manda dizer "Registro não localizado". Com o crachá na tela, "voltar", "fecha", "fechar" ou "fechar crachá" só FECHAM o crachá (o app já fecha sozinho; responda no máximo "Fechado").',
     parameters: { type: 'object', properties: { nome: { type: 'string', description: 'O nome do colaborador como foi dito (ex.: "Thiago Souza", "Wellington").' } }, required: ['nome'] },

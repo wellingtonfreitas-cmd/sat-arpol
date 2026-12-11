@@ -354,7 +354,14 @@
       adicionar('sat', 'Abri a janela de edição: escolha o arquivo, confira o pedido e toque em ✨ Editar com IA. Antes de substituir o original, você vê como ficou.');
       ocupado = false; return;
     }
-    if (fecharCrachaSePedir(texto)) { adicionar('sat', 'Crachá fechado.'); ocupado = false; return; }
+    if (fecharCrachaSePedir(texto)) { adicionar('sat', 'Fechado.'); ocupado = false; return; }
+    // "mostra a matriz de 15 dias", "primeiro quadrante", "quadro de 60 dias": quadrante ampliado na tela
+    const tq = semAcento(texto);
+    if (/eisenhower|aisenhower|\bmatriz\b|\bquadrante/.test(tq) || (/\bquadro\b/.test(tq) && eisQuadranteDe(texto) && /\b(dias|primeiro|segundo|terceiro|quarto|ultimo|superior|inferior|um|dois|tres|quatro|[1-4])\b/.test(tq) && !/eletric|comando|distribui|forca/.test(tq))) {
+      const r = await mostrarQuadrante(texto);
+      adicionar('sat', r.ok ? r.resumo : 'Não consegui: ' + r.motivo + '.');
+      ocupado = false; return;
+    }
     // "mostra o crachá do João" ou só o nome de um colaborador: crachá ampliado na tela
     if (/\bcrach[aá]/i.test(texto) || texto.split(/\s+/).length <= 4 && !/[?]/.test(texto)) {
       const lista = await pessoasCracha();
@@ -890,7 +897,7 @@
           let args = {}; try { args = JSON.parse(ev.arguments || '{}'); } catch {}
           // com o crachá ampliado aberto, "voltar"/"fechar" (destino principal) só fecha o crachá
           const fechaCrz = crachaAberto() && /^(principal|inicio|voltar|fechar|home|tela principal)?$/i.test(semAcento(args.destino || '').trim());
-          if (fechaCrz) $('#modal-crz').classList.add('oculto');
+          if (fechaCrz) { $('#modal-crz').classList.add('oculto'); $('#modal-eisz').classList.add('oculto'); }
           const resultado = fechaCrz ? { ok: true, aberto: 'crachá fechado' } : await irPara(args.destino || '', args.nome || '', args.aba || '');
           if (RT.dc?.readyState === 'open') {
             RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id, output: JSON.stringify(resultado) } }));
@@ -904,6 +911,16 @@
           if (RT.dc?.readyState === 'open') {
             RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id,
               output: JSON.stringify({ ok: true, balao: 'aberto', instrucao: 'Diga em uma frase curta que é para digitar o código no balão, para evitar erro de entendimento e ir direto à análise. Depois aguarde.' }) } }));
+            RT.dc.send(JSON.stringify({ type: 'response.create' }));
+          }
+          break;
+        }
+        if (ev.name === 'mostrar_matriz') {
+          let args = {}; try { args = JSON.parse(ev.arguments || '{}'); } catch {}
+          let r; try { r = await mostrarQuadrante(String(args.quadrante || '') + ' ' + (args.pedido || '')); } catch (e) { r = { ok: false, motivo: e.message }; }
+          if (RT.dc?.readyState === 'open') {
+            RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id,
+              output: JSON.stringify(r.ok ? { ...r, instrucao: 'Em UMA frase curta: diga que o quadrante está na tela e quantas ações há (e quantas vencidas, se houver). Não leia a lista.' } : { ok: false, motivo: r.motivo, instrucao: 'Explique o motivo em uma frase curta.' }) } }));
             RT.dc.send(JSON.stringify({ type: 'response.create' }));
           }
           break;
@@ -3706,11 +3723,11 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     return { melhor: res.length ? res[0].p : null, outros: res.filter(x => x !== res[0] && topo - x.s < 0.05).map(x => x.p) };
   }
   // "voltar", "fecha", "fechar", "fechar crachá" (o reconhecimento às vezes ouve "carrão") fecham o crachá ampliado
-  const RX_FECHAR_CRZ = /^(?:(?:bot|cyberbot|one|ok)[, ]+)?(?:pode\s+|por favor\s+)?(?:volta|voltar|fecha|fechar|fechou|sair|sai|tira|tirar)(?:\s+(?:o|a|esse|essa|este|esta))?(?:\s+(?:cracha|crachas|carrao|carao|craxa|crach|tela|janela|isso|foto|imagem))?(?:\s+(?:por favor|ai|aí))?[.!]*$/;
-  const crachaAberto = () => !$('#modal-crz').classList.contains('oculto');
+  const RX_FECHAR_CRZ = /^(?:(?:bot|cyberbot|one|ok)[, ]+)?(?:pode\s+|por favor\s+)?(?:volta|voltar|fecha|fechar|fechou|sair|sai|tira|tirar)(?:\s+(?:o|a|esse|essa|este|esta))?(?:\s+(?:cracha|crachas|carrao|carao|craxa|crach|tela|janela|isso|foto|imagem|matriz|quadrante|quadro))?(?:\s+(?:por favor|ai|aí))?[.!]*$/;
+  const crachaAberto = () => !$('#modal-crz').classList.contains('oculto') || !$('#modal-eisz').classList.contains('oculto');
   function fecharCrachaSePedir(texto) {
     if (!crachaAberto() || !RX_FECHAR_CRZ.test(semAcento(String(texto || '').trim()).replace(/[.!?,]+$/, ''))) return false;
-    $('#modal-crz').classList.add('oculto'); return true;
+    $('#modal-crz').classList.add('oculto'); $('#modal-eisz').classList.add('oculto'); return true;
   }
   async function mostrarCrachaDe(frase) {
     crCarregarFontes();
@@ -3908,6 +3925,38 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   async function eisMudar(corpo, msgOk) {
     try { await api('/api/avisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) }); await carregarTeam(); if (msgOk) $('#tm-msg').textContent = msgOk; }
     catch (er) { $('#tm-msg').textContent = er.message; carregarTeam(); }
+  }
+  // Bot: identifica o quadrante pedido ("matriz de 15 dias", "primeiro quadrante", "superior direito", "planejar"…)
+  function eisQuadranteDe(frase) {
+    const m = /^\s*([1-4])\b/.exec(String(frase || '')); if (m) return 'q' + m[1];
+    const t = ' ' + semAcento(String(frase || '')).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ') + ' ';
+    if (/ (15|quinze) /.test(t) || / (q ?1|1|um|primeiro|primeira) (quadrante|quadro)| (quadrante|quadro) (1|um) /.test(t) || /superior (a )?esquerd|cima (a )?esquerd|esquerd\w* (de )?cima|esquerd\w* superior|fazer agora|vencid|urgent/.test(t)) return 'q1';
+    if (/ (30|trinta) /.test(t) || / (q ?2|2|dois|segundo|segunda) (quadrante|quadro)| (quadrante|quadro) (2|dois) /.test(t) || /superior (a )?direit|cima (a )?direit|direit\w* (de )?cima|direit\w* superior|programar/.test(t)) return 'q2';
+    if (/ (60|sessenta) /.test(t) || / (q ?3|3|tres|terceiro|terceira) (quadrante|quadro)| (quadrante|quadro) (3|tres) /.test(t) || /inferior (a )?esquerd|baixo (a )?esquerd|esquerd\w* (de )?baixo|esquerd\w* inferior|planejar/.test(t)) return 'q3';
+    if (/ (90|noventa) /.test(t) || / (q ?4|4|quatro|quarto|quarta|ultimo|ultima) (quadrante|quadro)| (quadrante|quadro) (4|quatro) /.test(t) || /inferior (a )?direit|baixo (a )?direit|direit\w* (de )?baixo|direit\w* inferior|acompanhar/.test(t)) return 'q4';
+    return '';
+  }
+  async function mostrarQuadrante(frase) {
+    const [dt, av] = await Promise.all([api('/api/team').catch(() => null), api('/api/avisos').catch(() => null)]);
+    if (dt && !(dt.abasTeam || []).includes('chamados')) return { ok: false, motivo: 'a aba Ações / Providências do CTA Team não está liberada no seu cadastro' };
+    if (!av) return { ok: false, motivo: 'não consegui carregar as ações / providências' };
+    if (dt) TM.dados = dt; TM.av = av;
+    const q = eisQuadranteDe(frase), ids = q ? [q] : ['q1', 'q2', 'q3', 'q4'];
+    const abertos = (av.itens || []).filter(a => a.tipo === 'chamado' && !a.encerrado).map(a => [a, eisClassificar(a)]);
+    const por = Object.fromEntries(ids.map(id => [id, abertos.filter(([, k]) => k.q === id).sort((x, y) => y[1].ordem - x[1].ordem)]));
+    const venc = id => por[id].filter(([, k]) => k.dias != null && k.dias < 0).length;
+    $('#eisz-in').innerHTML = `<div class="eisz-cab"><span class="eisz-tit">🎯 Matriz de Eisenhower</span>${q ? '' : '<span class="eisz-sub">Os 4 quadrantes</span>'}</div>
+      <div class="eisz-grade ${q ? 'um' : ''}">${ids.map(id => `<section class="eis-q ${id}">
+        <header class="eis-q-cab"><span class="eis-q-n">${EIS[id].n}</span><div class="eis-q-t"><b>${EIS[id].ic} ${EIS[id].t}</b><small>${EIS[id].s} · ${EIS[id].de ? EIS[id].de + ' a ' + EIS[id].d + ' dias' : 'vencidas até 15 dias'}</small></div>
+          <span class="eis-q-cont">${por[id].length}</span></header>
+        <div class="eis-q-dica">${EIS[id].dica}${venc(id) ? ` <b class="eisz-venc">⏰ ${venc(id)} vencida${venc(id) === 1 ? '' : 's'}</b>` : ''}</div>
+        <div class="eis-q-lista">${por[id].length ? por[id].map(([a, k]) => eisCard(a, k)).join('') : '<div class="eis-vazio"><span>✨</span>Nenhuma ação / providência neste quadrante.</div>'}</div></section>`).join('')}</div>`;
+    $('#modal-crz').classList.add('oculto'); $('#modal-eisz').classList.remove('oculto'); eisPreencherFotos($('#eisz-in'));
+    const n = ids.reduce((s, id) => s + por[id].length, 0), v = ids.reduce((s, id) => s + venc(id), 0);
+    const nome = q ? `o ${EIS[q].n}º quadrante (${EIS[q].t.toLowerCase()})` : 'a Matriz de Eisenhower';
+    return { ok: true, quadrante: q ? EIS[q].n : 'todos', nome: q ? EIS[q].t : 'Matriz completa', total: n, vencidas: v,
+      titulos: ids.flatMap(id => por[id].slice(0, 5).map(([a]) => a.titulo)),
+      resumo: `Aqui está ${nome}: ${n} ${n === 1 ? 'ação / providência' : 'ações / providências'}${v ? `, ${v} vencida${v === 1 ? '' : 's'}` : ''}.` };
   }
   const eisFimJanela = q => { const d = new Date(); d.setDate(d.getDate() + EIS[q].d); d.setHours(18, 0, 0, 0); return d; };
   function eisMoverPara(id, q) {

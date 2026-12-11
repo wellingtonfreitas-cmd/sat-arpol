@@ -1973,3 +1973,18 @@ button.eis-kpi:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(
 .eis-grade { grid-template-columns: 1fr 1fr; }
 .eis-mini-q small { font-size: 11px; color: var(--suave); }
 @media (max-width: 760px) { .eis-linha-tempo { display: none; } }
+/* Quadrante da matriz ampliado (pedido ao bot) */
+.eisz-caixa { display: block; width: min(1280px, 96vw); max-width: none; max-height: 92vh; overflow: auto; padding: 22px 24px; }
+.eisz-cab { display: flex; align-items: baseline; gap: 12px; margin: 0 40px 14px 0; }
+.eisz-tit { font-size: 22px; font-weight: 900; color: var(--texto); } .eisz-sub { color: var(--suave); font-size: 14px; }
+.eisz-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.eisz-grade.um { grid-template-columns: 1fr; }
+.eisz-grade.um .eis-q { min-height: 60vh; }
+.eisz-grade.um .eis-q-cab { padding: 20px 22px 10px; } .eisz-grade.um .eis-q-n { width: 56px; height: 56px; font-size: 28px; border-radius: 16px; }
+.eisz-grade.um .eis-q-t b { font-size: 26px; } .eisz-grade.um .eis-q-t small { font-size: 14.5px; } .eisz-grade.um .eis-q-cont { font-size: 22px; padding: 6px 16px; }
+.eisz-grade.um .eis-q-dica { font-size: 14.5px; padding: 0 22px 14px; }
+.eisz-grade.um .eis-q-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); align-content: start; gap: 12px; max-height: none; padding: 16px; }
+.eisz-grade.um .eis-card-tit { font-size: 17px; } .eisz-grade.um .eis-vazio { grid-column: 1 / -1; font-size: 16px; }
+.eisz-grade .eis-q-lista { max-height: 28vh; }
+.eisz-venc { color: #ef4444; margin-left: 6px; }
+@media (max-width: 760px) { .eisz-grade { grid-template-columns: 1fr; } .eisz-caixa { padding: 16px 12px; } .eisz-grade.um .eis-q-lista { grid-template-columns: 1fr; } }
