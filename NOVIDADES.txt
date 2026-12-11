@@ -1,3 +1,3 @@
-CTA V.186
+CTA V.187
 
-Estoque HVAC: barra de abas sem cortes; revisão geral sem erros
+Projeto novo: planilha do UACE em branco como base, preenchida pelos arquivos (atividades do plano com datas, status, observações e tarefas); extração mais precisa

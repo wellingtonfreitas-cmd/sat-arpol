@@ -2602,10 +2602,10 @@
   $('#im-rev-todos').addEventListener('change', e => { const vis = new Set([...document.querySelectorAll('#im-rev-lista [data-ev]')].map(x => x.dataset.ev)); IMPL_AN.eventos.forEach(ev => { if (vis.has(ev.id)) ev.sel = e.target.checked; }); desenharRevisaoImpl(); });
   $('#im-rev-voltar').addEventListener('click', () => { mostrarRevisaoImpl(false); abrirJanelaImpl(implAdd); });
   // ---------- salvar a análise: CSV (Excel) e HTML editável (pode voltar em "Novas informações") ----------
-  const CAB_EV = ['ID', 'Incluir', 'Data', 'Hora', 'Tipo', 'Pavimento', 'Local', 'TAG', 'O que aconteceu', 'Apontamentos', 'Situação', 'Resultado', 'Retorno / solução', 'Responsável', 'Autor', 'Atualiza', 'Fase', 'Mensagens'];
+  const CAB_EV = ['ID', 'Incluir', 'Data', 'Hora', 'Tipo', 'Pavimento', 'Local', 'TAG', 'O que aconteceu', 'Apontamentos', 'Situação', 'Resultado', 'Retorno / solução', 'Responsável', 'Autor', 'Atualiza', 'Fase', 'Mensagens', 'Início', 'Fim', 'Tarefas feitas'];
   const brData = iso => iso ? iso.split('-').reverse().join('/') : '';
   const linhasEventos = () => IMPL_AN.eventos.map(e => [e.id, e.sel ? 'Sim' : 'Não', brData(e.data), e.hora || '', (TIPOS_EV[e.tipo] || [, e.tipo])[1], e.pav || '', e.local || '', e.tag || '', e.desc || '', (e.itens || []).join(' | '),
-    SIT_EV[e.status] || e.status || '', e.resultado || '', e.retorno || '', e.resp || '', e.autor || '', e.ref || '', e.fase || '', (e.m || []).join(', ')]);
+    SIT_EV[e.status] || e.status || '', e.resultado || '', e.retorno || '', e.resp || '', e.autor || '', e.ref || '', e.fase || '', (e.m || []).join(', '), brData(e.ini), brData(e.fim), (e.tarefas || []).join(' | ')]);
   const linhasConversa = () => IMPL_AN.conversas.flatMap(c => c.msgs.map(m => [m.n, brData(m.data), m.hora, m.autor, m.msg, m.anexo, m.evento, c.nome]));
   const CAB_CONV = ['Nº', 'Data', 'Hora', 'Autor', 'Mensagem', 'Anexo', 'Evento', 'Conversa'];
   const nomeBaseImpl = () => `${(implAdd ? implAdd.nome : IMPL_AN.nome || 'projeto').replace(/[^\w-]+/g, '_')}_${new Date().toISOString().slice(0, 10)}`;

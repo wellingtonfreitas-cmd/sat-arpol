@@ -22,8 +22,8 @@ const chaveTag = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const ddmm = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '';
 const isoOk = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '';
 
-function sisEventos(fases, tags, abertos, pavs = []) {
-  return `Você é o analista de implantação da Arpol (manutenção de climatização/HVAC).
+function sisEventos(fases, tags, abertos, pavs = [], plano = []) {
+  return `Você é o analista de implantação da Arpol (manutenção de climatização/HVAC), extremamente rigoroso e preciso.
 Recebe um trecho de conversa do WhatsApp de um projeto. Cada mensagem vem numa linha: "#N DD/MM/AAAA HH:MM Autor: texto".
 Extraia os EVENTOS do projeto. Responda SÓ com JSON: {"emp":{"nome":"","cliente":"","local":""},"eventos":[ ... ]}
 Cada evento:
@@ -31,7 +31,8 @@ Cada evento:
  "autor":"quem relatou","pav":"pavimento/andar (use a lista de pavimentos do projeto)","local":"ambiente/sala","tag":"TAG do equipamento, se citada","equip":"tipo de equipamento","serie":"nº de série, se citado",
  "desc":"o que foi pedido/aconteceu (até 200 caracteres, claro e objetivo)","itens":["cada problema/apontamento técnico separado, curto"],
  "status":"aberto|andamento|aguardando|resolvido","retorno":"resposta/solução dada e quando (DD/MM HH:MM)","resp":"Contratada|Cliente|Contratada / Cliente",
- "fase":"só para atividade: uma das fases da lista","ref":"só para atualizacao: id do item já aberto (ex.: E12, CH-01, OC-03, AT-02)","resultado":"só para verificacao: Aprov.|Reprov.|Aprov. com Pendência"}
+ "fase":"só para atividade: uma das fases da lista","ref":"só para atualizacao: id do item já aberto ou da atividade do PLANO (ex.: 1.3, E12, CH-01, OC-03, AT-02)","resultado":"só para verificacao: Aprov.|Reprov.|Aprov. com Pendência",
+ "ini":"só para atualizacao de atividade do PLANO: data de início real AAAA-MM-DD, se o texto mostrar","fim":"idem: data de conclusão real","tarefas":["só para atualizacao do PLANO: texto EXATO das tarefas da atividade que o texto mostra como feitas"]}
 Como classificar:
 - chamado: pedido de atendimento do cliente/usuário (sala quente, vazamento, ruído, equipamento desligado…). Se a solução aparece depois no trecho, junte no MESMO evento (status "resolvido", retorno com a solução e o horário).
 - ocorrencia: falha técnica relevante, troca de peça, problema de obra/infraestrutura, acidente, pendência técnica.
@@ -45,7 +46,20 @@ Como classificar:
   isolamento/filtros: "isolamento danificado", "sem filtro"; acesso/obra: "sem acesso para manutenção", "alçapão a ampliar", "acesso inadequado", "rack próximo ao equipamento";
   cadastro: "série divergente do cadastro", "código não consta na planilha"; identificação: "sem etiqueta TAG", "placa de identificação ausente"; teste: "não testado", "reverificar".
 - decisao (acordo/definição), pendencia (algo em aberto que depende de alguém), informativo (escopo, contatos-chave SEM telefone, horários, regras do local).
-- atualizacao: a mensagem resolve ou muda a situação de um item JÁ ABERTO da lista abaixo. Use "ref" com o id e NÃO crie outro evento.
+- atualizacao: a mensagem resolve ou muda a situação de um item JÁ ABERTO da lista abaixo, ou mostra o andamento de uma ATIVIDADE DO PLANO. Use "ref" com o id e NÃO crie outro evento.
+- PLANO DE IMPLANTAÇÃO (estrutura padrão da Arpol): quando o texto mostrar que uma etapa do plano começou, avançou ou terminou
+  (ex.: "mobilização concluída", "inventário do 3º andar finalizado", "treinamento da equipe amanhã", "entregamos o as built"),
+  gere UM evento "atualizacao" com "ref" = id da atividade do plano, "status" (andamento/resolvido/aguardando), "ini"/"fim" quando houver data,
+  "retorno" com o resumo do que foi feito, e em "tarefas" as tarefas daquela atividade que ficaram prontas (copie o texto exato da lista).
+  Prefira SEMPRE atualizar a atividade do plano a criar uma "atividade" nova; crie "atividade" só se não existir nada equivalente no plano.
+Regras de precisão (obrigatórias):
+- Leia o trecho inteiro antes de responder. Um fato = um evento; junte pergunta, resposta e solução do mesmo assunto num evento só.
+- Status: "resolvido" só se o texto confirmar a conclusão/solução; "andamento" se começou e não terminou; "aguardando" se depende de terceiro,
+  peça, acesso ou do cliente; senão "aberto". Na dúvida, NÃO marque como resolvido.
+- Datas: use a data da mensagem; "hoje/ontem/amanhã/segunda" convertem a partir dela; ano ausente = ano da mensagem. Nunca invente data.
+- TAG: só preencha se o texto citar o equipamento (ou se ele for inequívoco pela lista de TAGs); escreva igual à lista. Não chute.
+- Não repita evento que já está na lista de itens abertos: use "atualizacao".
+- Textos curtos, técnicos e objetivos, em português correto; não copie gírias nem mensagens inteiras.
 - Ignore cumprimentos, "ok", "obrigado", figurinhas, mídia sem contexto e conversa pessoal.
 - Seja fiel ao texto: não invente nada. Todo evento precisa listar em "m" os números das mensagens de origem.
 - "data"/"hora" = da primeira mensagem do evento. Datas sempre AAAA-MM-DD.
@@ -54,7 +68,9 @@ Como classificar:
 TAGs conhecidas do projeto (use exatamente esta escrita quando o equipamento citado for um deles): ${tags.slice(0, 400).join(', ')}` : ''}${pavs.length ? `
 Pavimentos do projeto (use exatamente estes códigos em "pav"): ${pavs.join(', ')}` : ''}${abertos.length ? `
 Itens JÁ ABERTOS (para "atualizacao"):
-${abertos.slice(-120).join('\n')}` : ''}`;
+${abertos.slice(-120).join('\n')}` : ''}${plano.length ? `
+ATIVIDADES DO PLANO (id · fase · atividade · situação · tarefas):
+${plano.join('\n')}` : ''}`;
 }
 
 // tenta casar a TAG citada com uma TAG conhecida do projeto
@@ -116,6 +132,8 @@ const limparEvento = (e, fases) => ({
   status: STATUS[e.status] ? e.status : 'aberto', resp: ['Contratada', 'Cliente', 'Contratada / Cliente'].includes(e.resp) ? e.resp : 'Contratada',
   fase: fases.includes(e.fase) ? e.fase : '', ref: String(e.ref || '').slice(0, 12), resultado: VERIF.includes(e.resultado) ? e.resultado : '',
   m: (Array.isArray(e.m) ? e.m : []).map(Number).filter(Number.isFinite).slice(0, 30),
+  ini: isoOk(e.ini), fim: isoOk(e.fim),
+  tarefas: (Array.isArray(e.tarefas) ? e.tarefas : []).map(x => String(x || '').trim().slice(0, 160)).filter(Boolean).slice(0, 20),
 });
 
 // lê de volta o CSV/HTML de eventos salvo pela revisão (cabeçalho: ID; Incluir; Data; …; O que aconteceu; …)
@@ -132,7 +150,8 @@ function eventosSalvos(texto, fases) {
     const e = limparEvento({ tipo: TIPO_DE[semAc(v(l, 'tipo'))] || 'informativo', data: iso(v(l, 'data')), hora: v(l, 'hora'), pav: v(l, 'pavimento'), local: v(l, 'local'), tag: v(l, 'tag'),
       desc: v(l, 'o que aconteceu'), itens: v(l, 'apontamentos').split('|').map(x => x.trim()).filter(Boolean), status: SIT_DE[semAc(v(l, 'situacao'))] || 'aberto',
       resultado: v(l, 'resultado'), retorno: v(l, 'retorno / solucao'), resp: v(l, 'responsavel'), autor: v(l, 'autor'), ref: v(l, 'atualiza'), fase: v(l, 'fase'),
-      m: v(l, 'mensagens').split(',').map(x => Number(x.trim())).filter(Boolean) }, fases);
+      m: v(l, 'mensagens').split(',').map(x => Number(x.trim())).filter(Boolean),
+      ini: iso(v(l, 'inicio')), fim: iso(v(l, 'fim')), tarefas: v(l, 'tarefas feitas').split('|').map(x => x.trim()).filter(Boolean) }, fases);
     e.sel = !/^n(a|ã)o$/i.test(v(l, 'incluir'));
     return e;
   });
@@ -143,7 +162,8 @@ async function analisar({ id, arquivos }, progresso = () => {}) {
   if (!Array.isArray(arquivos) || !arquivos.length) throw new Error('Inclua pelo menos um arquivo.');
   const atual = id ? (await implantacao.obter(id)) : null;
   if (id && !atual) throw new Error('Projeto não encontrado.');
-  const d = (atual && atual.dados) || {};
+  // projeto novo: parte da estrutura do UACE (atividades, fases e tarefas em branco), que os arquivos vão preencher
+  const d = (atual && atual.dados) || implantacao.modelo('estrutura');
   const fases = [...new Set([...implantacao.modelo('estrutura').rows.map(r => r.f), ...(d.rows || []).map(r => r.f).filter(Boolean)])];
   let tags = (d.at || []).map(a => a.t).filter(Boolean);
   const pavs = (Array.isArray(d.pav) ? d.pav : []).map(p => [String(p[0] || ''), String(p[1] || ''), String(p[2] || '')]).filter(p => p[0]);
@@ -218,7 +238,12 @@ async function analisar({ id, arquivos }, progresso = () => {}) {
 
   // leitura pela IA, bloco a bloco, levando a lista do que está em aberto
   const codPavs = [...new Set([...pavs.map(p => p[0]), ...res.planilhas.flatMap(p => p.imp ? p.imp.at.map(x => x.p) : [])])];
-  const abertosProj = (d.rows || []).filter(r => r.st !== 'Concluído').map(r => `${r.id} · ${String(r.n).slice(0, 90)} · ${r.st || 'A Iniciar'}`);
+  // atividades do plano = as da estrutura padrão (UACE) e as que seguem as mesmas fases com lista de tarefas
+  const estr = implantacao.modelo('estrutura').rows, idsPlano = new Set(estr.map(r => r.id)), fasesPlano = new Set(estr.map(r => r.f));
+  const ehPlano = r => idsPlano.has(r.id) || (!/^(CH|OC)-/.test(String(r.id)) && fasesPlano.has(r.f) && (r.tk || []).length > 1);
+  const abertosProj = (d.rows || []).filter(r => r.st !== 'Concluído' && !ehPlano(r)).map(r => `${r.id} · ${String(r.n).slice(0, 90)} · ${r.st || 'A Iniciar'}`);
+  const plano = (d.rows || []).filter(r => ehPlano(r) && r.st !== 'Concluído').slice(0, 120)
+    .map(r => `${r.id} · ${String(r.f || '').slice(0, 40)} · ${String(r.n).slice(0, 100)} · ${r.st || 'A Iniciar'}${(r.tk || []).length ? ' · tarefas: ' + r.tk.filter(t => !t.ok).map(t => String(t.t).slice(0, 70)).slice(0, 12).join('; ') : ''}`);
   let nBlocos = 0;
   const todos = textos.map(t => ({ ...t, partes: blocos(t.msgs) }));
   const totalBlocos = todos.reduce((s, t) => s + t.partes.length, 0);
@@ -229,7 +254,7 @@ async function analisar({ id, arquivos }, progresso = () => {}) {
       const abertos = [...abertosProj, ...evs.filter(e => e.tipo !== 'atualizacao' && !['resolvido'].includes(e.status) && ['chamado', 'ocorrencia', 'atividade', 'pendencia'].includes(e.tipo))
         .map(e => `${e.id} · ${ddmm(e.data)} · ${e.tipo} · ${e.tag ? e.tag + ' · ' : ''}${e.desc.slice(0, 90)} · ${e.status}`)];
       let r;
-      try { r = await ia(sisEventos(fases, tags, abertos, codPavs), `Arquivo: ${t.nome}\n\n${parte}`, 12000); }
+      try { r = await ia(sisEventos(fases, tags, abertos, codPavs, plano), `Arquivo: ${t.nome}\n\n${parte}`, 12000); }
       catch (e) { res.avisos.push(`${t.nome} (parte ${nBlocos}): ${e.message}`); continue; }
       if (r.emp && typeof r.emp === 'object') for (const k of ['nome', 'cliente', 'local']) if (!res.emp[k] && r.emp[k]) res.emp[k] = String(r.emp[k]).slice(0, 120);
       for (const bruto of Array.isArray(r.eventos) ? r.eventos : []) {
@@ -361,10 +386,18 @@ async function aplicar({ id, nome, eventos = [], planilhas = [], conversas = [],
         resumo[e.tipo === 'ocorrencia' ? 'ocorrencias' : 'atividades']++;
       } else if (e.tipo === 'atualizacao') {
         const r = d.rows.find(x => x.id === e.ref); if (!r) continue;
-        if (STATUS[e.status]) r.st = STATUS[e.status];
+        // não volta uma atividade concluída para trás
+        if (STATUS[e.status] && !(r.st === 'Concluído' && e.status !== 'resolvido')) r.st = STATUS[e.status];
         const txt = `${e.data ? `[${ddmm(e.data)}] ` : ''}${e.retorno || e.desc}`;
-        if (!String(r.ob || '').includes(txt)) r.ob = r.ob ? `${r.ob} · ${txt}` : txt;
+        if (!String(r.ob || '').includes(txt)) r.ob = (r.ob ? `${r.ob} · ${txt}` : txt).slice(0, 1500);
+        if (e.ini && (!r.ini || e.ini < r.ini)) r.ini = e.ini;
+        if (!r.ini && ['andamento', 'resolvido', 'aguardando'].includes(e.status)) r.ini = e.data;
+        if (e.fim && e.status === 'resolvido') r.fim = e.fim;
         if (e.status === 'resolvido' && !r.fim) r.fim = e.data;
+        // tarefas da atividade que o texto mostra como feitas
+        const norm = s => semAc(String(s || '')).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+        for (const tt of e.tarefas || []) { const k = norm(tt); const t = (r.tk || []).find(x => norm(x.t) === k) || (k.length > 8 && (r.tk || []).find(x => norm(x.t).includes(k) || k.includes(norm(x.t)))); if (t && !t.ok) { t.ok = true; t.p = t.p || e.data; } }
+        if (e.status === 'resolvido') for (const t of r.tk || []) if (!t.ok) { t.ok = true; t.p = t.p || e.data; }
         resumo.atualizadas++;
       } else if (['decisao', 'pendencia', 'informativo'].includes(e.tipo)) {
         prem.push({ b: `[${ddmm(e.data) || 's/ data'}] ${e.desc.slice(0, 180)}`, c: { decisao: 'Decisão', pendencia: 'Pendência', informativo: 'Informativo' }[e.tipo], d: e.retorno || null });
