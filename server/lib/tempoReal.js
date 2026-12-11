@@ -158,6 +158,12 @@ const FERRAMENTAS = [
   },
   {
     type: 'function',
+    name: 'mostrar_cracha',
+    description: 'Mostra na tela, ampliado, o CRACHÁ de um colaborador. Use SEMPRE que o usuário disser o nome de um colaborador (sozinho ou pedindo para ver/mostrar o crachá, a foto ou "quem é"). Se não achar, o resultado manda dizer "Registro não localizado".',
+    parameters: { type: 'object', properties: { nome: { type: 'string', description: 'O nome do colaborador como foi dito (ex.: "Thiago Souza", "Wellington").' } }, required: ['nome'] },
+  },
+  {
+    type: 'function',
     name: 'editar_arquivo',
     description: 'Abre na tela a janela "Editar com IA". Use quando pedirem para editar, corrigir, revisar, reescrever, traduzir, resumir ou ajustar: um arquivo de texto do aparelho, um projeto de implantação (atividades, observações, premissas), a base de conhecimento, uma reunião ou ação/providência, ou os dados do crachá (nome, celular). A pessoa confere antes de salvar; só funciona nas partes liberadas no cadastro dela.',
     parameters: { type: 'object', properties: {

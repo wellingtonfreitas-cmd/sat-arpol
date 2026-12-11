@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=166">
+  <link rel="stylesheet" href="style.css?v=167">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -339,6 +339,15 @@
       <input id="dlg-senha" type="password" class="oculto" placeholder="Senha" autocomplete="off">
       <div id="dlg-botoes" class="dlg-botoes"></div>
       <div id="dlg-msg" class="mod-msg"></div>
+    </div>
+  </div>
+
+  <!-- Crachá ampliado (o bot mostra ao ouvir o nome de um colaborador) -->
+  <div id="modal-crz" class="modal oculto">
+    <div class="caixa crz-caixa">
+      <button class="fechar" data-fechar>&times;</button>
+      <div class="crz-escala" id="crz-escala"><div class="crz-in" id="crz-in"></div></div>
+      <div class="crz-nome" id="crz-nome"></div>
     </div>
   </div>
 
@@ -790,10 +799,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=166"></script>
+  <script src="versao.js?v=167"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=166"></script>
+  <script src="app.js?v=167"></script>
 </body>
 </html>

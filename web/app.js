@@ -344,6 +344,16 @@
       adicionar('sat', 'Abri a janela de edição: escolha o arquivo, confira o pedido e toque em ✨ Editar com IA. Antes de substituir o original, você vê como ficou.');
       ocupado = false; return;
     }
+    // "mostra o crachá do João" ou só o nome de um colaborador: crachá ampliado na tela
+    if (/\bcrach[aá]/i.test(texto) || texto.split(/\s+/).length <= 4 && !/[?]/.test(texto)) {
+      const lista = await pessoasCracha();
+      const pedeCracha = /\bcrach[aá]/i.test(texto), achou = acharColaborador(texto, lista);
+      if (pedeCracha || achou.melhor) {
+        const r = await mostrarCrachaDe(texto);
+        adicionar('sat', r.ok ? `Aqui está o crachá de ${r.nome} (${r.nivel}).` : 'Registro não localizado: não encontrei esse colaborador nos cadastros.');
+        ocupado = false; return;
+      }
+    }
     // "abre os chamados do Team", "abre cadastros desativados": o bot abre a tela/aba (respeitando o acesso)
     const mAbrir = /^(?:(?:bot|cyberbot|one)[,\s]+)?(?:abr[ae]|abrir|mostr[ae]|vai para|ir para|entr[ae] (?:no|na|em))\s+(?:o |a |os |as |no |na )?(.+?)[.!?]*$/i.exec(texto);
     if (mAbrir) {
@@ -758,6 +768,16 @@
           if (RT.dc?.readyState === 'open') {
             RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id,
               output: JSON.stringify({ ok: true, balao: 'aberto', instrucao: 'Diga em uma frase curta que é para digitar o código no balão, para evitar erro de entendimento e ir direto à análise. Depois aguarde.' }) } }));
+            RT.dc.send(JSON.stringify({ type: 'response.create' }));
+          }
+          break;
+        }
+        if (ev.name === 'mostrar_cracha') {
+          let args = {}; try { args = JSON.parse(ev.arguments || '{}'); } catch {}
+          let r; try { r = await mostrarCrachaDe(args.nome || ''); } catch (e) { r = { ok: false, motivo: e.message }; }
+          if (RT.dc?.readyState === 'open') {
+            RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id,
+              output: JSON.stringify(r.ok ? { ...r, instrucao: 'Diga só que o crachá de <nome> está na tela (uma frase curta).' } : { ok: false, instrucao: 'Diga exatamente: "Registro não localizado." e pergunte o nome completo.' }) } }));
             RT.dc.send(JSON.stringify({ type: 'response.create' }));
           }
           break;
@@ -3276,7 +3296,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   const tmFilhos = (login, nivel) => (TM.dados.pessoas || []).filter(p => tmK(p.superior) === tmK(login) && (!nivel || p.nivel === nivel));
   const tmAdmin = () => TM.dados.eu.nivel === 'admin';
   const tmContratosDe = sup => (TM.dados.contratos || []).filter(c => tmK(c.supervisor) === tmK(sup));
-  const tmNivel = n => (TM.dados.niveis || {})[n] || n;
+  const tmNivel = n => ((TM.dados && TM.dados.niveis) || {})[n] || niveisMod[n] || n;
   const tmCampo = n => (TM.dados.campo || ['tecnico']).includes(n);
   // ---------- 🪪 Crachás (CTA Team) ----------
   // Os crachás LEEM os cadastros (nome, nível, celular, login, foto): para mudar um crachá, edite o usuário.
@@ -3519,6 +3539,52 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     } catch (e) { $('#tm-msg').textContent = 'Não consegui gerar: ' + e.message; }
     finally { botao.disabled = false; botao.textContent = txt; }
   }
+  // ---------- Crachá ampliado: falar o nome de um colaborador mostra o crachá dele na tela ----------
+  const CRZ = { lista: null, em: 0 };
+  async function pessoasCracha() {
+    if (CRZ.lista && Date.now() - CRZ.em < 120000) return CRZ.lista;
+    let lista = [];
+    try { lista = (await api('/api/team/crachas')).pessoas || []; }
+    catch { try { lista = (await api('/api/team')).pessoas || []; } catch { lista = []; } }
+    CRZ.lista = lista; CRZ.em = Date.now(); return lista;
+  }
+  // nota de 0 a 1: nome completo, nome + sobrenome, só o primeiro nome ou o login
+  function acharColaborador(frase, lista) {
+    const ws = semAcento(frase || '').replace(/[^a-z0-9_ ]+/g, ' ').split(/\s+/).filter(w => w.length >= 2 && !/^(o|a|do|da|de|dos|das|e|crach[a]?|cracha|mostra|mostre|abre|abra|ver|veja|quem|eh|e|me|mostrar|exibe|exiba|foto|colaborador|funcionario|tecnico)$/.test(w));
+    if (!ws.length) return { melhor: null, outros: [] };
+    const nota = (g, alvo) => !alvo ? 0 : alvo.length < 4 ? (g === alvo ? 1 : 0) : 1 - distTxt(g, alvo) / Math.max(g.length, alvo.length);
+    const res = lista.map(p => {
+      const nomes = semAcento(p.nome || '').split(/\s+/).filter(Boolean), login = semAcento(p.usuario || '').replace(/[^a-z0-9]/g, '');
+      const formas = [nomes.join(''), nomes.slice(0, 2).join(''), nomes[0] + (nomes[nomes.length - 1] || ''), login].filter(Boolean);
+      let s = 0;
+      for (let i = 0; i < ws.length; i++) for (let k = 1; k <= 4 && i + k <= ws.length; k++) {
+        const g = ws.slice(i, i + k).join('');
+        for (const f of formas) s = Math.max(s, nota(g, f));
+        if (k === 1 && nomes[0]) s = Math.max(s, nota(g, nomes[0]) * 0.9);   // só o primeiro nome vale um pouco menos
+      }
+      return { p, s };
+    }).filter(x => x.s >= 0.8).sort((a, b) => b.s - a.s);
+    const topo = res.length ? res[0].s : 0;
+    return { melhor: res.length ? res[0].p : null, outros: res.filter(x => x !== res[0] && topo - x.s < 0.05).map(x => x.p) };
+  }
+  async function mostrarCrachaDe(frase) {
+    crCarregarFontes();
+    const [lista] = await Promise.all([pessoasCracha(), carregarIndiceFotos()]);
+    const { melhor, outros } = acharColaborador(frase, lista);
+    if (!melhor) return { ok: false, motivo: 'registro não localizado' };
+    const p = melhor;
+    $('#crz-in').innerHTML = htmlCracha(p, await fotoDe(p.usuario));
+    $('#crz-nome').innerHTML = `<b>${esc(p.nome || p.usuario)}</b> · ${esc(tmNivel(p.nivel))}${outros.length ? ` · também parecidos: ${outros.slice(0, 3).map(o => `<button type="button" class="link-arq" data-crz="${esc(o.usuario)}">${esc(o.nome || o.usuario)}</button>`).join(' ')}` : ''}`;
+    $('#modal-crz').classList.remove('oculto'); ajustarCrz();
+    return { ok: true, nome: p.nome || p.usuario, nivel: tmNivel(p.nivel), parecidos: outros.map(o => o.nome || o.usuario).slice(0, 3) };
+  }
+  function ajustarCrz() {
+    const caixa = $('#crz-escala'); if (!caixa || $('#modal-crz').classList.contains('oculto')) return;
+    const s = Math.min((window.innerWidth * 0.92) / 1012, (window.innerHeight * 0.78) / 638, 1.4);
+    $('#crz-in').style.transform = `scale(${s})`; caixa.style.width = 1012 * s + 'px'; caixa.style.height = 638 * s + 'px';
+  }
+  window.addEventListener('resize', ajustarCrz);
+  $('#crz-nome').addEventListener('click', e => { const b = e.target.closest('[data-crz]'); if (b) { const p = (CRZ.lista || []).find(x => x.usuario === b.dataset.crz); if (p) mostrarCrachaDe(p.nome || p.usuario); } });
   function desenharTeam() {
     const d = TM.dados, niveis = NIVEIS_TM.filter(n => (d.abas || []).includes(n[0]));
     // abas liberadas no cadastro da pessoa (Estrutura e Dashboard dependem também do nível)

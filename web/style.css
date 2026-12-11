@@ -1829,3 +1829,11 @@ html.tema-claro .amd-kpi, html.tema-claro .amd-card { background: #fff; }
 .arq-campo-antes.vazio { text-decoration: none; font-style: italic; opacity: .7; }
 .arq-campo textarea { width: 100%; box-sizing: border-box; padding: 7px 9px; border: 1px solid var(--borda); border-radius: 8px; background: rgba(22,163,74,.07); color: inherit; font: inherit; font-size: 13px; resize: vertical; }
 .acessos-ia .rot-sub { color: #7c5cff; }
+
+/* ===== Crachá ampliado (mostrado pelo bot) ===== */
+#modal-crz .crz-caixa { width: auto; max-width: 96vw; padding: 18px; display: grid; gap: 10px; justify-items: center; background: rgba(12,18,40,.92); border: 0; }
+#modal-crz .fechar { color: #fff; }
+.crz-escala { position: relative; overflow: hidden; border-radius: 22px; }
+.crz-in { width: 1012px; height: 638px; transform-origin: top left; }
+.crz-nome { color: #e8ecf6; font-size: 14px; text-align: center; }
+.crz-nome .link-arq { color: #FBCB03; padding: 0 4px; }

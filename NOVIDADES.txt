@@ -1,3 +1,3 @@
-CTA V.166
+CTA V.167
 
-Editar com IA pelo bot nas partes liberadas pelo CTA Administrador no cadastro: arquivo do aparelho, projetos, base de conhecimento, reuniões/ações e crachá
+Bot: ao ouvir o nome de um colaborador, mostra o crachá dele ampliado na tela (ou avisa que o registro não foi localizado)
