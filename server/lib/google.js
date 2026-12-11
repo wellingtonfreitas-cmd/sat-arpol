@@ -145,7 +145,7 @@ const wav = (pcm, taxa = 24000) => {
 async function falar(texto, feminina = false) {
   const model = await modelo('fala');
   const j = await chamar(model, 'generateContent', {
-    contents: [{ role: 'user', parts: [{ text: `Fale em português do Brasil, tom profissional, claro e cordial: ${String(texto).slice(0, 4000)}` }] }],
+    contents: [{ role: 'user', parts: [{ text: `Fale em português do Brasil, tom informal, descontraído e natural, como um colega de campo, claro e confiante: ${String(texto).slice(0, 4000)}` }] }],
     generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: feminina ? (process.env.GOOGLE_VOZ_F || 'Kore') : (process.env.GOOGLE_VOZ_M || 'Charon') } } } },
   });
   const p = ((((j.candidates || [])[0] || {}).content || {}).parts || []).find(x => x.inlineData);

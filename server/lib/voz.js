@@ -70,7 +70,7 @@ async function sintetizar(texto, voz = 'm') {
   let r = await pedir({
     model: process.env.TTS_MODEL || 'gpt-4o-mini-tts', voice: feminina ? (process.env.TTS_VOZ_F || 'marin') : (process.env.TTS_VOZ_M || 'onyx'), input: entrada,
     response_format: 'mp3',
-    instructions: `Fale em português do Brasil, com sotaque brasileiro, voz ${feminina ? 'feminina, suave e clara' : 'masculina, grave e firme (voz de homem adulto)'}, tom profissional, claro e cordial, ritmo natural.`,
+    instructions: `Fale em português do Brasil, com sotaque brasileiro, voz ${feminina ? 'feminina, suave e clara' : 'masculina, grave e firme (voz de homem adulto)'}, tom informal, descontraído e natural, como um colega de campo conversando, claro e confiante, ritmo natural.`,
   });
   if (!r.ok && r.status !== 401 && r.status !== 429) {
     r = await pedir({ model: 'tts-1', voice: feminina ? 'nova' : 'onyx', input: entrada, response_format: 'mp3' });
