@@ -663,6 +663,11 @@ const servidor = http.createServer(async (req, res) => {
         try { return enviar(res, 200, await require('./lib/editarTexto').editarTexto(await lerJson(req, 1024 * 1024))); }
         catch (e) { return enviar(res, 400, { erro: e.message }); }
       }
+      if (rota === '/api/conversa/caiu' && req.method === 'POST') {
+        const { codigo, motivo, ativo } = await lerJson(req, 2000);
+        console.log(`[S.A.T] conversa por voz encerrada pelo Google (${Number(codigo) || '?'}${motivo ? ': ' + String(motivo).slice(0, 200) : ''})${ativo ? '' : ' após encerrar'} · ${usuario.nome || usuario.usuario}`);
+        return enviar(res, 200, { ok: true });
+      }
       if (rota === '/api/conversa/ferramenta' && req.method === 'POST') {
         const { nome, args } = await lerJson(req, 20_000);
         return enviar(res, 200, await tempoReal.executarFerramenta(nome, args, usuario));

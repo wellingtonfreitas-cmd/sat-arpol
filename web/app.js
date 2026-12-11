@@ -703,7 +703,8 @@
             if (ws.readyState !== 1) return;
             if (m.type === 'conversation.item.create' && m.item?.type === 'function_call_output') {
               let resp; try { resp = JSON.parse(m.item.output); } catch { resp = { resultado: m.item.output }; }
-              ws.send(JSON.stringify({ toolResponse: { functionResponses: [{ id: m.item.call_id, name: G.nomes.get(m.item.call_id) || '', response: resp && typeof resp === 'object' ? resp : { resultado: resp } }] } }));
+              ws.send(JSON.stringify({ toolResponse: { functionResponses: [{ id: m.item.call_id, name: G.nomes.get(m.item.call_id) || '', response: resp && typeof resp === 'object' && !Array.isArray(resp) ? resp : { resultado: resp } }] } }));
+              // (o Gemini só aceita objeto aqui: uma lista solta, como os trechos dos manuais, derrubava a conversa)
             } else if (m.type === 'conversation.item.create' && m.item?.type === 'message') {
               const t = (m.item.content || []).map(c => c.text || '').join(' ');
               G.descartar = false; ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: t }] }], turnComplete: true } }));
@@ -752,6 +753,8 @@
             if (++tentativa < versoes.length && RT.ativo) return abrir();
             return falha(new Error(`o Google recusou a conversa por voz (${ev.code}${ev.reason ? ': ' + ev.reason.slice(0, 120) : ''}).`));
           }
+          // registra no servidor por que a conversa caiu (ajuda a diagnosticar)
+          api('/api/conversa/caiu', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ codigo: ev.code, motivo: String(ev.reason || '').slice(0, 200), ativo: !!RT.ativo }) }).catch(() => {});
           if (RT.ativo) {
             if (RT.flutuante) { reconectarFlutuante(); return; }
             adicionar('sat', `A conversa por voz caiu${ev.reason ? ' (' + ev.reason.slice(0, 100) + ')' : ''}. Toque no botão laranja para conectar de novo.`, { erro: true });
