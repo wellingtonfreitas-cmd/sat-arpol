@@ -36,18 +36,20 @@ const PREFERE = {
   voz: [/^gemini-3[.\d]*-flash-live/, /live/, /native-audio/],
   fala: [/flash.*tts/, /tts/],
   vetor: [/^gemini-embedding-001$/, /embedding/],
+  rapido: [/^gemini-[\d.]+-flash-lite$/, /flash-lite/],
 };
-const PADRAO = { texto: 'gemini-2.5-flash', voz: 'gemini-live-2.5-flash-native-audio', fala: 'gemini-2.5-flash-preview-tts', vetor: 'gemini-embedding-001' };
-const FIXO = { texto: 'GOOGLE_MODELO_TEXTO', voz: 'GOOGLE_MODELO_VOZ', fala: 'GOOGLE_MODELO_FALA', vetor: 'GOOGLE_MODELO_VETOR' };
+const PADRAO = { rapido: 'gemini-2.5-flash-lite', texto: 'gemini-2.5-flash', voz: 'gemini-live-2.5-flash-native-audio', fala: 'gemini-2.5-flash-preview-tts', vetor: 'gemini-embedding-001' };
+const FIXO = { rapido: 'GOOGLE_MODELO_RAPIDO', texto: 'GOOGLE_MODELO_TEXTO', voz: 'GOOGLE_MODELO_VOZ', fala: 'GOOGLE_MODELO_FALA', vetor: 'GOOGLE_MODELO_VETOR' };
 async function modelo(uso) {
   if (process.env[FIXO[uso]]) return process.env[FIXO[uso]];
   const c = await conta();
-  const nomes = c.modelos.map(m => m.nome).filter(n => uso === 'texto' ? !/(lite|tts|live|image|audio|embedding|vision|thinking-exp)/.test(n) : true);
+  const nomes = c.modelos.map(m => m.nome).filter(n => uso === 'rapido' ? !/(tts|live|image|audio|embedding)/.test(n) : uso === 'texto' ? !/(lite|tts|live|image|audio|embedding|vision|thinking-exp)/.test(n) : true);
   for (const rx of PREFERE[uso]) { const n = nomes.filter(x => rx.test(x)).sort().reverse()[0]; if (n) return n; }
   return PADRAO[uso];
 }
 
 const espera = ms => new Promise(r => setTimeout(r, ms));
+const LIMITE = { ate: 0 };   // depois de um 429, as escutas de "bot ativar" esperam 30 s antes de chamar de novo
 async function chamar(model, metodo, corpo, tentativas = 1) {
   for (let i = 1; ; i++) {
     try { return await chamarUma(model, metodo, corpo); }
@@ -62,21 +64,27 @@ async function chamarUma(model, metodo, corpo) {
   if (!r.ok) {
     let m = ''; try { const e = JSON.parse(txt).error; m = e.status || e.message; } catch {}
     if (r.status === 401 || r.status === 403) throw new Error(`a chave do Google foi recusada (${r.status} ${m}). Confira a GOOGLE_API_KEY e se a API Gemini/Vertex está ativada no projeto.`);
+    if (r.status === 429) LIMITE.ate = Date.now() + 30000;
     if (r.status === 429) throw Object.assign(new Error('o Google limitou o uso agora (429: cota ou créditos). Aguarde um pouco ou confira a cobrança no Google Cloud/AI Studio.'), { limite: true });
-    throw new Error(`Google (${model}) respondeu ${r.status}${m ? ': ' + String(m).slice(0, 160) : ''}`);
+    throw Object.assign(new Error(`Google (${model}) respondeu ${r.status}${m ? ': ' + String(m).slice(0, 160) : ''}`), { status: r.status, limite: r.status === 503 });
   }
   return JSON.parse(txt);
 }
 const textoDe = j => ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('');
 
 // ---------- texto e JSON ----------
-async function gerarTexto({ sistema = '', usuario = '', json = false, maxTokens }) {
-  const model = await modelo('texto');
+async function gerarTexto(opc) {
+  // modelo mais novo ocupado (503) ou indisponível: tenta de novo e depois cai para um modelo estável
+  const preferido = await modelo('texto');
+  try { return await gerarTextoCom(preferido, opc, 2); }
+  catch (e) { if (!e.status || ![404, 400, 429, 503].includes(e.status) || preferido === PADRAO.texto) throw e; return gerarTextoCom(PADRAO.texto, opc, 3); }
+}
+async function gerarTextoCom(model, { sistema = '', usuario = '', json = false, maxTokens }, tent = 1) {
   const j = await chamar(model, 'generateContent', {
     ...(sistema ? { systemInstruction: { parts: [{ text: sistema }] } } : {}),
     contents: [{ role: 'user', parts: [{ text: usuario }] }],
     generationConfig: { ...(json ? { responseMimeType: 'application/json' } : {}), ...(maxTokens ? { maxOutputTokens: maxTokens } : {}) },
-  });
+  }, tent);
   const c = (j.candidates || [])[0] || {};
   if (c.finishReason === 'MAX_TOKENS') throw new Error('a resposta da IA ficou grande demais; peça algo menor ou divida o arquivo.');
   return { texto: textoDe(j), modelo: model };
@@ -101,8 +109,9 @@ async function vetores(textos, tarefa = 'RETRIEVAL_DOCUMENT') {
 }
 
 // ---------- transcrição (áudio → texto) ----------
-async function transcrever(audio, tipo = 'audio/webm', dica = '') {
-  const model = await modelo('texto');
+async function transcrever(audio, tipo = 'audio/webm', dica = '', rapido = false) {
+  if (rapido && Date.now() < LIMITE.ate) return '';
+  const model = await modelo(rapido ? 'rapido' : 'texto');
   const j = await chamar(model, 'generateContent', {
     contents: [{ role: 'user', parts: [
       { inlineData: { mimeType: String(tipo).split(';')[0] || 'audio/webm', data: Buffer.from(audio).toString('base64') } },
