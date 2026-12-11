@@ -687,7 +687,7 @@ const servidor = http.createServer(async (req, res) => {
           let ped; try { ped = JSON.parse((await lerCorpo(req, 9 * 1024 * 1024)).toString('utf8')); } catch { return enviar(res, 413, { erro: 'Arquivo grande demais para uma leitura. Envie fotos das páginas ou um PDF menor.' }); }
           let r;
           try { r = await g.conversar({ sistema: ped.system || '', mensagens: ped.messages || [], maxTokens: Math.max(Number(ped.max_tokens) || 8000, 8000), json: true }); }
-          catch (e) { return enviar(res, 502, { erro: e.limite ? 'O Google limitou o uso agora. Aguarde um minuto e tente de novo.' : 'A IA do Google recusou a leitura: ' + e.message }); }
+          catch (e) { return enviar(res, 502, { erro: e.limite ? (e.diaria ? 'A cota gratuita diária do Google acabou (em todos os modelos de texto). Ela volta amanhã; para não parar, ative o faturamento da chave no Google AI Studio.' : 'O Google limitou o uso agora (limite por minuto). Aguarde um minuto e tente de novo.') : 'A IA do Google recusou a leitura: ' + e.message }); }
           res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache', ...CORS });
           res.write('data: ' + JSON.stringify({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: r.texto || '' } }) + '\n\n');
           res.write('data: ' + JSON.stringify({ type: 'message_stop' }) + '\n\n');

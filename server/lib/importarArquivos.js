@@ -13,7 +13,7 @@ async function ia(sistema, usuario, maxTokens = 8000) {
   if (google.usar()) {
     let g;
     try { g = await google.conversar({ sistema, mensagens: [{ role: 'user', content: usuario }], maxTokens: Math.max(maxTokens, 16000), json: true }); }
-    catch (e) { throw new Error(e.limite ? 'O Google limitou o uso agora. Aguarde um minuto e tente de novo.' : 'A IA não respondeu (' + (e.status || e.message) + '). Tente de novo em instantes.'); }
+    catch (e) { throw new Error(e.limite ? (e.diaria ? 'A cota gratuita diária do Google acabou (em todos os modelos de texto). Ela volta amanhã; para não parar, ative o faturamento da chave no Google AI Studio.' : 'O Google limitou o uso agora (limite por minuto). Aguarde um minuto e tente de novo.') : 'A IA não respondeu (' + (e.status || e.message) + '). Tente de novo em instantes.'); }
     const txt = String(g.texto || ''), ini = txt.indexOf('{'), fim = txt.lastIndexOf('}');
     if (ini < 0 || fim < ini) throw new Error('A IA não devolveu um resultado legível.');
     try { return JSON.parse(txt.slice(ini, fim + 1)); } catch { throw new Error('A IA devolveu um resultado incompleto (arquivo grande demais?). Tente enviar menos arquivos por vez.'); }

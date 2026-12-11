@@ -49,6 +49,13 @@ async function modelo(uso) {
 }
 
 const espera = ms => new Promise(r => setTimeout(r, ms));
+const ESGOTADO = new Map(), LOG429 = {};
+// modelos de texto em ordem: o escolhido e, se a cota dele acabar, os estáveis (cada um tem cota própria no Google)
+async function modelosTexto() {
+  const pref = await modelo('texto'), lista = [...new Set([pref, PADRAO.texto, 'gemini-2.5-flash-lite', 'gemini-2.0-flash'])];
+  const livres = lista.filter(m => !(ESGOTADO.get(m) > Date.now()));
+  return livres.length ? livres : lista;
+}
 const LIMITE = { ate: 0 };   // depois de um 429, as escutas de "bot ativar" esperam 30 s antes de chamar de novo
 async function chamar(model, metodo, corpo, tentativas = 1) {
   for (let i = 1; ; i++) {
@@ -62,10 +69,16 @@ async function chamarUma(model, metodo, corpo) {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...(c.tipo === 'gl' ? { 'x-goog-api-key': chave() } : {}) }, body: JSON.stringify(corpo) });
   const txt = await r.text();
   if (!r.ok) {
-    let m = ''; try { const e = JSON.parse(txt).error; m = e.status || e.message; } catch {}
+    let m = '', det = ''; try { const e = JSON.parse(txt).error; m = e.status || e.message; det = String(e.message || ''); } catch {}
     if (r.status === 401 || r.status === 403) throw new Error(`a chave do Google foi recusada (${r.status} ${m}). Confira a GOOGLE_API_KEY e se a API Gemini/Vertex está ativada no projeto.`);
-    if (r.status === 429) LIMITE.ate = Date.now() + 30000;
-    if (r.status === 429) throw Object.assign(new Error('o Google limitou o uso agora (429: cota ou créditos). Aguarde um pouco ou confira a cobrança no Google Cloud/AI Studio.'), { limite: true });
+    if (r.status === 429) {
+      LIMITE.ate = Date.now() + 30000;
+      // cota do modelo esgotada: deixa esse modelo de lado por um tempo e usa outro (cada modelo tem a sua cota)
+      const diaria = /per.?day|PerDay|daily/i.test(det);
+      ESGOTADO.set(model, Date.now() + (diaria ? 60 : 2) * 60000);
+      if (!LOG429[model] || Date.now() - LOG429[model] > 60000) { LOG429[model] = Date.now(); console.warn(`[CTA] Google 429 em ${model}: ${det.replace(/\s+/g, ' ').slice(0, 300)}`); }
+      throw Object.assign(new Error(`o Google limitou o uso do modelo ${model} agora (cota${diaria ? ' diária' : ' por minuto'}).`), { limite: true, status: 429, diaria });
+    }
     throw Object.assign(new Error(`Google (${model}) respondeu ${r.status}${m ? ': ' + String(m).slice(0, 160) : ''}`), { status: r.status, limite: r.status === 503 });
   }
   return JSON.parse(txt);
@@ -75,9 +88,12 @@ const textoDe = j => ((((j.candidates || [])[0] || {}).content || {}).parts || [
 // ---------- texto e JSON ----------
 async function gerarTexto(opc) {
   // modelo mais novo ocupado (503) ou indisponível: tenta de novo e depois cai para um modelo estável
-  const preferido = await modelo('texto');
-  try { return await gerarTextoCom(preferido, opc, 2); }
-  catch (e) { if (!e.status || ![404, 400, 429, 503].includes(e.status) || preferido === PADRAO.texto) throw e; return gerarTextoCom(PADRAO.texto, opc, 3); }
+  const lista = await modelosTexto(); let ult;
+  for (const [i, m] of lista.entries()) {
+    try { return await gerarTextoCom(m, opc, i === lista.length - 1 ? 2 : 1); }
+    catch (e) { ult = e; if (!e.status || ![404, 400, 429, 503].includes(e.status)) throw e; }
+  }
+  throw ult;
 }
 async function gerarTextoCom(model, { sistema = '', usuario = '', json = false, maxTokens }, tent = 1) {
   const j = await chamar(model, 'generateContent', {
@@ -110,15 +126,18 @@ async function conversar({ sistema = '', mensagens = [], maxTokens, json = false
     ...(buscaWeb ? { tools: [{ google_search: {} }] } : {}),
     generationConfig: { ...(json && !buscaWeb ? { responseMimeType: 'application/json' } : {}), ...(maxTokens ? { maxOutputTokens: maxTokens } : {}) },
   });
-  const preferido = await modelo('texto');
-  let j, model = preferido;
-  try { j = await chamar(model, 'generateContent', corpo(model), 2); }
-  catch (e) {
-    // sem a busca na internet (não liberada) ou modelo ocupado: tenta de novo de forma mais simples
-    if (buscaWeb && e.status === 400) return conversar({ sistema, mensagens, maxTokens, json });
-    if (!e.status || ![404, 400, 429, 503].includes(e.status) || preferido === PADRAO.texto) throw e;
-    model = PADRAO.texto; j = await chamar(model, 'generateContent', corpo(model), 3);
+  const lista = await modelosTexto();
+  let j, model, ult;
+  for (const [i, m] of lista.entries()) {
+    model = m;
+    try { j = await chamar(m, 'generateContent', corpo(m), i === lista.length - 1 ? 2 : 1); break; }
+    catch (e) {
+      // sem a busca na internet (não liberada): tenta de novo sem ela
+      if (buscaWeb && e.status === 400) return conversar({ sistema, mensagens, maxTokens, json });
+      ult = e; if (!e.status || ![404, 400, 429, 503].includes(e.status)) throw e;
+    }
   }
+  if (!j) throw ult;
   const c = (j.candidates || [])[0] || {};
   if (c.finishReason === 'MAX_TOKENS' && !textoDe(j)) throw new Error('a resposta da IA ficou grande demais; envie menos coisa por vez.');
   const web = ((c.groundingMetadata || {}).groundingChunks || []).map(g => g.web).filter(w => w && w.uri)
