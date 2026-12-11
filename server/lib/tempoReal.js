@@ -162,7 +162,6 @@ const FERRAMENTAS = [
     description: 'Abre na tela a janela para o usuário escolher um ARQUIVO DE TEXTO do aparelho; o conteúdo e o pedido vão para a IA e o arquivo original é substituído pelo texto editado (após ele conferir). Use quando pedirem para editar, corrigir, revisar, reescrever, traduzir, resumir ou ajustar um arquivo/documento de texto.',
     parameters: { type: 'object', properties: {
       pedido: { type: 'string', description: 'O que fazer no arquivo, nas palavras do usuário (ex.: "corrigir a ortografia e deixar mais formal").' },
-      modulo: { type: 'string', description: 'Só quando o pedido for ALTERAR UM MÓDULO/TELA DO PRÓPRIO CTA (ex.: "Team", "Crachás", "Supply", "tela de login", "cadastros"): o nome do módulo. Para arquivo do aparelho, deixe vazio.' },
     }, required: ['pedido'] },
   },
   {

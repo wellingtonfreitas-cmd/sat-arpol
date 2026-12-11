@@ -204,66 +204,8 @@
     try { return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^\ufeff/, ''); }
     catch { return new TextDecoder('windows-1252').decode(buf); } // arquivos antigos do Bloco de Notas
   }
-  // modo "Módulo do CTA" (CTA Administrador): o mapa módulo → arquivos fica no servidor
-  const ARQM = { modo: 'arquivo', lista: null, id: null, commit: null };
-  async function modoEditor(modo, moduloTexto = '') {
-    ARQM.modo = modo = souAdmin ? modo : 'arquivo';
-    document.querySelectorAll('[data-arq-modo]').forEach(b => b.classList.toggle('ativo', b.dataset.arqModo === modo));
-    $('#arq-mod-area').classList.toggle('oculto', modo !== 'modulo'); $('#arq-escolha').classList.toggle('oculto', modo === 'modulo');
-    $('#arq-resultado').classList.add('oculto'); $('#arq-mod-res').classList.add('oculto');
-    $('#arq-editar').textContent = modo === 'modulo' ? '✨ Preparar alteração' : '✨ Editar com IA';
-    $('#arq-pedido-rot').textContent = modo === 'modulo' ? 'O que mudar no módulo' : 'O que fazer no arquivo';
-    $('#arq-pedido').placeholder = modo === 'modulo' ? 'Ex.: no crachá, aumentar o tamanho do telefone' : 'Ex.: corrija a ortografia e deixe o texto mais formal';
-    if (modo !== 'modulo') { $('#arq-editar').disabled = !ARQ.original; return; }
-    try {
-      const r = await api('/api/sistema/modulos' + (moduloTexto ? '?q=' + encodeURIComponent(moduloTexto) : ''));
-      ARQM.lista = r.modulos;
-      const sel = $('#arq-modulo'), atual = (r.resolvido && r.resolvido.chave) || sel.value;
-      sel.innerHTML = r.modulos.map(m => `<option value="${m.chave}" ${m.chave === atual ? 'selected' : ''}>${esc(m.nome)}</option>`).join('');
-      mostrarArqsModulo(); $('#arq-editar').disabled = false;
-    } catch (e) { $('#arq-msg').textContent = e.message; $('#arq-msg').classList.add('erro'); }
-  }
-  function mostrarArqsModulo() {
-    const m = (ARQM.lista || []).find(x => x.chave === $('#arq-modulo').value);
-    $('#arq-mod-arqs').innerHTML = m ? '<b>Arquivos que serão abertos:</b><br>' + m.arquivos.map(a => `<code>${esc(a)}</code>`).join('<br>') : '';
-  }
-  document.querySelectorAll('[data-arq-modo]').forEach(b => b.addEventListener('click', () => modoEditor(b.dataset.arqModo)));
-  $('#arq-modulo').addEventListener('change', () => { mostrarArqsModulo(); $('#arq-mod-res').classList.add('oculto'); });
-  async function prepararModulo() {
-    const msg = $('#arq-msg'), bt = $('#arq-editar'), pedido = $('#arq-pedido').value.trim();
-    if (!pedido) { msg.textContent = 'Escreva o que mudar no módulo.'; msg.classList.add('erro'); return; }
-    bt.disabled = true; msg.classList.remove('erro');
-    const t0 = Date.now(), rel = setInterval(() => { msg.textContent = `🧩 Lendo os arquivos do módulo e preparando a alteração… ${Math.round((Date.now() - t0) / 1000)} s`; }, 500);
-    try {
-      const r = await api('/api/sistema/editar-modulo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ modulo: $('#arq-modulo').value, pedido }) });
-      ARQM.id = r.id;
-      $('#arq-mod-resumo').innerHTML = `<b>${esc(r.nomeModulo)}</b> · ${esc(r.resumo || '')}` + (r.problemas.length ? `<div class="arq-prob">⚠️ ${r.problemas.map(esc).join('<br>⚠️ ')}</div>` : '');
-      $('#arq-mod-previa').innerHTML = r.previa.map(p => `<div class="arq-alt"><div class="arq-alt-cab">${esc(p.arquivo)}</div>${p.antes ? `<pre class="antes">${esc(p.antes)}</pre>` : ''}<pre class="depois">${esc(p.depois)}</pre></div>`).join('') || '<div class="vazio">Nenhuma alteração proposta.</div>';
-      $('#arq-mod-aplicar').disabled = !r.id; $('#arq-mod-desfazer').disabled = true;
-      $('#arq-mod-res').classList.remove('oculto'); msg.textContent = r.id ? '' : 'Nada para publicar: veja os avisos acima e reformule o pedido.';
-    } catch (e) { msg.textContent = e.message; msg.classList.add('erro'); }
-    finally { clearInterval(rel); bt.disabled = false; }
-  }
-  $('#arq-mod-aplicar').addEventListener('click', async () => {
-    const ok = await dialogo({ titulo: '🚀 Publicar alteração?', texto: 'A alteração vai para o código do CTA e uma <b>nova versão</b> é publicada (servidor em ~2 min; apps Windows/Android em ~10 min). Dá para desfazer depois.', botoes: [['nao', 'Cancelar'], ['sim', 'Publicar', 'primario']] });
-    if (ok !== 'sim') return;
-    const msg = $('#arq-msg'); msg.classList.remove('erro'); msg.textContent = '🚀 Publicando…';
-    try {
-      const r = await api('/api/sistema/aplicar-modulo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: ARQM.id }) });
-      ARQM.commit = r.commit; ARQM.id = null; $('#arq-mod-aplicar').disabled = true; $('#arq-mod-desfazer').disabled = false;
-      msg.textContent = `✅ Publicado como V.${r.versao}. O servidor atualiza em ~2 minutos e os apps em ~10 minutos.`;
-    } catch (e) { msg.textContent = e.message; msg.classList.add('erro'); }
-  });
-  $('#arq-mod-desfazer').addEventListener('click', async () => {
-    const msg = $('#arq-msg');
-    try { const r = await api('/api/sistema/desfazer-modulo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ commit: ARQM.commit }) });
-      $('#arq-mod-desfazer').disabled = true; msg.classList.remove('erro'); msg.textContent = `↩️ Alteração desfeita (publicado como V.${r.versao}).`; }
-    catch (e) { msg.textContent = e.message; msg.classList.add('erro'); }
-  });
-  function abrirEditorArquivo(pedido = '', modulo = '') {
+  function abrirEditorArquivo(pedido = '') {
     if (pedido) $('#arq-pedido').value = pedido;
-    $('#arq-modos').classList.toggle('oculto', !souAdmin);
-    modoEditor(modulo ? 'modulo' : 'arquivo', modulo);
     $('#arq-resultado').classList.add('oculto'); $('#arq-msg').textContent = ''; $('#arq-msg').classList.remove('erro');
     $('#arq-substituir').textContent = podeGravar() ? '💾 Substituir o arquivo original' : '💾 Salvar arquivo editado';
     $('#modal-arq').classList.remove('oculto');
@@ -289,7 +231,6 @@
   $('#arq-input').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     try { await carregarArquivo(f, null); } catch (er) { $('#arq-msg').textContent = er.message; $('#arq-msg').classList.add('erro'); } });
   $('#arq-editar').addEventListener('click', async () => {
-    if (ARQM.modo === 'modulo') return prepararModulo();
     const msg = $('#arq-msg'), bt = $('#arq-editar'), pedido = $('#arq-pedido').value.trim();
     if (!pedido) { msg.textContent = 'Escreva o que fazer no arquivo.'; msg.classList.add('erro'); return; }
     bt.disabled = true; msg.classList.remove('erro');
@@ -332,12 +273,6 @@
     ocupado = true;
     pararFala();
     adicionar('usuario', texto);
-    // "altera o módulo Team para…" (CTA Administrador): abre o editor já no módulo certo
-    if (souAdmin && /\b(m[oó]dulo|tela|aba)\b/i.test(texto) && /\b(alter|mud[ae]|modific|ajust|acrescent|adicion|inclu|remov|tir[ae]|troc|corrig|melhor|aument|diminu|coloc)\w*/i.test(texto)) {
-      abrirEditorArquivo(texto, texto);
-      adicionar('sat', 'Abri o editor de módulos: confira o módulo e os arquivos, toque em ✨ Preparar alteração e veja a prévia antes de publicar.');
-      ocupado = false; return;
-    }
     // "corrige meu arquivo de texto…": abre a janela para escolher o arquivo, já com o pedido
     if (RX_EDITAR_ARQ.test(texto) && /arquivo|documento|\btxt\b/i.test(texto)) {
       abrirEditorArquivo(texto);
@@ -764,7 +699,7 @@
         }
         if (ev.name === 'editar_arquivo') {
           let args = {}; try { args = JSON.parse(ev.arguments || '{}'); } catch {}
-          abrirEditorArquivo(args.pedido || '', souAdmin ? (args.modulo || '') : '');
+          abrirEditorArquivo(args.pedido || '');
           if (RT.dc?.readyState === 'open') {
             RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id,
               output: JSON.stringify({ ok: true, janela: 'aberta', instrucao: 'Diga em uma frase curta para escolher o arquivo na janela e tocar em Editar com IA; antes de substituir o original ele confere o resultado. Depois aguarde.' }) } }));
