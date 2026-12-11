@@ -287,6 +287,8 @@ a{color:var(--azul)}
 .embutido .sinc{margin:0 0 0 auto;padding:6px 10px;white-space:nowrap;color:var(--ink-2)}
 .embutido .topo,.embutido .baixo{display:none!important}
 .so-fora-cta{display:none!important}
+.embutido .nav a{padding:8px 10px}
+@media (max-width:1180px){.embutido .sinc span{display:none}.embutido .sinc{padding:6px}}
 .embutido .principal{padding:18px 4px 40px;max-width:none}
 @media (max-width:860px){.embutido .nav a span{font-size:.88rem}.embutido .principal{padding-bottom:30px}.embutido .aviso{bottom:20px}}
 </style>
@@ -542,6 +544,7 @@ function desenharMoldura() {
     : `<a href="#${k}" data-nav="${k}">${svg(k)}<span>${n}</span></a>`).join('');
   const s = $('#sinc');
   s.classList.toggle('on', modo === 'supabase' || modo === 'cta');
+  s.title = modo === 'cta' ? 'Sincronizado com o CTA' : modo === 'supabase' ? 'Sincronizado com Supabase' : 'Modo local (só este aparelho)';
   s.querySelector('span').textContent = modo === 'cta' ? 'Sincronizado' : modo === 'supabase' ? 'Sincronizado com Supabase' : 'Modo local (só este aparelho)';
 }
 function aviso(msg, erro = false) {
