@@ -2330,9 +2330,22 @@
   }
 
   $('#btn-supply-voltar').addEventListener('click', () => { $('#tela-supply').classList.add('oculto'); abrirHub(); });
+  // Estoque HVAC: o app de estoque (lógica própria) roda numa página do CTA, no visual do CTA
+  function configEstoque() {
+    const f = $('#sp-est-frame'); if (!f?.contentWindow) return;
+    f.contentWindow.postMessage({ tipo: 'cta-estoque', api: API, token, nome: NOME || meuUsuario || '', tema: guardar.ler('cta_tema') === 'escuro' ? 'escuro' : 'claro' }, '*');
+  }
+  function abrirEstoqueHVAC() {
+    const box = $('#sp-est-box');
+    if (!$('#sp-est-frame')) {
+      box.innerHTML = '<iframe id="sp-est-frame" class="sp-est-frame" title="Estoque HVAC" src="estoque/index.html?embed=1"></iframe>';
+      $('#sp-est-frame').addEventListener('load', configEstoque);
+    } else configEstoque();
+  }
   function abaSupply(aba) {
     document.querySelectorAll('#tela-supply .sp-aba').forEach(x => x.classList.toggle('ativa', x.dataset.sp === aba));
-    $('#sp-fer').classList.toggle('ativo', aba === 'fer'); $('#sp-mov').classList.toggle('ativo', aba === 'mov');
+    $('#sp-fer').classList.toggle('ativo', aba === 'fer'); $('#sp-mov').classList.toggle('ativo', aba === 'mov'); $('#sp-est').classList.toggle('ativo', aba === 'est');
+    if (aba === 'est') return abrirEstoqueHVAC();
     if (aba === 'mov') historicoSupply(); else desenharSupply();
   }
   document.querySelectorAll('#tela-supply .sp-aba').forEach(b => b.addEventListener('click', () => abaSupply(b.dataset.sp)));
@@ -2696,6 +2709,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     document.documentElement.classList.toggle('tema-claro', t === 'claro');
     document.querySelectorAll('[data-tema]').forEach(b => b.classList.toggle('ativa', b.dataset.tema === t));
     guardar.salvar('cta_tema', t === 'escuro' ? 'escuro' : 'claro');
+    try { configEstoque(); } catch {}
   }
   document.querySelectorAll('[data-tema]').forEach(b => b.addEventListener('click', () => aplicarTema(b.dataset.tema)));
   // Tema claro é o padrão de instalação; o escuro só se o usuário escolher

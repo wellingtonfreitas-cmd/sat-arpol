@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=184">
+  <link rel="stylesheet" href="style.css?v=185">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -224,6 +224,7 @@
     <nav class="painel-abas">
       <button class="painel-aba sp-aba ativa" data-sp="fer">🔧 Ferramentas</button>
       <button class="painel-aba sp-aba" data-sp="mov">🔄 Movimentações</button>
+      <button class="painel-aba sp-aba" data-sp="est">📦 Estoque HVAC</button>
     </nav>
     <div class="painel-corpo">
       <section id="sp-fer" class="pn ativo">
@@ -236,6 +237,7 @@
         <div id="sp-mosaico" class="sp-mosaico"></div>
       </section>
       <section id="sp-mov" class="pn"><div id="sp-hist" class="sp-hist"></div></section>
+      <section id="sp-est" class="pn"><div id="sp-est-box" class="sp-est-box"></div></section>
       <div id="sp-msg" class="mod-msg"></div>
     </div>
   </div>
@@ -819,10 +821,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=184"></script>
+  <script src="versao.js?v=185"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=184"></script>
+  <script src="app.js?v=185"></script>
 </body>
 </html>

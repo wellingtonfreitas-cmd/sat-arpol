@@ -1,3 +1,3 @@
-CTA V.184
+CTA V.185
 
-Matriz de Eisenhower editável: + em cada quadro, editar e excluir direto no cartão; sem Ações / Providências
+CTA Supply: nova aba Estoque HVAC no padrão CTA (lógica do app original, dados e leitura de nota pelo servidor do CTA, sem senha própria)

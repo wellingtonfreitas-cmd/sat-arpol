@@ -2013,3 +2013,7 @@ button.mz-vazio:hover { background: color-mix(in srgb, var(--qc) 8%, transparent
 .mz-ico { display: flex; gap: 4px; }
 .mz-ico button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--borda); background: transparent; cursor: pointer; font-size: 14px; }
 .mz-ico button:hover { background: rgba(138,148,166,.15); }
+/* CTA Supply · Estoque HVAC (página do estoque dentro do Supply) */
+#sp-est.ativo { display: block; }
+.sp-est-box { height: 100%; }
+.sp-est-frame { display: block; width: 100%; height: calc(100vh - 150px); min-height: 520px; border: 0; border-radius: 14px; background: transparent; }

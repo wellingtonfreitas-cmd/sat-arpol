@@ -68,7 +68,7 @@ const excedeu = (mapa, chave, max) => { const n = (mapa.get(chave) || 0) + 1; ma
 
 const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'content-type, authorization, x-admin-key, x-meta',
+  'access-control-allow-headers': 'content-type, authorization, x-admin-key, x-meta, x-acesso',
   'access-control-allow-methods': 'GET, POST, OPTIONS',
 };
 
@@ -228,6 +228,8 @@ const servidor = http.createServer(async (req, res) => {
         return enviar(res, 200, { ok: true, base: await base.carregar() });
       }
 
+      // Estoque HVAC (CTA Supply): a página manda o login do CTA no cabeçalho x-acesso
+      if (rota === '/api/ler-documento' && !req.headers.authorization && req.headers['x-acesso']) req.headers.authorization = 'Bearer ' + req.headers['x-acesso'];
       // ----- Daqui para baixo, só usuários logados -----
       const usuario = await auth.usuarioDaRequisicao(req);
       if (!usuario) return enviar(res, 401, { erro: 'Sessão expirada. Faça login novamente.', login: true });
@@ -662,6 +664,33 @@ const servidor = http.createServer(async (req, res) => {
         if (!auth.podeIA(usuario, 'arquivos')) return enviar(res, 403, { erro: 'A edição de arquivos com IA não está liberada no seu cadastro. Peça ao CTA Administrador.' });
         try { return enviar(res, 200, await require('./lib/editarTexto').editarTexto(await lerJson(req, 1024 * 1024))); }
         catch (e) { return enviar(res, 400, { erro: e.message }); }
+      }
+      // Estoque HVAC: dados no CTA (compartilhados por quem tem o CTA Supply)
+      if (rota === '/api/estoque' || rota === '/api/estoque/apagar') {
+        if (!auth.podeAbrir(usuario, 'supply')) return enviar(res, 403, { erro: 'O CTA Supply não está liberado no seu cadastro.' });
+        const est = require('./lib/estoque');
+        try {
+          if (req.method === 'GET') return enviar(res, 200, await est.ler(url.searchParams.get('desde')));
+          if (req.method === 'POST') { const d = await lerJson(req, 8 * 1024 * 1024); return enviar(res, 200, rota === '/api/estoque' ? await est.gravar(d) : await est.apagar(d)); }
+        } catch (e) { return enviar(res, 400, { erro: e.message }); }
+      }
+      // Estoque HVAC: leitura de nota fiscal / print / texto. Mesmo contrato da função do Netlify do app original:
+      // GET = diagnóstico; POST = repassa o pedido montado pelo app à API da Anthropic e devolve em streaming.
+      if (rota === '/api/ler-documento') {
+        if (!auth.podeAbrir(usuario, 'supply')) return enviar(res, 403, { erro: 'O CTA Supply não está liberado no seu cadastro.' });
+        const chave = process.env.ANTHROPIC_API_KEY, modelo = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
+        if (req.method === 'GET') return enviar(res, 200, { ok: !!chave, chave: !!chave, codigo_exigido: false, codigo_ok: true, modelo });
+        if (req.method !== 'POST') return enviar(res, 405, { erro: 'Use POST.' });
+        if (!chave) return enviar(res, 500, { erro: 'A leitura de documentos precisa da variável ANTHROPIC_API_KEY no servidor do CTA (Render).' });
+        let corpo; try { corpo = await lerCorpo(req, 9 * 1024 * 1024); } catch { return enviar(res, 413, { erro: 'Arquivo grande demais para uma leitura. Envie fotos das páginas ou um PDF menor.' }); }
+        let r;
+        try { r = await fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com').replace(/\/$/, '') + '/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': chave, 'anthropic-version': '2023-06-01' }, body: corpo }); }
+        catch (e) { return enviar(res, 502, { erro: 'O servidor do CTA não conseguiu falar com a IA: ' + (e.message || 'erro de rede') }); }
+        if (!r.ok) { const t = await r.text(); let m = t.slice(0, 300); try { m = JSON.parse(t).error.message || m; } catch {} return enviar(res, 502, { erro: `A IA recusou a leitura (${r.status}): ${m}` }); }
+        res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache', ...CORS });
+        const leitor = r.body.getReader();
+        for (;;) { const { done, value } = await leitor.read(); if (done) break; res.write(Buffer.from(value)); }
+        return res.end();
       }
       if (rota === '/api/conversa/caiu' && req.method === 'POST') {
         const { codigo, motivo, ativo } = await lerJson(req, 2000);

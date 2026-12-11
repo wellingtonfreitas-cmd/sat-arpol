@@ -1,0 +1,1494 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04102a">
+<title>CTA Supply · Estoque HVAC</title>
+<link rel="icon" href="../assets/supply-icone.jpg">
+<!-- Padrão CTA: mesmo tema (claro/escuro) escolhido no CTA; dentro do CTA Supply some a moldura própria -->
+<script>(function(){var d=document.documentElement;try{d.setAttribute('data-theme',localStorage.getItem('cta_tema')==='escuro'?'dark':'light')}catch(e){d.setAttribute('data-theme','light')}if(window.parent!==window||/[?&]embed=1/.test(location.search))d.classList.add('embutido')})();</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{
+  /* Paleta CTA (CTA Supply: azul-marinho + dourado) */
+  --f:"Segoe UI",Roboto,system-ui,Helvetica,Arial,sans-serif;
+  --fc:"Exo 2","Segoe UI",Roboto,system-ui,sans-serif;
+  --bg:#eef3f9; --surface:#FFFFFF; --surface-2:#F3F7FB; --ink:#12243a; --ink-2:#5b7088;
+  --line:#d3deea; --fin:rgba(11,120,184,.06);
+  --duct:#0b78b8; --duct-deep:#0d2f66; --side-ink:#e6eef7; --side-ink-2:#9fb6cf;
+  --chill:#c99528; --chill-ink:#1a1205; --chill-soft:#fbf1da;
+  --azul:#0b78b8; --azul-soft:#e3f1fa; --ouro:#e8b84a;
+  --amber:#a86a00; --amber-soft:#fbefd2; --red:#c0392b; --red-soft:#f9dedb;
+  --green:#138a4f; --green-soft:#dcf3e6;
+  --sombra:0 2px 12px rgba(20,50,90,.07);
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#020818; --surface:#08141f; --surface-2:#0c1d2c; --ink:#dceef8; --ink-2:#7d9db1;
+  --line:#12324a; --fin:rgba(90,225,255,.05);
+  --duct:#5ae1ff; --duct-deep:#04102a; --side-ink:#dceef8; --side-ink-2:#7d9db1;
+  --chill:#e8b84a; --chill-ink:#1a1205; --chill-soft:rgba(232,184,74,.12);
+  --azul:#5ae1ff; --azul-soft:rgba(90,225,255,.1); --ouro:#ffce5a;
+  --amber:#f0b440; --amber-soft:rgba(240,180,64,.13); --red:#ff6b5e; --red-soft:rgba(255,107,94,.13);
+  --green:#33e08a; --green-soft:rgba(51,224,138,.12);
+  --sombra:0 6px 20px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--f);-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--fc);font-weight:600;margin:0;line-height:1.15;letter-spacing:.005em}
+h1{font-size:2.1rem} h2{font-size:1.4rem} h3{font-size:1.12rem}
+p{margin:0}
+a{color:var(--chill)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--chill);outline-offset:2px}
+.num{font-family:var(--fc);font-variant-numeric:tabular-nums}
+.sutil{color:var(--ink-2)}
+.peq{font-size:.86rem}
+
+/* estrutura */
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100%}
+.lateral{background:var(--duct-deep);color:var(--side-ink);padding:22px 14px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:22px;position:sticky;top:0;height:100vh}
+.marca{display:flex;flex-direction:column;gap:2px;padding:0 10px}
+.marca img{max-width:120px;max-height:40px;object-fit:contain}
+.marca-nome{font-family:var(--fc);font-weight:700;font-size:1.55rem;letter-spacing:.02em;line-height:1}
+.marca-app{font-size:.9rem;color:var(--side-ink-2)}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;color:var(--side-ink);text-decoration:none;font-weight:500}
+.nav a:hover{background:rgba(255,255,255,.06)}
+.nav a[aria-current="page"]{background:rgba(255,255,255,.11);color:#fff}
+.nav a.destaque{margin:8px 0;background:var(--chill);color:var(--chill-ink)}
+.nav a.destaque[aria-current="page"]{box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+.nav svg,.baixo svg,.ico{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sinc{margin-top:auto;padding:10px 12px;font-size:.84rem;color:var(--side-ink-2);display:flex;gap:8px;align-items:center}
+.sinc i{width:8px;height:8px;border-radius:50%;background:var(--amber);display:inline-block}
+.sinc.on i{background:#4CC38A}
+.topo{display:none}
+.principal{padding:30px 34px 60px;max-width:1220px;width:100%}
+.baixo{display:none}
+
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}
+  .lateral{display:none}
+  .topo{display:flex;align-items:center;justify-content:space-between;background:var(--duct-deep);color:var(--side-ink);padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;position:sticky;top:0;z-index:20}
+  .topo .marca{flex-direction:row;align-items:baseline;gap:8px;padding:0}
+  .topo .marca-nome{font-size:1.3rem}
+  .topo a{color:var(--side-ink);display:flex;padding:6px}
+  .principal{padding:20px 16px calc(96px + env(safe-area-inset-bottom,0px))}
+  .baixo{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
+  .baixo a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.72rem;color:var(--ink-2);text-decoration:none;padding:4px 0}
+  .baixo a[aria-current="page"]{color:var(--chill)}
+  .baixo a.destaque span.bolha{background:var(--chill);color:var(--chill-ink);border-radius:14px;padding:7px 14px;margin-top:-2px}
+  h1{font-size:1.75rem}
+}
+
+/* cabeçalho de página */
+.cab{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;margin-bottom:22px}
+.cab p{margin-top:6px;max-width:62ch}
+.acoes{display:flex;flex-wrap:wrap;gap:8px}
+
+/* controles */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:var(--surface);font-weight:600;text-decoration:none;color:var(--ink);white-space:nowrap}
+.btn:hover{border-color:var(--ink-2)}
+.btn.primario{background:var(--chill);border-color:var(--chill);color:var(--chill-ink)}
+.btn.primario:hover{filter:brightness(1.07)}
+.btn.perigo{color:var(--red)}
+.btn.pequeno{min-height:34px;padding:5px 11px;font-size:.88rem}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.icone{border:0;background:transparent;width:36px;height:36px;border-radius:8px;display:inline-grid;place-items:center;color:var(--ink-2);font-size:1.3rem;line-height:1}
+.icone:hover{background:var(--surface-2);color:var(--ink)}
+label.campo{display:grid;gap:5px;font-size:.86rem;font-weight:500;color:var(--ink-2)}
+input,select,textarea{font:inherit;font-size:1rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 11px;min-height:42px;width:100%}
+textarea{min-height:90px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--chill);outline-offset:-1px;border-color:transparent}
+.grade{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:700px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.inteira{grid-column:1/-1}
+.busca{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.busca input{flex:1 1 240px}
+.busca select{flex:0 1 220px}
+
+/* blocos */
+.bloco{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px}
+.bloco + .bloco{margin-top:18px}
+.bloco > h2{margin-bottom:14px}
+.colunas{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+.colunas > .bloco,.colunas > div > .bloco:first-child{margin-top:0}
+.bloco + .colunas{margin-top:18px}
+@media (max-width:980px){.colunas{grid-template-columns:1fr}}
+.numeros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;background:var(--surface);margin-bottom:18px;overflow:hidden}
+.numeros > div{padding:16px 18px;border-left:1px solid var(--line)}
+.numeros > div:first-child{border-left:0}
+.numeros b{display:block;font-family:var(--fc);font-weight:600;font-size:2rem;line-height:1.1}
+.numeros span{font-size:.88rem;color:var(--ink-2)}
+.numeros .alerta b{color:var(--amber)}
+@media (max-width:700px){.numeros{grid-template-columns:1fr 1fr}.numeros > div:nth-child(3){border-left:0}.numeros > div:nth-child(n+3){border-top:1px solid var(--line)}}
+
+/* listas */
+.lista{display:flex;flex-direction:column}
+.linha-lista{display:grid;align-items:center;gap:6px 16px;padding:12px 4px;border-top:1px solid var(--line);text-decoration:none;color:inherit}
+.linha-lista:first-child{border-top:0}
+a.linha-lista:hover{background:var(--surface-2)}
+.li-item{grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) 110px}
+.li-pc{grid-template-columns:120px minmax(0,2fr) 150px 130px}
+.li-mov{grid-template-columns:86px 112px minmax(0,2fr) 96px minmax(0,1.6fr) 40px}
+.titulo-linha{font-weight:600;overflow-wrap:anywhere}
+.cod{color:var(--ink-2);font-size:.84rem}
+.direita{text-align:right}
+.lista{container-type:inline-size}
+@container (max-width:680px){
+  .li-item{grid-template-columns:minmax(0,1fr) auto}
+  .li-item .dist-cel{grid-column:1/-1;order:3}
+  .li-pc{grid-template-columns:auto minmax(0,1fr)}
+  .li-pc > :nth-child(n+3){grid-column:2}
+  .li-mov{grid-template-columns:96px minmax(0,1fr) auto}
+  .li-mov > .m-data{grid-column:1}
+  .li-mov > .m-item{grid-column:2}
+  .li-mov > .m-q{grid-column:3;text-align:right}
+  .li-mov > .m-tipo{grid-column:1}
+  .li-mov > .m-rota{grid-column:2}
+  .li-mov > .m-acao{grid-column:3}
+}
+.vazio{padding:28px 8px;text-align:center;color:var(--ink-2)}
+.vazio .btn{margin-top:12px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:.82rem;font-weight:600;color:var(--ink-2);padding:8px 8px;border-bottom:1px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.tabela-rolo{overflow-x:auto}
+
+/* selos */
+.selo{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.78rem;font-weight:600;background:var(--surface-2);color:var(--ink-2);white-space:nowrap}
+.selo.ok{background:var(--green-soft);color:var(--green)}
+.selo.atencao{background:var(--amber-soft);color:var(--amber)}
+.selo.erro{background:var(--red-soft);color:var(--red)}
+.selo.frio{background:var(--chill-soft);color:var(--chill)}
+.estornado{opacity:.55}
+.estornado .m-item{text-decoration:line-through}
+
+/* distribuição do estoque por local */
+.dist{display:flex;height:10px;border-radius:3px;overflow:hidden;background:var(--surface-2);gap:2px}
+.dist span{display:block;height:100%;min-width:3px}
+.dist.grande{height:26px;border-radius:5px}
+.legenda{display:flex;flex-direction:column;margin-top:14px}
+.legenda a,.legenda div{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none}
+.legenda i{width:12px;height:12px;border-radius:3px;display:block}
+
+/* leitura de documento */
+.captura{position:relative;border:2px dashed var(--line);border-radius:14px;padding:30px 22px;text-align:center;
+  background-color:var(--surface);background-image:repeating-linear-gradient(90deg,transparent 0 9px,var(--fin) 9px 11px)}
+.captura.sobre{border-color:var(--chill);background-color:var(--chill-soft)}
+.captura h2{font-size:1.6rem}
+.captura p{margin:8px auto 18px;max-width:52ch;color:var(--ink-2)}
+.captura .acoes{justify-content:center}
+.miniaturas{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;justify-content:center}
+.mini{position:relative;width:96px;height:96px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:var(--surface-2);display:grid;place-items:center;font-size:.78rem;color:var(--ink-2);padding:4px}
+.mini img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.mini button{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:.9rem;line-height:1}
+.progresso{height:4px;background:var(--surface-2);border-radius:2px;overflow:hidden;margin:14px 0 8px}
+.progresso i{display:block;height:100%;width:35%;background:var(--chill);animation:corre 1.3s ease-in-out infinite}
+@keyframes corre{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+@media (prefers-reduced-motion:reduce){.progresso i{animation:none;width:100%;opacity:.6}}
+.resumo-leitura{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;margin-bottom:14px}
+
+/* montador de movimentação */
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 15px;font-weight:600;font-size:.93rem}
+.seg button[aria-checked="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.tipo-desc{margin:8px 0 16px;color:var(--ink-2);font-size:.92rem}
+.linhas{margin:18px 0 10px;border-top:1px solid var(--line)}
+.lin{display:grid;grid-template-columns:minmax(0,1fr) 104px 84px 124px 36px;gap:10px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}
+.lin.sem-valor{grid-template-columns:minmax(0,1fr) 104px 84px 36px}
+.lin .item-info{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:5px;font-size:.82rem;color:var(--ink-2)}
+.lin label.campo{font-size:.78rem}
+.conf{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.conf.alta{background:var(--green)} .conf.media{background:var(--amber)} .conf.baixa{background:var(--red)}
+.neg{color:var(--red);font-weight:600}
+.rodape-mont{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-top:16px}
+@media (max-width:640px){
+  .lin,.lin.sem-valor{grid-template-columns:1fr 1fr 40px}
+  .lin > .l-item{grid-column:1/-1}
+  .lin > .l-v{grid-column:1/3}
+  .lin > .l-rem{grid-column:3;grid-row:2}
+}
+
+/* detalhe */
+.ficha{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px 22px;margin-top:6px}
+.ficha dt{font-size:.82rem;color:var(--ink-2)}
+.ficha dd{margin:2px 0 0;font-weight:500;overflow-wrap:anywhere}
+.voltar{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);text-decoration:none;font-size:.92rem;margin-bottom:10px}
+.voltar:hover{color:var(--ink)}
+.pc-num{font-family:var(--fc);font-weight:700;font-size:1.25rem}
+
+/* modal e aviso */
+.modal{position:fixed;inset:0;z-index:50;background:rgba(8,16,22,.55);display:flex;align-items:flex-start;justify-content:center;padding:calc(24px + env(safe-area-inset-top,0px)) 14px 24px;overflow-y:auto}
+.modal[hidden]{display:none}
+.modal-caixa{background:var(--surface);border-radius:14px;width:100%;max-width:860px;box-shadow:0 18px 50px rgba(0,0,0,.3)}
+.modal-caixa.estreita{max-width:560px}
+.modal-caixa header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
+.modal-corpo{padding:20px}
+.modal-rodape{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.aviso{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--surface);padding:12px 18px;border-radius:10px;max-width:min(92vw,520px);font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.aviso.erro{background:var(--red);color:#fff}
+.aviso[hidden]{display:none}
+@media (max-width:860px){.aviso{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
+.carregando{padding:60px 0;text-align:center;color:var(--ink-2)}
+
+/* ===================== Padrão CTA ===================== */
+body{background:radial-gradient(ellipse at top,#ffffff 0%,#ecf2f9 45%,#dfe8f3 100%) fixed}
+:root[data-theme="dark"] body{background:radial-gradient(ellipse at top,#0b2a5c 0%,#04102a 45%,#020818 100%) fixed}
+h1,h2,h3{font-family:var(--fc);font-weight:700;letter-spacing:.01em}
+h1{font-size:1.8rem} h2{font-size:1.2rem;color:var(--ink)}
+.cab h1::before{content:'';display:inline-block;width:6px;height:.9em;border-radius:3px;background:linear-gradient(180deg,var(--ouro),#c99528);margin-right:10px;vertical-align:-2px}
+.lateral{background:linear-gradient(180deg,#0d2f66,#04102a)}
+.marca-nome{font-family:var(--fc);font-size:1.35rem;letter-spacing:.08em}
+.marca-nome .lj{color:#ff8c28;text-shadow:0 0 8px rgba(255,140,40,.6)} .marca-nome .az{color:#5ae1ff;text-shadow:0 0 8px rgba(90,225,255,.6)}
+.marca img{width:40px;height:40px;border-radius:10px;object-fit:cover;margin-bottom:6px}
+.marca-app{letter-spacing:.18em;text-transform:uppercase;font-size:.72rem}
+.nav a{border-radius:10px}
+.nav a[aria-current="page"]{background:rgba(232,184,74,.14);color:#ffce5a;box-shadow:inset 3px 0 0 #e8b84a}
+.nav a.destaque{background:linear-gradient(180deg,#f2c862,#c99528);color:#1a1205;font-weight:700}
+.bloco,.numeros,.captura,.modal-caixa,.dash-kpis{border-radius:16px;box-shadow:var(--sombra)}
+.numeros b,.dash-kpis b{color:var(--azul)}
+.numeros .alerta b{color:var(--amber)}
+.btn{border-radius:12px}
+.btn.primario{background:linear-gradient(180deg,#f2c862,#c99528);border-color:#c99528;color:#1a1205}
+.btn.primario:hover{filter:brightness(1.06)}
+input,select,textarea{border-radius:10px;background:var(--surface)}
+input:focus,select:focus,textarea:focus{outline-color:var(--azul)}
+:focus-visible{outline-color:var(--azul)}
+a{color:var(--azul)}
+.seg button{background:var(--surface)}
+.seg button[aria-checked="true"]{background:linear-gradient(135deg,#0d2f66,#1b74c4);border-color:transparent;color:#fff}
+:root[data-theme="dark"] .seg button[aria-checked="true"]{background:rgba(232,184,74,.16);border-color:#e8b84a;color:#ffce5a}
+.selo.frio{background:var(--azul-soft);color:var(--azul)}
+.captura.sobre{border-color:var(--ouro);background-color:var(--chill-soft)}
+.progresso i{background:var(--ouro)}
+.baixo a[aria-current="page"]{color:var(--chill)}
+.modal{background:rgba(0,5,10,.72)}
+.aviso{border-radius:12px}
+
+/* Dentro do CTA Supply: sem a barra lateral própria; navegação em abas no topo, no estilo do CTA */
+.embutido body{background:transparent!important}
+.embutido .app{display:block}
+.embutido .lateral{position:sticky;top:0;z-index:20;height:auto;flex-direction:row;align-items:center;gap:10px;padding:8px 10px;
+  background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sombra);margin:0 0 4px;overflow-x:auto;display:flex!important}
+.embutido .lateral .marca{display:none}
+.embutido .nav{flex-direction:row;gap:4px}
+.embutido .nav a{color:var(--ink-2);white-space:nowrap;padding:8px 12px}
+.embutido .nav a:hover{background:var(--surface-2);color:var(--ink)}
+.embutido .nav a[aria-current="page"]{background:rgba(232,184,74,.14);color:var(--chill);box-shadow:inset 0 -2px 0 #e8b84a}
+.embutido .nav a.destaque{margin:0;color:#1a1205}
+.embutido .sinc{margin:0 0 0 auto;padding:6px 10px;white-space:nowrap;color:var(--ink-2)}
+.embutido .topo,.embutido .baixo{display:none!important}
+.so-fora-cta{display:none!important}
+.embutido .principal{padding:18px 4px 40px;max-width:none}
+@media (max-width:860px){.embutido .nav a span{font-size:.88rem}.embutido .principal{padding-bottom:30px}.embutido .aviso{bottom:20px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="lateral">
+    <div class="marca" id="marca-lateral"></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="sinc" id="sinc"><i></i><span>Iniciando</span></div>
+  </aside>
+  <div>
+    <header class="topo">
+      <div class="marca" id="marca-topo"></div>
+      <a href="#config" aria-label="Ajustes"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></a>
+    </header>
+    <main class="principal" id="main"><div class="carregando">Carregando estoque…</div></main>
+  </div>
+</div>
+<nav class="baixo" id="nav-baixo"></nav>
+<div class="modal" id="modal" hidden></div>
+<div class="aviso" id="aviso" role="status" hidden></div>
+<datalist id="dl-itens"></datalist>
+<datalist id="dl-un"><option>un</option><option>pç</option><option>m</option><option>kg</option><option>rolo</option><option>cx</option><option>L</option><option>par</option><option>jg</option><option>cj</option></datalist>
+<datalist id="dl-cat"></datalist>
+<input type="file" id="arq-foto" accept="image/*" capture="environment" hidden>
+<input type="file" id="arq-escolher" accept="image/*,application/pdf" multiple hidden>
+
+<script>
+/* =====================================================================
+   CONFIGURAÇÃO
+   Preencha aqui para que todos os aparelhos já abram conectados ao
+   Supabase (o mesmo projeto do painel de implantação serve: as tabelas
+   deste app começam com "estoque_"). Também dá para preencher em Ajustes,
+   o que vale só para o aparelho em uso.
+   ===================================================================== */
+const CONFIG = {
+  SUPABASE_URL: '',
+  SUPABASE_ANON_KEY: '',
+  API_LEITURA: '/api/ler-documento',
+  LOGO_URL: '' // ex.: 'logo-arpol.png' na mesma pasta do index.html
+};
+
+/* ---------- utilitários ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const num = v => { if (typeof v === 'number') return v; let s = String(v ?? '').trim().replace(/\s/g, ''); if (!s) return 0; if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const n = parseFloat(s); return isNaN(n) ? 0 : n; };
+const fmtQ = n => Number(n || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+const fmtR = n => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const fmtD = d => { if (!d) return ''; const x = new Date(d.length === 10 ? d + 'T12:00:00' : d); return isNaN(x) ? d : x.toLocaleDateString('pt-BR'); };
+const hoje = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const normal = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+};
+// Dentro do CTA: a leitura de documentos usa o servidor do CTA, com o login de quem está usando (recebido do CTA)
+let CTA_EMB = null;
+const ajustes = () => ({ ...CONFIG, ...(CTA_EMB ? { API_LEITURA: CTA_EMB.api + '/api/ler-documento', ACESSO: CTA_EMB.token, USUARIO: CTA_EMB.nome || '' } : {}),
+  ...Object.fromEntries(Object.entries(LS.get('estq_ajustes', {})).filter(([k, v]) => v !== '' && !(CTA_EMB && (k === 'API_LEITURA' || k === 'ACESSO' || k === 'USUARIO')))) });
+window.addEventListener('message', e => {
+  const d = e.data; if (!d || d.tipo !== 'cta-estoque' || e.source !== window.parent) return;
+  CTA_EMB = { api: String(d.api || '').replace(/\/$/, ''), token: d.token || '', nome: d.nome || '' };
+  if (d.tema) document.documentElement.setAttribute('data-theme', d.tema === 'escuro' ? 'dark' : 'light');
+});
+
+const ICO = {
+  painel: '<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/>',
+  ler: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  itens: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+  pcs: '<path d="M8 3.5h8v3H8z"/><path d="M6.5 5H5v16h14V5h-1.5"/><path d="M8.5 12h7M8.5 16h4.5"/>',
+  movs: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
+  config: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>'
+};
+const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
+
+const TIPOS = {
+  entrada:       { nome: 'Entrada',       origem: false, destino: true,  desc: 'Material recebido de fornecedor, no almoxarifado ou direto numa PC.' },
+  transferencia: { nome: 'Transferência', origem: true,  destino: true,  desc: 'Material que muda de lugar: do almoxarifado para uma PC, entre PCs ou entre almoxarifados.' },
+  consumo:       { nome: 'Consumo',       origem: true,  destino: false, desc: 'Material aplicado no serviço. Sai do saldo da PC (ou do local escolhido).' },
+  devolucao:     { nome: 'Devolução',     origem: true,  destino: true,  desc: 'Sobra que volta da PC para o almoxarifado.' },
+  saida:         { nome: 'Baixa',         origem: true,  destino: false, desc: 'Perda, avaria, descarte ou garantia devolvida ao fornecedor.' },
+  ajuste:        { nome: 'Ajuste',        origem: false, destino: false, desc: 'Correção de inventário.' }
+};
+const SELO_TIPO = { entrada: 'ok', transferencia: 'frio', consumo: '', devolucao: 'frio', saida: 'erro', ajuste: 'atencao' };
+const STATUS_PC = ['Aberta', 'Em execução', 'Aguardando material', 'Concluída', 'Cancelada'];
+const pcAtiva = p => p && !['Concluída', 'Cancelada'].includes(p.status);
+const CATEGORIAS = ['Gás refrigerante', 'Tubulação de cobre', 'Isolamento térmico', 'Filtros', 'Correias', 'Componentes elétricos', 'Compressores', 'Motores e ventiladores', 'Controles e sensores', 'Válvulas', 'Drenagem', 'Fixação e suportes', 'Consumíveis e solda', 'Ferramentas', 'A classificar'];
+const CORES_PC = ['#0B7782', '#4FA6AE', '#8CC6CB', '#6A8D2E', '#8770B4', '#B98316', '#3F70A0', '#A4566E'];
+const CORES_LOCAL = ['var(--duct)', '#5C7A90', '#8BA1B1'];
+
+/* ---------- dados ---------- */
+const TAB = { itens: 'estoque_itens', pcs: 'estoque_pcs', locais: 'estoque_locais', movimentos: 'estoque_movimentos' };
+const S = { itens: {}, pcs: {}, locais: {}, movimentos: {} };
+let sb = null, modo = 'local', pendente = false, _saldos = null, _custos = null;
+
+function mudou() { _saldos = null; _custos = null; }
+
+// Dentro do CTA: os dados ficam no servidor do CTA (compartilhados com a equipe que tem o CTA Supply)
+let ctaVersao = null;
+async function ctaApi(caminho, corpo) {
+  const r = await fetch(CTA_EMB.api + caminho, corpo ? { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + CTA_EMB.token }, body: JSON.stringify(corpo) } : { headers: { authorization: 'Bearer ' + CTA_EMB.token }, cache: 'no-store' });
+  let j = null; try { j = await r.json(); } catch {}
+  if (!r.ok) throw new Error((j && j.erro) || 'O servidor do CTA não respondeu (' + r.status + ').');
+  return j;
+}
+async function carregar() {
+  if (modo === 'cta') {
+    const d = await ctaApi('/api/estoque');
+    for (const col of Object.keys(TAB)) S[col] = d[col] || {};
+    ctaVersao = d.versao;
+  } else if (modo === 'supabase') {
+    for (const col of Object.keys(TAB)) {
+      const linhas = []; let de = 0; const passo = 1000;
+      for (;;) {
+        const { data, error } = await sb.from(TAB[col]).select('id,data').range(de, de + passo - 1);
+        if (error) throw error;
+        linhas.push(...data);
+        if (data.length < passo) break;
+        de += passo;
+      }
+      S[col] = Object.fromEntries(linhas.map(l => [l.id, l.data]));
+    }
+  } else {
+    const d = LS.get('estq_dados', null);
+    if (d) for (const col of Object.keys(TAB)) S[col] = d[col] || {};
+  }
+  mudou();
+}
+
+async function gravar(col, objs) {
+  objs = Array.isArray(objs) ? objs : [objs];
+  if (!objs.length) return;
+  const agora = new Date().toISOString();
+  objs.forEach(o => { o.atualizado = agora; S[col][o.id] = o; });
+  mudou();
+  if (modo === 'cta') {
+    try { const r = await ctaApi('/api/estoque', { col, objs }); ctaVersao = r.versao; }
+    catch (e) { aviso('Não foi possível gravar no CTA: ' + e.message, true); throw e; }
+  } else if (modo === 'supabase') {
+    const { error } = await sb.from(TAB[col]).upsert(objs.map(o => ({ id: o.id, data: o, updated_at: agora })));
+    if (error) { aviso('Não foi possível gravar no Supabase: ' + error.message, true); throw error; }
+  } else if (!LS.set('estq_dados', S)) {
+    aviso('O armazenamento do navegador está cheio. Conecte o Supabase em Ajustes.', true);
+  }
+  agendarRender();
+}
+
+async function apagar(col, id) {
+  delete S[col][id]; mudou();
+  if (modo === 'cta') {
+    try { const r = await ctaApi('/api/estoque/apagar', { col, id }); ctaVersao = r.versao; }
+    catch (e) { aviso('Não foi possível excluir: ' + e.message, true); throw e; }
+  } else if (modo === 'supabase') {
+    const { error } = await sb.from(TAB[col]).delete().eq('id', id);
+    if (error) { aviso('Não foi possível excluir: ' + error.message, true); throw error; }
+  } else LS.set('estq_dados', S);
+  agendarRender();
+}
+
+function ouvirMudancas() {
+  const col = Object.fromEntries(Object.entries(TAB).map(([k, v]) => [v, k]));
+  const canal = sb.channel('estoque-hvac');
+  Object.values(TAB).forEach(t => canal.on('postgres_changes', { event: '*', schema: 'public', table: t }, p => {
+    const c = col[p.table];
+    if (p.eventType === 'DELETE') delete S[c][p.old.id];
+    else if (p.new && p.new.data) S[c][p.new.id] = p.new.data;
+    mudou(); agendarRender();
+  }));
+  canal.subscribe();
+}
+
+function agendarRender() {
+  const a = document.activeElement;
+  const digitando = a && ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName);
+  if (!$('#modal').hidden || digitando) { pendente = true; return; }
+  cancelAnimationFrame(agendarRender._f);
+  agendarRender._f = requestAnimationFrame(render);
+}
+
+/* ---------- cálculos ---------- */
+const locKey = (tipo, id) => (tipo === 'pc' ? 'P:' : 'L:') + id;
+function saldos() {
+  if (_saldos) return _saldos;
+  const s = {};
+  for (const m of Object.values(S.movimentos)) {
+    const q = num(m.quantidade); const it = s[m.item_id] || (s[m.item_id] = {});
+    if (m.origem) it[m.origem] = (it[m.origem] || 0) - q;
+    if (m.destino) it[m.destino] = (it[m.destino] || 0) + q;
+  }
+  return (_saldos = s);
+}
+const saldoEm = (itemId, loc) => (saldos()[itemId] || {})[loc] || 0;
+const saldoTotal = itemId => Object.values(saldos()[itemId] || {}).reduce((a, b) => a + b, 0);
+function custo(itemId) {
+  if (!_custos) {
+    const acc = {};
+    for (const m of Object.values(S.movimentos)) {
+      if (m.tipo !== 'entrada' || !(num(m.valor_unitario) > 0) || m.estornado) continue;
+      const a = acc[m.item_id] || (acc[m.item_id] = { q: 0, v: 0 });
+      a.q += num(m.quantidade); a.v += num(m.quantidade) * num(m.valor_unitario);
+    }
+    _custos = Object.fromEntries(Object.entries(acc).map(([k, a]) => [k, a.q ? a.v / a.q : 0]));
+  }
+  return _custos[itemId] || num(S.itens[itemId]?.custo_ref) || 0;
+}
+const almoxarifados = () => Object.values(S.locais).sort((a, b) => (a.ordem ?? 99) - (b.ordem ?? 99) || a.nome.localeCompare(b.nome));
+const almoxPadrao = () => { const a = almoxarifados()[0]; return a ? locKey('local', a.id) : ''; };
+const pcsOrdenadas = () => Object.values(S.pcs).sort((a, b) => String(b.numero).localeCompare(String(a.numero), 'pt-BR', { numeric: true }));
+const rotuloPC = p => 'PC ' + p.numero;
+function nomeLocal(k) {
+  if (!k) return 'Externo';
+  const [t, id] = k.split(':');
+  if (t === 'P') { const p = S.pcs[id]; return p ? rotuloPC(p) : 'PC excluída'; }
+  return S.locais[id]?.nome || 'Local excluído';
+}
+function corLocal(k) {
+  const [t, id] = (k || '').split(':');
+  if (t === 'L') { const i = almoxarifados().findIndex(l => l.id === id); return CORES_LOCAL[Math.max(0, i) % CORES_LOCAL.length]; }
+  const i = pcsOrdenadas().findIndex(p => p.id === id);
+  return CORES_PC[Math.max(0, i) % CORES_PC.length];
+}
+const rotuloItem = i => (i.codigo ? i.codigo + ' – ' : '') + i.descricao;
+function itemPorRotulo(txt) {
+  const t = normal(txt).trim(); if (!t) return null;
+  return Object.values(S.itens).find(i => normal(rotuloItem(i)) === t || normal(i.descricao) === t || (i.codigo && normal(i.codigo) === t)) || null;
+}
+function acharPC(numero) {
+  if (!numero) return null;
+  const d = String(numero).replace(/\D/g, '').replace(/^0+/, '');
+  return Object.values(S.pcs).find(p => String(p.numero).replace(/\D/g, '').replace(/^0+/, '') === d) || null;
+}
+function abaixoMinimo() {
+  const a = almoxarifados().map(l => locKey('local', l.id));
+  return Object.values(S.itens).filter(i => num(i.minimo) > 0).map(i => ({ i, s: a.reduce((t, k) => t + saldoEm(i.id, k), 0) })).filter(x => x.s < num(x.i.minimo));
+}
+
+/* ---------- interface base ---------- */
+function marcaHTML() {
+  const a = ajustes();
+  return (a.LOGO_URL ? `<img src="${esc(a.LOGO_URL)}" alt="Arpol">` : '<img src="../assets/supply-icone.jpg" alt="">') + '<span class="marca-nome"><span class="lj">CTA</span> <span class="az">SUPPLY</span></span><span class="marca-app">Estoque HVAC</span>';
+}
+const NAV = [['painel', 'Visão geral'], ['ler', 'Ler documento'], ['itens', 'Itens'], ['pcs', 'PCs'], ['movs', 'Movimentações'], ['config', 'Ajustes']];
+const NAV_BAIXO = [['painel', 'Geral'], ['itens', 'Itens'], ['ler', 'Ler'], ['pcs', 'PCs'], ['movs', 'Movim.']];
+function desenharMoldura() {
+  $('#marca-lateral').innerHTML = marcaHTML();
+  $('#marca-topo').innerHTML = marcaHTML();
+  $('#nav').innerHTML = NAV.map(([k, n]) => `<a href="#${k}" data-nav="${k}"${k === 'ler' ? ' class="destaque"' : ''}>${svg(k)}<span>${n}</span></a>`).join('');
+  $('#nav-baixo').innerHTML = NAV_BAIXO.map(([k, n]) => k === 'ler'
+    ? `<a href="#ler" data-nav="ler" class="destaque"><span class="bolha">${svg('ler')}</span><span>${n}</span></a>`
+    : `<a href="#${k}" data-nav="${k}">${svg(k)}<span>${n}</span></a>`).join('');
+  const s = $('#sinc');
+  s.classList.toggle('on', modo === 'supabase' || modo === 'cta');
+  s.querySelector('span').textContent = modo === 'cta' ? 'Sincronizado' : modo === 'supabase' ? 'Sincronizado com Supabase' : 'Modo local (só este aparelho)';
+}
+function aviso(msg, erro = false) {
+  const t = $('#aviso'); t.textContent = msg; t.className = 'aviso' + (erro ? ' erro' : ''); t.hidden = false;
+  clearTimeout(aviso._t); aviso._t = setTimeout(() => (t.hidden = true), erro ? 6500 : 3200);
+}
+function abrirModal(titulo, html, ligar, estreita = false) {
+  const d = $('#modal');
+  d.innerHTML = `<div class="modal-caixa${estreita ? ' estreita' : ''}" role="dialog" aria-modal="true" aria-labelledby="modal-tit"><header><h2 id="modal-tit">${esc(titulo)}</h2><button class="icone" data-fechar aria-label="Fechar">×</button></header><div class="modal-corpo">${html}</div></div>`;
+  d.hidden = false;
+  d.querySelector('[data-fechar]').onclick = fecharModal;
+  d.onmousedown = e => { if (e.target === d) fecharModal(); };
+  if (ligar) ligar(d.querySelector('.modal-corpo'));
+  const f = d.querySelector('input:not([type=hidden]),select,textarea'); if (f && window.innerWidth > 860) f.focus();
+}
+function fecharModal() { const d = $('#modal'); d.hidden = true; d.innerHTML = ''; if (pendente) render(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) fecharModal(); });
+document.addEventListener('focusout', () => setTimeout(() => {
+  const a = document.activeElement;
+  if (pendente && $('#modal').hidden && !(a && ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName))) render();
+}, 300));
+
+function atualizarListas() {
+  $('#dl-itens').innerHTML = Object.values(S.itens).sort((a, b) => a.descricao.localeCompare(b.descricao)).map(i => `<option value="${esc(rotuloItem(i))}">`).join('');
+  const cats = new Set([...CATEGORIAS, ...Object.values(S.itens).map(i => i.categoria).filter(Boolean)]);
+  $('#dl-cat').innerHTML = [...cats].map(c => `<option value="${esc(c)}">`).join('');
+}
+function opcoesLocais(sel, { vazio = 'Escolha…', pcExtra = '' } = {}) {
+  const loc = almoxarifados().map(l => { const k = locKey('local', l.id); return `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(l.nome)}</option>`; }).join('');
+  const pcs = pcsOrdenadas().filter(p => pcAtiva(p) || locKey('pc', p.id) === sel || p.id === pcExtra)
+    .map(p => { const k = locKey('pc', p.id); return `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(rotuloPC(p))}${p.cliente ? ' – ' + esc(p.cliente) : ''}</option>`; }).join('');
+  return `<option value="">${vazio}</option><optgroup label="Almoxarifados">${loc}</optgroup>${pcs ? `<optgroup label="PCs ativas">${pcs}</optgroup>` : ''}`;
+}
+function barraDistrib(itemId, grande = false) {
+  const ent = Object.entries(saldos()[itemId] || {}).filter(([, q]) => q > 1e-9);
+  const tot = ent.reduce((a, [, q]) => a + q, 0);
+  if (!tot) return `<div class="dist${grande ? ' grande' : ''}" title="Sem saldo"></div>`;
+  return `<div class="dist${grande ? ' grande' : ''}">` + ent.sort((a, b) => b[1] - a[1]).map(([k, q]) =>
+    `<span style="width:${(q / tot * 100).toFixed(2)}%;background:${corLocal(k)}" title="${esc(nomeLocal(k))}: ${fmtQ(q)}"></span>`).join('') + '</div>';
+}
+function seloTipo(m) { return `<span class="selo ${SELO_TIPO[m.tipo] || ''}">${esc(TIPOS[m.tipo]?.nome || m.tipo)}</span>`; }
+function seloStatus(st) { const c = st === 'Concluída' ? 'ok' : st === 'Cancelada' ? '' : st === 'Aguardando material' ? 'atencao' : 'frio'; return `<span class="selo ${c}">${esc(st)}</span>`; }
+
+/* ---------- roteamento ---------- */
+function rota() { const [v, id] = (location.hash.slice(1) || 'painel').split('/'); return { v, id: id ? decodeURIComponent(id) : '' }; }
+const VIEWS = { painel: vPainel, ler: vLer, itens: vItens, item: vItem, pcs: vPcs, pc: vPc, movs: vMovs, config: vConfig };
+function render() {
+  pendente = false;
+  const { v, id } = rota();
+  const ativo = { item: 'itens', pc: 'pcs' }[v] || v;
+  $$('[data-nav]').forEach(a => a.setAttribute('aria-current', a.dataset.nav === ativo ? 'page' : 'false'));
+  atualizarListas();
+  (VIEWS[v] || vPainel)($('#main'), id);
+}
+window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+
+/* ===================== VISÃO GERAL ===================== */
+function vPainel(el) {
+  const itens = Object.values(S.itens);
+  const valorPorLocal = {};
+  for (const [itemId, locs] of Object.entries(saldos())) {
+    const c = custo(itemId);
+    for (const [k, q] of Object.entries(locs)) if (q > 1e-9) valorPorLocal[k] = (valorPorLocal[k] || 0) + q * c;
+  }
+  const totalValor = Object.values(valorPorLocal).reduce((a, b) => a + b, 0);
+  const ativas = Object.values(S.pcs).filter(pcAtiva);
+  const repor = abaixoMinimo();
+  const ult = Object.values(S.movimentos).sort((a, b) => (b.criado || '').localeCompare(a.criado || '')).slice(0, 8);
+  const ent = Object.entries(valorPorLocal).filter(([, v]) => v > 0.005).sort((a, b) => b[1] - a[1]);
+
+  el.innerHTML = `
+  <div class="cab"><div><h1>Visão geral</h1><p class="sutil">Quanto material existe, onde ele está e o que precisa ser reposto.</p></div>
+    <div class="acoes"><a class="btn primario" href="#ler">${svg('ler').replace('<svg', '<svg class="ico"')}Ler documento</a><button class="btn" data-acao="nova-mov">Nova movimentação</button></div></div>
+  <div class="numeros">
+    <div><b class="num">${itens.length}</b><span>itens cadastrados</span></div>
+    <div><b class="num">${fmtR(totalValor)}</b><span>em estoque (custo médio)</span></div>
+    <div class="${repor.length ? 'alerta' : ''}"><b class="num">${repor.length}</b><span>abaixo do mínimo</span></div>
+    <div><b class="num">${ativas.length}</b><span>PCs ativas</span></div>
+  </div>
+  <div class="colunas">
+    <div>
+      <section class="bloco"><h2>Onde está o estoque</h2>
+        ${ent.length ? `<div class="dist grande">${ent.map(([k, v]) => `<span style="width:${(v / totalValor * 100).toFixed(2)}%;background:${corLocal(k)}" title="${esc(nomeLocal(k))}"></span>`).join('')}</div>
+        <div class="legenda">${ent.map(([k, v]) => {
+          const [t, id] = k.split(':'); const inner = `<i style="background:${corLocal(k)}"></i><span>${esc(nomeLocal(k))}${t === 'P' && S.pcs[id]?.cliente ? ` <span class="sutil peq">${esc(S.pcs[id].cliente)}</span>` : ''}</span><span class="num">${fmtR(v)} <span class="sutil peq">${(v / totalValor * 100).toFixed(0)}%</span></span>`;
+          return t === 'P' ? `<a href="#pc/${id}">${inner}</a>` : `<div>${inner}</div>`;
+        }).join('')}</div>`
+        : `<div class="vazio">Ainda não há saldo valorizado. Lance a primeira entrada lendo uma nota fiscal.<br><a class="btn primario" href="#ler">Ler nota fiscal</a></div>`}
+      </section>
+      <section class="bloco"><h2>Últimas movimentações</h2>
+        ${ult.length ? `<div class="lista">${ult.map(linhaMov).join('')}</div><p style="margin-top:12px"><a href="#movs">Ver todas as movimentações</a></p>` : '<div class="vazio">Nenhuma movimentação registrada.</div>'}
+      </section>
+    </div>
+    <div>
+      <section class="bloco"><h2>Repor</h2>
+        ${repor.length ? `<div class="lista">${repor.slice(0, 12).map(({ i, s }) => `<a class="linha-lista" style="grid-template-columns:minmax(0,1fr) auto" href="#item/${i.id}"><span><span class="titulo-linha">${esc(i.descricao)}</span>${i.codigo ? `<br><span class="cod">${esc(i.codigo)}</span>` : ''}</span><span class="direita"><span class="num neg">${fmtQ(s)}</span> <span class="sutil peq">/ mín. ${fmtQ(i.minimo)} ${esc(i.unidade)}</span></span></a>`).join('')}</div>`
+        : '<div class="vazio">Nada abaixo do estoque mínimo nos almoxarifados.</div>'}
+      </section>
+      <section class="bloco"><h2>PCs ativas</h2>
+        ${ativas.length ? `<div class="lista">${ativas.slice(0, 8).map(p => { const r = resumoPC(p); return `<a class="linha-lista" style="grid-template-columns:auto minmax(0,1fr) auto" href="#pc/${p.id}"><span class="pc-num">${esc(rotuloPC(p))}</span><span class="peq" style="overflow-wrap:anywhere">${esc(p.cliente || p.descricao || '')}</span><span class="num peq">${fmtR(r.valorAlocado)}</span></a>`; }).join('')}</div><p style="margin-top:12px"><a href="#pcs">Ver todas as PCs</a></p>`
+        : '<div class="vazio">Nenhuma PC ativa.<br><button class="btn" data-acao="nova-pc">Cadastrar PC</button></div>'}
+      </section>
+    </div>
+  </div>`;
+  ligarComum(el);
+}
+
+function ligarComum(el) {
+  el.querySelectorAll('[data-acao="nova-mov"]').forEach(b => b.onclick = () => abrirMontadorModal());
+  el.querySelectorAll('[data-acao="nova-pc"]').forEach(b => b.onclick = () => formPC());
+  el.querySelectorAll('[data-acao="novo-item"]').forEach(b => b.onclick = () => formItem());
+  el.querySelectorAll('[data-estornar]').forEach(b => b.onclick = e => { e.preventDefault(); estornar(b.dataset.estornar); });
+}
+
+/* ===================== LEITURA DE DOCUMENTO ===================== */
+const leitura = { arquivos: [], texto: '', dica: '', pc: '', status: 'parado', progresso: 0, erro: '', resultado: null, mont: null };
+function zerarLeitura() { Object.assign(leitura, { arquivos: [], texto: '', dica: '', pc: '', status: 'parado', progresso: 0, erro: '', resultado: null, mont: null }); }
+
+function vLer(el, pcId) {
+  if (pcId && S.pcs[pcId] && leitura.status === 'parado') leitura.pc = pcId;
+  const pcs = pcsOrdenadas().filter(pcAtiva);
+  if (leitura.status === 'pronto' && leitura.mont) {
+    const r = leitura.resultado || {};
+    const n = (r.itens || []).length, achados = (r.itens || []).filter(i => i.item_id && S.itens[i.item_id]).length;
+    const tipoDoc = { nota_fiscal: 'Nota fiscal', whatsapp: 'Conversa de WhatsApp', texto: 'Texto', requisicao: 'Requisição', outro: 'Documento' }[r.tipo_documento] || 'Documento';
+    el.innerHTML = `
+    <div class="cab"><div><h1>Conferir movimentação</h1><p class="sutil">Confira cada linha. Itens sem correspondência no cadastro serão cadastrados ao confirmar.</p></div>
+      <div class="acoes"><button class="btn" data-acao="outra">Começar outra leitura</button></div></div>
+    <section class="bloco">
+      <div class="resumo-leitura"><h2>${esc(tipoDoc)}${r.numero_documento ? ' ' + esc(r.numero_documento) : ''}</h2>
+        <span class="sutil">${n} ${n === 1 ? 'linha lida' : 'linhas lidas'}, ${achados} ${achados === 1 ? 'encontrada' : 'encontradas'} no cadastro</span></div>
+      ${r.observacoes ? `<p class="peq sutil" style="margin:-4px 0 16px">Observação da leitura: ${esc(r.observacoes)}</p>` : ''}
+      <div id="mont-leitura"></div>
+    </section>`;
+    el.querySelector('[data-acao="outra"]').onclick = () => { zerarLeitura(); render(); };
+    montador(el.querySelector('#mont-leitura'), leitura.mont, {
+      aoConcluir: res => { zerarLeitura(); location.hash = res.pc ? '#pc/' + res.pc : '#movs'; }
+    });
+    return;
+  }
+
+  const lendo = leitura.status === 'lendo';
+  el.innerHTML = `
+  <div class="cab"><div><h1>Ler documento</h1><p class="sutil">Nota fiscal, print de WhatsApp, foto de requisição ou texto colado. A leitura monta a movimentação e você confere antes de gravar.</p></div></div>
+  <section class="captura" id="captura">
+    <h2>Fotografe ou cole aqui</h2>
+    <p>Tire a foto da nota, escolha prints e PDFs, ou cole uma imagem com Ctrl+V. Dá para juntar várias páginas numa mesma leitura.</p>
+    <div class="acoes"><button class="btn primario" data-acao="foto"${lendo ? ' disabled' : ''}>${svg('ler').replace('<svg', '<svg class="ico"')}Tirar foto</button><button class="btn" data-acao="escolher"${lendo ? ' disabled' : ''}>Escolher arquivos</button></div>
+    <div class="miniaturas">${leitura.arquivos.map((a, i) => `<div class="mini">${a.preview ? `<img src="${a.preview}" alt="${esc(a.nome)}">` : esc(a.nome)}${lendo ? '' : `<button data-rem-arq="${i}" aria-label="Remover ${esc(a.nome)}">×</button>`}</div>`).join('')}</div>
+  </section>
+  <section class="bloco" style="margin-top:18px">
+    <div class="grade">
+      <label class="campo">Texto da conversa ou da mensagem (opcional)
+        <textarea id="ler-texto" rows="5" placeholder="Ex.: Chegou hoje da Frigelar: 2 rolos tubo cobre 3/8, 1 botija R-410A 11,3kg e 10 m de esponjoso 3/8. Separar 1 rolo para a PC 1520."${lendo ? ' disabled' : ''}>${esc(leitura.texto)}</textarea></label>
+      <div class="grade g2">
+        <label class="campo">O que é este documento
+          <select id="ler-dica"${lendo ? ' disabled' : ''}>
+            <option value="">Deixar a leitura identificar</option>
+            ${['entrada', 'transferencia', 'consumo', 'devolucao'].map(t => `<option value="${t}"${leitura.dica === t ? ' selected' : ''}>${TIPOS[t].nome}</option>`).join('')}
+          </select></label>
+        <label class="campo">PC relacionada
+          <select id="ler-pc"${lendo ? ' disabled' : ''}><option value="">Nenhuma ou identificar no documento</option>${pcs.map(p => `<option value="${p.id}"${leitura.pc === p.id ? ' selected' : ''}>${esc(rotuloPC(p))}${p.cliente ? ' – ' + esc(p.cliente) : ''}</option>`).join('')}</select></label>
+      </div>
+    </div>
+    ${lendo ? `<div class="progresso"><i></i></div><p class="peq sutil" id="ler-prog">Lendo documento… ${leitura.progresso ? leitura.progresso + ' caracteres recebidos' : 'enviando imagens'}</p>` : ''}
+    ${leitura.erro ? `<p class="neg peq" style="margin-top:12px">${esc(leitura.erro)}</p>` : ''}
+    <div class="rodape-mont"><span class="sutil peq">${leitura.arquivos.length} ${leitura.arquivos.length === 1 ? 'arquivo' : 'arquivos'}</span>
+      <button class="btn primario" data-acao="ler"${lendo ? ' disabled' : ''}>${lendo ? 'Lendo…' : 'Ler e montar movimentação'}</button></div>
+  </section>`;
+
+  const cap = el.querySelector('#captura');
+  el.querySelector('[data-acao="foto"]').onclick = () => $('#arq-foto').click();
+  el.querySelector('[data-acao="escolher"]').onclick = () => $('#arq-escolher').click();
+  el.querySelectorAll('[data-rem-arq]').forEach(b => b.onclick = () => { leitura.arquivos.splice(+b.dataset.remArq, 1); render(); });
+  const tx = el.querySelector('#ler-texto'); tx.oninput = () => (leitura.texto = tx.value);
+  el.querySelector('#ler-dica').onchange = e => (leitura.dica = e.target.value);
+  el.querySelector('#ler-pc').onchange = e => (leitura.pc = e.target.value);
+  el.querySelector('[data-acao="ler"]').onclick = executarLeitura;
+  ['dragenter', 'dragover'].forEach(ev => cap.addEventListener(ev, e => { e.preventDefault(); cap.classList.add('sobre'); }));
+  ['dragleave', 'drop'].forEach(ev => cap.addEventListener(ev, e => { e.preventDefault(); cap.classList.remove('sobre'); }));
+  cap.addEventListener('drop', e => adicionarArquivos(e.dataTransfer.files));
+}
+
+$('#arq-foto').onchange = e => { adicionarArquivos(e.target.files); e.target.value = ''; };
+$('#arq-escolher').onchange = e => { adicionarArquivos(e.target.files); e.target.value = ''; };
+document.addEventListener('paste', e => {
+  if (rota().v !== 'ler' || leitura.status !== 'parado' && leitura.status !== 'erro') return;
+  const fs = [...(e.clipboardData?.items || [])].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
+  if (fs.length) { e.preventDefault(); adicionarArquivos(fs); }
+});
+
+async function adicionarArquivos(lista) {
+  const arr = [...(lista || [])];
+  if (!arr.length) return;
+  if (rota().v !== 'ler') location.hash = '#ler';
+  for (const f of arr) {
+    try {
+      if (f.type === 'application/pdf') {
+        if (f.size > 4.5e6) { aviso(`${f.name} tem ${(f.size / 1048576).toFixed(1)} MB; o limite por PDF é 4,5 MB. Envie fotos das páginas.`, true); continue; }
+        const dados = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(f); });
+        leitura.arquivos.push({ nome: f.name || 'documento.pdf', tipo: 'application/pdf', dados, preview: null });
+      } else if (f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name)) {
+        const url = await comprimir(f);
+        leitura.arquivos.push({ nome: f.name || 'imagem.jpg', tipo: 'image/jpeg', dados: url.split(',')[1], preview: url });
+      } else aviso(`${f.name}: formato não suportado. Use imagem ou PDF.`, true);
+    } catch { aviso(`Não foi possível abrir ${f.name || 'o arquivo'}. Tente uma foto em JPG ou PNG.`, true); }
+  }
+  if (leitura.arquivos.length > 8) { leitura.arquivos = leitura.arquivos.slice(0, 8); aviso('Máximo de 8 arquivos por leitura.', true); }
+  leitura.erro = '';
+  render();
+}
+function comprimir(file, max = 1800, qual = 0.85) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', qual));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('imagem')); };
+    img.src = url;
+  });
+}
+
+const SISTEMA_LEITURA = `Você é o leitor de documentos do controle de estoque de uma empresa de manutenção HVAC (ar-condicionado, refrigeração, ventilação e exaustão) no Brasil.
+
+Você recebe fotos de notas fiscais (DANFE/NF-e), cupons, pedidos, requisições escritas à mão, prints de conversas de WhatsApp ou texto colado. Sua tarefa é extrair uma movimentação de estoque.
+
+Tipos de movimentação:
+- "entrada": material chegando de fornecedor (nota fiscal, pedido entregue, "chegou", "recebi").
+- "transferencia": material saindo do almoxarifado para uma PC (ordem de serviço) ou entre locais ("separei", "levei para a PC", "mandei para a obra").
+- "consumo": material aplicado no serviço ("usei", "instalei", "aplicado", "gastei").
+- "devolucao": sobra voltando da PC para o almoxarifado ("sobrou", "voltou", "devolvi").
+
+Vocabulário comum: tubo de cobre 1/4", 3/8", 1/2", 5/8", 3/4" (rolo ou metro); esponjoso / isolamento elastomérico; fita PVC; gás refrigerante R-410A, R-32, R-22, R-134a, R-404A (botija, cilindro, kg); capacitor (ex. 35+5 µF); contatora; relé; correia (ex. A-42); filtro G4/F7/M5; filtro secador; válvula de expansão; compressor; motor ventilador; placa eletrônica; dreno; bomba de dreno; suporte; bucha; parafuso; abraçadeira; solda foscopper; vareta de prata; nitrogênio. "PC" é como a empresa chama a ordem de serviço (ex. "PC 1234", "PC-0456", "pc 88").
+
+Regras:
+1. Extraia cada produto como uma linha, com quantidade numérica (use ponto decimal) e unidade (un, m, kg, cx, pç, rolo, L, par, jg, cj).
+2. Em nota fiscal, use a quantidade comercial e o valor unitário da linha do produto; capture número da nota, fornecedor (emitente) e data de emissão.
+3. Compare cada produto com o CATÁLOGO fornecido e preencha "item_id" com o id do item correspondente apenas quando for claramente o mesmo produto (mesma bitola, capacidade, modelo, tipo de gás). Na dúvida, deixe null. Nunca invente ids.
+4. Se o texto citar uma PC, preencha "pc_numero" só com o número.
+5. Não invente itens, quantidades nem valores. Se algo estiver ilegível, use null e explique em "observacoes".
+6. Datas no formato AAAA-MM-DD.
+
+Responda APENAS com um objeto JSON válido, sem markdown e sem texto antes ou depois, neste formato:
+{
+  "tipo_documento": "nota_fiscal" | "whatsapp" | "texto" | "requisicao" | "outro",
+  "movimento_sugerido": "entrada" | "transferencia" | "consumo" | "devolucao",
+  "numero_documento": string | null,
+  "fornecedor": string | null,
+  "data": string | null,
+  "pc_numero": string | null,
+  "itens": [
+    {
+      "descricao": string,
+      "codigo": string | null,
+      "quantidade": number | null,
+      "unidade": string | null,
+      "valor_unitario": number | null,
+      "item_id": string | null,
+      "confianca": "alta" | "media" | "baixa"
+    }
+  ],
+  "observacoes": string
+}`;
+
+function urlLeitura() { const a = ajustes(); try { return new URL(a.API_LEITURA, location.href).href; } catch { return a.API_LEITURA; } }
+async function diagnosticoLeitura() {
+  if (!CTA_EMB && (location.protocol === 'file:' || !/^https?:$/.test(location.protocol)))
+    return { ok: false, msg: 'Abra o Estoque HVAC pelo CTA Supply para usar a leitura de documentos.' };
+  const a = ajustes(), url = urlLeitura();
+  let r;
+  try { r = await fetch(url, { headers: a.ACESSO ? { 'x-acesso': a.ACESSO } : {}, cache: 'no-store' }); }
+  catch { return { ok: false, msg: `Não houve resposta do servidor do CTA (${url}). Confira a internet e tente de novo.` }; }
+  if (r.status === 401 || r.status === 403) { let j = null; try { j = await r.json(); } catch {} return { ok: false, msg: (j && j.erro) || 'Sessão do CTA expirada. Saia e entre de novo no CTA.' }; }
+  if (r.status === 404) return { ok: false, msg: 'O servidor do CTA ainda não tem a leitura de documentos. Atualize o CTA.' };
+  let j = null; try { j = await r.json(); } catch {}
+  if (!j) return { ok: false, msg: `O endereço ${url} respondeu, mas não é o serviço de leitura (status ${r.status}). Confira o deploy.` };
+  if (!j.chave) return { ok: false, msg: 'O servidor do CTA está sem a chave da IA de leitura (ANTHROPIC_API_KEY no Render). Avise o CTA Administrador.' };
+  if (!j.codigo_ok) return { ok: false, msg: 'Sessão do CTA expirada. Saia e entre de novo no CTA.' };
+  return { ok: true, modelo: j.modelo, msg: `Serviço de leitura funcionando (modelo ${j.modelo}).` };
+}
+
+function pedidoLeitura(modelo) {
+  const catalogo = Object.values(S.itens).slice(0, 1500).map(i => [i.id, i.codigo || '', i.descricao, i.unidade || ''].join('|')).join('\n');
+  const pcs = pcsOrdenadas().filter(pcAtiva).map(p => [p.numero, p.cliente || '', p.descricao || ''].join('|')).join('\n');
+  const conteudo = leitura.arquivos.map(a => a.tipo === 'application/pdf'
+    ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: a.dados } }
+    : { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: a.dados } });
+  conteudo.push({ type: 'text', text:
+    `Data de hoje: ${hoje()}.\n` +
+    (leitura.dica ? `O usuário indicou que se trata de: ${TIPOS[leitura.dica].nome}.\n` : '') +
+    `\nCATÁLOGO (id|código|descrição|unidade):\n${catalogo || '(vazio)'}\n` +
+    `\nPCs ATIVAS (número|cliente|serviço):\n${pcs || '(nenhuma)'}\n` +
+    (leitura.texto.trim() ? `\nTEXTO ENVIADO PELO USUÁRIO:\n${leitura.texto}\n` : '') +
+    `\nExtraia a movimentação e responda só com o JSON.` });
+  return { model: modelo, max_tokens: 8000, stream: true, system: SISTEMA_LEITURA, messages: [{ role: 'user', content: conteudo }] };
+}
+
+async function executarLeitura() {
+  if (!leitura.arquivos.length && !leitura.texto.trim()) { aviso('Adicione uma foto, um arquivo ou cole o texto da conversa.', true); return; }
+  leitura.status = 'lendo'; leitura.erro = ''; leitura.progresso = 0; render();
+  const a = ajustes();
+  try {
+    const d = await diagnosticoLeitura();
+    if (!d.ok) throw new Error(d.msg);
+    const corpo = JSON.stringify(pedidoLeitura(d.modelo));
+    if (corpo.length > 9e6) throw new Error('Os arquivos somam mais do que uma leitura aceita. Envie menos páginas por vez ou fotos em vez de PDF.');
+    let r;
+    try {
+      r = await fetch(urlLeitura(), { method: 'POST', headers: { 'content-type': 'application/json', ...(a.ACESSO ? { 'x-acesso': a.ACESSO } : {}) }, body: corpo });
+    } catch {
+      throw new Error(`A conexão caiu durante o envio (${(corpo.length / 1048576).toFixed(1)} MB). Se for um PDF grande ou escaneado, envie fotos das páginas; se a internet estiver instável, tente de novo.`);
+    }
+    if (!r.ok) {
+      let m = `Falha na leitura (${r.status}).`;
+      try { const j = await r.json(); if (j.erro) m = j.erro; } catch {}
+      throw new Error(m);
+    }
+    let texto;
+    try { texto = await lerStream(r, n => { leitura.progresso = n; const p = $('#ler-prog'); if (p) p.textContent = `Lendo documento… ${n} caracteres recebidos`; }); }
+    catch (e) { throw new Error(e.message && e.message.startsWith('Erro da leitura') ? e.message : 'A resposta foi interrompida no meio. Tente de novo.'); }
+    const res = extrairJSON(texto);
+    if (!res || !Array.isArray(res.itens)) throw new Error('A leitura não retornou itens reconhecíveis. Tente uma foto mais nítida ou cole o texto.');
+    leitura.resultado = res; leitura.mont = montDaLeitura(res); leitura.status = 'pronto';
+  } catch (e) {
+    leitura.status = 'erro'; leitura.erro = e.message || 'Falha na leitura.';
+  }
+  if (rota().v === 'ler') render();
+}
+async function lerStream(resp, aoProgredir) {
+  const leitor = resp.body.getReader(); const dec = new TextDecoder(); let buf = '', txt = '';
+  for (;;) {
+    const { done, value } = await leitor.read(); if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!l.startsWith('data:')) continue;
+      let ev; try { ev = JSON.parse(l.slice(5).trim()); } catch { continue; }
+      if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta') { txt += ev.delta.text; aoProgredir(txt.length); }
+      else if (ev.type === 'error') throw new Error('Erro da leitura: ' + (ev.error?.message || 'desconhecido'));
+    }
+  }
+  return txt;
+}
+function extrairJSON(t) {
+  t = String(t || '').replace(/```json|```/g, '').trim();
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a < 0 || b < a) return null;
+  try { return JSON.parse(t.slice(a, b + 1)); } catch { return null; }
+}
+function montDaLeitura(r) {
+  let tipo = leitura.dica || (['entrada', 'transferencia', 'consumo', 'devolucao'].includes(r.movimento_sugerido) ? r.movimento_sugerido : 'entrada');
+  const pc = (leitura.pc && S.pcs[leitura.pc]) || acharPC(r.pc_numero);
+  const P = pc ? locKey('pc', pc.id) : '', A = almoxPadrao();
+  const rotas = { entrada: ['', P || A], transferencia: [A, P], consumo: [P || A, ''], devolucao: [P, A] };
+  const [origem, destino] = rotas[tipo];
+  return {
+    tipo, origem, destino, documento: r.numero_documento || '', fornecedor: r.fornecedor || '', data: /^\d{4}-\d{2}-\d{2}$/.test(r.data || '') ? r.data : hoje(),
+    obs: '', fonte: 'leitura',
+    linhas: (r.itens || []).map(i => {
+      const it = i.item_id && S.itens[i.item_id];
+      return novaLinha({ texto: it ? rotuloItem(it) : (i.descricao || ''), item_id: it ? it.id : '', lido: i.descricao || '', codigoLido: i.codigo || '',
+        quantidade: i.quantidade != null ? String(i.quantidade).replace('.', ',') : '', unidade: it ? it.unidade : (i.unidade || 'un'), valor: i.valor_unitario != null ? String(i.valor_unitario).replace('.', ',') : '', confianca: i.confianca || '' });
+    })
+  };
+}
+
+/* ===================== MONTADOR DE MOVIMENTAÇÃO ===================== */
+const novaLinha = (o = {}) => ({ k: uid(), texto: '', item_id: '', quantidade: '', unidade: 'un', valor: '', lido: '', codigoLido: '', confianca: '', ...o });
+function novoMont(o = {}) { return { tipo: 'entrada', origem: '', destino: almoxPadrao(), documento: '', fornecedor: '', data: hoje(), obs: '', fonte: 'manual', linhas: [novaLinha()], ...o }; }
+
+function montador(box, m, { aoConcluir } = {}) {
+  const desenhar = () => {
+    const T = TIPOS[m.tipo];
+    const comValor = m.tipo === 'entrada';
+    const totalValor = comValor ? m.linhas.reduce((a, l) => a + num(l.quantidade) * num(l.valor), 0) : 0;
+    box.innerHTML = `
+      <div class="seg" role="radiogroup" aria-label="Tipo de movimentação">${['entrada', 'transferencia', 'consumo', 'devolucao', 'saida'].map(t => `<button type="button" role="radio" aria-checked="${m.tipo === t}" data-tipo="${t}">${TIPOS[t].nome}</button>`).join('')}</div>
+      <p class="tipo-desc">${esc(T.desc)}</p>
+      <div class="grade g4">
+        ${T.origem ? `<label class="campo">Sai de<select data-f="origem">${opcoesLocais(m.origem)}</select></label>` : ''}
+        ${T.destino ? `<label class="campo">Vai para<select data-f="destino">${opcoesLocais(m.destino)}</select></label>` : ''}
+        <label class="campo">Documento<input data-f="documento" value="${esc(m.documento)}" placeholder="NF, pedido, mensagem"></label>
+        ${comValor ? `<label class="campo">Fornecedor<input data-f="fornecedor" value="${esc(m.fornecedor)}"></label>` : ''}
+        <label class="campo">Data<input type="date" data-f="data" value="${esc(m.data)}"></label>
+      </div>
+      <div class="linhas">${m.linhas.map(l => linhaMontHTML(m, l, comValor)).join('')}</div>
+      <button type="button" class="btn pequeno" data-acao="add">Adicionar linha</button>
+      <label class="campo" style="margin-top:16px">Observação<textarea data-f="obs" rows="2">${esc(m.obs)}</textarea></label>
+      <div class="rodape-mont"><span class="sutil peq">${m.linhas.length} ${m.linhas.length === 1 ? 'linha' : 'linhas'}${comValor && totalValor ? ' · total ' + fmtR(totalValor) : ''}</span>
+        <button type="button" class="btn primario" data-acao="ok">Confirmar movimentação</button></div>`;
+  };
+  desenhar();
+  box.oninput = e => {
+    const t = e.target;
+    if (t.dataset.f) m[t.dataset.f] = t.value;
+    const lin = t.closest('[data-k]');
+    if (lin && t.dataset.l) {
+      const l = m.linhas.find(x => x.k === lin.dataset.k);
+      l[t.dataset.l] = t.value;
+      if (t.dataset.l === 'texto') {
+        const it = itemPorRotulo(t.value);
+        l.item_id = it ? it.id : '';
+        if (it) { l.unidade = it.unidade || l.unidade; const u = lin.querySelector('[data-l="unidade"]'); if (u) u.value = l.unidade; }
+        const info = lin.querySelector('.item-info'); if (info) info.innerHTML = infoLinha(m, l);
+      }
+      if (['quantidade', 'texto'].includes(t.dataset.l)) { const info = lin.querySelector('.item-info'); if (info) info.innerHTML = infoLinha(m, l); }
+    }
+  };
+  box.onchange = e => { if (e.target.tagName === 'SELECT' && e.target.dataset.f) { m[e.target.dataset.f] = e.target.value; desenhar(); } };
+  box.onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.tipo) {
+      const ant = m.tipo; m.tipo = b.dataset.tipo; const T = TIPOS[m.tipo], A = almoxPadrao();
+      if (!T.origem) m.origem = '';
+      if (!T.destino) m.destino = '';
+      if (m.tipo === 'entrada' && !m.destino) m.destino = A;
+      if (m.tipo === 'transferencia' && !m.origem) m.origem = A;
+      if (m.tipo === 'devolucao') { if (!m.origem && m.destino?.startsWith('P:')) m.origem = m.destino; m.destino = A; }
+      if (m.tipo === 'consumo' && !m.origem && ant !== 'consumo') m.origem = m.destino?.startsWith('P:') ? m.destino : A;
+      desenhar();
+    } else if (b.dataset.acao === 'add') { m.linhas.push(novaLinha()); desenhar(); box.querySelector('.lin:last-child [data-l="texto"]')?.focus(); }
+    else if (b.dataset.acao === 'rem') { m.linhas = m.linhas.filter(x => x.k !== b.closest('[data-k]').dataset.k); if (!m.linhas.length) m.linhas.push(novaLinha()); desenhar(); }
+    else if (b.dataset.acao === 'ok') {
+      b.disabled = true;
+      try { const r = await concluirMont(m); if (r && aoConcluir) aoConcluir(r); } finally { b.disabled = false; }
+    }
+  };
+}
+function infoLinha(m, l) {
+  const partes = [];
+  partes.push(l.item_id ? '<span class="selo ok">Cadastrado</span>' : (l.texto.trim() ? '<span class="selo atencao">Novo item</span>' : ''));
+  if (l.confianca) partes.push(`<span><i class="conf ${esc(l.confianca)}"></i>leitura ${({ alta: 'confiável', media: 'a conferir', baixa: 'duvidosa' })[l.confianca] || esc(l.confianca)}</span>`);
+  if (l.lido && normal(l.lido) !== normal(l.texto)) partes.push(`<span>Lido: “${esc(l.lido)}”</span>`);
+  if (l.item_id && TIPOS[m.tipo].origem && m.origem) {
+    const s = saldoEm(l.item_id, m.origem), fica = s - num(l.quantidade);
+    partes.push(`<span>Saldo em ${esc(nomeLocal(m.origem))}: <b class="num${fica < -1e-9 ? ' neg' : ''}">${fmtQ(s)}</b></span>`);
+  }
+  return partes.filter(Boolean).join('');
+}
+function linhaMontHTML(m, l, comValor) {
+  return `<div class="lin${comValor ? '' : ' sem-valor'}" data-k="${l.k}">
+    <div class="l-item"><label class="campo">Item<input data-l="texto" list="dl-itens" value="${esc(l.texto)}" placeholder="Busque no cadastro ou descreva um novo"></label><div class="item-info">${infoLinha(m, l)}</div></div>
+    <label class="campo l-q">Quantidade<input data-l="quantidade" inputmode="decimal" value="${esc(l.quantidade)}"></label>
+    <label class="campo l-u">Unidade<input data-l="unidade" list="dl-un" value="${esc(l.unidade)}"></label>
+    ${comValor ? `<label class="campo l-v">Valor unit. (R$)<input data-l="valor" inputmode="decimal" value="${esc(l.valor)}"></label>` : ''}
+    <div class="l-rem"><span class="campo" style="display:block;height:23px"></span><button type="button" class="icone" data-acao="rem" aria-label="Remover linha">×</button></div>
+  </div>`;
+}
+
+async function concluirMont(m) {
+  const T = TIPOS[m.tipo];
+  const linhas = m.linhas.filter(l => l.texto.trim() || num(l.quantidade));
+  if (!linhas.length) { aviso('Adicione ao menos um item com quantidade.', true); return null; }
+  if (linhas.some(l => !l.texto.trim())) { aviso('Há linhas com quantidade e sem item.', true); return null; }
+  if (linhas.some(l => !(num(l.quantidade) > 0))) { aviso('Informe quantidades maiores que zero em todas as linhas.', true); return null; }
+  if (T.origem && !m.origem) { aviso('Escolha de onde o material sai.', true); return null; }
+  if (T.destino && !m.destino) { aviso('Escolha para onde o material vai.', true); return null; }
+  if (T.origem && T.destino && m.origem === m.destino) { aviso('Origem e destino precisam ser diferentes.', true); return null; }
+  for (const l of linhas) if (!l.item_id) { const it = itemPorRotulo(l.texto); if (it) l.item_id = it.id; }
+
+  if (T.origem) {
+    const soma = {};
+    linhas.filter(l => l.item_id).forEach(l => (soma[l.item_id] = (soma[l.item_id] || 0) + num(l.quantidade)));
+    const falta = Object.entries(soma).filter(([id, q]) => saldoEm(id, m.origem) - q < -1e-9);
+    const novosNaOrigem = linhas.filter(l => !l.item_id).length;
+    if (falta.length || novosNaOrigem) {
+      const msg = falta.map(([id, q]) => `• ${S.itens[id].descricao}: saldo ${fmtQ(saldoEm(id, m.origem))}, saindo ${fmtQ(q)}`).join('\n');
+      if (!confirm(`O saldo em ${nomeLocal(m.origem)} vai ficar negativo:\n${msg}${novosNaOrigem ? `\n• ${novosNaOrigem} item(ns) novo(s) sem saldo` : ''}\n\nRegistrar mesmo assim?`)) return null;
+    }
+  }
+
+  const agora = new Date().toISOString();
+  const novos = [];
+  for (const l of linhas) {
+    if (l.item_id) continue;
+    const ja = novos.find(n => normal(n.descricao) === normal(l.texto));
+    if (ja) { l.item_id = ja.id; continue; }
+    const it = { id: uid(), codigo: l.codigoLido || '', descricao: l.texto.trim(), categoria: 'A classificar', unidade: (l.unidade || 'un').trim(), minimo: 0, fabricante: '', posicao: '', obs: 'Cadastrado a partir de uma movimentação', criado: agora };
+    novos.push(it); l.item_id = it.id;
+  }
+  const lote = uid(), usuario = ajustes().USUARIO || '';
+  const movs = linhas.map(l => ({
+    id: uid(), lote, tipo: m.tipo, item_id: l.item_id, quantidade: num(l.quantidade),
+    valor_unitario: m.tipo === 'entrada' && String(l.valor).trim() !== '' ? num(l.valor) : null,
+    origem: T.origem ? m.origem : null, destino: T.destino ? m.destino : null,
+    documento: m.documento.trim(), fornecedor: m.tipo === 'entrada' ? m.fornecedor.trim() : '', data: m.data || hoje(), obs: m.obs.trim(),
+    fonte: m.fonte, usuario, criado: agora
+  }));
+  try {
+    if (novos.length) await gravar('itens', novos);
+    await gravar('movimentos', movs);
+  } catch { return null; }
+  aviso(`${movs.length} ${movs.length === 1 ? 'lançamento registrado' : 'lançamentos registrados'}${novos.length ? `, ${novos.length} ${novos.length === 1 ? 'item cadastrado' : 'itens cadastrados'}` : ''}.`);
+  const pcKey = [m.destino, m.origem].find(k => k && k.startsWith('P:'));
+  return { lote, pc: pcKey ? pcKey.slice(2) : '' };
+}
+
+function abrirMontadorModal(o = {}, titulo = 'Nova movimentação') {
+  const m = novoMont(o);
+  abrirModal(titulo, '<div id="mont-modal"></div>', c => montador(c.querySelector('#mont-modal'), m, { aoConcluir: () => { fecharModal(); render(); } }));
+}
+
+async function estornar(id) {
+  const m = S.movimentos[id]; if (!m || m.estornado) return;
+  if (!confirm(`Estornar este lançamento?\n${TIPOS[m.tipo]?.nome}: ${fmtQ(m.quantidade)} ${S.itens[m.item_id]?.unidade || ''} de ${S.itens[m.item_id]?.descricao || 'item'}\n\nSerá criado um lançamento inverso; o original fica no histórico.`)) return;
+  const agora = new Date().toISOString();
+  const inv = { ...m, id: uid(), lote: uid(), origem: m.destino, destino: m.origem, valor_unitario: null, obs: 'Estorno de lançamento de ' + fmtD(m.data), estorno_de: m.id, fonte: 'estorno', usuario: ajustes().USUARIO || '', data: hoje(), criado: agora };
+  try { await gravar('movimentos', [{ ...m, estornado: true }, inv]); aviso('Lançamento estornado.'); } catch {}
+}
+
+/* ===================== ITENS ===================== */
+let filtroItens = { q: '', cat: '', sit: '' };
+function vItens(el) {
+  const cats = [...new Set(Object.values(S.itens).map(i => i.categoria).filter(Boolean))].sort();
+  el.innerHTML = `
+  <div class="cab"><div><h1>Itens</h1><p class="sutil">Peças e materiais cadastrados, com o saldo total e como ele está distribuído entre almoxarifados e PCs.</p></div>
+    <div class="acoes"><button class="btn" data-acao="csv-saldos">Exportar saldos</button><button class="btn primario" data-acao="novo-item">Novo item</button></div></div>
+  <div class="busca">
+    <input type="search" id="f-q" placeholder="Buscar por descrição, código ou fabricante" value="${esc(filtroItens.q)}">
+    <select id="f-cat"><option value="">Todas as categorias</option>${cats.map(c => `<option${c === filtroItens.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
+    <select id="f-sit"><option value="">Qualquer saldo</option><option value="com"${filtroItens.sit === 'com' ? ' selected' : ''}>Com saldo</option><option value="min"${filtroItens.sit === 'min' ? ' selected' : ''}>Abaixo do mínimo</option><option value="pc"${filtroItens.sit === 'pc' ? ' selected' : ''}>Com saldo em PCs</option></select>
+  </div>
+  <section class="bloco"><div class="lista" id="lista-itens"></div></section>`;
+  const desenhar = () => {
+    const q = normal(filtroItens.q), minIds = new Set(abaixoMinimo().map(x => x.i.id));
+    const lista = Object.values(S.itens).filter(i =>
+      (!q || normal([i.descricao, i.codigo, i.fabricante, i.categoria].join(' ')).includes(q)) &&
+      (!filtroItens.cat || i.categoria === filtroItens.cat) &&
+      (filtroItens.sit !== 'com' || saldoTotal(i.id) > 1e-9) &&
+      (filtroItens.sit !== 'min' || minIds.has(i.id)) &&
+      (filtroItens.sit !== 'pc' || Object.entries(saldos()[i.id] || {}).some(([k, v]) => k.startsWith('P:') && v > 1e-9))
+    ).sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR'));
+    const box = el.querySelector('#lista-itens');
+    if (!Object.keys(S.itens).length) { box.innerHTML = `<div class="vazio">Nenhum item cadastrado. Cadastre manualmente ou leia uma nota fiscal: os itens dela entram no cadastro ao confirmar.<br><button class="btn primario" data-acao="novo-item">Novo item</button> <a class="btn" href="#ler">Ler nota fiscal</a></div>`; ligarComum(box); return; }
+    if (!lista.length) { box.innerHTML = '<div class="vazio">Nenhum item com esses filtros.</div>'; return; }
+    box.innerHTML = lista.map(i => {
+      const t = saldoTotal(i.id);
+      return `<a class="linha-lista li-item" href="#item/${i.id}">
+        <span><span class="titulo-linha">${esc(i.descricao)}</span><br><span class="cod">${[i.codigo, i.categoria].filter(Boolean).map(esc).join(' | ')}</span></span>
+        <span class="dist-cel">${barraDistrib(i.id)}</span>
+        <span class="direita"><b class="num${minIds.has(i.id) ? ' neg' : ''}" style="font-size:1.15rem">${fmtQ(t)}</b> <span class="sutil peq">${esc(i.unidade)}</span></span>
+      </a>`;
+    }).join('');
+  };
+  desenhar();
+  el.querySelector('#f-q').oninput = e => { filtroItens.q = e.target.value; desenhar(); };
+  el.querySelector('#f-cat').onchange = e => { filtroItens.cat = e.target.value; desenhar(); };
+  el.querySelector('#f-sit').onchange = e => { filtroItens.sit = e.target.value; desenhar(); };
+  el.querySelector('[data-acao="csv-saldos"]').onclick = exportarSaldos;
+  ligarComum(el);
+}
+
+function vItem(el, id) {
+  const i = S.itens[id];
+  if (!i) { el.innerHTML = '<a class="voltar" href="#itens">‹ Itens</a><div class="vazio">Item não encontrado.</div>'; return; }
+  const locs = Object.entries(saldos()[id] || {}).filter(([, q]) => Math.abs(q) > 1e-9).sort((a, b) => b[1] - a[1]);
+  const movs = Object.values(S.movimentos).filter(m => m.item_id === id).sort((a, b) => (b.criado || '').localeCompare(a.criado || ''));
+  const c = custo(id), tot = saldoTotal(id);
+  el.innerHTML = `
+  <a class="voltar" href="#itens">‹ Itens</a>
+  <div class="cab"><div><h1>${esc(i.descricao)}</h1><p class="sutil">${[i.codigo, i.categoria, i.fabricante].filter(Boolean).map(esc).join(' | ')}</p></div>
+    <div class="acoes"><button class="btn" data-acao="editar">Editar</button><button class="btn" data-acao="inventario">Contagem</button><button class="btn primario" data-acao="mov">Movimentar</button></div></div>
+  <div class="colunas">
+    <div>
+      <section class="bloco"><h2>Saldo por local</h2>
+        ${barraDistrib(id, true)}
+        ${locs.length ? `<div class="legenda">${locs.map(([k, q]) => { const [t, pid] = k.split(':'); const inner = `<i style="background:${corLocal(k)}"></i><span>${esc(nomeLocal(k))}</span><span class="num${q < 0 ? ' neg' : ''}">${fmtQ(q)} ${esc(i.unidade)}</span>`; return t === 'P' ? `<a href="#pc/${pid}">${inner}</a>` : `<div>${inner}</div>`; }).join('')}
+          <div><i></i><b>Total</b><b class="num">${fmtQ(tot)} ${esc(i.unidade)}</b></div></div>` : '<p class="sutil" style="margin-top:12px">Sem saldo em nenhum local.</p>'}
+      </section>
+      <section class="bloco"><h2>Histórico</h2>
+        ${movs.length ? `<div class="lista">${movs.slice(0, 200).map(linhaMov).join('')}</div>` : '<div class="vazio">Nenhuma movimentação deste item.</div>'}
+      </section>
+    </div>
+    <section class="bloco"><h2>Cadastro</h2>
+      <dl class="ficha">
+        <div><dt>Unidade</dt><dd>${esc(i.unidade)}</dd></div>
+        <div><dt>Estoque mínimo</dt><dd>${i.minimo ? fmtQ(i.minimo) + ' ' + esc(i.unidade) : 'Não definido'}</dd></div>
+        <div><dt>Custo médio</dt><dd>${c ? fmtR(c) : 'Sem entradas com valor'}</dd></div>
+        <div><dt>Valor em estoque</dt><dd>${fmtR(Math.max(0, tot) * c)}</dd></div>
+        <div><dt>Posição no almoxarifado</dt><dd>${esc(i.posicao) || '–'}</dd></div>
+        <div><dt>Fabricante / modelo</dt><dd>${esc(i.fabricante) || '–'}</dd></div>
+      </dl>
+      ${i.obs ? `<p class="peq sutil" style="margin-top:16px">${esc(i.obs)}</p>` : ''}
+    </section>
+  </div>`;
+  el.querySelector('[data-acao="editar"]').onclick = () => formItem(i);
+  el.querySelector('[data-acao="mov"]').onclick = () => abrirMontadorModal({ tipo: 'transferencia', origem: almoxPadrao(), destino: '', linhas: [novaLinha({ texto: rotuloItem(i), item_id: i.id, unidade: i.unidade })] }, 'Movimentar ' + i.descricao);
+  el.querySelector('[data-acao="inventario"]').onclick = () => formContagem(i);
+  ligarComum(el);
+}
+
+function formItem(item) {
+  const i = item || { unidade: 'un', categoria: '' };
+  abrirModal(item ? 'Editar item' : 'Novo item', `
+  <form id="f-item" class="grade g2">
+    <label class="campo inteira">Descrição<input name="descricao" required value="${esc(i.descricao)}" placeholder="Ex.: Tubo de cobre flexível 3/8&quot; rolo 15 m"></label>
+    <label class="campo">Código interno<input name="codigo" value="${esc(i.codigo)}"></label>
+    <label class="campo">Categoria<input name="categoria" list="dl-cat" value="${esc(i.categoria)}"></label>
+    <label class="campo">Unidade<input name="unidade" list="dl-un" required value="${esc(i.unidade)}"></label>
+    <label class="campo">Estoque mínimo (almoxarifados)<input name="minimo" inputmode="decimal" value="${i.minimo ? esc(String(i.minimo).replace('.', ',')) : ''}"></label>
+    <label class="campo">Fabricante / modelo<input name="fabricante" value="${esc(i.fabricante)}"></label>
+    <label class="campo">Posição no almoxarifado<input name="posicao" value="${esc(i.posicao)}" placeholder="Ex.: Prateleira B3"></label>
+    <label class="campo">Custo de referência (R$)<input name="custo_ref" inputmode="decimal" value="${i.custo_ref ? esc(String(i.custo_ref).replace('.', ',')) : ''}" placeholder="Usado até haver entrada com valor"></label>
+    <label class="campo inteira">Observações<textarea name="obs" rows="2">${esc(i.obs)}</textarea></label>
+    <div class="modal-rodape inteira">${item ? '<button type="button" class="btn perigo" data-acao="excluir" style="margin-right:auto">Excluir</button>' : ''}<button type="button" class="btn" data-fechar-f>Cancelar</button><button class="btn primario">${item ? 'Salvar alterações' : 'Cadastrar item'}</button></div>
+  </form>`, c => {
+    const f = c.querySelector('#f-item');
+    c.querySelector('[data-fechar-f]').onclick = fecharModal;
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const d = Object.fromEntries(new FormData(f));
+      d.descricao = d.descricao.trim(); d.codigo = d.codigo.trim(); d.minimo = num(d.minimo); d.custo_ref = num(d.custo_ref);
+      if (d.codigo && Object.values(S.itens).some(x => x.id !== i.id && normal(x.codigo) === normal(d.codigo))) { aviso('Já existe um item com esse código.', true); return; }
+      const novo = { ...i, ...d, id: i.id || uid(), criado: i.criado || new Date().toISOString() };
+      fecharModal();
+      try { await gravar('itens', novo); aviso(item ? 'Item salvo.' : 'Item cadastrado.'); if (!item) location.hash = '#item/' + novo.id; } catch {}
+    };
+    const ex = c.querySelector('[data-acao="excluir"]');
+    if (ex) ex.onclick = async () => {
+      if (Object.values(S.movimentos).some(m => m.item_id === i.id)) { aviso('Este item tem movimentações. Estorne-as antes de excluir, ou mantenha o cadastro.', true); return; }
+      if (!confirm('Excluir este item do cadastro?')) return;
+      fecharModal(); await apagar('itens', i.id); location.hash = '#itens';
+    };
+  });
+}
+
+function formContagem(i) {
+  abrirModal('Contagem de ' + i.descricao, `
+  <form id="f-cont" class="grade">
+    <p class="sutil peq">Informe quanto foi contado fisicamente. A diferença para o saldo do sistema vira um lançamento de ajuste.</p>
+    <label class="campo">Local contado<select name="local">${opcoesLocais(almoxPadrao())}</select></label>
+    <p class="peq" id="cont-saldo"></p>
+    <label class="campo">Quantidade contada (${esc(i.unidade)})<input name="qtd" inputmode="decimal" required></label>
+    <label class="campo">Observação<input name="obs" placeholder="Ex.: inventário mensal"></label>
+    <div class="modal-rodape"><button type="button" class="btn" data-fechar-f>Cancelar</button><button class="btn primario">Registrar contagem</button></div>
+  </form>`, c => {
+    const f = c.querySelector('#f-cont'), sel = f.local;
+    const mostrar = () => (c.querySelector('#cont-saldo').innerHTML = sel.value ? `Saldo no sistema: <b class="num">${fmtQ(saldoEm(i.id, sel.value))} ${esc(i.unidade)}</b>` : '');
+    sel.onchange = mostrar; mostrar();
+    c.querySelector('[data-fechar-f]').onclick = fecharModal;
+    f.onsubmit = async e => {
+      e.preventDefault();
+      if (!sel.value) { aviso('Escolha o local contado.', true); return; }
+      if (String(f.qtd.value).trim() === '') { aviso('Informe a quantidade contada.', true); return; }
+      const dif = num(f.qtd.value) - saldoEm(i.id, sel.value);
+      if (Math.abs(dif) < 1e-9) { fecharModal(); aviso('Contagem confere com o sistema. Nada a ajustar.'); return; }
+      const agora = new Date().toISOString();
+      const mov = { id: uid(), lote: uid(), tipo: 'ajuste', item_id: i.id, quantidade: Math.abs(dif), valor_unitario: null, origem: dif < 0 ? sel.value : null, destino: dif > 0 ? sel.value : null, documento: 'Contagem', fornecedor: '', data: hoje(), obs: f.obs.value.trim(), fonte: 'contagem', usuario: ajustes().USUARIO || '', criado: agora };
+      fecharModal();
+      try { await gravar('movimentos', mov); aviso(`Ajuste de ${dif > 0 ? '+' : '−'}${fmtQ(Math.abs(dif))} ${i.unidade} registrado.`); } catch {}
+    };
+  }, true);
+}
+
+/* ===================== PCs ===================== */
+let filtroPCs = { q: '', st: 'ativas' };
+function resumoPC(p) {
+  const k = locKey('pc', p.id); let valorAlocado = 0, valorConsumido = 0, itens = 0;
+  const consumido = {};
+  for (const m of Object.values(S.movimentos)) {
+    if (m.tipo !== 'consumo') continue;
+    if (m.origem === k) consumido[m.item_id] = (consumido[m.item_id] || 0) + num(m.quantidade);
+    if (m.destino === k) consumido[m.item_id] = (consumido[m.item_id] || 0) - num(m.quantidade);
+  }
+  const saldo = {};
+  for (const [id, locs] of Object.entries(saldos())) { const q = locs[k] || 0; if (Math.abs(q) > 1e-9) { saldo[id] = q; itens++; valorAlocado += Math.max(0, q) * custo(id); } }
+  for (const [id, q] of Object.entries(consumido)) valorConsumido += q * custo(id);
+  return { saldo, consumido, itens, valorAlocado, valorConsumido };
+}
+function vPcs(el) {
+  el.innerHTML = `
+  <div class="cab"><div><h1>PCs</h1><p class="sutil">Cada PC funciona como um local de estoque: o material enviado fica no saldo dela até ser consumido ou devolvido.</p></div>
+    <div class="acoes"><button class="btn primario" data-acao="nova-pc">Nova PC</button></div></div>
+  <div class="busca">
+    <input type="search" id="f-q" placeholder="Buscar por número, cliente, local ou serviço" value="${esc(filtroPCs.q)}">
+    <select id="f-st"><option value="ativas">Ativas</option><option value="Concluída">Concluídas</option><option value="Cancelada">Canceladas</option><option value="todas">Todas</option></select>
+  </div>
+  <section class="bloco"><div class="lista" id="lista-pcs"></div></section>`;
+  el.querySelector('#f-st').value = filtroPCs.st;
+  const desenhar = () => {
+    const q = normal(filtroPCs.q);
+    const l = pcsOrdenadas().filter(p => (!q || normal([p.numero, p.cliente, p.local, p.descricao, p.responsavel].join(' ')).includes(q)) &&
+      (filtroPCs.st === 'todas' || (filtroPCs.st === 'ativas' ? pcAtiva(p) : p.status === filtroPCs.st)));
+    const box = el.querySelector('#lista-pcs');
+    if (!Object.keys(S.pcs).length) { box.innerHTML = '<div class="vazio">Nenhuma PC cadastrada. Cadastre a primeira para enviar material direto para o serviço.<br><button class="btn primario" data-acao="nova-pc">Nova PC</button></div>'; ligarComum(box); return; }
+    if (!l.length) { box.innerHTML = '<div class="vazio">Nenhuma PC com esses filtros.</div>'; return; }
+    box.innerHTML = l.map(p => { const r = resumoPC(p); return `<a class="linha-lista li-pc" href="#pc/${p.id}">
+      <span class="pc-num">${esc(rotuloPC(p))}</span>
+      <span><span class="titulo-linha">${esc(p.cliente || 'Cliente não informado')}</span><br><span class="cod">${esc([p.local, p.descricao].filter(Boolean).join(' | '))}</span></span>
+      <span>${seloStatus(p.status)}</span>
+      <span class="direita peq"><span class="num">${fmtR(r.valorAlocado)}</span><br><span class="sutil">${r.itens} ${r.itens === 1 ? 'item na PC' : 'itens na PC'}</span></span></a>`; }).join('');
+  };
+  desenhar();
+  el.querySelector('#f-q').oninput = e => { filtroPCs.q = e.target.value; desenhar(); };
+  el.querySelector('#f-st').onchange = e => { filtroPCs.st = e.target.value; desenhar(); };
+  ligarComum(el);
+}
+
+function vPc(el, id) {
+  const p = S.pcs[id];
+  if (!p) { el.innerHTML = '<a class="voltar" href="#pcs">‹ PCs</a><div class="vazio">PC não encontrada.</div>'; return; }
+  const k = locKey('pc', id), r = resumoPC(p), A = almoxPadrao();
+  const ids = [...new Set([...Object.keys(r.saldo), ...Object.keys(r.consumido)])].filter(x => S.itens[x]).sort((a, b) => S.itens[a].descricao.localeCompare(S.itens[b].descricao));
+  const movs = Object.values(S.movimentos).filter(m => m.origem === k || m.destino === k).sort((a, b) => (b.criado || '').localeCompare(a.criado || ''));
+  const ativa = pcAtiva(p);
+  el.innerHTML = `
+  <a class="voltar" href="#pcs">‹ PCs</a>
+  <div class="cab"><div><h1>${esc(rotuloPC(p))}${p.cliente ? ' – ' + esc(p.cliente) : ''}</h1><p class="sutil">${esc([p.local, p.descricao].filter(Boolean).join(' | '))}</p></div>
+    <div class="acoes"><button class="btn" data-acao="editar">Editar</button><a class="btn" href="#ler/${id}">${svg('ler').replace('<svg', '<svg class="ico"')}Ler documento</a></div></div>
+  <section class="bloco">
+    <div class="grade g4">
+      <label class="campo">Situação<select id="pc-status">${STATUS_PC.map(s => `<option${s === p.status ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
+      <div><span class="sutil peq">Material na PC</span><br><b class="num" style="font-size:1.5rem">${fmtR(r.valorAlocado)}</b></div>
+      <div><span class="sutil peq">Material consumido</span><br><b class="num" style="font-size:1.5rem">${fmtR(r.valorConsumido)}</b></div>
+      <div><span class="sutil peq">Custo de material da PC</span><br><b class="num" style="font-size:1.5rem">${fmtR(r.valorAlocado + r.valorConsumido)}</b></div>
+    </div>
+    <div class="acoes" style="margin-top:18px">
+      <button class="btn primario" data-acao="enviar"${ativa ? '' : ' disabled'}>Enviar do almoxarifado</button>
+      <button class="btn" data-acao="entrada"${ativa ? '' : ' disabled'}>Entrada direta de fornecedor</button>
+      <button class="btn" data-acao="consumo">Registrar consumo</button>
+      <button class="btn" data-acao="devolver">Devolver ao almoxarifado</button>
+    </div>
+  </section>
+  <section class="bloco"><h2>Material da PC</h2>
+    ${ids.length ? `<div class="tabela-rolo"><table><thead><tr><th>Item</th><th class="direita">Na PC</th><th class="direita">Consumido</th><th class="direita">Valor na PC</th></tr></thead><tbody>
+      ${ids.map(iid => { const it = S.itens[iid], s = r.saldo[iid] || 0, cns = r.consumido[iid] || 0; return `<tr><td><a href="#item/${iid}">${esc(it.descricao)}</a>${it.codigo ? `<br><span class="cod">${esc(it.codigo)}</span>` : ''}</td><td class="direita num${s < 0 ? ' neg' : ''}">${fmtQ(s)} ${esc(it.unidade)}</td><td class="direita num">${fmtQ(cns)} ${esc(it.unidade)}</td><td class="direita num">${fmtR(Math.max(0, s) * custo(iid))}</td></tr>`; }).join('')}
+    </tbody></table></div>` : '<div class="vazio">Nenhum material enviado para esta PC ainda.</div>'}
+  </section>
+  <div class="colunas">
+    <section class="bloco"><h2>Histórico</h2>${movs.length ? `<div class="lista">${movs.map(linhaMov).join('')}</div>` : '<div class="vazio">Sem movimentações.</div>'}</section>
+    <section class="bloco"><h2>Dados da PC</h2><dl class="ficha">
+      <div><dt>Responsável</dt><dd>${esc(p.responsavel) || '–'}</dd></div>
+      <div><dt>Abertura</dt><dd>${fmtD(p.abertura) || '–'}</dd></div>
+      <div><dt>Previsão de término</dt><dd>${fmtD(p.previsao) || '–'}</dd></div>
+      <div><dt>Local / obra</dt><dd>${esc(p.local) || '–'}</dd></div>
+    </dl>${p.obs ? `<p class="peq sutil" style="margin-top:16px">${esc(p.obs)}</p>` : ''}</section>
+  </div>`;
+  const linhasSaldo = () => Object.entries(r.saldo).filter(([iid, q]) => q > 1e-9 && S.itens[iid]).map(([iid, q]) => novaLinha({ texto: rotuloItem(S.itens[iid]), item_id: iid, unidade: S.itens[iid].unidade, quantidade: String(q).replace('.', ',') }));
+  el.querySelector('[data-acao="editar"]').onclick = () => formPC(p);
+  el.querySelector('[data-acao="enviar"]').onclick = () => abrirMontadorModal({ tipo: 'transferencia', origem: A, destino: k }, 'Enviar material para ' + rotuloPC(p));
+  el.querySelector('[data-acao="entrada"]').onclick = () => abrirMontadorModal({ tipo: 'entrada', destino: k }, 'Entrada direta na ' + rotuloPC(p));
+  el.querySelector('[data-acao="consumo"]').onclick = () => { const l = linhasSaldo(); abrirMontadorModal({ tipo: 'consumo', origem: k, destino: '', linhas: l.length ? l : [novaLinha()] }, 'Consumo na ' + rotuloPC(p)); };
+  el.querySelector('[data-acao="devolver"]').onclick = () => { const l = linhasSaldo(); abrirMontadorModal({ tipo: 'devolucao', origem: k, destino: A, linhas: l.length ? l : [novaLinha()] }, 'Devolução da ' + rotuloPC(p)); };
+  el.querySelector('#pc-status').onchange = async e => {
+    const st = e.target.value;
+    const sobra = Object.values(r.saldo).some(q => q > 1e-9);
+    if (['Concluída', 'Cancelada'].includes(st) && sobra && !confirm('Ainda há material no saldo desta PC. Registre o consumo ou a devolução antes de encerrar.\n\nEncerrar mesmo assim?')) { e.target.value = p.status; return; }
+    e.target.blur();
+    try { await gravar('pcs', { ...p, status: st, encerrada: ['Concluída', 'Cancelada'].includes(st) ? (p.encerrada || hoje()) : '' }); aviso('Situação atualizada: ' + st + '.'); } catch {}
+  };
+  ligarComum(el);
+}
+
+function formPC(pc) {
+  const p = pc || { status: 'Aberta', abertura: hoje() };
+  abrirModal(pc ? 'Editar ' + rotuloPC(pc) : 'Nova PC', `
+  <form id="f-pc" class="grade g2">
+    <label class="campo">Número da PC<input name="numero" required value="${esc(p.numero)}" placeholder="Ex.: 1520"></label>
+    <label class="campo">Situação<select name="status">${STATUS_PC.map(s => `<option${s === p.status ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
+    <label class="campo">Cliente<input name="cliente" value="${esc(p.cliente)}"></label>
+    <label class="campo">Local / obra<input name="local" value="${esc(p.local)}"></label>
+    <label class="campo inteira">Serviço<input name="descricao" value="${esc(p.descricao)}" placeholder="Ex.: Troca de compressor do chiller 2"></label>
+    <label class="campo">Responsável<input name="responsavel" value="${esc(p.responsavel)}"></label>
+    <label class="campo">Abertura<input type="date" name="abertura" value="${esc(p.abertura)}"></label>
+    <label class="campo">Previsão de término<input type="date" name="previsao" value="${esc(p.previsao)}"></label>
+    <label class="campo inteira">Observações<textarea name="obs" rows="2">${esc(p.obs)}</textarea></label>
+    <div class="modal-rodape inteira">${pc ? '<button type="button" class="btn perigo" data-acao="excluir" style="margin-right:auto">Excluir</button>' : ''}<button type="button" class="btn" data-fechar-f>Cancelar</button><button class="btn primario">${pc ? 'Salvar alterações' : 'Cadastrar PC'}</button></div>
+  </form>`, c => {
+    const f = c.querySelector('#f-pc');
+    c.querySelector('[data-fechar-f]').onclick = fecharModal;
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const d = Object.fromEntries(new FormData(f));
+      d.numero = d.numero.trim().replace(/^pc[\s\-_.]*/i, '');
+      if (!d.numero) { aviso('Informe o número da PC.', true); return; }
+      const dup = acharPC(d.numero); if (dup && dup.id !== p.id) { aviso(`A ${rotuloPC(dup)} já está cadastrada.`, true); return; }
+      const novo = { ...p, ...d, id: p.id || uid(), criado: p.criado || new Date().toISOString() };
+      fecharModal();
+      try { await gravar('pcs', novo); aviso(pc ? 'PC salva.' : rotuloPC(novo) + ' cadastrada.'); if (!pc) location.hash = '#pc/' + novo.id; } catch {}
+    };
+    const ex = c.querySelector('[data-acao="excluir"]');
+    if (ex) ex.onclick = async () => {
+      const k = locKey('pc', p.id);
+      if (Object.values(S.movimentos).some(m => m.origem === k || m.destino === k)) { aviso('Esta PC tem movimentações. Use a situação Cancelada em vez de excluir.', true); return; }
+      if (!confirm('Excluir esta PC?')) return;
+      fecharModal(); await apagar('pcs', p.id); location.hash = '#pcs';
+    };
+  });
+}
+
+/* ===================== MOVIMENTAÇÕES ===================== */
+let filtroMovs = { q: '', tipo: '', limite: 150 };
+function linhaMov(m) {
+  const it = S.itens[m.item_id];
+  const rotaTxt = m.origem && m.destino ? `${esc(nomeLocal(m.origem))} para ${esc(nomeLocal(m.destino))}` : m.destino ? `para ${esc(nomeLocal(m.destino))}` : m.origem ? `de ${esc(nomeLocal(m.origem))}` : '';
+  return `<div class="linha-lista li-mov${m.estornado ? ' estornado' : ''}">
+    <span class="m-data peq sutil num">${fmtD(m.data)}</span>
+    <span class="m-tipo">${seloTipo(m)}</span>
+    <span class="m-item"><a href="#item/${m.item_id}" class="titulo-linha" style="color:inherit;text-decoration:none">${esc(it?.descricao || 'Item excluído')}</a>${m.documento || m.fornecedor ? `<br><span class="cod">${esc([m.documento, m.fornecedor].filter(Boolean).join(' | '))}</span>` : ''}</span>
+    <span class="m-q num direita">${fmtQ(m.quantidade)} <span class="sutil peq">${esc(it?.unidade || '')}</span></span>
+    <span class="m-rota peq sutil">${rotaTxt}${m.fonte === 'leitura' ? ' <span class="selo frio">lido</span>' : ''}${m.usuario ? ` <span class="peq">por ${esc(m.usuario)}</span>` : ''}</span>
+    <span class="m-acao direita">${!m.estornado && !m.estorno_de ? `<button class="icone" data-estornar="${m.id}" title="Estornar" aria-label="Estornar lançamento">↶</button>` : ''}</span>
+  </div>`;
+}
+function vMovs(el) {
+  el.innerHTML = `
+  <div class="cab"><div><h1>Movimentações</h1><p class="sutil">Todos os lançamentos. Para corrigir, estorne: o lançamento inverso fica registrado e o histórico se mantém.</p></div>
+    <div class="acoes"><button class="btn" data-acao="csv">Exportar CSV</button><button class="btn primario" data-acao="nova-mov">Nova movimentação</button></div></div>
+  <div class="busca">
+    <input type="search" id="f-q" placeholder="Buscar por item, documento, fornecedor, PC ou pessoa" value="${esc(filtroMovs.q)}">
+    <select id="f-tipo"><option value="">Todos os tipos</option>${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}"${filtroMovs.tipo === k ? ' selected' : ''}>${t.nome}</option>`).join('')}</select>
+  </div>
+  <section class="bloco"><div class="lista" id="lista-movs"></div><div id="mais"></div></section>`;
+  const filtrar = () => {
+    const q = normal(filtroMovs.q);
+    return Object.values(S.movimentos).filter(m => (!filtroMovs.tipo || m.tipo === filtroMovs.tipo) &&
+      (!q || normal([S.itens[m.item_id]?.descricao, S.itens[m.item_id]?.codigo, m.documento, m.fornecedor, nomeLocal(m.origem), nomeLocal(m.destino), m.usuario, m.obs].join(' ')).includes(q)))
+      .sort((a, b) => (b.data || '').localeCompare(a.data || '') || (b.criado || '').localeCompare(a.criado || ''));
+  };
+  const desenhar = () => {
+    const l = filtrar(), box = el.querySelector('#lista-movs');
+    box.innerHTML = l.length ? l.slice(0, filtroMovs.limite).map(linhaMov).join('') : `<div class="vazio">${Object.keys(S.movimentos).length ? 'Nenhum lançamento com esses filtros.' : 'Nenhuma movimentação ainda.'}</div>`;
+    el.querySelector('#mais').innerHTML = l.length > filtroMovs.limite ? `<p style="text-align:center;margin-top:14px"><button class="btn" data-acao="mais">Mostrar mais (${l.length - filtroMovs.limite} restantes)</button></p>` : '';
+    const b = el.querySelector('[data-acao="mais"]'); if (b) b.onclick = () => { filtroMovs.limite += 300; desenhar(); };
+    ligarComum(box);
+  };
+  desenhar();
+  el.querySelector('#f-q').oninput = e => { filtroMovs.q = e.target.value; filtroMovs.limite = 150; desenhar(); };
+  el.querySelector('#f-tipo').onchange = e => { filtroMovs.tipo = e.target.value; filtroMovs.limite = 150; desenhar(); };
+  el.querySelector('[data-acao="csv"]').onclick = () => exportarMovs(filtrar());
+  ligarComum(el);
+}
+
+/* ---------- exportações ---------- */
+function baixar(nome, conteudo, tipo) {
+  const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
+  const a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+const csvCel = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const csv = linhas => '\ufeff' + linhas.map(l => l.map(csvCel).join(';')).join('\r\n');
+const decBR = n => String(Math.round(n * 1000) / 1000).replace('.', ',');
+function exportarMovs(lista) {
+  baixar(`movimentacoes-${hoje()}.csv`, csv([['Data', 'Tipo', 'Código', 'Item', 'Quantidade', 'Unidade', 'Valor unitário', 'Origem', 'Destino', 'Documento', 'Fornecedor', 'Usuário', 'Observação', 'Estornado'],
+    ...lista.map(m => { const it = S.itens[m.item_id] || {}; return [m.data, TIPOS[m.tipo]?.nome || m.tipo, it.codigo, it.descricao, decBR(num(m.quantidade)), it.unidade, m.valor_unitario != null ? decBR(m.valor_unitario) : '', m.origem ? nomeLocal(m.origem) : '', m.destino ? nomeLocal(m.destino) : '', m.documento, m.fornecedor, m.usuario, m.obs, m.estornado ? 'sim' : '']; })]), 'text/csv;charset=utf-8');
+}
+function exportarSaldos() {
+  const linhas = [['Código', 'Item', 'Categoria', 'Unidade', 'Local', 'Saldo', 'Custo médio', 'Valor']];
+  Object.values(S.itens).sort((a, b) => a.descricao.localeCompare(b.descricao)).forEach(i => {
+    Object.entries(saldos()[i.id] || {}).filter(([, q]) => Math.abs(q) > 1e-9).forEach(([k, q]) => linhas.push([i.codigo, i.descricao, i.categoria, i.unidade, nomeLocal(k), decBR(q), decBR(custo(i.id)), decBR(q * custo(i.id))]));
+  });
+  baixar(`saldos-${hoje()}.csv`, csv(linhas), 'text/csv;charset=utf-8');
+}
+
+/* ===================== AJUSTES ===================== */
+function vConfig(el) {
+  const a = LS.get('estq_ajustes', {}), ef = ajustes();
+  el.innerHTML = `
+  <div class="cab"><div><h1>Ajustes</h1><p class="sutil">Conexão, identificação de quem lança, locais de estoque e cópias de segurança.</p></div></div>
+  ${modo === 'cta' ? `<section class="bloco"><h2>Onde ficam os dados</h2><p class="sutil peq">No CTA: o estoque é o mesmo para toda a equipe com acesso ao CTA Supply, em qualquer aparelho. As movimentações saem com o nome de quem está logado no CTA.</p></section>` : ''}
+  <section class="bloco${modo === 'cta' ? ' so-fora-cta' : ''}"><h2>Conexão com o Supabase</h2>
+    <p class="sutil peq" style="margin-bottom:14px">${modo === 'supabase' ? 'Conectado. Todos os aparelhos com a mesma conexão veem o mesmo estoque em tempo real.' : 'Sem conexão: os dados ficam apenas neste navegador. Conecte para compartilhar o estoque entre a equipe.'} Valores preenchidos aqui valem só para este aparelho; para todos, edite o bloco CONFIG no index.html.</p>
+    <form id="f-sb" class="grade g2">
+      <label class="campo">URL do projeto<input name="SUPABASE_URL" value="${esc(a.SUPABASE_URL || '')}" placeholder="${esc(CONFIG.SUPABASE_URL || 'https://xxxx.supabase.co')}"></label>
+      <label class="campo">Chave anon (pública)<input name="SUPABASE_ANON_KEY" value="${esc(a.SUPABASE_ANON_KEY || '')}" placeholder="${CONFIG.SUPABASE_ANON_KEY ? 'Definida no index.html' : 'eyJ…'}"></label>
+      <div class="inteira acoes"><button class="btn primario">Salvar e reconectar</button>${modo === 'local' && Object.keys(S.movimentos).length ? '<span class="sutil peq" style="align-self:center">Depois de conectar, use Importar para levar os dados deste aparelho.</span>' : ''}</div>
+    </form>
+  </section>
+  <section class="bloco${modo === 'cta' ? ' so-fora-cta' : ''}"><h2>Quem está lançando</h2>
+    <form id="f-us" class="grade g2"><label class="campo">Seu nome (aparece nas movimentações)<input name="USUARIO" value="${esc(a.USUARIO || '')}"></label>
+    <div style="align-self:end"><button class="btn">Salvar nome</button></div></form>
+  </section>
+  <section class="bloco"><h2>Leitura de documentos</h2>
+    <form id="f-ia" class="grade g2">
+      <p class="inteira sutil peq">A leitura de nota fiscal, print e texto usa o servidor do CTA, com o seu login do CTA. Não precisa de senha nem de configuração.</p>
+      <div class="inteira acoes"><button type="button" class="btn" data-acao="testar">Testar leitura</button></div>
+      <p class="inteira peq" id="teste-res"></p>
+    </form>
+  </section>
+  <section class="bloco"><h2>Almoxarifados e locais fixos</h2>
+    <p class="sutil peq" style="margin-bottom:12px">O primeiro da lista é o padrão para entradas e envios. Veículos de equipe também podem ser locais.</p>
+    <div class="lista">${almoxarifados().map((l, idx) => `<div class="linha-lista" style="grid-template-columns:14px minmax(0,1fr) auto"><i style="width:12px;height:12px;border-radius:3px;background:${corLocal(locKey('local', l.id))}"></i><span>${esc(l.nome)}${idx === 0 ? ' <span class="selo frio">padrão</span>' : ''}</span><span class="acoes">${idx > 0 ? `<button class="btn pequeno" data-padrao="${l.id}">Tornar padrão</button>` : ''}<button class="btn pequeno" data-renomear="${l.id}">Renomear</button></span></div>`).join('')}</div>
+    <form id="f-loc" class="busca" style="margin:14px 0 0"><input name="nome" placeholder="Ex.: Veículo equipe 2" required><button class="btn">Adicionar local</button></form>
+  </section>
+  <section class="bloco"><h2>Cópia de segurança</h2>
+    <p class="sutil peq" style="margin-bottom:12px">Exporte tudo em um arquivo JSON. Importar junta o arquivo aos dados atuais (registros com o mesmo identificador são substituídos).</p>
+    <div class="acoes"><button class="btn" data-acao="exp">Exportar backup</button><button class="btn" data-acao="imp">Importar backup</button><input type="file" id="imp-arq" accept="application/json,.json" hidden></div>
+  </section>`;
+  const salvarAj = (form, msg, recarregar) => form.onsubmit = e => {
+    e.preventDefault();
+    LS.set('estq_ajustes', { ...LS.get('estq_ajustes', {}), ...Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()])) });
+    aviso(msg);
+    if (recarregar) setTimeout(() => location.reload(), 500); else { desenharMoldura(); render(); }
+  };
+  salvarAj(el.querySelector('#f-sb'), 'Conexão salva. Recarregando…', true);
+  salvarAj(el.querySelector('#f-us'), 'Nome salvo.');
+  el.querySelector('[data-acao="testar"]').onclick = async e => {
+    const out = el.querySelector('#teste-res'); e.target.disabled = true; out.className = 'inteira peq sutil'; out.textContent = 'Testando…';
+    const d = await diagnosticoLeitura(); e.target.disabled = false;
+    out.className = 'inteira peq ' + (d.ok ? '' : 'neg'); out.textContent = d.msg;
+  };
+  el.querySelector('#f-loc').onsubmit = async e => { e.preventDefault(); const n = e.target.nome.value.trim(); if (!n) return; e.target.nome.blur(); await gravar('locais', { id: uid(), nome: n, tipo: 'almoxarifado', ordem: almoxarifados().length }); aviso('Local adicionado.'); };
+  el.querySelectorAll('[data-renomear]').forEach(b => b.onclick = async () => { const l = S.locais[b.dataset.renomear]; const n = prompt('Novo nome do local', l.nome); if (n && n.trim()) await gravar('locais', { ...l, nome: n.trim() }); });
+  el.querySelectorAll('[data-padrao]').forEach(b => b.onclick = async () => { const lista = almoxarifados(); const alvo = lista.find(l => l.id === b.dataset.padrao); const nova = [alvo, ...lista.filter(l => l !== alvo)].map((l, i) => ({ ...l, ordem: i })); await gravar('locais', nova); aviso(alvo.nome + ' agora é o padrão.'); });
+  el.querySelector('[data-acao="exp"]').onclick = () => baixar(`estoque-hvac-backup-${hoje()}.json`, JSON.stringify({ versao: 1, exportado: new Date().toISOString(), ...S }, null, 1), 'application/json');
+  el.querySelector('[data-acao="imp"]').onclick = () => el.querySelector('#imp-arq').click();
+  el.querySelector('#imp-arq').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      const cont = Object.keys(TAB).map(c => Object.keys(d[c] || {}).length);
+      if (!cont.some(Boolean)) throw new Error();
+      if (!confirm(`Importar ${cont[0]} itens, ${cont[1]} PCs, ${cont[2]} locais e ${cont[3]} movimentações?`)) return;
+      for (const c of Object.keys(TAB)) { const arr = Object.values(d[c] || {}); for (let i = 0; i < arr.length; i += 500) await gravar(c, arr.slice(i, i + 500)); }
+      aviso('Backup importado.');
+    } catch { aviso('Arquivo inválido. Use um backup exportado por este app.', true); }
+    e.target.value = '';
+  };
+}
+
+/* ===================== INÍCIO ===================== */
+async function iniciar() {
+  // dentro do CTA: espera a configuração enviada pelo CTA (login e endereço do servidor)
+  if (document.documentElement.classList.contains('embutido')) for (let i = 0; i < 40 && !CTA_EMB; i++) await new Promise(r => setTimeout(r, 100));
+  if (CTA_EMB && CTA_EMB.token) {
+    try {
+      modo = 'cta'; await carregar();
+      // novidades de outros aparelhos (a cada 20 s, só se algo mudou)
+      setInterval(async () => { try { const d = await ctaApi('/api/estoque?desde=' + ctaVersao); if (d.igual) return; for (const col of Object.keys(TAB)) S[col] = d[col] || {}; ctaVersao = d.versao; mudou(); agendarRender(); } catch {} }, 20000);
+      if (!Object.keys(S.locais).length) await gravar('locais', { id: uid(), nome: 'Almoxarifado central', tipo: 'almoxarifado', ordem: 0 });
+      desenharMoldura(); render(); return;
+    } catch (e) { modo = 'local'; setTimeout(() => aviso('Não consegui abrir o estoque do CTA (' + (e.message || 'erro') + '). Usando os dados deste aparelho.', true), 300); }
+  }
+  const a = ajustes();
+  if (a.SUPABASE_URL && a.SUPABASE_ANON_KEY && window.supabase) {
+    try { sb = window.supabase.createClient(a.SUPABASE_URL, a.SUPABASE_ANON_KEY); modo = 'supabase'; await carregar(); ouvirMudancas(); }
+    catch (e) { console.error(e); modo = 'local'; sb = null; await carregar(); setTimeout(() => aviso('Não foi possível conectar ao Supabase (' + (e.message || 'erro') + '). Usando os dados deste aparelho.', true), 300); }
+  } else await carregar();
+  if (!Object.keys(S.locais).length) await gravar('locais', { id: uid(), nome: 'Almoxarifado central', tipo: 'almoxarifado', ordem: 0 });
+  desenharMoldura();
+  render();
+}
+iniciar();
+</script>
+<script src="dashboard.js"></script></body>
+</html>
