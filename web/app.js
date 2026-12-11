@@ -3884,19 +3884,13 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
           ${a.meu || tmAdmin() ? `<button type="button" class="btn-mini" data-av-encerrar="${esc(a.id)}">Encerrar</button>` : ''}</div>
       </div></article>`;
   }
-  // Matriz individual: as tarefas da própria pessoa + as Ações / Providências que ela abriu ou em que está envolvida
+  // Matriz individual: só as tarefas da própria pessoa (as Ações / Providências NÃO entram)
   const MZ_PRI = { alta: ['0', 'vermelho', '🔴 Alta'], media: ['1', 'amarelo', '🟡 Média'], baixa: ['2', 'verde', '🟢 Baixa'] };
   const mzTarefa = t => ({ ...t, _tarefa: true, criticidade: (MZ_PRI[t.prioridade] || MZ_PRI.media)[0], nivel: (MZ_PRI[t.prioridade] || MZ_PRI.media)[1] });
-  function eisItens(filtro = 'todas') {
-    const eu = tmK(meuUsuario);
-    const tarefas = ((TM.mz || {}).tarefas || []).filter(t => !t.feito).map(mzTarefa);
-    const acoes = ((TM.av || {}).itens || []).filter(a => a.tipo === 'chamado' && !a.encerrado
-      && (tmK(a.de?.usuario) === eu || (a.participantes ? a.participantes.some(p => tmK(p.usuario) === eu) : true)));
-    return filtro === 'tarefas' ? tarefas : filtro === 'acoes' ? acoes : [...tarefas, ...acoes];
-  }
+  const eisItens = () => ((TM.mz || {}).tarefas || []).filter(t => !t.feito).map(mzTarefa);
   function htmlMatrizEis() {
     const q = semAcento(EIS_ST.busca || '');
-    const lista = eisItens(EIS_ST.filtro).filter(a => !q || semAcento(`${a.titulo} ${a.texto} ${a.local || ''} ${a.de?.nome || ''}`).includes(q));
+    const lista = eisItens().filter(a => !q || semAcento(`${a.titulo} ${a.texto} ${a.local || ''} ${a.de?.nome || ''}`).includes(q));
     const grupos = { q1: [], q2: [], q3: [], q4: [] };
     for (const a of lista) { const k = eisClassificar(a); grupos[k.q].push([a, k]); }
     for (const g of Object.values(grupos)) g.sort((x, y) => y[1].ordem - x[1].ordem);
@@ -3924,9 +3918,9 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
         <li><b>2 · Até 30 dias</b> (superior direito): vence de 16 a 30 dias.</li>
         <li><b>3 · Até 60 dias</b> (inferior esquerdo): vence de 31 a 60 dias.</li>
         <li><b>4 · Até 90 dias</b> (inferior direito): vence de 61 a 90 dias ou mais.</li>
-        <li><b>Sem prazo</b>: prioridade Alta (ou ação Crítica / Extrema) vai para 15 dias, Média (ou Regular) para 30 dias e Baixa (ou Mínimo) para 60 dias.</li>
+        <li><b>Sem prazo</b>: prioridade Alta vai para 15 dias, Média para 30 dias e Baixa para 60 dias.</li>
         <li><b>Arraste o cartão</b> (ou use ↔️ Mover) para outro quadro: o prazo passa a ser o fim daquela janela. Também dá para definir o 📅 prazo exato.</li>
-        <li>A matriz é <b>só sua</b>: suas tarefas não aparecem para ninguém. As Ações / Providências que você abriu ou em que está envolvido entram aqui também (o prazo delas só muda quem as abriu).</li></ul></details>
+        <li>A matriz é <b>individual</b>: cada um preenche a sua e ninguém mais vê. As Ações / Providências não entram aqui, ficam só na aba delas.</li></ul></details>
       ${mzConcluidas()}`;
   }
   function mzCard(t, k) {
@@ -4068,11 +4062,10 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   document.addEventListener('dragover', e => { const q = e.target.closest?.('.eis-q'); if (!q || !e.dataTransfer.types.includes('text/eis')) return; e.preventDefault(); document.querySelectorAll('.eis-q.alvo').forEach(x => x !== q && x.classList.remove('alvo')); q.classList.add('alvo'); });
   document.addEventListener('drop', e => { const q = e.target.closest?.('.eis-q'); const id = e.dataTransfer.getData('text/eis'); if (!q || !id) return; e.preventDefault(); q.classList.remove('alvo'); eisMoverPara(id, q.dataset.eisQ); });
   function desenharMatrizTeam(box) {
-    box.innerHTML = `<div class="tav-cab eis-cab"><div><b>🎯 Minha Matriz de Eisenhower</b><span>Só você vê. Suas tarefas e as suas Ações / Providências, separadas pelo prazo: 15, 30, 60 e 90 dias. Arraste um cartão para mudar o prazo.</span></div>
+    box.innerHTML = `<div class="tav-cab eis-cab"><div><b>🎯 Minha Matriz de Eisenhower</b><span>Controle individual: só você preenche e só você vê. Suas tarefas separadas pelo prazo: 15, 30, 60 e 90 dias. Arraste um cartão para mudar o prazo.</span></div>
         <button type="button" class="btn-primario" data-mz-nova>📝 Nova tarefa</button></div>
       <div id="mz-form"></div>
       <div class="eis-barra">
-        <div class="eis-seg peq">${[['todas', 'Tudo'], ['tarefas', '📝 Minhas tarefas'], ['acoes', '🛠️ Ações / Providências']].map(([v, r]) => `<button type="button" class="${EIS_ST.filtro === v ? 'ativa' : ''}" data-eis-filtro="${v}">${r}</button>`).join('')}</div>
         <input type="search" id="eis-busca" placeholder="🔎 Buscar na matriz…" value="${esc(EIS_ST.busca)}"></div>
       <div id="eis-box" class="eis">${htmlMatrizEis()}</div>`;
     eisPreencherFotos(box);
