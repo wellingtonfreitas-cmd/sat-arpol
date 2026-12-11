@@ -28,7 +28,7 @@ function criarJanela() {
     show: false,
     fullscreen: !!lerJanela().telaCheia,   // abre como ficou da última vez (Esc sai, F11 alterna)
     maximizable: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required', preload: path.join(__dirname, 'preload.js') },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required', plugins: true, preload: path.join(__dirname, 'preload.js') },
   });
 
   janela.once('ready-to-show', () => { if (!janela.isFullScreen()) janela.maximize(); janela.show(); });

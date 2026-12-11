@@ -1844,3 +1844,7 @@ html.tema-claro .amd-kpi, html.tema-claro .amd-card { background: #fff; }
 html:not(.tema-claro) .bkp-tamanho b { color: #FBCB03; }
 .bkp-tamanho small { font-size: 11px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
 .bkp-tamanho .bkp-vazio { font-size: 12px; opacity: .7; }
+/* Visualizar relatório (PDF) */
+#modal-pdfv .pdfv-caixa { width: min(1100px, 96vw); max-width: none; height: 92vh; display: flex; flex-direction: column; gap: 10px; }
+.pdfv-frame { flex: 1; width: 100%; border: 1px solid var(--borda); border-radius: 10px; background: #fff; }
+.tav-rel .btn-sec { width: auto; }

@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=170">
+  <link rel="stylesheet" href="style.css?v=171">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -339,6 +339,16 @@
       <input id="dlg-senha" type="password" class="oculto" placeholder="Senha" autocomplete="off">
       <div id="dlg-botoes" class="dlg-botoes"></div>
       <div id="dlg-msg" class="mod-msg"></div>
+    </div>
+  </div>
+
+  <!-- Visualizar PDF (relatórios) -->
+  <div id="modal-pdfv" class="modal oculto">
+    <div class="caixa pdfv-caixa">
+      <button class="fechar" data-fechar>&times;</button>
+      <h3 class="titulo-mod" id="pdfv-titulo">📄 Relatório</h3>
+      <iframe id="pdfv-frame" class="pdfv-frame" title="Visualização do relatório"></iframe>
+      <div class="arq-botoes"><button type="button" class="btn-primario" id="pdfv-baixar">⬇️ Baixar PDF</button></div>
     </div>
   </div>
 
@@ -799,10 +809,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=170"></script>
+  <script src="versao.js?v=171"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=170"></script>
+  <script src="app.js?v=171"></script>
 </body>
 </html>

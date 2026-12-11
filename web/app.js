@@ -688,7 +688,13 @@
         method: 'POST', body: oferta.sdp,
         headers: { authorization: 'Bearer ' + chave, 'content-type': 'application/sdp' },
       });
-      if (!r.ok) throw new Error('o serviço de voz recusou a conexão (' + r.status + ').');
+      if (!r.ok) {
+        let det = ''; try { det = await r.text(); } catch {}
+        if (r.status === 429) throw new Error(/insufficient_quota|billing|credit/i.test(det)
+          ? 'a conta da OpenAI (voz) está sem créditos. Adicione créditos em platform.openai.com → Billing.'
+          : 'a OpenAI limitou a voz agora (429: muitas conversas seguidas ou limite da conta). Aguarde 1 minuto e tente de novo; se repetir, confira os créditos em platform.openai.com → Billing.');
+        throw new Error('o serviço de voz recusou a conexão (' + r.status + ').');
+      }
       await pc.setRemoteDescription({ type: 'answer', sdp: await r.text() });
       // Relógio e encerramento automático por inatividade (economia)
       RT.inicio = RT.ultimaAtividade = Date.now();
@@ -3650,6 +3656,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
         <select id="tav-rel-dias" aria-label="Período do relatório"><option value="30">Últimos 30 dias</option><option value="60">Últimos 60 dias</option><option value="90">Últimos 90 dias</option><option value="180">Últimos 6 meses</option><option value="365">Último ano</option><option value="ano">Por ano…</option><option value="datas">Por data…</option></select>
         <select id="tav-rel-ano" class="oculto" aria-label="Ano do relatório">${(() => { const a0 = new Date().getFullYear(); let o = ''; for (let a = a0; a >= a0 - 5; a--) o += `<option value="${a}">${a}</option>`; return o; })()}</select>
         <span id="tav-rel-datas" class="tav-rel-datas oculto"><label>De <input type="date" id="tav-rel-de"></label><label>Até <input type="date" id="tav-rel-ate"></label></span>
+        <button type="button" class="btn-sec" data-av-relatorio="ver">👁️ Visualizar relatório</button>
         <button type="button" class="btn-primario" data-av-relatorio>Gerar PDF</button></div>`}
       ${fechados.length ? `<details class="tav-fechados"><summary>${reu ? 'Reuniões encerradas' : 'Ações / Providências encerradas'} (${fechados.length})</summary>${fechados.map(card).join('')}</details>` : ''}`;
   }
@@ -3695,17 +3702,17 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   document.addEventListener('click', async e => {
     const n = e.target.closest('[data-av-novo]'); if (n) return formAvisoTeam(n.dataset.avNovo);
     if (e.target.closest('[data-av-relatorio]')) {
-      const modo = $('#tav-rel-dias').value, bt = e.target.closest('[data-av-relatorio]');
-      if (modo === 'ano') { const a = Number($('#tav-rel-ano').value); return relatorioChamados({ desde: new Date(a, 0, 1).getTime(), ate: new Date(a + 1, 0, 1).getTime() - 1, rotulo: 'ano de ' + a, arq: 'ano-' + a }, bt); }
+      const modo = $('#tav-rel-dias').value, bt = e.target.closest('[data-av-relatorio]'), ver = bt.dataset.avRelatorio === 'ver';
+      if (modo === 'ano') { const a = Number($('#tav-rel-ano').value); return relatorioChamados({ desde: new Date(a, 0, 1).getTime(), ate: new Date(a + 1, 0, 1).getTime() - 1, rotulo: 'ano de ' + a, arq: 'ano-' + a }, bt, ver); }
       if (modo === 'datas') {
         const de = $('#tav-rel-de').value, ate = $('#tav-rel-ate').value;
         if (!de || !ate) { $('#tm-msg').textContent = 'Escolha as duas datas (De e Até) no calendário.'; return; }
         const d1 = new Date(de + 'T00:00:00').getTime(), d2 = new Date(ate + 'T23:59:59').getTime();
         if (d2 < d1) { $('#tm-msg').textContent = 'A data "Até" precisa ser depois da data "De".'; return; }
-        return relatorioChamados({ desde: d1, ate: d2, rotulo: 'período escolhido', arq: de + '_a_' + ate }, bt);
+        return relatorioChamados({ desde: d1, ate: d2, rotulo: 'período escolhido', arq: de + '_a_' + ate }, bt, ver);
       }
       const dias = Number(modo) || 30;
-      return relatorioChamados({ desde: Date.now() - dias * 864e5, ate: Date.now(), rotulo: dias === 365 ? 'último ano' : dias === 180 ? 'últimos 6 meses' : 'últimos ' + dias + ' dias', arq: dias + 'dias' }, bt);
+      return relatorioChamados({ desde: Date.now() - dias * 864e5, ate: Date.now(), rotulo: dias === 365 ? 'último ano' : dias === 180 ? 'últimos 6 meses' : 'últimos ' + dias + ' dias', arq: dias + 'dias' }, bt, ver);
     }
     const ap = e.target.closest('[data-av-apagar]');
     if (ap) {
@@ -3736,7 +3743,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       try { $('#tav-rel-de').showPicker(); } catch {}
     }
   });
-  async function relatorioChamados(per, botao) {
+  async function relatorioChamados(per, botao, ver = false) {
     const msg = $('#tm-msg'); const txtBtn = botao ? botao.textContent : '';
     try {
       if (botao) { botao.disabled = true; botao.textContent = 'Gerando…'; }
@@ -3814,6 +3821,15 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       for (let p = 1; p <= n; p++) { pdf.setPage(p); pdf.setFontSize(7.5); pdf.setTextColor(140, 147, 160);
         pdf.text(`Gerado em ${dtH(Date.now())} por ${NOME || meuUsuario} · CTA – Central Técnica Arpol`, M, 292); pdf.text(`${p}/${n}`, W - M, 292, { align: 'right' }); }
       const nomeArq = `CTA-relatorio-providencias-${per.arq}-${new Date().toISOString().slice(0, 10)}.pdf`;
+      if (ver && !NATIVO) {
+        // visualizar na tela, sem baixar (dá para baixar de lá se quiser)
+        const url = pdf.output('bloburl');
+        $('#pdfv-frame').src = url; $('#pdfv-titulo').textContent = `📄 Relatório de ações / providências · ${per.rotulo}`;
+        $('#pdfv-baixar').onclick = () => pdf.save(nomeArq);
+        $('#modal-pdfv').classList.remove('oculto');
+        msg.textContent = `Visualizando: ${lista.length} ${lista.length === 1 ? 'ação / providência' : 'ações / providências'} no período.`;
+        return;
+      }
       if (NATIVO && cap?.Plugins?.Filesystem && cap?.Plugins?.Share) {
         const b64 = pdf.output('datauristring').split(',')[1];
         const w = await cap.Plugins.Filesystem.writeFile({ path: nomeArq, data: b64, directory: 'CACHE' });
