@@ -195,6 +195,76 @@
     return div;
   }
 
+  // ---------- 📝 Editar arquivo de texto com a IA ----------
+  // Abre o arquivo do aparelho, manda conteúdo + pedido para a OpenAI (pelo servidor) e substitui o original pelo texto editado.
+  // Com a API de arquivos do navegador (Chrome, Edge, app do Windows) grava no próprio arquivo; sem ela, baixa um arquivo novo.
+  const ARQ = { handle: null, nome: '', original: '', editado: '', substituido: false };
+  const podeGravar = () => typeof window.showOpenFilePicker === 'function';
+  function lerComoTexto(buf) {
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^\ufeff/, ''); }
+    catch { return new TextDecoder('windows-1252').decode(buf); } // arquivos antigos do Bloco de Notas
+  }
+  function abrirEditorArquivo(pedido = '') {
+    if (pedido) $('#arq-pedido').value = pedido;
+    $('#arq-resultado').classList.add('oculto'); $('#arq-msg').textContent = ''; $('#arq-msg').classList.remove('erro');
+    $('#arq-substituir').textContent = podeGravar() ? '💾 Substituir o arquivo original' : '💾 Salvar arquivo editado';
+    $('#modal-arq').classList.remove('oculto');
+    setTimeout(() => (ARQ.original ? $('#arq-pedido') : $('#arq-escolher')).focus(), 50);
+  }
+  async function carregarArquivo(arquivo, handle) {
+    if (arquivo.size > 1.5e6) throw new Error('Arquivo grande demais (máximo 1,5 MB de texto).');
+    const texto = lerComoTexto(await arquivo.arrayBuffer());
+    if (/\u0000/.test(texto.slice(0, 2000))) throw new Error('Este arquivo não é de texto (parece binário). Use .txt, .csv, .md…');
+    Object.assign(ARQ, { handle: handle || null, nome: arquivo.name, original: texto, editado: '', substituido: false });
+    $('#arq-nome').textContent = `${arquivo.name} · ${texto.length.toLocaleString('pt-BR')} caracteres`;
+    $('#arq-editar').disabled = false; $('#arq-resultado').classList.add('oculto'); $('#arq-msg').textContent = '';
+  }
+  $('#btn-editar-arq').addEventListener('click', () => abrirEditorArquivo());
+  $('#arq-escolher').addEventListener('click', async () => {
+    try {
+      if (podeGravar()) {
+        const [h] = await window.showOpenFilePicker({ multiple: false, types: [{ description: 'Arquivos de texto', accept: { 'text/plain': ['.txt', '.md', '.csv', '.tsv', '.log', '.ini', '.cfg', '.srt', '.vtt'], 'application/json': ['.json'], 'text/html': ['.html', '.htm'], 'text/xml': ['.xml'] } }], excludeAcceptAllOption: false });
+        await carregarArquivo(await h.getFile(), h);
+      } else $('#arq-input').click();
+    } catch (e) { if (e.name !== 'AbortError') { $('#arq-msg').textContent = e.message; $('#arq-msg').classList.add('erro'); } }
+  });
+  $('#arq-input').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { await carregarArquivo(f, null); } catch (er) { $('#arq-msg').textContent = er.message; $('#arq-msg').classList.add('erro'); } });
+  $('#arq-editar').addEventListener('click', async () => {
+    const msg = $('#arq-msg'), bt = $('#arq-editar'), pedido = $('#arq-pedido').value.trim();
+    if (!pedido) { msg.textContent = 'Escreva o que fazer no arquivo.'; msg.classList.add('erro'); return; }
+    bt.disabled = true; msg.classList.remove('erro');
+    const t0 = Date.now(), rel = setInterval(() => { msg.textContent = `✨ A IA está editando… ${Math.round((Date.now() - t0) / 1000)} s`; }, 500);
+    try {
+      const r = await api('/api/editar-texto', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nome: ARQ.nome, texto: ARQ.original, pedido }) });
+      ARQ.editado = r.texto;
+      $('#arq-antes').value = ARQ.original; $('#arq-depois').value = r.texto;
+      const a = ARQ.original.split('\n'), b = r.texto.split('\n'), sa = new Set(a), sb = new Set(b);
+      const mud = b.filter(l => !sa.has(l)).length, rem = a.filter(l => !sb.has(l)).length;
+      $('#arq-resumo').innerHTML = r.texto === ARQ.original ? 'A IA não mudou nada no arquivo.' : `<b>${mud}</b> linha(s) nova(s) ou alterada(s) · <b>${rem}</b> linha(s) removida(s) ou trocada(s) · confira ao lado antes de substituir.`;
+      $('#arq-resultado').classList.remove('oculto'); $('#arq-desfazer').disabled = true; msg.textContent = '';
+    } catch (e) { msg.textContent = e.message; msg.classList.add('erro'); }
+    finally { clearInterval(rel); bt.disabled = false; }
+  });
+  const baixarArquivo = (nome, texto) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texto], { type: 'text/plain;charset=utf-8' })); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); };
+  async function gravarNoArquivo(texto) {
+    if (ARQ.handle.queryPermission && (await ARQ.handle.queryPermission({ mode: 'readwrite' })) !== 'granted' && (await ARQ.handle.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('Sem permissão para gravar no arquivo.');
+    const w = await ARQ.handle.createWritable(); await w.write(texto); await w.close();
+  }
+  $('#arq-substituir').addEventListener('click', async () => {
+    const msg = $('#arq-msg'), texto = $('#arq-depois').value;
+    try {
+      if (ARQ.handle) { await gravarNoArquivo(texto); ARQ.substituido = true; $('#arq-desfazer').disabled = false; msg.classList.remove('erro'); msg.textContent = `✅ ${ARQ.nome} foi substituído pelo texto editado. Se precisar, use ↩️ Desfazer.`; }
+      else { baixarArquivo(ARQ.nome, texto); msg.classList.remove('erro'); msg.textContent = `✅ Arquivo editado baixado como ${ARQ.nome}. Neste aparelho o navegador não deixa gravar no original: substitua o antigo pelo baixado.`; }
+    } catch (e) { msg.textContent = 'Não consegui gravar: ' + e.message; msg.classList.add('erro'); }
+  });
+  $('#arq-desfazer').addEventListener('click', async () => {
+    try { await gravarNoArquivo(ARQ.original); ARQ.substituido = false; $('#arq-desfazer').disabled = true; $('#arq-msg').textContent = `↩️ ${ARQ.nome} voltou ao texto original.`; }
+    catch (e) { $('#arq-msg').textContent = 'Não consegui desfazer: ' + e.message; $('#arq-msg').classList.add('erro'); }
+  });
+  $('#arq-baixar').addEventListener('click', () => { const p = ARQ.nome.lastIndexOf('.'); baixarArquivo(p > 0 ? ARQ.nome.slice(0, p) + '_editado' + ARQ.nome.slice(p) : ARQ.nome + '_editado.txt', $('#arq-depois').value); });
+  const RX_EDITAR_ARQ = /\b(edit|corrig|corrij|revis|reescrev|reformul|traduz|resum|ajust|melhor|format|padroniz|substitu|troqu|alter)\w*\b[^.?!]{0,80}\b(arquivo|documento|texto|txt)\b|\b(arquivo|documento)\b[^.?!]{0,40}\b(edit|corrig|corrij|revis|reescrev|traduz|resum|ajust)/i;
+
   let veioDaVoz = false;
   async function perguntar(texto, daVoz = false) {
     veioDaVoz = daVoz;
@@ -203,6 +273,12 @@
     ocupado = true;
     pararFala();
     adicionar('usuario', texto);
+    // "corrige meu arquivo de texto…": abre a janela para escolher o arquivo, já com o pedido
+    if (RX_EDITAR_ARQ.test(texto) && /arquivo|documento|\btxt\b/i.test(texto)) {
+      abrirEditorArquivo(texto);
+      adicionar('sat', 'Abri a janela de edição: escolha o arquivo, confira o pedido e toque em ✨ Editar com IA. Antes de substituir o original, você vê como ficou.');
+      ocupado = false; return;
+    }
     // "abre os chamados do Team", "abre cadastros desativados": o bot abre a tela/aba (respeitando o acesso)
     const mAbrir = /^(?:(?:bot|cyberbot|one)[,\s]+)?(?:abr[ae]|abrir|mostr[ae]|vai para|ir para|entr[ae] (?:no|na|em))\s+(?:o |a |os |as |no |na )?(.+?)[.!?]*$/i.exec(texto);
     if (mAbrir) {
@@ -617,6 +693,16 @@
           if (RT.dc?.readyState === 'open') {
             RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id,
               output: JSON.stringify({ ok: true, balao: 'aberto', instrucao: 'Diga em uma frase curta que é para digitar o código no balão, para evitar erro de entendimento e ir direto à análise. Depois aguarde.' }) } }));
+            RT.dc.send(JSON.stringify({ type: 'response.create' }));
+          }
+          break;
+        }
+        if (ev.name === 'editar_arquivo') {
+          let args = {}; try { args = JSON.parse(ev.arguments || '{}'); } catch {}
+          abrirEditorArquivo(args.pedido || '');
+          if (RT.dc?.readyState === 'open') {
+            RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id,
+              output: JSON.stringify({ ok: true, janela: 'aberta', instrucao: 'Diga em uma frase curta para escolher o arquivo na janela e tocar em Editar com IA; antes de substituir o original ele confere o resultado. Depois aguarde.' }) } }));
             RT.dc.send(JSON.stringify({ type: 'response.create' }));
           }
           break;

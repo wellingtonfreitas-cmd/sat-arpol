@@ -1,3 +1,3 @@
-CTA V.162
+CTA V.163
 
-Novas informações: salvar em CSV e HTML editável (que volta para o CTA), pavimentos e TAGs reconhecidos, verificações e apontamentos nos painéis
+Bot: editar arquivo de texto com a IA da OpenAI e substituir o original (por voz, pelo chat ou pelo botão Editar arquivo)

@@ -632,6 +632,11 @@ const servidor = http.createServer(async (req, res) => {
         const { ambiente, voz } = await lerJson(req, 2000);
         return enviar(res, 200, await tempoReal.criarSessao(usuario, { ambiente, voz }));
       }
+      // Editar um arquivo de texto do usuário com a OpenAI (o arquivo é aberto e substituído no aparelho dele)
+      if (rota === '/api/editar-texto' && req.method === 'POST') {
+        try { return enviar(res, 200, await require('./lib/editarTexto').editarTexto(await lerJson(req, 1024 * 1024))); }
+        catch (e) { return enviar(res, 400, { erro: e.message }); }
+      }
       if (rota === '/api/conversa/ferramenta' && req.method === 'POST') {
         const { nome, args } = await lerJson(req, 20_000);
         return enviar(res, 200, await tempoReal.executarFerramenta(nome, args, usuario));

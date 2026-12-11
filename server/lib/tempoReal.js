@@ -158,6 +158,12 @@ const FERRAMENTAS = [
   },
   {
     type: 'function',
+    name: 'editar_arquivo',
+    description: 'Abre na tela a janela para o usuário escolher um ARQUIVO DE TEXTO do aparelho; o conteúdo e o pedido vão para a IA e o arquivo original é substituído pelo texto editado (após ele conferir). Use quando pedirem para editar, corrigir, revisar, reescrever, traduzir, resumir ou ajustar um arquivo/documento de texto.',
+    parameters: { type: 'object', properties: { pedido: { type: 'string', description: 'O que fazer no arquivo, nas palavras do usuário (ex.: "corrigir a ortografia e deixar mais formal").' } }, required: ['pedido'] },
+  },
+  {
+    type: 'function',
     name: 'registrar_dados',
     description: 'Abre o bloco de notas por voz do app: tudo o que o técnico falar é transcrito até ele dizer "finalizar registro". Só use quando o pedido vier com "por favor".',
     parameters: { type: 'object', properties: {}, required: [] },

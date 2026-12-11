@@ -1798,3 +1798,23 @@ html.tema-claro .amd-kpi, html.tema-claro .amd-card { background: #fff; }
 .im-tag-nova { color: #c46a00 !important; font-weight: 700; }
 .im-tag-ok { color: #1f8a4c !important; }
 .im-rev-tabela td textarea.im-rev-itens { margin-top: 4px; background: rgba(251,203,3,.08); }
+
+/* ===== Editar arquivo de texto com IA ===== */
+#modal-arq .arq-caixa { width: min(980px, 95vw); max-width: none; display: grid; gap: 12px; }
+.arq-rot { display: grid; gap: 5px; font-size: 12.5px; font-weight: 700; }
+.arq-rot textarea, .arq-lados textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--borda); border-radius: 10px; background: transparent; color: inherit; font: inherit; font-size: 13.5px; resize: vertical; box-sizing: border-box; }
+.arq-escolha { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.arq-nome { font-size: 13px; color: var(--suave, #8a94a6); }
+#arq-editar { justify-self: start; width: auto; padding: 10px 20px; margin: 0; }
+.arq-resultado { display: grid; gap: 10px; }
+.arq-resumo { font-size: 13px; padding: 8px 12px; border-radius: 9px; background: rgba(251,203,3,.12); }
+.arq-lados { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.arq-lados label { display: grid; gap: 5px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.arq-lados textarea { height: 42vh; font-family: Consolas, 'Courier New', monospace; font-size: 12.5px; white-space: pre; overflow: auto; }
+.arq-lados textarea[readonly] { opacity: .8; }
+.arq-botoes { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.arq-botoes .btn-primario { width: auto; margin: 0; padding: 10px 18px; }
+.arq-botoes #arq-desfazer { margin-right: auto; }
+.link-arq { border: 0; background: none; color: inherit; font: inherit; font-size: 13px; cursor: pointer; opacity: .85; padding: 0 0 0 12px; }
+.link-arq:hover { opacity: 1; text-decoration: underline; }
+@media (max-width: 700px) { .arq-lados { grid-template-columns: 1fr; } .arq-lados textarea { height: 28vh; } }
