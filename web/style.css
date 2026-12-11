@@ -1963,3 +1963,13 @@ button.eis-kpi:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(
   #eis-busca { flex: none; }
 }
 @media (prefers-reduced-motion: reduce) { .eis-prazo.vencido, .eis-q.pisca { animation: none; } .eis-card, .eis-q { transition: none; } }
+/* Matriz por prazo: linha do tempo 0 → 15 → 30 → 60 → 90 dias */
+.eis-linha-tempo { position: relative; height: 8px; margin: 4px 22px 30px; border-radius: 999px;
+  background: linear-gradient(90deg, var(--q1) 0 16.667%, var(--q2) 16.667% 33.333%, var(--q3) 33.333% 66.667%, var(--q4) 66.667%); }
+.eis-linha-tempo span { --qc: var(--q4); position: absolute; top: 14px; transform: translateX(-50%); font-size: 11px; font-weight: 800; color: var(--suave); white-space: nowrap; }
+.eis-linha-tempo span::before { content: ''; position: absolute; left: 50%; top: -17px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--painel); border: 3px solid var(--qc); box-sizing: border-box; }
+.eis-linha-tempo span:nth-child(1) { left: 0; --qc: var(--q1); } .eis-linha-tempo span:nth-child(2) { left: 16.667%; --qc: var(--q1); }
+.eis-linha-tempo span:nth-child(3) { left: 33.333%; --qc: var(--q2); } .eis-linha-tempo span:nth-child(4) { left: 66.667%; --qc: var(--q3); } .eis-linha-tempo span:nth-child(5) { left: 100%; }
+.eis-grade { grid-template-columns: 1fr 1fr; }
+.eis-mini-q small { font-size: 11px; color: var(--suave); }
+@media (max-width: 760px) { .eis-linha-tempo { display: none; } }

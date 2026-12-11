@@ -3805,32 +3805,32 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     if (matriz) eisPreencherFotos(box);
   }
   // ---------- CTA TEAM · Matriz de Eisenhower (Ações / Providências) ----------
-  // Importante = criticidade Extrema, 0 ou 1. Urgente = Extrema/0, prazo vencido ou em até 2 dias,
-  // ou criticidade 1 sem prazo aberta há 7 dias ou mais. Quem abriu (ou Diretor/Administrador) pode mover à mão.
+  // Estrutura por prazo: 1 (sup. esq.) até 15 dias · 2 (sup. dir.) até 30 · 3 (inf. esq.) até 60 · 4 (inf. dir.) até 90 dias.
+  // Vencidas ficam no 1. Sem prazo: Extrema/0 → 15 dias, 1 → 30 dias, 2 → 60 dias.
+  // Mover um cartão de quadrante ajusta o prazo para o fim daquela janela (só quem abriu, Diretor ou Administrador).
   const EIS = {
-    q1: { n: 1, ic: '🔥', t: 'Fazer agora', s: 'Importante e urgente', dica: 'Resolva hoje: crítico ou com prazo estourando.' },
-    q2: { n: 2, ic: '📅', t: 'Agendar', s: 'Importante, não urgente', dica: 'Defina prazo e acompanhe antes que vire urgência.' },
-    q3: { n: 3, ic: '🤝', t: 'Delegar', s: 'Urgente, não importante', dica: 'Passe para a equipe e cobre o ciente.' },
-    q4: { n: 4, ic: '🧹', t: 'Eliminar', s: 'Nem urgente nem importante', dica: 'Reavalie: encerre ou deixe para depois.' },
+    q1: { n: 1, d: 15, de: 0, ic: '🔥', t: 'Até 15 dias', s: 'Fazer agora', dica: 'Prioridade máxima: vencidas e o que vence nas próximas 2 semanas.' },
+    q2: { n: 2, d: 30, de: 16, ic: '📅', t: 'Até 30 dias', s: 'Programar', dica: 'Vence de 16 a 30 dias: programe equipe e material.' },
+    q3: { n: 3, d: 60, de: 31, ic: '🗓️', t: 'Até 60 dias', s: 'Planejar', dica: 'Vence de 31 a 60 dias: planeje e acompanhe.' },
+    q4: { n: 4, d: 90, de: 61, ic: '🧭', t: 'Até 90 dias', s: 'Acompanhar', dica: 'Vence de 61 a 90 dias (ou mais): mantenha no radar.' },
   };
   const EIS_ST = { filtro: 'todas', busca: '' };
   const eisVista = v => { try { if (v) localStorage.setItem('cta_av_vista', v); return localStorage.getItem('cta_av_vista') || 'matriz'; } catch { return v || 'matriz'; } };
+  const eisQDias = d => d <= 15 ? 'q1' : d <= 30 ? 'q2' : d <= 60 ? 'q3' : 'q4';
   function eisClassificar(a) {
     const agora = Date.now(), c = String(a.criticidade ?? '');
     const prazo = a.quando ? new Date(a.quando).getTime() : null, dias = prazo != null ? (prazo - agora) / 864e5 : null;
     const idade = Math.max(0, (agora - new Date(a.criadoEm).getTime()) / 864e5);
-    const imp = c === 'extremo' || c === '0' || c === '1';
-    let urg = true, motivo;
-    if (c === 'extremo') motivo = 'Extrema urgência';
-    else if (c === '0') motivo = 'Crítico: intervenção imediata';
-    else if (dias != null && dias < 0) motivo = 'Prazo vencido';
-    else if (dias != null && dias <= 2) motivo = 'Prazo em até 2 dias';
-    else if (c === '1' && dias == null && idade >= 7) motivo = `Sem prazo há ${Math.floor(idade)} dias`;
-    else { urg = false; motivo = dias != null ? 'Prazo com folga' : imp ? 'Curto prazo, ainda sem data' : 'Médio prazo'; }
-    const auto = imp ? (urg ? 'q1' : 'q2') : (urg ? 'q3' : 'q4');
+    let q, motivo;
+    if (dias != null) {
+      const d0 = new Date(); d0.setHours(0, 0, 0, 0); const d1 = new Date(prazo); d1.setHours(0, 0, 0, 0);
+      const cal = Math.round((d1 - d0) / 864e5);   // dias de calendário até o prazo
+      q = eisQDias(cal); motivo = dias < 0 ? 'Prazo vencido' : cal === 0 ? 'Prazo hoje' : `Prazo em ${cal} dia${cal === 1 ? '' : 's'}`;
+    }
+    else { q = c === 'extremo' || c === '0' ? 'q1' : c === '1' ? 'q2' : 'q3'; motivo = `Sem prazo: criticidade ${c === 'extremo' ? 'Extrema' : c} → ${EIS[q].t.toLowerCase()}`; }
     const peso = { extremo: 4, 0: 3, 1: 2, 2: 1 }[c] || 0;
-    return { q: EIS[a.quadrante] ? a.quadrante : auto, auto, manual: !!EIS[a.quadrante] && a.quadrante !== auto, motivo, dias, idade,
-      ordem: peso * 1e4 + (dias != null ? Math.max(0, 5000 - dias * 50) : 0) + Math.min(idade, 365) };
+    return { q, auto: q, manual: false, motivo, dias, idade,
+      ordem: (dias != null ? 1e6 - dias * 1e3 : 1e6 - EIS[q].d * 1e3) + peso * 100 + Math.min(idade, 99) };
   }
   function eisPrazo(dias) {
     if (dias == null) return ['sem', '🗓️ Sem prazo'];
@@ -3875,10 +3875,10 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     const n = Object.fromEntries(Object.entries(grupos).map(([k, v]) => [k, v.length])), tot = lista.length;
     const venc = lista.filter(a => a.quando && new Date(a.quando) < new Date()).length, semPrazo = lista.filter(a => !a.quando).length;
     const semCi = lista.filter(a => a.cientes < a.total).length;
-    const saude = !tot ? '' : n.q1 > n.q2 ? `<span class="eis-saude alerta">⚠️ Há mais urgências (${n.q1}) do que itens agendados (${n.q2}). Dê prazo às do quadrante 2 para evitar novas urgências.</span>`
-      : `<span class="eis-saude ok">✅ Bom equilíbrio: há mais itens agendados (${n.q2}) do que urgências (${n.q1}).</span>`;
+    const saude = !tot ? '' : venc ? `<span class="eis-saude alerta">⚠️ ${venc} ${venc === 1 ? 'ação / providência está vencida' : 'ações / providências estão vencidas'}: estão no quadro de 15 dias. Resolva ou ajuste o prazo.</span>`
+      : `<span class="eis-saude ok">✅ Nenhuma ação / providência vencida. ${n.q1} para os próximos 15 dias.</span>`;
     const quad = id => `<section class="eis-q ${id}" data-eis-q="${id}" aria-label="${EIS[id].t}">
-        <header class="eis-q-cab"><span class="eis-q-n">${EIS[id].n}</span><div class="eis-q-t"><b>${EIS[id].ic} ${EIS[id].t}</b><small>${EIS[id].s}</small></div><span class="eis-q-cont">${n[id]}</span></header>
+        <header class="eis-q-cab"><span class="eis-q-n">${EIS[id].n}</span><div class="eis-q-t"><b>${EIS[id].ic} ${EIS[id].t}</b><small>${EIS[id].s} · ${EIS[id].de ? EIS[id].de + ' a ' + EIS[id].d + ' dias' : 'vencidas até 15 dias'}</small></div><span class="eis-q-cont">${n[id]}</span></header>
         <div class="eis-q-dica">${EIS[id].dica}</div>
         <div class="eis-q-lista">${grupos[id].length ? grupos[id].map(([a, k]) => eisCard(a, k)).join('') : `<div class="eis-vazio"><span>${id === 'q1' ? '🎉' : '✨'}</span>${id === 'q1' ? 'Nenhuma urgência agora.' : 'Nada por aqui.'}</div>`}</div>
       </section>`;
@@ -3887,15 +3887,17 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
           <div class="eis-kpi neutro"><b>${venc}</b><span>⏰ Vencidas</span></div><div class="eis-kpi neutro"><b>${semPrazo}</b><span>🗓️ Sem prazo</span></div><div class="eis-kpi neutro"><b>${semCi}</b><span>👀 Sem ciente de todos</span></div></div>
         ${tot ? `<div class="eis-barra-dist" role="img" aria-label="Distribuição por quadrante">${['q1', 'q2', 'q3', 'q4'].filter(id => n[id]).map(id => `<span class="${id}" style="flex:${n[id]}" title="${EIS[id].t}: ${n[id]} (${Math.round(n[id] * 100 / tot)}%)">${Math.round(n[id] * 100 / tot)}%</span>`).join('')}</div>` : ''}
         ${saude}</div>
+      <div class="eis-linha-tempo" aria-hidden="true"><span class="q1">Hoje</span><span class="q1">15 dias</span><span class="q2">30 dias</span><span class="q3">60 dias</span><span class="q4">90 dias</span></div>
       <div class="eis-grade">
-        <div class="eis-canto"></div><div class="eis-eixo x urg">⚡ URGENTE</div><div class="eis-eixo x">🕰️ NÃO URGENTE</div>
-        <div class="eis-eixo y imp"><span>⭐ IMPORTANTE</span></div>${quad('q1')}${quad('q2')}
-        <div class="eis-eixo y"><span>NÃO IMPORTANTE</span></div>${quad('q3')}${quad('q4')}
+        ${quad('q1')}${quad('q2')}${quad('q3')}${quad('q4')}
       </div>
       <details class="eis-regras"><summary>Como a matriz classifica</summary><ul>
-        <li><b>Importante</b>: criticidade Extrema urgência, 0 · Crítico ou 1 · Regular.</li>
-        <li><b>Urgente</b>: Extrema urgência ou Crítico; prazo vencido ou que vence em até 2 dias; ou criticidade 1 sem prazo aberta há 7 dias ou mais.</li>
-        <li>Quem abriu a ação / providência, o Diretor ou o CTA Administrador pode <b>arrastar o cartão</b> (ou usar ↔️ Mover) para outro quadrante e definir o 📅 prazo. Para voltar ao automático, use ↔️ Mover → 🤖 Automático.</li>
+        <li><b>1 · Até 15 dias</b> (superior esquerdo): vencidas e o que vence em até 15 dias.</li>
+        <li><b>2 · Até 30 dias</b> (superior direito): vence de 16 a 30 dias.</li>
+        <li><b>3 · Até 60 dias</b> (inferior esquerdo): vence de 31 a 60 dias.</li>
+        <li><b>4 · Até 90 dias</b> (inferior direito): vence de 61 a 90 dias ou mais.</li>
+        <li><b>Sem prazo</b>: Extrema urgência e 0 · Crítico vão para 15 dias, 1 · Regular para 30 dias e 2 · Mínimo para 60 dias.</li>
+        <li>Quem abriu a ação / providência, o Diretor ou o CTA Administrador pode <b>arrastar o cartão</b> (ou usar ↔️ Mover) para outro quadro: o prazo passa a ser o fim daquela janela. Também pode definir o 📅 prazo exato.</li>
         <li>Toque no cartão para ver detalhes, envolvidos e dar ciente.</li></ul></details>`;
   }
   function eisPreencherFotos(box) {
@@ -3907,12 +3909,13 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     try { await api('/api/avisos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) }); await carregarTeam(); if (msgOk) $('#tm-msg').textContent = msgOk; }
     catch (er) { $('#tm-msg').textContent = er.message; carregarTeam(); }
   }
+  const eisFimJanela = q => { const d = new Date(); d.setDate(d.getDate() + EIS[q].d); d.setHours(18, 0, 0, 0); return d; };
   function eisMoverPara(id, q) {
-    const a = ((TM.av || {}).itens || []).find(x => x.id === id); if (!a) return;
-    const auto = eisClassificar({ ...a, quadrante: '' }).auto, alvo = q === 'auto' || q === auto ? '' : q;
-    if ((a.quadrante || '') === alvo) return;
-    a.quadrante = alvo; a.quadPor = NOME || meuUsuario; desenharMatrizEis();
-    eisMudar({ acao: 'quadrante', id, quadrante: alvo }, alvo ? `Movida para ${EIS[alvo].ic} ${EIS[alvo].t}.` : 'De volta à classificação automática.');
+    const a = ((TM.av || {}).itens || []).find(x => x.id === id); if (!a || !EIS[q]) return;
+    if (eisClassificar(a).q === q) return;
+    const novo = eisFimJanela(q);
+    a.quando = novo.toISOString(); desenharMatrizEis();
+    eisMudar({ acao: 'prazo', id, quando: a.quando }, `Movida para ${EIS[q].ic} ${EIS[q].t}: prazo ${novo.toLocaleDateString('pt-BR')}.`);
   }
   document.addEventListener('click', async e => {
     const t = e.target;
@@ -3923,8 +3926,8 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     const mv = t.closest('[data-eis-mover]');
     if (mv) {
       const a = TM.av.itens.find(x => x.id === mv.dataset.eisMover), k = eisClassificar(a);
-      const v = await dialogo({ titulo: '↔️ Mover na matriz', texto: `<b>${esc(a.titulo)}</b><br><small>Automático: ${EIS[k.auto].ic} ${EIS[k.auto].t} (${esc(k.motivo)})</small>`,
-        botoes: [...['q1', 'q2', 'q3', 'q4'].filter(q => q !== k.q).map(q => [q, `${EIS[q].ic} ${EIS[q].t}`]), ...(k.manual ? [['auto', '🤖 Automático']] : []), ['nao', 'Cancelar']] });
+      const v = await dialogo({ titulo: '↔️ Mover na matriz', texto: `<b>${esc(a.titulo)}</b><br><small>Agora: ${EIS[k.q].ic} ${EIS[k.q].t} (${esc(k.motivo)}). Ao mover, o prazo passa a ser o fim da janela escolhida.</small>`,
+        botoes: [...['q1', 'q2', 'q3', 'q4'].filter(q => q !== k.q).map(q => [q, `${EIS[q].ic} ${EIS[q].t} · ${eisFimJanela(q).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`]), ['nao', 'Cancelar']] });
       if (v && v !== 'nao') eisMoverPara(a.id, v);
       return;
     }
@@ -4225,8 +4228,8 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   }
   function htmlEisMini(abertos) {
     const n = { q1: 0, q2: 0, q3: 0, q4: 0 }; for (const a of abertos) n[eisClassificar(a).q]++;
-    return `<div class="eis-mini"><span class="eis-mini-e">⚡ Urgente</span><span class="eis-mini-e">🕰️ Não urgente</span>
-      ${['q1', 'q2', 'q3', 'q4'].map(q => `<button type="button" class="eis-mini-q ${q}" data-eis-abrir="${q}" title="${EIS[q].s}"><b>${n[q]}</b><span>${EIS[q].ic} ${EIS[q].t}</span></button>`).join('')}</div>
+    return `<div class="eis-mini">
+      ${['q1', 'q2', 'q3', 'q4'].map(q => `<button type="button" class="eis-mini-q ${q}" data-eis-abrir="${q}" title="${EIS[q].dica}"><b>${n[q]}</b><span>${EIS[q].ic} ${EIS[q].t}</span><small>${EIS[q].s}</small></button>`).join('')}</div>
       <button type="button" class="btn-mini tmd-ch-ir" data-eis-abrir="q1">Abrir a Matriz de Eisenhower →</button>`;
   }
   function htmlContratos() {

@@ -124,6 +124,7 @@ async function acao(dados, u) {
         const q = dados.quando ? new Date(dados.quando) : null;
         if (dados.quando && isNaN(q)) throw new Error('Data inválida.');
         av.quando = q ? q.toISOString() : '';
+        delete av.quadrante; delete av.quadPor; delete av.quadEm;   // a matriz segue o prazo
       }
       ok = true;
     });
