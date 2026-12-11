@@ -633,7 +633,18 @@ const servidor = http.createServer(async (req, res) => {
         return enviar(res, 200, await tempoReal.criarSessao(usuario, { ambiente, voz }));
       }
       // Editar um arquivo de texto do usuário com a OpenAI (o arquivo é aberto e substituído no aparelho dele)
+      // Edição com IA nas partes liberadas pelo CTA Administrador (projetos, conhecimento, avisos, crachá)
+      if (rota.startsWith('/api/ia-editar/')) {
+        const ei = require('./lib/edicaoIA');
+        try {
+          if (rota === '/api/ia-editar/partes' && req.method === 'GET') return enviar(res, 200, { partes: ei.partesLiberadas(usuario) });
+          if (rota === '/api/ia-editar/alvos' && req.method === 'GET') return enviar(res, 200, { alvos: await ei.alvos(usuario, url.searchParams.get('parte')) });
+          if (rota === '/api/ia-editar/preparar' && req.method === 'POST') return enviar(res, 200, await ei.preparar(usuario, await lerJson(req, 20000)));
+          if (rota === '/api/ia-editar/salvar' && req.method === 'POST') return enviar(res, 200, await ei.salvar(usuario, await lerJson(req, 2 * 1024 * 1024)));
+        } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
+      }
       if (rota === '/api/editar-texto' && req.method === 'POST') {
+        if (!auth.podeIA(usuario, 'arquivos')) return enviar(res, 403, { erro: 'A edição de arquivos com IA não está liberada no seu cadastro. Peça ao CTA Administrador.' });
         try { return enviar(res, 200, await require('./lib/editarTexto').editarTexto(await lerJson(req, 1024 * 1024))); }
         catch (e) { return enviar(res, 400, { erro: e.message }); }
       }

@@ -149,4 +149,4 @@ async function acao(dados, u) {
   return { ok: true, aviso: publico(novo, u) };
 }
 
-module.exports = { listar, pendentes, acao, CRITICIDADE, podeCriar };
+module.exports = { listar, pendentes, acao, CRITICIDADE, podeCriar, loja };

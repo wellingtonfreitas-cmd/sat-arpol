@@ -1,3 +1,3 @@
-CTA V.165
+CTA V.166
 
-Removida a alteração do código do sistema pela conversa com o bot; Editar arquivo segue para os usuários
+Editar com IA pelo bot nas partes liberadas pelo CTA Administrador no cadastro: arquivo do aparelho, projetos, base de conhecimento, reuniões/ações e crachá

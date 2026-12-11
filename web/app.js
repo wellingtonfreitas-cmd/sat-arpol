@@ -204,7 +204,69 @@
     try { return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^\ufeff/, ''); }
     catch { return new TextDecoder('windows-1252').decode(buf); } // arquivos antigos do Bloco de Notas
   }
-  function abrirEditorArquivo(pedido = '') {
+  // partes liberadas pelo CTA Administrador no cadastro (ia-arquivos, ia-impl, ia-conhec, ia-avisos, ia-cracha)
+  const PARTES_IA = { arquivos: '📄 Arquivo do aparelho', impl: '🏗️ Projeto de implantação', conhec: '📚 Base de conhecimento', avisos: '📣 Reuniões e Ações', cracha: '🪪 Crachá' };
+  const ALVO_IA = { impl: 'Projeto', conhec: 'Documento da base', avisos: 'Reunião ou ação / providência', cracha: 'Pessoa' };
+  const EDIA = { partes: [], parte: 'arquivos', prev: null };
+  async function carregarPartesIA() {
+    try { EDIA.partes = (await api('/api/ia-editar/partes')).partes || []; } catch { EDIA.partes = []; }
+    $('#btn-editar-arq').classList.toggle('oculto', !EDIA.partes.length);
+    return EDIA.partes;
+  }
+  async function trocarParteIA(parte, alvoTexto = '') {
+    EDIA.parte = parte; EDIA.prev = null;
+    document.querySelectorAll('[data-parte-ia]').forEach(b => b.classList.toggle('ativo', b.dataset.parteIa === parte));
+    const arq = parte === 'arquivos';
+    $('#arq-escolha').classList.toggle('oculto', !arq); $('#arq-alvo-rot').classList.toggle('oculto', arq);
+    $('#arq-resultado').classList.add('oculto'); $('#arq-campos-res').classList.add('oculto'); $('#arq-msg').textContent = ''; $('#arq-msg').classList.remove('erro');
+    $('#arq-editar').textContent = arq ? '✨ Editar com IA' : '✨ Preparar alteração';
+    $('#arq-pedido-rot').textContent = arq ? 'O que fazer no arquivo' : 'O que mudar';
+    if (arq) { $('#arq-editar').disabled = !ARQ.original; return; }
+    $('#arq-alvo-nome').textContent = ALVO_IA[parte]; $('#arq-alvo').innerHTML = '<option>Carregando…</option>'; $('#arq-editar').disabled = true;
+    try {
+      const lista = (await api('/api/ia-editar/alvos?parte=' + parte)).alvos || [];
+      const t = semAcento(alvoTexto || '');
+      const achado = t && lista.find(x => t.includes(semAcento(x.nome).replace(/\s*\(.*$/, '').replace(/^[^a-z0-9]+/, '').slice(0, 40)));
+      $('#arq-alvo').innerHTML = lista.map(x => `<option value="${esc(x.id)}" ${achado && achado.id === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('') || '<option value="">Nada disponível</option>';
+      $('#arq-editar').disabled = !lista.length;
+    } catch (e) { $('#arq-msg').textContent = e.message; $('#arq-msg').classList.add('erro'); }
+  }
+  $('#arq-partes').addEventListener('click', e => { const b = e.target.closest('[data-parte-ia]'); if (b) trocarParteIA(b.dataset.parteIa); });
+  $('#arq-alvo').addEventListener('change', () => { $('#arq-campos-res').classList.add('oculto'); });
+  async function prepararCamposIA() {
+    const msg = $('#arq-msg'), bt = $('#arq-editar'), pedido = $('#arq-pedido').value.trim();
+    if (!pedido) { msg.textContent = 'Escreva o que mudar.'; msg.classList.add('erro'); return; }
+    bt.disabled = true; msg.classList.remove('erro');
+    const t0 = Date.now(), rel = setInterval(() => { msg.textContent = `✨ A IA está preparando… ${Math.round((Date.now() - t0) / 1000)} s`; }, 500);
+    try {
+      const r = await api('/api/ia-editar/preparar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ parte: EDIA.parte, id: $('#arq-alvo').value, pedido }) });
+      EDIA.prev = r;
+      $('#arq-campos-resumo').innerHTML = `<b>${esc(r.titulo)}</b> · ${esc(r.resumo || '')}${r.campos.length ? ` · ${r.campos.length} campo(s) mudam; confira e ajuste antes de salvar.` : ''}`;
+      $('#arq-campos').innerHTML = r.campos.map((c, i) => `<div class="arq-campo"><label class="arq-campo-cab"><input type="checkbox" data-ci="${i}" checked> ${esc(c.rotulo)}</label>
+        ${c.antes ? `<div class="arq-campo-antes">${esc(c.antes)}</div>` : '<div class="arq-campo-antes vazio">(vazio)</div>'}
+        <textarea data-cv="${i}" rows="${Math.min(12, Math.max(2, Math.ceil(c.depois.length / 90)))}">${esc(c.depois)}</textarea></div>`).join('') || '<div class="vazio">A IA não propôs mudanças. Reformule o pedido.</div>';
+      $('#arq-campos-salvar').disabled = !r.campos.length;
+      $('#arq-campos-res').classList.remove('oculto'); msg.textContent = '';
+    } catch (e) { msg.textContent = e.message; msg.classList.add('erro'); }
+    finally { clearInterval(rel); bt.disabled = false; }
+  }
+  $('#arq-campos-salvar').addEventListener('click', async () => {
+    const msg = $('#arq-msg'), r = EDIA.prev; if (!r) return;
+    const campos = {};
+    r.campos.forEach((c, i) => { if ($(`[data-ci="${i}"]`).checked) campos[c.chave] = $(`[data-cv="${i}"]`).value; });
+    if (!Object.keys(campos).length) { msg.textContent = 'Marque pelo menos um campo.'; msg.classList.add('erro'); return; }
+    try {
+      const s = await api('/api/ia-editar/salvar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ parte: r.parte, id: r.id, campos }) });
+      msg.classList.remove('erro'); msg.textContent = `✅ Salvo (${s.salvos} campo${s.salvos > 1 ? 's' : ''}).`; $('#arq-campos-salvar').disabled = true;
+    } catch (e) { msg.textContent = e.message; msg.classList.add('erro'); }
+  });
+  async function abrirEditorArquivo(pedido = '', parte = '', alvo = '') {
+    const partes = EDIA.partes.length ? EDIA.partes : await carregarPartesIA();
+    if (!partes.length) { dialogo({ titulo: '📝 Editar com IA', texto: 'A edição com IA não está liberada no seu cadastro. Peça ao CTA Administrador.', botoes: [['ok', 'OK', 'primario']] }); return; }
+    if (parte && !partes.includes(parte)) { dialogo({ titulo: '📝 Editar com IA', texto: `A edição com IA de <b>${esc(PARTES_IA[parte] || parte)}</b> não está liberada no seu cadastro. Peça ao CTA Administrador.`, botoes: [['ok', 'OK', 'primario']] }); return; }
+    $('#arq-partes').innerHTML = partes.map(p => `<button type="button" data-parte-ia="${p}">${PARTES_IA[p]}</button>`).join('');
+    $('#arq-partes').classList.toggle('oculto', partes.length < 2);
+    trocarParteIA(parte || (partes.includes(EDIA.parte) ? EDIA.parte : partes[0]), alvo || pedido);
     if (pedido) $('#arq-pedido').value = pedido;
     $('#arq-resultado').classList.add('oculto'); $('#arq-msg').textContent = ''; $('#arq-msg').classList.remove('erro');
     $('#arq-substituir').textContent = podeGravar() ? '💾 Substituir o arquivo original' : '💾 Salvar arquivo editado';
@@ -231,6 +293,7 @@
   $('#arq-input').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     try { await carregarArquivo(f, null); } catch (er) { $('#arq-msg').textContent = er.message; $('#arq-msg').classList.add('erro'); } });
   $('#arq-editar').addEventListener('click', async () => {
+    if (EDIA.parte !== 'arquivos') return prepararCamposIA();
     const msg = $('#arq-msg'), bt = $('#arq-editar'), pedido = $('#arq-pedido').value.trim();
     if (!pedido) { msg.textContent = 'Escreva o que fazer no arquivo.'; msg.classList.add('erro'); return; }
     bt.disabled = true; msg.classList.remove('erro');
@@ -274,8 +337,10 @@
     pararFala();
     adicionar('usuario', texto);
     // "corrige meu arquivo de texto…": abre a janela para escolher o arquivo, já com o pedido
-    if (RX_EDITAR_ARQ.test(texto) && /arquivo|documento|\btxt\b/i.test(texto)) {
-      abrirEditorArquivo(texto);
+    const parteTexto = /\bcrach|\bmeu (celular|telefone|nome)\b/i.test(texto) ? 'cracha' : /\b(premissa|atividade|cronograma|projeto|implanta)/i.test(texto) ? 'impl'
+      : /\b(reuni|a[cç][aã]o|provid[eê]ncia|aviso|pauta)/i.test(texto) ? 'avisos' : /\b(conhecimento|procedimento|nota da base|manual)/i.test(texto) ? 'conhec' : /arquivo|documento|\btxt\b/i.test(texto) ? 'arquivos' : '';
+    if (parteTexto && /\b(edit|corrig|corrij|revis|reescrev|reformul|traduz|resum|ajust|melhor|format|padroniz|substitu|troqu|troc|alter|mud[ae]|atualiz|acrescent|inclu|adicion)\w*/i.test(texto)) {
+      abrirEditorArquivo(texto, parteTexto, texto);
       adicionar('sat', 'Abri a janela de edição: escolha o arquivo, confira o pedido e toque em ✨ Editar com IA. Antes de substituir o original, você vê como ficou.');
       ocupado = false; return;
     }
@@ -699,7 +764,7 @@
         }
         if (ev.name === 'editar_arquivo') {
           let args = {}; try { args = JSON.parse(ev.arguments || '{}'); } catch {}
-          abrirEditorArquivo(args.pedido || '');
+          abrirEditorArquivo(args.pedido || '', args.parte || '', args.alvo || '');
           if (RT.dc?.readyState === 'open') {
             RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id,
               output: JSON.stringify({ ok: true, janela: 'aberta', instrucao: 'Diga em uma frase curta para escolher o arquivo na janela e tocar em Editar com IA; antes de substituir o original ele confere o resultado. Depois aguarde.' }) } }));
@@ -1041,6 +1106,13 @@
       raiz.appendChild(subFb);
     }
     // Team: quais abas a pessoa pode abrir (o Dashboard acompanha)
+    // Edição com IA pelo bot: só o CTA Administrador escolhe, por pessoa
+    if (souAdmin && !opc.cliente) {
+      const subIA = document.createElement('div'); subIA.className = 'acessos-sub acessos-ia';
+      subIA.innerHTML = '<span class="rot-sub">✨ Editar com IA (pelo bot):</span>';
+      for (const [v, nome] of Object.entries(PARTES_IA)) subIA.appendChild(chip('ia-' + v, nome));
+      raiz.appendChild(subIA);
+    }
     let subTeam = null;
     if (linha.querySelector('input[value="field"]')) {
       subTeam = document.createElement('div'); subTeam.className = 'acessos-sub';
@@ -4527,6 +4599,7 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
     document.querySelectorAll('[data-versao]').forEach(el => { el.textContent = souCliente ? 'CTA V2.0' : rotulo(VERSAO); });
     $('#usuario-logado').textContent = `Conectado como ${u.nome || u.usuario} · ${niveisMod[meuNivel] || 'Técnico'}`;
     $('#btn-moderador').classList.toggle('oculto', !souGerencia);
+    carregarPartesIA();
     $('#btn-moderador').textContent = souAdmin ? '🛡️ Painel do CTA Administrador' : '🛡️ Cadastros de usuários';
     abrirHub();
     iniciarAssistente();

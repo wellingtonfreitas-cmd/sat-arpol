@@ -159,8 +159,10 @@ const FERRAMENTAS = [
   {
     type: 'function',
     name: 'editar_arquivo',
-    description: 'Abre na tela a janela para o usuário escolher um ARQUIVO DE TEXTO do aparelho; o conteúdo e o pedido vão para a IA e o arquivo original é substituído pelo texto editado (após ele conferir). Use quando pedirem para editar, corrigir, revisar, reescrever, traduzir, resumir ou ajustar um arquivo/documento de texto.',
+    description: 'Abre na tela a janela "Editar com IA". Use quando pedirem para editar, corrigir, revisar, reescrever, traduzir, resumir ou ajustar: um arquivo de texto do aparelho, um projeto de implantação (atividades, observações, premissas), a base de conhecimento, uma reunião ou ação/providência, ou os dados do crachá (nome, celular). A pessoa confere antes de salvar; só funciona nas partes liberadas no cadastro dela.',
     parameters: { type: 'object', properties: {
+      parte: { type: 'string', enum: ['arquivos', 'impl', 'conhec', 'avisos', 'cracha'], description: 'arquivos = arquivo de texto do aparelho; impl = projeto de implantação; conhec = base de conhecimento; avisos = reunião ou ação/providência; cracha = dados do crachá.' },
+      alvo: { type: 'string', description: 'Opcional: nome do projeto, documento, aviso ou pessoa citado (ex.: "MELICIDADE").' },
       pedido: { type: 'string', description: 'O que fazer no arquivo, nas palavras do usuário (ex.: "corrigir a ortografia e deixar mais formal").' },
     }, required: ['pedido'] },
   },

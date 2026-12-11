@@ -1818,3 +1818,14 @@ html.tema-claro .amd-kpi, html.tema-claro .amd-card { background: #fff; }
 .link-arq { border: 0; background: none; color: inherit; font: inherit; font-size: 13px; cursor: pointer; opacity: .85; padding: 0 0 0 12px; }
 .link-arq:hover { opacity: 1; text-decoration: underline; }
 @media (max-width: 700px) { .arq-lados { grid-template-columns: 1fr; } .arq-lados textarea { height: 28vh; } }
+.arq-partes { display: flex; flex-wrap: wrap; gap: 6px; }
+.arq-partes button { border: 1px solid var(--borda); background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 20px; cursor: pointer; }
+.arq-partes button.ativo { background: #2B347B; border-color: #2B347B; color: #fff; }
+#arq-alvo { padding: 8px 10px; border: 1px solid var(--borda); border-radius: 9px; background: transparent; color: inherit; font: inherit; font-size: 13.5px; }
+.arq-campos { display: grid; gap: 10px; max-height: 48vh; overflow: auto; }
+.arq-campo { border: 1px solid var(--borda); border-radius: 10px; padding: 8px 10px; display: grid; gap: 6px; }
+.arq-campo-cab { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.arq-campo-antes { font-size: 12.5px; padding: 6px 8px; border-radius: 7px; background: rgba(220,38,38,.07); text-decoration: line-through; text-decoration-color: rgba(220,38,38,.5); white-space: pre-wrap; max-height: 160px; overflow: auto; }
+.arq-campo-antes.vazio { text-decoration: none; font-style: italic; opacity: .7; }
+.arq-campo textarea { width: 100%; box-sizing: border-box; padding: 7px 9px; border: 1px solid var(--borda); border-radius: 8px; background: rgba(22,163,74,.07); color: inherit; font: inherit; font-size: 13px; resize: vertical; }
+.acessos-ia .rot-sub { color: #7c5cff; }

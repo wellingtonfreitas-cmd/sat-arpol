@@ -224,4 +224,4 @@ async function listarTranscricoes(desde) {
     texto: (porDoc[d.id] || []).sort((a, b) => a.ordem - b.ordem).map(t => t.texto).join('') }));
 }
 
-module.exports = { ativo: () => db.ativo, cadastrar, buscar, registrarMensagens, registrarLacuna, aprovarCaso, extrairPdf, picotar, salvarTranscricao, listarTranscricoes };
+module.exports = { ativo: () => db.ativo, gravarTrechos, cadastrar, buscar, registrarMensagens, registrarLacuna, aprovarCaso, extrairPdf, picotar, salvarTranscricao, listarTranscricoes };

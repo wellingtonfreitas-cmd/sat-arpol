@@ -207,6 +207,10 @@ function abasTeam(u) {
   const t = ABAS_TEAM.filter(a => m.includes('team-' + a));
   return m.some(x => String(x).startsWith('team-')) ? t : [...ABAS_TEAM];
 }
+// Edição com IA pelo bot: só o CTA Administrador libera ou tira, no cadastro de cada pessoa
+const PARTES_IA = ['arquivos', 'impl', 'conhec', 'avisos', 'cracha'];
+const podeIA = (u, parte) => u && (u.nivel === 'admin' || (u.modulos || []).includes('*') || (u.modulos || []).includes('ia-' + parte));
+const manterIA = (novos, antigos, souAdmin) => souAdmin ? novos : [...novos.filter(m => !m.startsWith('ia-')), ...(antigos || []).filter(m => String(m).startsWith('ia-'))];
 const limparModulos = m => [...new Set((Array.isArray(m) ? m : []).map(x => String(x).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40)).filter(Boolean))];
 
 // Moderador que ainda não informou o próprio nome (ex.: conta "Administrador")
@@ -278,7 +282,7 @@ async function gerenciar(dados, quem) {
       // sem chefe informado, quem cadastrou (gerente, coordenador ou supervisor) vira o chefe imediato
       const sup = superiorOk(dados.superior) || (souAdmin ? '' : quemObj.usuario);
       const cel = mensageiro.normalizarCelular(dados.celular), mail = mensageiro.normalizarEmail(dados.email);
-      u = { usuario: usuario.trim(), nome: String(nome || usuario).trim().slice(0, 60), senha: hashSenha(senhaIni), papel: nivel === 'admin' ? 'admin' : 'tecnico', ativo: true, trocar_senha: true, modulos: limparModulos(modulos) };
+      u = { usuario: usuario.trim(), nome: String(nome || usuario).trim().slice(0, 60), senha: hashSenha(senhaIni), papel: nivel === 'admin' ? 'admin' : 'tecnico', ativo: true, trocar_senha: true, modulos: manterIA(limparModulos(modulos), [], souAdmin) };
       mudarPerfil = p => { for (const k of Object.keys(p)) delete p[k]; p.nivel = nivel; if (sup) p.superior = sup; p.criadoPor = quemObj.usuario; p.criadoEm = new Date().toISOString(); if (cel) p.celular = cel; if (mail) p.email = mail; };
       // dados do primeiro acesso, para enviar por WhatsApp / e-mail depois de salvar
       dados._boasVindas = (cel || mail) ? { usuario: u.usuario, nome: u.nome, celular: cel, email: mail, senha: senhaIni, senhaPadrao: SENHA_PADRAO } : null;
@@ -293,7 +297,7 @@ async function gerenciar(dados, quem) {
         throw new Error(`O acesso de ${u.nome || u.usuario} é definido pelo superior imediato${chefe ? ' (' + (chefe.nome || chefe.usuario) + ')' : ''}.`);
       }
       const antes = (u.modulos || []).includes('feedback-gestao');
-      u.modulos = limparModulos(modulos);
+      u.modulos = manterIA(limparModulos(modulos), u.modulos, souAdmin);
       // "Gerenciar feedbacks" só é dado ou tirado por gerente ou administrador; cliente nunca recebe
       const nAlvo = perfis.nivelDe(u, await perfis.perfil(u.usuario));
       const pode = ['admin', 'diretor', 'gerente'].includes(quemObj.nivel) && nAlvo !== 'cliente';
@@ -400,4 +404,4 @@ function leituraHub(u) {
   if (['admin', 'diretor', 'gerente', 'coordenador', 'supervisor'].includes(u.nivel)) return false;
   return !(Array.isArray(u.modulos) && u.modulos.includes('hub-editar'));
 }
-module.exports = { abasTeam, ABAS_TEAM, mensageiro, leituraHub, registrarAcesso, SENHA_PADRAO, GERENCIA, RX_LOGIN, rank, usuarioPorLogin, pedirRestauracao, senhaDeAdmin, podeHub, podeAbaHub, todosProjetosImpl, podeProjetoImpl, podeAbrir, definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };
+module.exports = { podeIA, PARTES_IA, abasTeam, ABAS_TEAM, mensageiro, leituraHub, registrarAcesso, SENHA_PADRAO, GERENCIA, RX_LOGIN, rank, usuarioPorLogin, pedirRestauracao, senhaDeAdmin, podeHub, podeAbaHub, todosProjetosImpl, podeProjetoImpl, podeAbrir, definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };
