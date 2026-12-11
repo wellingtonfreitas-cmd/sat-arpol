@@ -633,6 +633,17 @@ const servidor = http.createServer(async (req, res) => {
         return enviar(res, 200, await tempoReal.criarSessao(usuario, { ambiente, voz }));
       }
       // Editar um arquivo de texto do usuário com a OpenAI (o arquivo é aberto e substituído no aparelho dele)
+      // Alterar um módulo do próprio CTA pela IA (só CTA Administrador): mapa módulo → arquivos, prévia, publicar, desfazer
+      if (rota.startsWith('/api/sistema/')) {
+        if (usuario.nivel !== 'admin') return enviar(res, 403, { erro: 'Só o CTA Administrador pode alterar os módulos do sistema.' });
+        const mm = require('./lib/mapaModulos');
+        try {
+          if (rota === '/api/sistema/modulos' && req.method === 'GET') return enviar(res, 200, { modulos: mm.listar(), resolvido: url.searchParams.get('q') ? mm.resolverModulo(url.searchParams.get('q')) : null });
+          if (rota === '/api/sistema/editar-modulo' && req.method === 'POST') return enviar(res, 200, await mm.prepararEdicao(await lerJson(req, 20000), usuario.usuario, require('./lib/editarTexto').iaJson));
+          if (rota === '/api/sistema/aplicar-modulo' && req.method === 'POST') return enviar(res, 200, await mm.aplicarEdicao((await lerJson(req, 2000)).id, usuario.usuario));
+          if (rota === '/api/sistema/desfazer-modulo' && req.method === 'POST') return enviar(res, 200, await mm.desfazerEdicao((await lerJson(req, 2000)).commit, usuario.usuario));
+        } catch (e) { return enviar(res, 400, { erro: e.message }); }
+      }
       if (rota === '/api/editar-texto' && req.method === 'POST') {
         try { return enviar(res, 200, await require('./lib/editarTexto').editarTexto(await lerJson(req, 1024 * 1024))); }
         catch (e) { return enviar(res, 400, { erro: e.message }); }

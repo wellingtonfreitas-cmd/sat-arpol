@@ -1,3 +1,3 @@
-CTA V.163
+CTA V.164
 
-Bot: editar arquivo de texto com a IA da OpenAI e substituir o original (por voz, pelo chat ou pelo botão Editar arquivo)
+Editar com IA: mapa dos módulos do CTA para os arquivos do código; o CTA Administrador pede a alteração de um módulo, vê a prévia e publica (com desfazer)

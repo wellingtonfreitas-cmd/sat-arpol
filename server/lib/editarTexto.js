@@ -47,4 +47,28 @@ async function editarTexto({ nome = '', texto = '', pedido = '' }) {
   throw ultimoErro || new Error('nenhum modelo da OpenAI disponível.');
 }
 
-module.exports = { editarTexto, LIMITE };
+// pedido à OpenAI que devolve JSON (usado na alteração de módulos do sistema)
+async function iaJson(sistema, usuario) {
+  const chave = process.env.OPENAI_API_KEY;
+  if (!chave) throw new Error('falta a OPENAI_API_KEY no servidor.');
+  let ultimoErro;
+  for (const model of MODELOS) {
+    const r = await fetch((process.env.OPENAI_BASE_URL || 'https://api.openai.com') + '/v1/chat/completions', {
+      method: 'POST', headers: { authorization: `Bearer ${chave}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ model, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sistema }, { role: 'user', content: usuario }] }),
+    });
+    const corpo = await r.text();
+    if (!r.ok) {
+      if (r.status === 401) throw new Error('a chave da OpenAI no servidor é inválida.');
+      if (/insufficient_quota|billing|credits/i.test(corpo)) throw new Error('a conta da OpenAI está sem créditos.');
+      if (r.status === 404 || /model/i.test(corpo) && r.status === 400) { ultimoErro = new Error(`modelo ${model} indisponível`); continue; }
+      throw new Error(`a OpenAI recusou o pedido (${r.status}).`);
+    }
+    const c = (JSON.parse(corpo).choices || [])[0] || {};
+    if (c.finish_reason === 'length') throw new Error('a resposta da IA ficou grande demais; peça uma alteração menor.');
+    try { return JSON.parse(String((c.message || {}).content || '{}')); } catch { throw new Error('a IA devolveu uma resposta fora do formato.'); }
+  }
+  throw ultimoErro || new Error('nenhum modelo da OpenAI disponível.');
+}
+
+module.exports = { editarTexto, iaJson, LIMITE };

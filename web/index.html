@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=163">
+  <link rel="stylesheet" href="style.css?v=164">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -346,10 +346,15 @@
   <div id="modal-arq" class="modal oculto">
     <div class="caixa arq-caixa">
       <button class="fechar" data-fechar>&times;</button>
-      <h3 class="titulo-mod">📝 Editar arquivo de texto com IA</h3>
-      <label class="arq-rot">O que fazer no arquivo
+      <h3 class="titulo-mod">📝 Editar com IA</h3>
+      <div class="arq-modos oculto" id="arq-modos"><button type="button" data-arq-modo="arquivo" class="ativo">📄 Arquivo do aparelho</button><button type="button" data-arq-modo="modulo">🧩 Módulo do CTA</button></div>
+      <div id="arq-mod-area" class="arq-mod oculto">
+        <label class="arq-rot">Módulo<select id="arq-modulo"></select></label>
+        <div id="arq-mod-arqs" class="arq-mod-arqs"></div>
+      </div>
+      <label class="arq-rot"><span id="arq-pedido-rot">O que fazer no arquivo</span>
         <textarea id="arq-pedido" rows="2" maxlength="4000" placeholder="Ex.: corrija a ortografia e deixe o texto mais formal"></textarea></label>
-      <div class="arq-escolha">
+      <div class="arq-escolha" id="arq-escolha">
         <button type="button" class="btn-mini" id="arq-escolher">📂 Escolher arquivo</button>
         <input type="file" id="arq-input" hidden accept=".txt,.md,.csv,.tsv,.json,.html,.htm,.xml,.log,.ini,.cfg,.yml,.yaml,.js,.css,.sql,.srt,.vtt,text/*">
         <span id="arq-nome" class="arq-nome">Nenhum arquivo escolhido</span>
@@ -365,6 +370,14 @@
           <button type="button" class="btn-mini" id="arq-desfazer" disabled>↩️ Desfazer</button>
           <button type="button" class="btn-mini" id="arq-baixar">⬇️ Baixar como novo arquivo</button>
           <button type="button" class="btn-primario" id="arq-substituir">💾 Substituir o arquivo original</button>
+        </div>
+      </div>
+      <div id="arq-mod-res" class="arq-resultado oculto">
+        <div class="arq-resumo" id="arq-mod-resumo"></div>
+        <div id="arq-mod-previa" class="arq-mod-previa"></div>
+        <div class="arq-botoes">
+          <button type="button" class="btn-mini" id="arq-mod-desfazer" disabled>↩️ Desfazer publicação</button>
+          <button type="button" class="btn-primario" id="arq-mod-aplicar">🚀 Aplicar e publicar nova versão</button>
         </div>
       </div>
       <div id="arq-msg" class="mod-msg"></div>
@@ -783,10 +796,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=163"></script>
+  <script src="versao.js?v=164"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=163"></script>
+  <script src="app.js?v=164"></script>
 </body>
 </html>
