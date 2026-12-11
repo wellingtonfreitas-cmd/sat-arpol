@@ -3759,7 +3759,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
         pdf.text(`CTA Team · Central Técnica Arpol · ${dt(desde)} a ${dt(Math.min(ate, Date.now()))} (${per.rotulo})`, logo ? M + 38 : M, 18.5);
         y = 36; pdf.setTextColor(29, 36, 51);
       };
-      const logo = await imgDataUrl('assets/arpol-logo.png');
+      const logo = await imgDataUrl('assets/arpol-logo-branco.png');
       cab();
       // indicadores
       const fech = lista.filter(a => a.encerrado), abertos = lista.length - fech.length;
