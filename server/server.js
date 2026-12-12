@@ -392,6 +392,21 @@ const servidor = http.createServer(async (req, res) => {
           if (dados.acao === 'criar' && aba && !auth.abasTeam(usuario).includes(aba)) return enviar(res, 403, { erro: `A aba ${aba === 'reunioes' ? 'Reuniões' : 'Ações / Providências'} do CTA Team não está liberada no seu cadastro.` });
           return enviar(res, 200, await avisos.acao(dados, usuario)); } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); } }
       }
+      // CTA ADMIN: pedidos de acesso (qualquer usuário) e caixa/anotações (só CTA Administrador)
+      if (rota.startsWith('/api/admin/')) {
+        const adm = require('./lib/admin');
+        try {
+          if (rota === '/api/admin/pedir-acesso' && req.method === 'POST') {
+            const r = await adm.pedirAcesso(await lerJson(req, 4000), usuario);
+            console.log(`[CTA] pedido de acesso de ${usuario.usuario}`);
+            return enviar(res, 200, r);
+          }
+          if (rota === '/api/admin/resumo' && req.method === 'GET') return enviar(res, 200, await adm.resumo(usuario));
+          if (rota === '/api/admin/caixa' && req.method === 'GET') return enviar(res, 200, await adm.caixa(usuario));
+          if (rota === '/api/admin/mensagem' && req.method === 'POST') return enviar(res, 200, await adm.acaoMensagem(await lerJson(req, 4000), usuario));
+          if (rota === '/api/admin/notas' && req.method === 'POST') return enviar(res, 200, await adm.acaoNota(await lerJson(req, 8000), usuario));
+        } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
+      }
       if (rota === '/api/matriz') {
         try {
           if (req.method === 'GET') return enviar(res, 200, await matriz.listar(usuario));

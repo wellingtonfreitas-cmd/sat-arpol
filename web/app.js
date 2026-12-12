@@ -1972,9 +1972,10 @@
   function moverFav(ch, dir) { const l = favoritos(), i = l.indexOf(ch), j = i + dir; if (i < 0 || j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; salvarFav(l); desenharFavoritos(); }
   function dadosCartao(ch) {
     if (ch === 'hub') return { chave: 'hub', nome: 'CTA HUB', descricao: 'Painel: dashboard e aplicações da Central Técnica Arpol.', imagem: 'assets/hub.jpg', liberado: HUB.ok, status: 'ativo' };
+    if (ch === 'admin') return souAdmin ? { chave: 'admin', nome: 'CTA ADMIN', descricao: 'Mensagens para os administradores e anotações de trabalho.', imagem: 'assets/admin.jpg', liberado: true, status: 'ativo' } : null;
     return projetosHub.find(p => p.chave === ch);
   }
-  function abrirCartao(ch) { if (ch === 'hub') { if (HUB.ok) abrirPainel(); return; } const p = projetosHub.find(x => x.chave === ch); if (p) abrirProjeto(p); }
+  function abrirCartao(ch) { if (ch === 'admin') return abrirAdmin(); if (ch === 'hub') { if (HUB.ok) abrirPainel(); else abrirProjeto(dadosCartao('hub')); return; } const p = projetosHub.find(x => x.chave === ch); if (p) abrirProjeto(p); }
   // Dica ao passar o mouse em QUALQUER cartão de módulo (inclusive bloqueados): nome + descrição
   const DICA = document.createElement('div'); DICA.className = 'dica-mod oculto'; DICA.setAttribute('role', 'tooltip'); document.body.appendChild(DICA);
   let dicaAlvo = null;
@@ -2131,8 +2132,21 @@
     hubCard.innerHTML = `<div class="capa"><img src="assets/hub.jpg" alt="" loading="lazy"></div>
       ${HUB.ok ? '' : '<span class="cadeado">🔒</span>'}
       <div class="t-linha"><div class="t">CTA HUB</div><span class="selo-arpol" title="Arpol"><img src="assets/arpol-selo.webp" alt="Arpol"></span></div><div class="d">${HUB.ok ? 'Painel: dashboard e aplicações da Central Técnica Arpol.' : 'Acesso não liberado'}</div>`;
-    hubCard.addEventListener('click', () => { if (LAYOUT.editando) return; if (!HUB.ok) { $('#hub-msg').textContent = 'Você ainda não tem acesso ao Hub. Peça a liberação ao administrador.'; return; } abrirPainel(); });
+    hubCard.addEventListener('click', () => { if (LAYOUT.editando) return; if (!HUB.ok) return abrirProjeto(dadosCartao('hub')); abrirPainel(); });
     grade.appendChild(hubCard);
+    // CTA ADMIN: só para o CTA Administrador (já vem nos favoritos)
+    if (souAdmin) {
+      const ad = document.createElement('button');
+      ad.type = 'button'; ad.className = 'card-hub card-admin'; ad.dataset.chave = 'admin';
+      ad.dataset.dicaNome = 'CTA ADMIN'; ad.dataset.dicaDesc = 'Mensagens para os administradores e anotações de trabalho.';
+      ad.style.setProperty('--cor', '#f3c316');
+      ad.innerHTML = `<div class="capa"><img src="assets/admin.jpg" alt="" loading="lazy"></div><span class="selo-aviso amarelo oculto" id="adm-selo-card"></span>
+        <div class="t-linha"><div class="t">CTA ADMIN</div><span class="selo-arpol" title="Arpol"><img src="assets/arpol-selo.webp" alt="Arpol"></span></div><div class="d">Mensagens para os administradores e anotações de trabalho.</div>`;
+      ad.addEventListener('click', () => { if (!LAYOUT.editando) abrirAdmin(); });
+      grade.appendChild(ad);
+      try { if (!guardar.ler(chaveFav() + ':admin-ok')) { const l = favoritos(); if (!l.includes('admin')) salvarFav(['admin', ...l]); guardar.salvar(chaveFav() + ':admin-ok', '1'); } } catch {}
+      admContar();
+    }
     for (const p of projetosHub) {
       const b = document.createElement('button');
       b.type = 'button';
@@ -2214,10 +2228,115 @@
       : p.status === 'ativo'
       ? (p.descricao || '') + ' O conteúdo deste módulo ainda está sendo preparado.'
       : (p.descricao && p.descricao !== 'Módulo em desenvolvimento.' ? p.descricao + ' ' : '') + 'Este módulo está em desenvolvimento e logo estará disponível no CTA.';
-    $('#projeto-editar').classList.toggle('oculto', !souAdmin);
+    $('#projeto-editar').classList.toggle('oculto', !souAdmin || p.chave === 'hub');
+    $('#projeto-pedir').classList.toggle('oculto', p.liberado !== false); $('#pedir-msg').textContent = ''; $('#pedir-texto').value = ''; $('#btn-pedir-acesso').disabled = false;
     $('#projeto-ver').classList.remove('oculto'); $('#form-projeto').classList.add('oculto'); $('#projeto-msg').textContent = '';
     $('#modal-projeto').classList.remove('oculto');
   }
+
+  $('#btn-pedir-acesso').addEventListener('click', async () => {
+    const p = projetoAberto; if (!p) return;
+    const b = $('#btn-pedir-acesso'); b.disabled = true;
+    try {
+      const r = await api('/api/admin/pedir-acesso', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ modulo: p.chave, nome: p.nome, texto: $('#pedir-texto').value }) });
+      $('#pedir-msg').textContent = r.repetido ? '✅ Seu pedido já está com o administrador. Aguarde a liberação.' : '✅ Pedido enviado ao administrador. Você será liberado assim que ele aprovar.';
+      $('#pedir-msg').classList.remove('erro');
+    } catch (e) { b.disabled = false; $('#pedir-msg').textContent = e.message; $('#pedir-msg').classList.add('erro'); }
+  });
+
+  // ---------- CTA ADMIN (só CTA Administrador) ----------
+  const ADM = { aba: 'msgs', dados: null, filtro: 'abertas' };
+  async function admContar() {
+    try { const { novas } = await api('/api/admin/resumo'); const s = $('#adm-selo-card'); if (s) { s.textContent = `📨 ${novas} nova${novas === 1 ? '' : 's'}`; s.classList.toggle('oculto', !novas); }
+      document.querySelectorAll('.card-admin').forEach(c => c.classList.toggle('aviso-amarelo', !!novas)); } catch {}
+  }
+  async function abrirAdmin() {
+    if (!souAdmin) return;
+    $('#hub-msg').textContent = ''; $('#tela-admin').classList.remove('oculto');
+    await carregarAdmin();
+  }
+  async function carregarAdmin() {
+    try { ADM.dados = await api('/api/admin/caixa'); } catch (e) { $('#adm-conteudo').innerHTML = `<div class="vazio">${esc(e.message)}</div>`; return; }
+    const n = ADM.dados.novas; $('#adm-n').textContent = n; $('#adm-n').classList.toggle('oculto', !n);
+    document.querySelectorAll('.adm-aba').forEach(b => b.classList.toggle('ativa', b.dataset.adm === ADM.aba));
+    ADM.aba === 'notas' ? desenharNotasAdm() : desenharMsgsAdm();
+  }
+  const ADM_TIPO = { acesso: ['🔐', 'Pedido de acesso'], senha: ['🔑', 'Pedido de senha'], mensagem: ['💬', 'Mensagem'] };
+  const quando = d => new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  function desenharMsgsAdm() {
+    const todas = ADM.dados.mensagens || [], vis = todas.filter(m => ADM.filtro === 'todas' ? true : ADM.filtro === 'resolvidas' ? m.status === 'resolvida' : m.status !== 'resolvida');
+    $('#adm-conteudo').innerHTML = `<div class="tav-cab"><div><b>📨 Mensagens para os administradores</b><span>Pedidos de acesso a módulos, pedidos de senha e recados enviados aos administradores do CTA.</span></div></div>
+      <div class="eis-seg peq adm-filtros">${[['abertas', 'Em aberto'], ['resolvidas', 'Resolvidas'], ['todas', 'Todas']].map(([v, r]) => `<button type="button" data-adm-filtro="${v}" class="${ADM.filtro === v ? 'ativa' : ''}">${r} (${v === 'todas' ? todas.length : todas.filter(m => v === 'resolvidas' ? m.status === 'resolvida' : m.status !== 'resolvida').length})</button>`).join('')}</div>
+      <div class="adm-lista">${vis.length ? vis.map(m => `<div class="adm-item ${m.status}" data-adm-id="${esc(m.id)}">
+        <div class="adm-ic">${(ADM_TIPO[m.tipo] || ADM_TIPO.mensagem)[0]}</div>
+        <div class="adm-corpo"><div class="adm-tit"><b>${esc((ADM_TIPO[m.tipo] || ADM_TIPO.mensagem)[1])}${m.moduloNome ? ' · ' + esc(m.moduloNome) : ''}</b>${m.status === 'nova' ? '<span class="adm-nova">NOVA</span>' : ''}</div>
+          <div class="adm-de">${esc(m.de?.nome || '')}${m.de?.nivel ? ' · ' + esc(tmNivel(m.de.nivel)) : ''} · ${quando(m.criadoEm)}</div>
+          ${m.texto ? `<div class="adm-txt">${esc(m.texto)}</div>` : ''}
+          ${m.status === 'resolvida' ? `<div class="adm-res">✅ Resolvida por ${esc(m.resolvidoPor || '')} em ${quando(m.resolvidoEm)}${m.resposta ? ': ' + esc(m.resposta) : ''}</div>` : ''}
+          <div class="adm-bts">${m.status !== 'resolvida' ? `${m.tipo !== 'mensagem' ? '<button type="button" class="btn-mini" data-adm-cad>🛡️ Abrir Usuários e acessos</button>' : ''}<button type="button" class="btn-ciente" data-adm-m="resolver">✅ Resolvida</button>` : '<button type="button" class="btn-mini" data-adm-m="reabrir">↩️ Reabrir</button>'}
+            <button type="button" class="btn-mini" data-adm-m="apagar">🗑️</button></div></div></div>`).join('') : '<div class="vazio">Nenhuma mensagem aqui. 🎉</div>'}</div>`;
+    // marca como lidas as novas que apareceram
+    for (const m of vis.filter(m => m.status === 'nova')) api('/api/admin/mensagem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'lida', id: m.id }) }).catch(() => {});
+  }
+  function desenharNotasAdm() {
+    const notas = ADM.dados.notas || [], mod = ADM.dados.podeModerar;
+    const abertas = notas.filter(n => n.status !== 'feita'), feitas = notas.filter(n => n.status === 'feita');
+    const card = n => `<div class="adm-nota ${n.status}" data-nota-id="${esc(n.id)}">
+      <div class="adm-tit"><b>${esc(n.titulo || 'Anotação')}</b>${n.area ? `<span class="adm-area">${esc(n.area)}</span>` : ''}${n.status === 'feita' ? '<span class="adm-feita">✅ Feita</span>' : ''}</div>
+      <div class="adm-txt">${esc(n.texto)}</div>
+      <div class="adm-de">${esc(n.autor?.nome || '')} · ${quando(n.criadoEm)}${n.editadoEm ? ' · editada' : ''}${n.feitaPor ? ` · feita por ${esc(n.feitaPor)}` : ''}</div>
+      ${(n.comentarios || []).map(c => `<div class="adm-com"><b>${esc(c.autor.nome)}:</b> ${esc(c.texto)} <small>${quando(c.em)}</small></div>`).join('')}
+      <div class="adm-bts"><button type="button" class="btn-mini" data-nota="comentar">💬 Comentar</button>
+        ${n.minha || mod ? `${n.status === 'feita' ? '<button type="button" class="btn-mini" data-nota="reabrir">↩️ Reabrir</button>' : '<button type="button" class="btn-ciente" data-nota="feita">✅ Marcar como feita</button>'}<button type="button" class="btn-mini" data-nota="editar">✏️</button><button type="button" class="btn-mini" data-nota="apagar">🗑️</button>` : ''}</div></div>`;
+    $('#adm-conteudo').innerHTML = `<div class="tav-cab"><div><b>📝 Anotações de trabalho</b><span>Ideias, ajustes e melhorias para o CTA. Todos os administradores veem e podem comentar.</span></div>
+        <button type="button" class="btn-primario" data-nota-nova>➕ Nova anotação</button></div>
+      <div id="adm-nota-form"></div>
+      <div class="adm-lista">${abertas.length ? abertas.map(card).join('') : '<div class="vazio">Nenhuma anotação em aberto.</div>'}</div>
+      ${feitas.length ? `<details class="tav-fechados"><summary>✅ Feitas (${feitas.length})</summary>${feitas.map(card).join('')}</details>` : ''}`;
+  }
+  function formNotaAdm(n) {
+    $('#adm-nota-form').innerHTML = `<form class="tav-novo" id="adm-nota-f"><div class="tav-tit2">${n ? '✏️ Editar anotação' : '📝 Nova anotação de trabalho'}</div>
+      <input id="an-titulo" maxlength="120" placeholder="Título (ex.: Melhorar filtro da Lista de Ativos)" value="${esc(n?.titulo || '')}">
+      <input id="an-area" maxlength="60" placeholder="Módulo / área (opcional, ex.: CTA Team)" value="${esc(n?.area || '')}">
+      <textarea id="an-texto" rows="4" maxlength="3000" placeholder="Descreva a melhoria, o problema ou a ideia." required>${esc(n?.texto || '')}</textarea>
+      <div class="tav-botoes"><button type="button" class="btn-sec" data-an-cancelar>Cancelar</button><button type="submit" class="btn-primario">${n ? 'Salvar' : 'Incluir'}</button></div><div id="an-msg" class="mod-msg"></div></form>`;
+    $('#adm-nota-f').addEventListener('submit', async e => {
+      e.preventDefault();
+      try { await api('/api/admin/notas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: n ? 'editar' : 'criar', id: n?.id, titulo: $('#an-titulo').value, area: $('#an-area').value, texto: $('#an-texto').value }) }); await carregarAdmin(); }
+      catch (er) { $('#an-msg').textContent = er.message; }
+    });
+    $('#adm-nota-f [data-an-cancelar]').addEventListener('click', () => { $('#adm-nota-form').innerHTML = ''; });
+    $('#an-texto').focus();
+  }
+  $('#tela-admin').addEventListener('click', async e => {
+    const t = e.target;
+    const aba = t.closest('.adm-aba'); if (aba) { ADM.aba = aba.dataset.adm; return carregarAdmin(); }
+    const f = t.closest('[data-adm-filtro]'); if (f) { ADM.filtro = f.dataset.admFiltro; return desenharMsgsAdm(); }
+    if (t.closest('[data-adm-cad]')) { $('#tela-admin').classList.add('oculto'); return $('#btn-hub-usuarios').click(); }
+    const am = t.closest('[data-adm-m]');
+    if (am) {
+      const id = am.closest('[data-adm-id]').dataset.admId, acao = am.dataset.admM;
+      if (acao === 'apagar' && await dialogo({ titulo: 'Excluir mensagem', texto: 'Excluir esta mensagem da caixa?', botoes: [['nao', 'Não'], ['sim', 'Sim, excluir', 'perigo']] }) !== 'sim') return;
+      try { await api('/api/admin/mensagem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao, id }) }); await carregarAdmin(); admContar(); }
+      catch (er) { $('#adm-msg').textContent = er.message; }
+      return;
+    }
+    if (t.closest('[data-nota-nova]')) return formNotaAdm(null);
+    const nb = t.closest('[data-nota]');
+    if (nb) {
+      const id = nb.closest('[data-nota-id]').dataset.notaId, acao = nb.dataset.nota, n = (ADM.dados.notas || []).find(x => x.id === id);
+      if (acao === 'editar') return formNotaAdm(n);
+      let extra = {};
+      if (acao === 'apagar' && await dialogo({ titulo: 'Excluir anotação', texto: 'Excluir esta anotação de trabalho?', botoes: [['nao', 'Não'], ['sim', 'Sim, excluir', 'perigo']] }) !== 'sim') return;
+      if (acao === 'comentar') {
+        const v = await dialogo({ titulo: '💬 Comentar', texto: esc(n.titulo || 'Anotação'), extra: '<textarea id="an-com" rows="3" maxlength="1000" style="width:100%;box-sizing:border-box;margin-top:10px"></textarea>', botoes: [['nao', 'Cancelar'], ['sim', 'Comentar', 'primario']] });
+        const txt = document.querySelector('#an-com')?.value || ''; if (v !== 'sim' || !txt.trim()) return; extra.texto = txt;
+      }
+      try { await api('/api/admin/notas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao, id, ...extra }) }); await carregarAdmin(); }
+      catch (er) { $('#adm-msg').textContent = er.message; }
+    }
+  });
+  $('#btn-admin-voltar').addEventListener('click', () => { $('#tela-admin').classList.add('oculto'); abrirHub(); });
 
   function editarProjeto(p) {
     projetoAberto = p;
@@ -3002,7 +3121,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   // então o nível de acesso vale automaticamente (o que não é liberado nem aparece na tela).
   const visivelEl = el => !!(el && el.offsetParent !== null && !el.disabled && !el.closest('.oculto'));
   // ---------- O bot enxerga a tela: texto visível, abas ativas e opções clicáveis (inclui o que está dentro dos quadros) ----------
-  const TELAS_NOMES = { 'tela-hub': 'CTA HUB (tela principal com os módulos)', 'tela-painel': 'Painel CTA HUB', 'tela-supply': 'CTA Supply', 'tela-team': 'CTA Team',
+  const TELAS_NOMES = { 'tela-admin': 'CTA ADMIN', 'tela-hub': 'CTA HUB (tela principal com os módulos)', 'tela-painel': 'Painel CTA HUB', 'tela-supply': 'CTA Supply', 'tela-team': 'CTA Team',
     'tela-activemind': 'Active Mind', 'tela-feedback': 'Feedback', 'tela-modulo': 'Módulo aberto' };
   function docsVisiveis(raiz) {
     const docs = [{ doc: document, raiz: raiz || document.body, onde: '' }];
@@ -3158,8 +3277,12 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       $('#menu-arpol')?.classList.add('oculto');
       if (!$('#tela-modulo').classList.contains('oculto')) { $('#tela-modulo').classList.add('oculto'); }
       $('#tela-supply').classList.add('oculto'); clearInterval(SP.timer);
-      $('#tela-painel').classList.add('oculto'); $('#tela-team').classList.add('oculto'); $('#tela-feedback').classList.add('oculto'); $('#tela-activemind').classList.add('oculto');
+      $('#tela-painel').classList.add('oculto'); $('#tela-team').classList.add('oculto'); $('#tela-feedback').classList.add('oculto'); $('#tela-activemind').classList.add('oculto'); $('#tela-admin').classList.add('oculto');
     };
+    if (['admin', 'administracao', 'administrador', 'mensagens do administrador', 'anotacoes de trabalho'].includes(d)) {
+      if (!souAdmin) return { ok: false, motivo: 'o CTA ADMIN é só para o CTA Administrador' };
+      fecharTudo(); abrirHub(); await abrirAdmin(); return { ok: true, aberto: 'CTA ADMIN' };
+    }
     // tela principal = "CTA"; "CTA HUB" / "HUB" é o módulo HUB (painel com Visão geral e Implantação)
     if (['', 'inicio', 'principal', 'tela principal', 'tela inicial', 'home', 'voltar', 'fechar', 'cta'].includes(d)) { fecharTudo(); abrirHub(); return { ok: true, aberto: 'tela principal do CTA' }; }
     if (['configuracoes', 'configuracao', 'ajustes'].includes(d) || d === 'transcricoes') {
@@ -3177,7 +3300,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     const p = projetosHub.find(x => x.chave === chave) || projetosHub.find(x => semAcento(x.nome).replace(/^cta\s*/, '') === d)
       || projetosHub.find(x => semAcento(x.nome).includes(d));
     if (!p) return { ok: false, motivo: `não existe aplicação "${destino || nome}" no CTA. Disponíveis: ${projetosHub.map(x => x.nome).join(', ')}` };
-    if (p.liberado === false) return { ok: false, motivo: `o usuário não tem acesso ao ${p.nome}; o moderador precisa liberar` };
+    if (p.liberado === false) return { ok: false, motivo: `o usuário não tem acesso ao ${p.nome}; ele pode tocar no módulo e usar "Pedir acesso ao administrador"` };
     fecharTudo(); abrirHub();
     if (p.chave === 'cyberbot') { $('#tela-hub').classList.add('oculto'); return { ok: true, aberto: p.nome }; }
     await abrirProjeto(p);

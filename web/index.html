@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=198">
+  <link rel="stylesheet" href="style.css?v=199">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -253,6 +253,20 @@
     </div>
   </div>
 
+  <!-- CTA ADMIN · só CTA Administrador: mensagens para os administradores e anotações de trabalho -->
+  <div id="tela-admin" class="tela-supply tela-admin oculto">
+    <div class="painel-topo">
+      <button id="btn-admin-voltar" class="btn-hub btn-seta" title="Voltar" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
+      <img src="assets/admin.jpg" class="hub-mini" alt="">
+      <div class="marca"><div class="nome"><span class="lj">CTA</span> <span class="az">ADMIN</span></div><div class="sub">Central dos administradores</div></div>
+    </div>
+    <nav class="painel-abas" id="adm-abas">
+      <button class="painel-aba adm-aba ativa" data-adm="msgs">📨 Mensagens <span class="tm-aba-n oculto" id="adm-n"></span></button>
+      <button class="painel-aba adm-aba" data-adm="notas">📝 Anotações de trabalho</button>
+    </nav>
+    <div class="painel-corpo"><div id="adm-conteudo"></div><div id="adm-msg" class="mod-msg"></div></div>
+  </div>
+
   <!-- CTA TEAM · Supervisão / Coordenação / Gerência -->
   <div id="tela-team" class="tela-supply tela-team oculto">
     <div class="painel-topo">
@@ -474,6 +488,11 @@
         <h3 id="projeto-nome" class="titulo-mod"></h3>
         <span id="projeto-status" class="selo-status"></span>
         <p id="projeto-desc" class="texto-ajuda"></p>
+        <div id="projeto-pedir" class="projeto-pedir oculto">
+          <textarea id="pedir-texto" rows="2" maxlength="600" placeholder="Mensagem para o administrador (opcional). Ex.: preciso para acompanhar o contrato Norte."></textarea>
+          <button type="button" id="btn-pedir-acesso" class="btn-primario">📩 Pedir acesso ao administrador</button>
+          <div id="pedir-msg" class="mod-msg"></div>
+        </div>
         <button id="projeto-editar" class="btn-sec oculto">✏️ Editar módulo</button>
       </div>
       <form id="form-projeto" class="form-mod oculto" autocomplete="off">
@@ -823,10 +842,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=198"></script>
+  <script src="versao.js?v=199"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=198"></script>
+  <script src="app.js?v=199"></script>
 </body>
 </html>

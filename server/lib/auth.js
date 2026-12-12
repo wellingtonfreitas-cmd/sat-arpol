@@ -172,6 +172,8 @@ async function pedirRestauracao(login) {
   const u = acharUsuario(await usuarios(), login);
   if (!u) return;
   await perfis.mudarPerfil(u.usuario, p => { p.pedido = new Date().toISOString(); });
+  // também vai para a caixa do CTA ADMIN
+  require('./admin').enviarMensagem({ tipo: 'senha', de: { usuario: u.usuario, nome: u.nome || u.usuario }, texto: 'Pediu para restaurar a senha ("Esqueci minha senha").' }).catch(() => {});
 }
 
 // Senha de qualquer administrador ativo (para confirmar exclusões)
