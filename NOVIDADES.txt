@@ -1,3 +1,3 @@
-CTA V.191
+CTA V.192
 
-Análise de arquivos: mostra o motivo real quando o Google limita (cota) e só usa modelos de reserva que a chave tem
+Análise de conversas: trechos maiores com o Google (cerca de 4 vezes menos pedidos), divide sozinho o trecho se a resposta não couber e para de tentar quando a cota do dia acaba

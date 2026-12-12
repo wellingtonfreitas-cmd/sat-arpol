@@ -14,7 +14,9 @@ const VERIF = ['Aprov.', 'Reprov.', 'Aprov. com Pendência'];
 const TIPOS = ['chamado', 'ocorrencia', 'atividade', 'verificacao', 'decisao', 'pendencia', 'informativo', 'atualizacao'];
 const STATUS = { aberto: 'A Iniciar', andamento: 'Em Andamento', aguardando: 'Aguardando', resolvido: 'Concluído' };
 const ROT = { chamado: 'Chamado', ocorrencia: 'Ocorrência', atividade: 'Atividade', verificacao: 'Verificação', decisao: 'Decisão', pendencia: 'Pendência', informativo: 'Informativo', atualizacao: 'Atualização' };
-const BLOCO = 32000; // caracteres de conversa por chamada da IA
+// caracteres de conversa por chamada da IA: o Google aceita trechos bem maiores (≈4× menos pedidos, rende mais a cota)
+const BLOCO = 32000, BLOCO_GOOGLE = 120000;
+const tamanhoBloco = () => { try { return require('./google').usar() ? BLOCO_GOOGLE : BLOCO; } catch { return BLOCO; } };
 const LIMITE = 420000; // acima disso, lê a parte mais recente
 const F_CH = '05 Chamados de climatização (WhatsApp)', F_OC = '06 Ocorrências técnicas';
 
@@ -111,11 +113,11 @@ function normalizarPav(texto, pavs) {
   return alvo.toUpperCase().slice(0, 40);
 }
 
-function blocos(msgs) {
+function blocos(msgs, limite = tamanhoBloco()) {
   const out = []; let atual = [], tam = 0;
   for (const m of msgs) {
     const l = `#${m.n} ${m.data.split('-').reverse().join('/')} ${m.hora} ${m.autor}: ${limparPessoal(m.msg).replace(/\n/g, ' ⏎ ').slice(0, 1500)}`;
-    if (tam + l.length > BLOCO && atual.length) { out.push(atual.join('\n')); atual = []; tam = 0; }
+    if (tam + l.length > limite && atual.length) { out.push(atual.join('\n')); atual = []; tam = 0; }
     atual.push(l); tam += l.length + 1;
   }
   if (atual.length) out.push(atual.join('\n'));
@@ -244,18 +246,34 @@ async function analisar({ id, arquivos }, progresso = () => {}) {
   const abertosProj = (d.rows || []).filter(r => r.st !== 'Concluído' && !ehPlano(r)).map(r => `${r.id} · ${String(r.n).slice(0, 90)} · ${r.st || 'A Iniciar'}`);
   const plano = (d.rows || []).filter(r => ehPlano(r) && r.st !== 'Concluído').slice(0, 120)
     .map(r => `${r.id} · ${String(r.f || '').slice(0, 40)} · ${String(r.n).slice(0, 100)} · ${r.st || 'A Iniciar'}${(r.tk || []).length ? ' · tarefas: ' + r.tk.filter(t => !t.ok).map(t => String(t.t).slice(0, 70)).slice(0, 12).join('; ') : ''}`);
-  let nBlocos = 0;
+  let nBlocos = 0, cotaAcabou = '';
   const todos = textos.map(t => ({ ...t, partes: blocos(t.msgs) }));
-  const totalBlocos = todos.reduce((s, t) => s + t.partes.length, 0);
+  let totalBlocos = todos.reduce((s, t) => s + t.partes.length, 0);
+  const maxSaida = tamanhoBloco() === BLOCO_GOOGLE ? 60000 : 12000;
   for (const t of todos) {
     const porN = new Map(t.msgs.map(m => [m.n, m]));
-    for (const parte of t.partes) {
-      nBlocos++; progresso(`Lendo ${t.nome}: parte ${nBlocos} de ${totalBlocos}…`);
+    const fila = [...t.partes];
+    while (fila.length) {
+      const parte = fila.shift();
+      nBlocos++;
+      if (cotaAcabou) { res.avisos.push(`${t.nome} (parte ${nBlocos}): não lida, ${cotaAcabou}`); continue; }
+      progresso(`Lendo ${t.nome}: parte ${nBlocos} de ${totalBlocos}…`);
       const abertos = [...abertosProj, ...evs.filter(e => e.tipo !== 'atualizacao' && !['resolvido'].includes(e.status) && ['chamado', 'ocorrencia', 'atividade', 'pendencia'].includes(e.tipo))
         .map(e => `${e.id} · ${ddmm(e.data)} · ${e.tipo} · ${e.tag ? e.tag + ' · ' : ''}${e.desc.slice(0, 90)} · ${e.status}`)];
       let r;
-      try { r = await ia(sisEventos(fases, tags, abertos, codPavs, plano), `Arquivo: ${t.nome}\n\n${parte}`, 12000); }
-      catch (e) { res.avisos.push(`${t.nome} (parte ${nBlocos}): ${e.message}`); continue; }
+      try { r = await ia(sisEventos(fases, tags, abertos, codPavs, plano), `Arquivo: ${t.nome}\n\n${parte}`, maxSaida); }
+      catch (e) {
+        // resposta grande demais para um pedido: divide o trecho em dois e lê cada metade
+        const linhas = parte.split('\n');
+        if (/incompleto|grande demais|legível/.test(e.message) && linhas.length > 30) {
+          const meio = linhas.length >> 1;
+          fila.unshift(linhas.slice(0, meio).join('\n'), linhas.slice(meio).join('\n'));
+          nBlocos--; totalBlocos++; continue;
+        }
+        // cota diária acabou: não adianta tentar as outras partes agora
+        if (/cota gratuita diária/.test(e.message)) cotaAcabou = 'a cota gratuita diária do Google acabou (volta amanhã).';
+        res.avisos.push(`${t.nome} (parte ${nBlocos}): ${e.message}`); continue;
+      }
       if (r.emp && typeof r.emp === 'object') for (const k of ['nome', 'cliente', 'local']) if (!res.emp[k] && r.emp[k]) res.emp[k] = String(r.emp[k]).slice(0, 120);
       for (const bruto of Array.isArray(r.eventos) ? r.eventos : []) {
         const e = limparEvento(bruto, fases);
