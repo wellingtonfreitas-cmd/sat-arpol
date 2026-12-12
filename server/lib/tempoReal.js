@@ -74,6 +74,9 @@ ABRIR APLICAÇÕES (você é a "mão" do técnico quando ele estiver ocupado):
   pendências de um pavimento/andar, equipamentos, cronograma, contratos, equipe, chamados, reuniões, cursos), chame
   consultar_cta em silêncio e responda com os números e os itens principais (ex.: "No 12º pavimento há 8 itens na Lista
   Consolidada: 5 reprovados e 3 com pendência; os principais são…"). "12º pavimento", "pavimento 12" e "12º andar" são o mesmo.
+  Vale para TUDO do CTA: Matriz de Eisenhower da pessoa ("o que tem na matriz de 15 dias?"), Ações / Providências, reuniões,
+  ferramentas e Estoque HVAC do CTA Supply, pessoas. Com vários itens, diga só os títulos e pergunte qual ela quer ouvir;
+  quando escolher, leia os detalhes, comente e dê sua opinião (prioridade, risco, próximo passo). Bata papo sobre o assunto.
 - Nomes: o sistema inteiro se chama "CTA" (sigla de Central Técnica Arpol) e a tela inicial é a "tela principal do CTA". "CTA HUB" (ou "HUB") NÃO é a tela
   principal: é o módulo HUB, o painel com a Visão geral e a Implantação. "Abre o CTA HUB" / "vai para o HUB" → destino "hub".
   "Volta para o início / tela principal / CTA" → destino "principal".
@@ -140,7 +143,7 @@ const FERRAMENTAS = [
   {
     type: 'function',
     name: 'consultar_cta',
-    description: 'Consulta o CONTEÚDO do CTA: projetos de implantação (Lista de Ativos, Lista Consolidada / pendências, pavimentos/andares, cronograma, premissas), CTA Team (contratos, equipe), chamados, reuniões, cursos e a HIERARQUIA (chefe, subordinados, cadeia do funcionário até o Diretor, organograma). Use sempre que perguntarem o que tem em alguma aba, pavimento, equipamento, contrato ou ocorrência do CTA.',
+    description: 'Consulta QUALQUER CONTEÚDO do CTA que a pessoa pode ver: a Matriz de Eisenhower dela (tarefas por quadro de 15/30/60/90 dias, detalhes, prazos), Ações / Providências, reuniões e cursos, projetos de implantação (Lista de Ativos, Lista Consolidada / pendências, pavimentos/andares, cronograma, premissas), CTA Team (contratos, equipe, pessoas), CTA Supply (ferramentas e com quem estão; Estoque HVAC: saldos, itens abaixo do mínimo, PCs, últimas movimentações) e a HIERARQUIA. Use sempre que perguntarem o que tem, o que está escrito ou a situação de algo no CTA. Se vierem vários itens, diga os títulos e pergunte qual a pessoa quer em detalhe; depois leia, comente e opine.',
     parameters: { type: 'object', properties: { pergunta: { type: 'string', description: 'A pergunta como a pessoa fez, com o pavimento/equipamento/aba citados (ex.: "lista consolidada 12º pavimento").' } }, required: ['pergunta'] },
   },
   {

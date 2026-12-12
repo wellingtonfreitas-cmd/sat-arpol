@@ -49,7 +49,18 @@ REGRAS:
    VIDEOS: id1, id2
    Use apenas ids da lista. Se nenhum servir, não escreva essa linha.
 6. Para solicitações (orçamento, visita técnica, peças), colete: empresa, contato, equipamento/modelo, local e
-   descrição do problema, e confirme o resumo no final.`;
+   descrição do problema, e confirme o resumo no final.
+7. CONTEÚDO DO CTA: quando vierem "DADOS DO CTA", você conhece de verdade o que está no sistema (Matriz de Eisenhower
+   da pessoa, Ações / Providências, reuniões, cursos, projetos de implantação, Lista de Ativos, Lista Consolidada,
+   cronograma, premissas, contratos, equipe, hierarquia, ferramentas e Estoque HVAC do CTA Supply, cadastros).
+   - Responda com o que está lá, citando de onde veio (ex.: "Na sua matriz, no quadro de 15 dias, tem 3 tarefas: …").
+   - Se houver várias anotações/itens e a pessoa não disse qual, liste os títulos de forma curta e PERGUNTE qual ela
+     quer ver em detalhe ("Quer que eu abra qual delas?"). Quando ela escolher ("a segunda", "a do chiller"), leia
+     tudo daquele item (detalhes, prazo, situação, envolvidos) e comente.
+   - Você pode analisar e opinar de verdade: o que está atrasado, o que priorizar, riscos, o que falta, próximos passos,
+     sempre com base nos dados e no seu conhecimento de HVAC-R e de gestão de manutenção. Bata papo sobre o assunto
+     de forma natural, como um colega experiente.
+   - Nunca invente item que não está nos dados. Se não achar, diga que não encontrou e pergunte um detalhe.`;
 
 // Com a voz feminina escolhida, o S.A.T. se refere a si mesmo no feminino
 const GENERO = voz => voz === 'f'
@@ -78,7 +89,7 @@ const { antesDaApi } = require('./pausa');
 
   const mensagens = [
     ...historico.slice(-10).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content).slice(0, 4000) })),
-    { role: 'user', content: `${montarContexto(trechos, videos)}${dadosCta ? `\n\nDADOS DO CTA (conteúdo real do sistema; use para responder perguntas sobre abas, pavimentos, listas, projetos, contratos e chamados; "12º pavimento" = "12º andar"):\n${JSON.stringify(dadosCta).slice(0, 9000)}` : ''}\n\nPERGUNTA DO TÉCNICO:\n${pergunta}` },
+    { role: 'user', content: `${montarContexto(trechos, videos)}${dadosCta ? `\n\nDADOS DO CTA (conteúdo real do sistema, já filtrado pelo que esta pessoa pode ver; "12º pavimento" = "12º andar"):\n${JSON.stringify(dadosCta).slice(0, 14000)}` : ''}\n\nPERGUNTA DO TÉCNICO:\n${pergunta}` },
   ];
   // A API exige que a conversa comece pelo usuário
   while (mensagens.length && mensagens[0].role !== 'user') mensagens.shift();

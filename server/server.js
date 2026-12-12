@@ -641,10 +641,12 @@ const servidor = http.createServer(async (req, res) => {
         const trechos = [...doBanco, ...base.buscarTrechos(consulta, doBanco.length ? 3 : 6)].slice(0, 12);
         const candidatos = base.buscarVideos(consulta, 6);
         // Pergunta sobre o conteúdo do CTA (pavimentos, Lista Consolidada, projetos, contratos, chamados…): busca os dados antes
+        // o bot conhece todo o conteúdo do CTA que a pessoa pode ver: consulta sempre (resposta curta como "a segunda" usa a pergunta anterior junto)
         let dadosCta = null;
-        if (/pavimento|andar|consolidad|lista de ativo|ativos|pendenc|reprov|cronograma|premissa|implanta|projeto|contrato|chamado|reuni|curso|cobertura|terreo|equipamento|\bcta\b|hierarq|organograma|chefe|superior|subordinad|lider|gestor|reporta|diretor|gerente|coordenador|supervisor/i.test(mensagem)
-          || await implantacao.listar().then(l => !!require('./lib/consultaCta').acharProjeto(mensagem, l)).catch(() => false)) {
-          dadosCta = await require('./lib/consultaCta').consultar(mensagem, usuario).then(r => r.resultado).catch(() => null);
+        {
+          const curta = String(mensagem).trim().split(/\s+/).length <= 6;
+          const r = await require('./lib/consultaCta').consultar(curta && anterior ? `${mensagem} ${anterior}` : mensagem, usuario).then(x => x.resultado).catch(() => null);
+          if (r && typeof r === 'object' && (r.resultados || []).length) dadosCta = r;
         }
         const { texto, idsVideos, web } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos, voz, nome: usuario.nome, dadosCta });
         const videos = idsVideos.map(id => candidatos.find(v => String(v.id) === id)).filter(Boolean).map(yt.publico);

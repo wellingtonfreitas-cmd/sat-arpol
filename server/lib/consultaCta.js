@@ -8,7 +8,7 @@ const perfis = require('./perfis');
 const sa = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const ORDINAL = { primeiro: 1, segundo: 2, terceiro: 3, quarto: 4, quinto: 5, sexto: 6, setimo: 7, oitavo: 8, nono: 9, decimo: 10,
   'decimo primeiro': 11, 'decimo segundo': 12, 'decimo terceiro': 13, 'decimo quarto': 14, 'decimo quinto': 15 };
-const PARADAS = new Set('o a os as de da do das dos e em no na nos nas um uma que qual quais tem ha sobre referente ao aos para por com me diga mostra mostre fale lista aba cta pavimento andar pav'.split(' '));
+const PARADAS = new Set('o a os as de da do das dos e em no na nos nas um uma que qual quais tem ha sobre referente ao aos para por com me diga mostra mostre fale lista aba cta pavimento andar pav minha minhas meu meus esta estao dias dia sao quem ver item itens'.split(' '));
 
 // pavimento citado na pergunta → forma usada na Lista de Ativos ("12º ANDAR", "COBERTURA", "TERREO", "INTERMEDIÁRIO 2")
 function pavimentoDe(q) {
@@ -112,9 +112,11 @@ async function consultar(pergunta, usuario) {
   const querProblemas = /consolidad|pendenc|reprov|problema|nao atende|nao conform|defeito/.test(t);
   const querAtivos = querProblemas || /ativo|equipament|lista de ativo|verifica|fancolete|fan.?coil|chiller|split|vrf|vrv|bomba|quadro|tag/.test(t) || !!pav;
   const saida = { pergunta: q, pavimento: pav ? pav.rotulo : undefined, resultados: [] };
+  // pergunta claramente sobre a matriz, o estoque ou as ferramentas: não mistura com projetos, hierarquia e chamados
+  const foco = /matriz|eisenhower|quadrante|estoque|saldo|almoxarif|ferrament|abaixo do minimo|\bpcs?\b/.test(t);
 
   // ---- hierarquia: do Diretor até qualquer pessoa, ou da pessoa até o Diretor ----
-  if (RX_HIER.test(t) && usuario.nivel !== 'cliente') {
+  if (RX_HIER.test(t) && !foco && usuario.nivel !== 'cliente') {
     try { saida.resultados.push(await hierarquia(q, usuario)); } catch (e) { console.warn('[CTA] hierarquia:', e.message); }
     if (!querAtivos && !/chamad|reuni|curso|contrato/.test(t)) return { resultado: saida };
   }
@@ -123,6 +125,7 @@ async function consultar(pergunta, usuario) {
   try { projetos = (await implantacao.listar()).filter(p => auth.podeProjetoImpl(usuario, p.id)); } catch {}
   // projeto citado pelo nome (mesmo mal entendido pela voz): busca só nele
   const citado = acharProjeto(q, projetos);
+  if (foco && !citado && !pav) projetos = [];
   if (citado) {
     projetos = [citado]; saida.projeto = citado.nome;
     const pnome = sa(citado.nome).replace(/[^a-z0-9]/g, '');
@@ -171,13 +174,88 @@ async function consultar(pergunta, usuario) {
   // ---- chamados, reuniões e cursos pela Arpol que a pessoa vê ----
   try {
     const av = await require('./avisos').listar(usuario);
-    const quer = /chamad|reuni|curso|ocorr|alerta|urgen/.test(t);
-    const hits = av.itens.filter(a => !a.encerrado && (quer || pontua(`${a.titulo} ${a.texto} ${a.local}`, ts) > 0)).slice(0, 8);
-    if (hits.length) saida.resultados.push({ fonte: 'Ações / Providências (antigos chamados), reuniões e cursos', itens: hits.map(a => ({ tipo: a.tipo, titulo: a.titulo, criticidade: a.criticidadeNome || undefined, quando: a.quando || undefined, local: a.local || undefined, de: a.de?.nome, cientes: `${a.cientes}/${a.total}` })) });
+    const quer = /chamad|reuni|curso|ocorr|alerta|urgen|providenc|\bacoes\b|\bacao\b/.test(t);
+    const hits = av.itens.filter(a => !a.encerrado && (quer || (!foco && pontua(`${a.titulo} ${a.texto} ${a.local}`, ts) > 0))).slice(0, 8);
+    if (hits.length) saida.resultados.push({ fonte: 'Ações / Providências (antigos chamados), reuniões e cursos', itens: hits.map(a => ({ tipo: a.tipo === 'chamado' ? 'ação / providência' : a.tipo, titulo: a.titulo, texto: curto(a.texto, 400) || undefined, criticidade: a.criticidadeNome || undefined, prazo_ou_data: a.quando || undefined, local: a.local || undefined, aberta_por: a.de?.nome, cientes: `${a.cientes}/${a.total}`, envolvidos: (a.participantes || []).map(p => p.nome).slice(0, 10) })) });
   } catch {}
+
+  // ---- Matriz de Eisenhower, CTA Supply (ferramentas e Estoque HVAC) e pessoas ----
+  try { await matrizDe(t, ts, usuario, saida); } catch (e) { console.warn('[CTA] consulta matriz:', e.message); }
+  try { await supplyDe(t, ts, usuario, saida); } catch (e) { console.warn('[CTA] consulta supply:', e.message); }
+  try { await pessoasDe(t, ts, usuario, saida); } catch (e) { console.warn('[CTA] consulta pessoas:', e.message); }
 
   if (!saida.resultados.length) return { resultado: `Não encontrei nada no CTA sobre "${q}"${projetos.length ? '' : ' (este usuário não tem projetos de implantação liberados)'}. Diga isso em uma frase e peça mais um detalhe.` };
   return { resultado: saida };
+}
+
+// ---------- Matriz de Eisenhower (individual: só as tarefas de quem pergunta) ----------
+const QUAD = [[15, '1º quadro · até 15 dias (fazer agora)'], [30, '2º quadro · até 30 dias (programar)'], [60, '3º quadro · até 60 dias (planejar)'], [Infinity, '4º quadro · até 90 dias (acompanhar)']];
+function quadroDe(tf) {
+  if (tf.quando) {
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0); const d1 = new Date(tf.quando); d1.setHours(0, 0, 0, 0);
+    const dias = Math.round((d1 - d0) / 864e5);
+    return { i: QUAD.findIndex(([lim]) => dias <= lim), dias };
+  }
+  return { i: { alta: 0, media: 1, baixa: 2 }[tf.prioridade] ?? 1, dias: null };
+}
+async function matrizDe(t, ts, usuario, saida) {
+  const pede = /matriz|eisenhower|quadrante|quadro|tarefa|anotac|\b(15|30|60|90|quinze|trinta|sessenta|noventa) dias/.test(t);
+  if (!auth.abasTeam(usuario).includes('matriz')) { if (pede) saida.resultados.push({ fonte: 'Matriz de Eisenhower', aviso: 'A Matriz de Eisenhower não está liberada para esta pessoa.' }); return; }
+  const { tarefas = [] } = await require('./matriz').listar(usuario);
+  const quer = /\b(15|quinze)\b|primeir/.test(t) ? 0 : /\b(30|trinta)\b|segund/.test(t) ? 1 : /\b(60|sessenta)\b|terceir/.test(t) ? 2 : /\b(90|noventa)\b|quart|ultimo quadr/.test(t) ? 3 : -1;
+  const relev = tarefas.filter(tf => pontua(`${tf.titulo} ${tf.texto}`, ts) >= Math.min(2, ts.length));
+  if (!pede && !relev.length) return;
+  const abertas = tarefas.filter(tf => !tf.feito).map(tf => ({ tf, ...quadroDe(tf) }));
+  const lista = (pede ? abertas : abertas.filter(x => relev.includes(x.tf))).filter(x => quer < 0 || x.i === quer);
+  const fmt = x => ({ tarefa: x.tf.titulo, detalhes: curto(x.tf.texto, 500) || undefined, quadro: QUAD[x.i][1], prioridade: x.tf.prioridade,
+    prazo: x.tf.quando ? new Date(x.tf.quando).toLocaleDateString('pt-BR') : 'sem prazo',
+    situacao: x.dias != null && x.dias < 0 ? `vencida há ${-x.dias} dia(s)` : x.dias != null ? `vence em ${x.dias} dia(s)` : undefined });
+  const porQuadro = {}; for (const x of abertas) porQuadro[QUAD[x.i][1]] = (porQuadro[QUAD[x.i][1]] || 0) + 1;
+  saida.resultados.push({ fonte: `Matriz de Eisenhower de ${usuario.nome || usuario.usuario}${quer >= 0 ? ' · ' + QUAD[quer][1] : ''}`,
+    total_abertas: abertas.length, por_quadro: porQuadro,
+    itens: lista.sort((a, b) => a.i - b.i || (a.dias ?? 999) - (b.dias ?? 999)).slice(0, 30).map(fmt),
+    concluidas_recentes: pede ? tarefas.filter(tf => tf.feito).slice(-5).map(tf => tf.titulo) : undefined });
+}
+// ---------- CTA Supply: ferramentas e Estoque HVAC ----------
+async function supplyDe(t, ts, usuario, saida) {
+  if (!auth.podeAbrir(usuario, 'supply')) return;
+  const querFer = /ferrament|manifold|bomba de vacuo|alicate|megometro|detector|empresta|devolv/.test(t);
+  const querEst = /estoque|saldo|almoxarif|material|materiais|\bpc\b|\bpcs\b|pedido|movimenta|nota fiscal|abaixo do minimo|em falta/.test(t);
+  if (querFer || ts.length) {
+    const fer = await require('./supply').listar();
+    const hit = querFer ? fer.filter(f => /ferrament/.test(t) || pontua(`${f.codigo} ${f.nome} ${f.descricao || ''} ${f.marca || ''} ${f.modelo || ''}`, ts) > 0)
+      : fer.filter(f => pontua(`${f.codigo} ${f.nome} ${f.marca || ''}`, ts) > 1);
+    if (hit.length) saida.resultados.push({ fonte: 'CTA Supply · Ferramentas', total: hit.length,
+      itens: hit.slice(0, 25).map(f => { const { foto, ...r } = f; return r; }) });
+  }
+  if (querEst || ts.length) {
+    const d = await require('./estoque').ler();
+    const itens = Object.values(d.itens || {}), movs = Object.values(d.movimentos || {});
+    const saldo = {};
+    for (const m of movs) { const q = Number(m.quantidade) || 0; if (m.origem) saldo[m.item_id] = (saldo[m.item_id] || 0) - q; if (m.destino) saldo[m.item_id] = (saldo[m.item_id] || 0) + q; }
+    let sel = itens.filter(i => pontua(`${i.codigo} ${i.descricao} ${i.categoria}`, ts) > 0);
+    if (!sel.length && querEst) sel = /abaixo|falta|minimo/.test(t) ? itens.filter(i => Number(i.minimo) > 0 && (saldo[i.id] || 0) < Number(i.minimo)) : itens;
+    if (sel.length) saida.resultados.push({ fonte: 'CTA Supply · Estoque HVAC', total_itens: itens.length,
+      itens: sel.slice(0, 30).map(i => ({ item: i.descricao, codigo: i.codigo || undefined, categoria: i.categoria || undefined, saldo: +(saldo[i.id] || 0).toFixed(2), unidade: i.unidade,
+        minimo: Number(i.minimo) || undefined, abaixo_do_minimo: (Number(i.minimo) > 0 && (saldo[i.id] || 0) < Number(i.minimo)) || undefined })) });
+    const pcs = Object.values(d.pcs || {}).filter(p => /\bpcs?\b|pedido/.test(t) || pontua(`${p.numero} ${p.cliente} ${p.descricao || ''}`, ts) > 0);
+    if (pcs.length) saida.resultados.push({ fonte: 'CTA Supply · Estoque HVAC · PCs', itens: pcs.slice(0, 15).map(p => { const { id, ...r } = p; return r; }) });
+    if (/movimenta|ultim|entrada|consumo|recebid|chegou/.test(t) && movs.length) {
+      const nome = Object.fromEntries(itens.map(i => [i.id, i.descricao]));
+      saida.resultados.push({ fonte: 'CTA Supply · Estoque HVAC · últimas movimentações',
+        itens: movs.sort((a, b) => String(b.criado || b.data).localeCompare(String(a.criado || a.data))).slice(0, 12)
+          .map(m => ({ data: m.data, tipo: m.tipo, item: nome[m.item_id] || m.item_id, quantidade: m.quantidade, por: m.usuario || undefined, documento: m.documento || m.numero_documento || undefined })) });
+    }
+  }
+}
+// ---------- pessoas (cadastro / crachá) ----------
+async function pessoasDe(t, ts, usuario, saida) {
+  if (!ts.length || usuario.nivel === 'cliente') return;
+  const lista = await auth.listarPublico();
+  const hit = lista.filter(u => !u.excluido && ts.some(w => w.length >= 3 && (sa(u.nome || '').split(/\s+/).some(p => p === w || (p.length > 3 && parecido(w, p) >= 0.85)) || sa(u.usuario) === w))).slice(0, 6);
+  if (!hit.length) return;
+  const veCel = auth.abasTeam(usuario).includes('crachas') || usuario.nivel === 'admin';
+  saida.resultados.push({ fonte: 'Cadastro de pessoas do CTA', itens: hit.map(u => ({ nome: u.nome || u.usuario, nivel: perfis.ROTULO[u.nivel] || u.nivel, celular: veCel ? (u.celular || undefined) : undefined })) });
 }
 
 module.exports = { consultar, pavimentoDe, vocabulario, acharProjeto, parecido };
