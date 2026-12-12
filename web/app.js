@@ -2229,7 +2229,12 @@
       ? (p.descricao || '') + ' O conteúdo deste módulo ainda está sendo preparado.'
       : (p.descricao && p.descricao !== 'Módulo em desenvolvimento.' ? p.descricao + ' ' : '') + 'Este módulo está em desenvolvimento e logo estará disponível no CTA.';
     $('#projeto-editar').classList.toggle('oculto', !souAdmin || p.chave === 'hub');
-    $('#projeto-pedir').classList.toggle('oculto', p.liberado !== false); $('#pedir-msg').textContent = ''; $('#pedir-texto').value = ''; $('#btn-pedir-acesso').disabled = false;
+    $('#projeto-pedir').classList.toggle('oculto', p.liberado !== false); $('#pedir-msg').textContent = ''; $('#pedir-texto').value = ''; $('#btn-pedir-acesso').disabled = false; $('#pedir-msg').classList.remove('erro');
+    if (p.liberado === false) api('/api/admin/meu-pedido?modulo=' + encodeURIComponent(p.chave)).then(({ pedido }) => {
+      if (!pedido || projetoAberto !== p) return;
+      if (pedido.status !== 'resolvida') { $('#pedir-msg').textContent = '⏳ Seu pedido já está com o administrador, aguardando a decisão.'; $('#btn-pedir-acesso').disabled = true; }
+      else if (pedido.decisao === 'negado') { $('#pedir-msg').textContent = `⛔ Seu último pedido foi negado${pedido.resposta ? ': ' + pedido.resposta : ''}. Você pode pedir de novo.`; $('#pedir-msg').classList.add('erro'); }
+    }).catch(() => {});
     $('#projeto-ver').classList.remove('oculto'); $('#form-projeto').classList.add('oculto'); $('#projeto-msg').textContent = '';
     $('#modal-projeto').classList.remove('oculto');
   }
@@ -2259,7 +2264,7 @@
     try { ADM.dados = await api('/api/admin/caixa'); } catch (e) { $('#adm-conteudo').innerHTML = `<div class="vazio">${esc(e.message)}</div>`; return; }
     const n = ADM.dados.novas; $('#adm-n').textContent = n; $('#adm-n').classList.toggle('oculto', !n);
     document.querySelectorAll('.adm-aba').forEach(b => b.classList.toggle('ativa', b.dataset.adm === ADM.aba));
-    ADM.aba === 'notas' ? desenharNotasAdm() : desenharMsgsAdm();
+    ADM.aba === 'notas' ? desenharNotasAdm() : ADM.aba === 'mtz' ? (ADM.pessoa ? desenharMatrizAdm() : desenharMatrizesAdm()) : desenharMsgsAdm();
   }
   const ADM_TIPO = { acesso: ['🔐', 'Pedido de acesso'], senha: ['🔑', 'Pedido de senha'], mensagem: ['💬', 'Mensagem'] };
   const quando = d => new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -2272,8 +2277,11 @@
         <div class="adm-corpo"><div class="adm-tit"><b>${esc((ADM_TIPO[m.tipo] || ADM_TIPO.mensagem)[1])}${m.moduloNome ? ' · ' + esc(m.moduloNome) : ''}</b>${m.status === 'nova' ? '<span class="adm-nova">NOVA</span>' : ''}</div>
           <div class="adm-de">${esc(m.de?.nome || '')}${m.de?.nivel ? ' · ' + esc(tmNivel(m.de.nivel)) : ''} · ${quando(m.criadoEm)}</div>
           ${m.texto ? `<div class="adm-txt">${esc(m.texto)}</div>` : ''}
-          ${m.status === 'resolvida' ? `<div class="adm-res">✅ Resolvida por ${esc(m.resolvidoPor || '')} em ${quando(m.resolvidoEm)}${m.resposta ? ': ' + esc(m.resposta) : ''}</div>` : ''}
-          <div class="adm-bts">${m.status !== 'resolvida' ? `${m.tipo !== 'mensagem' ? '<button type="button" class="btn-mini" data-adm-cad>🛡️ Abrir Usuários e acessos</button>' : ''}<button type="button" class="btn-ciente" data-adm-m="resolver">✅ Resolvida</button>` : '<button type="button" class="btn-mini" data-adm-m="reabrir">↩️ Reabrir</button>'}
+          ${m.status === 'resolvida' && m.decisao ? `<div class="adm-res ${m.decisao}">${m.decisao === 'autorizado' ? '✅ Autorizado' : '⛔ Negado'} por ${esc(m.resolvidoPor || '')} em ${quando(m.resolvidoEm)}${m.resposta ? ': ' + esc(m.resposta) : ''}</div>` : ''}
+          ${m.status === 'resolvida' && !m.decisao ? `<div class="adm-res">✅ Resolvida por ${esc(m.resolvidoPor || '')} em ${quando(m.resolvidoEm)}${m.resposta ? ': ' + esc(m.resposta) : ''}</div>` : ''}
+          <div class="adm-bts">${m.status !== 'resolvida' ? (m.tipo === 'acesso'
+              ? '<button type="button" class="btn-ciente" data-adm-m="autorizar">✅ Autorizar</button><button type="button" class="btn-mini adm-negar" data-adm-m="negar">⛔ Negar</button><button type="button" class="btn-mini" data-adm-depois>⏳ Decidir depois</button><button type="button" class="btn-mini" data-adm-cad>🛡️ Usuários e acessos</button>'
+              : `${m.tipo !== 'mensagem' ? '<button type="button" class="btn-mini" data-adm-cad>🛡️ Abrir Usuários e acessos</button>' : ''}<button type="button" class="btn-ciente" data-adm-m="resolver">✅ Resolvida</button>`) : '<button type="button" class="btn-mini" data-adm-m="reabrir">↩️ Reabrir</button>'}
             <button type="button" class="btn-mini" data-adm-m="apagar">🗑️</button></div></div></div>`).join('') : '<div class="vazio">Nenhuma mensagem aqui. 🎉</div>'}</div>`;
     // marca como lidas as novas que apareceram
     for (const m of vis.filter(m => m.status === 'nova')) api('/api/admin/mensagem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'lida', id: m.id }) }).catch(() => {});
@@ -2286,13 +2294,43 @@
       <div class="adm-txt">${esc(n.texto)}</div>
       <div class="adm-de">${esc(n.autor?.nome || '')} · ${quando(n.criadoEm)}${n.editadoEm ? ' · editada' : ''}${n.feitaPor ? ` · feita por ${esc(n.feitaPor)}` : ''}</div>
       ${(n.comentarios || []).map(c => `<div class="adm-com"><b>${esc(c.autor.nome)}:</b> ${esc(c.texto)} <small>${quando(c.em)}</small></div>`).join('')}
-      <div class="adm-bts"><button type="button" class="btn-mini" data-nota="comentar">💬 Comentar</button>
+      <div class="adm-bts"><button type="button" class="btn-mini" data-nota="comentar">💬 Comentar</button>${n.status !== 'feita' ? '<button type="button" class="btn-mini" data-nota-matriz>🎯 Enviar para a minha matriz</button>' : ''}
         ${n.minha || mod ? `${n.status === 'feita' ? '<button type="button" class="btn-mini" data-nota="reabrir">↩️ Reabrir</button>' : '<button type="button" class="btn-ciente" data-nota="feita">✅ Marcar como feita</button>'}<button type="button" class="btn-mini" data-nota="editar">✏️</button><button type="button" class="btn-mini" data-nota="apagar">🗑️</button>` : ''}</div></div>`;
     $('#adm-conteudo').innerHTML = `<div class="tav-cab"><div><b>📝 Anotações de trabalho</b><span>Ideias, ajustes e melhorias para o CTA. Todos os administradores veem e podem comentar.</span></div>
         <button type="button" class="btn-primario" data-nota-nova>➕ Nova anotação</button></div>
       <div id="adm-nota-form"></div>
       <div class="adm-lista">${abertas.length ? abertas.map(card).join('') : '<div class="vazio">Nenhuma anotação em aberto.</div>'}</div>
       ${feitas.length ? `<details class="tav-fechados"><summary>✅ Feitas (${feitas.length})</summary>${feitas.map(card).join('')}</details>` : ''}`;
+  }
+  // ---------- Matrizes de todos (só leitura para o administrador, com Observação) ----------
+  async function desenharMatrizesAdm() {
+    const box = $('#adm-conteudo'); box.innerHTML = '<div class="vazio">Carregando…</div>';
+    let r; try { r = await api('/api/matriz/adm/pessoas'); } catch (e) { box.innerHTML = `<div class="vazio">${esc(e.message)}</div>`; return; }
+    box.innerHTML = `<div class="tav-cab"><div><b>🎯 Matrizes de Eisenhower</b><span>Veja a matriz de cada pessoa (só leitura). Use "Observação" para deixar um recado: a pessoa recebe um alerta no CTA Team.</span></div></div>
+      <input type="search" id="mtz-busca" class="mtz-busca" placeholder="🔎 Buscar pessoa…">
+      <div class="mtz-pessoas">${r.pessoas.map(p => `<button type="button" class="mtz-pessoa" data-mtz-pessoa="${esc(p.usuario)}" data-nome="${esc(semAcento(p.nome))}">
+        <span class="eis-av foto-p" data-foto="${esc(tmK(p.usuario))}" style="--c:${eisCor(p.usuario)}">${esc(eisIniciais(p.nome))}</span>
+        <span class="mtz-p-txt"><b>${esc(p.nome)}</b><small>${esc(p.nivel)} · ${p.abertas} em aberto${p.concluidas ? ` · ${p.concluidas} concluída${p.concluidas === 1 ? '' : 's'}` : ''}</small></span>
+        ${p.observacoesPendentes ? `<span class="mtz-p-obs" title="Observações ainda sem ciente">👁️ ${p.observacoesPendentes}</span>` : ''}</button>`).join('') || '<div class="vazio">Ninguém com Matriz de Eisenhower ainda.</div>'}</div>`;
+    eisPreencherFotos(box);
+    $('#mtz-busca').addEventListener('input', e => { const q = semAcento(e.target.value); box.querySelectorAll('.mtz-pessoa').forEach(b => b.classList.toggle('oculto', !!q && !b.dataset.nome.includes(q))); });
+  }
+  async function desenharMatrizAdm() {
+    const box = $('#adm-conteudo'); box.innerHTML = '<div class="vazio">Carregando…</div>';
+    try { ADM.mtz = await api('/api/matriz/adm/ver?u=' + encodeURIComponent(ADM.pessoa)); } catch (e) { box.innerHTML = `<div class="vazio">${esc(e.message)}</div>`; return; }
+    const abertas = ADM.mtz.tarefas.filter(t => !t.feito).map(mzTarefa), grupos = { q1: [], q2: [], q3: [], q4: [] };
+    for (const t of abertas) { const k = eisClassificar(t); grupos[k.q].push([t, k]); }
+    for (const g of Object.values(grupos)) g.sort((x, y) => y[1].ordem - x[1].ordem);
+    const card = ([t, k]) => { const [pc, pt] = eisPrazo(k.dias), al = mzAlertaDe(t), pr = MZ_PRI[t.prioridade] || MZ_PRI.media;
+      return `<article class="eis-card mz-card ${t.nivel}${al ? ' mz-al-' + al.cor : ''}"><div class="eis-card-top"><span class="eis-crit mz-tag">${pr[2]}</span><span class="eis-prazo ${pc}">${pt}</span></div>
+        <div class="eis-card-tit">${esc(t.titulo)}</div>${t.texto ? `<div class="mtz-det">${esc(t.texto)}</div>` : ''}
+        ${(t.obs || []).length ? `<div class="mz-obs">${t.obs.slice(-4).reverse().map(o => `<div>${esc(o.texto)}</div>`).join('')}</div>` : ''}
+        <div class="adm-bts"><button type="button" class="btn-mini" data-mtz-obs="${esc(t.id)}">💬 Observação</button></div></article>`; };
+    box.innerHTML = `<div class="tav-cab"><div><b>🎯 Matriz de ${esc(ADM.mtz.pessoa.nome)}</b><span>${esc(ADM.mtz.pessoa.nivel)} · só leitura. Sua observação vira um alerta no CTA Team da pessoa e fica registrada na tarefa.</span></div>
+        <span class="mtz-acoes"><button type="button" class="btn-sec" data-mtz-voltar>← Todas as matrizes</button><button type="button" class="btn-primario" data-mtz-obs="">💬 Observação geral</button></span></div>
+      <div class="eis"><div class="eis-grade">${['q1', 'q2', 'q3', 'q4'].map(id => `<section class="eis-q ${id}"><header class="eis-q-cab"><span class="eis-q-n">${EIS[id].n}</span><div class="eis-q-t"><b>${EIS[id].ic} ${EIS[id].t}</b><small>${EIS[id].s}</small></div><span class="eis-q-cont">${grupos[id].length}</span></header>
+        <div class="eis-q-lista">${grupos[id].length ? grupos[id].map(card).join('') : '<div class="eis-vazio"><span>✨</span>Nada aqui.</div>'}</div></section>`).join('')}</div></div>
+      ${ADM.mtz.tarefas.some(t => t.feito) ? `<details class="tav-fechados"><summary>✅ Concluídas (${ADM.mtz.tarefas.filter(t => t.feito).length})</summary>${ADM.mtz.tarefas.filter(t => t.feito).map(t => `<div class="mz-feita"><span><b>${esc(t.titulo)}</b><small>concluída em ${new Date(t.feitoEm).toLocaleDateString('pt-BR')}</small></span></div>`).join('')}</details>` : ''}`;
   }
   function formNotaAdm(n) {
     $('#adm-nota-form').innerHTML = `<form class="tav-novo" id="adm-nota-f"><div class="tav-tit2">${n ? '✏️ Editar anotação' : '📝 Nova anotação de trabalho'}</div>
@@ -2312,12 +2350,48 @@
     const t = e.target;
     const aba = t.closest('.adm-aba'); if (aba) { ADM.aba = aba.dataset.adm; return carregarAdmin(); }
     const f = t.closest('[data-adm-filtro]'); if (f) { ADM.filtro = f.dataset.admFiltro; return desenharMsgsAdm(); }
+    if (t.closest('[data-adm-depois]')) { $('#adm-msg').textContent = '⏳ O pedido fica em aberto para você decidir depois.'; t.closest('.adm-item')?.classList.remove('nova'); return; }
+    const mp = t.closest('[data-mtz-pessoa]'); if (mp) { ADM.pessoa = mp.dataset.mtzPessoa; return desenharMatrizAdm(); }
+    if (t.closest('[data-mtz-voltar]')) { ADM.pessoa = null; return desenharMatrizesAdm(); }
+    const ob = t.closest('[data-mtz-obs]');
+    if (ob) {
+      const tid = ob.dataset.mtzObs, tf = (ADM.mtz?.tarefas || []).find(x => x.id === tid);
+      const v = await dialogo({ titulo: '💬 Observação do administrador', texto: `${tf ? `Tarefa: <b>${esc(tf.titulo)}</b><br>` : 'Observação geral sobre a matriz de '}<b>${esc(ADM.mtz.pessoa.nome)}</b>. A pessoa recebe um alerta no CTA Team.`,
+        extra: '<textarea id="mtz-obs-txt" rows="3" maxlength="1000" placeholder="Escreva a observação" style="width:100%;box-sizing:border-box;margin-top:10px"></textarea>', botoes: [['nao', 'Cancelar'], ['sim', 'Enviar observação', 'primario']] });
+      const txt = document.querySelector('#mtz-obs-txt')?.value || ''; if (v !== 'sim' || !txt.trim()) return;
+      try { await api('/api/matriz/adm/observar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ usuario: ADM.mtz.pessoa.usuario, id: tid || '', texto: txt }) });
+        $('#adm-msg').textContent = `✅ Observação enviada para ${ADM.mtz.pessoa.nome}.`; await desenharMatrizAdm(); }
+      catch (er) { $('#adm-msg').textContent = er.message; }
+      return;
+    }
+    const nm = t.closest('[data-nota-matriz]');
+    if (nm) {
+      const n = (ADM.dados.notas || []).find(x => x.id === nm.closest('[data-nota-id]').dataset.notaId);
+      const v = await dialogo({ titulo: '🎯 Enviar para a minha matriz', texto: `<b>${esc(n.titulo || 'Anotação')}</b><br>Em qual quadro da sua Matriz de Eisenhower?`,
+        botoes: [['q1', '🔥 15 dias'], ['q2', '📅 30 dias'], ['q3', '🗓️ 60 dias'], ['q4', '🧭 90 dias'], ['nao', 'Cancelar']] });
+      if (!EIS[v]) return;
+      const prazo = eisFimJanela(v), pri = { q1: 'alta', q2: 'media', q3: 'baixa', q4: 'baixa' }[v];
+      try {
+        await api('/api/matriz', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'criar', titulo: (n.titulo || n.texto).slice(0, 120), texto: `${n.texto}\n\n(Anotação de trabalho de ${n.autor?.nome || ''}${n.area ? ' · ' + n.area : ''})`.slice(0, 1000), quando: prazo.toISOString(), prioridade: pri }) });
+        await api('/api/admin/notas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'comentar', id: n.id, texto: `🎯 Colocou na Matriz de Eisenhower (${EIS[v].d} dias, prazo ${prazo.toLocaleDateString('pt-BR')})` }) });
+        await carregarAdmin(); $('#adm-msg').textContent = `✅ Incluída na sua matriz, no quadro de ${EIS[v].d} dias.`;
+      } catch (er) { $('#adm-msg').textContent = er.message; }
+      return;
+    }
     if (t.closest('[data-adm-cad]')) { $('#tela-admin').classList.add('oculto'); return $('#btn-hub-usuarios').click(); }
     const am = t.closest('[data-adm-m]');
     if (am) {
       const id = am.closest('[data-adm-id]').dataset.admId, acao = am.dataset.admM;
       if (acao === 'apagar' && await dialogo({ titulo: 'Excluir mensagem', texto: 'Excluir esta mensagem da caixa?', botoes: [['nao', 'Não'], ['sim', 'Sim, excluir', 'perigo']] }) !== 'sim') return;
-      try { await api('/api/admin/mensagem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao, id }) }); await carregarAdmin(); admContar(); }
+      const msg = (ADM.dados.mensagens || []).find(x => x.id === id); let resposta = '';
+      if (acao === 'autorizar' && await dialogo({ titulo: '✅ Autorizar acesso', texto: `Liberar o <b>${esc(msg.moduloNome || msg.modulo)}</b> para <b>${esc(msg.de?.nome || '')}</b>?`, botoes: [['nao', 'Cancelar'], ['sim', 'Autorizar', 'primario']] }) !== 'sim') return;
+      if (acao === 'negar') {
+        const v = await dialogo({ titulo: '⛔ Negar acesso', texto: `Negar o acesso de <b>${esc(msg.de?.nome || '')}</b> ao <b>${esc(msg.moduloNome || msg.modulo)}</b>? O motivo (opcional) aparece para a pessoa.`, extra: '<textarea id="adm-motivo" rows="2" maxlength="500" placeholder="Motivo (opcional)" style="width:100%;box-sizing:border-box;margin-top:10px"></textarea>', botoes: [['nao', 'Cancelar'], ['sim', 'Negar', 'perigo']] });
+        if (v !== 'sim') return; resposta = document.querySelector('#adm-motivo')?.value || '';
+      }
+      am.disabled = true;
+      try { await api('/api/admin/mensagem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao, id, resposta }) }); await carregarAdmin(); admContar();
+        if (acao === 'autorizar') $('#adm-msg').textContent = `✅ ${msg.moduloNome || msg.modulo} liberado para ${msg.de?.nome || ''}.`; }
       catch (er) { $('#adm-msg').textContent = er.message; }
       return;
     }
@@ -4048,7 +4122,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     // abas liberadas no cadastro da pessoa (Estrutura e Dashboard dependem também do nível)
     const lib = d.abasTeam || ['estrutura', 'reunioes', 'chamados', 'matriz', 'crachas'];
     const abas = [...(niveis.length ? ['dashboard'] : []), ...(niveis.length && lib.includes('estrutura') ? ['estrutura'] : []), ...['reunioes', 'chamados', 'matriz', 'crachas'].filter(a => lib.includes(a))];
-    { const n = eisItens().filter(a => eisClassificar(a).q === 'q1').length, el = document.querySelector('[data-tm-n15]');
+    { const n = eisItens().filter(a => eisClassificar(a).q === 'q1').length + mzObsPend().length, el = document.querySelector('[data-tm-n15]');
       if (el) { el.textContent = n; el.classList.toggle('oculto', !n); el.title = n + ' para os próximos 15 dias'; } }
     // número de reuniões e chamados abertos nas abas
     for (const el of document.querySelectorAll('[data-tm-n]')) { const n = ((TM.av || {}).itens || []).filter(a => a.tipo === el.dataset.tmN && !a.encerrado).length; el.textContent = n; el.classList.toggle('oculto', !n); }
@@ -4061,6 +4135,8 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       return;
     }
     if (!abas.includes(TM.aba)) TM.aba = abas[0];
+    // alertas da matriz (prazos e observações do administrador) aparecem em todo o CTA Team
+    $('#tm-alertas-mz').innerHTML = lib.includes('matriz') && TM.aba !== 'matriz' ? htmlAlertasMz('hub') : '';
     document.querySelectorAll('#tm-abas .tm-aba').forEach(b => b.classList.toggle('ativa', b.dataset.tm === TM.aba));
     const box = $('#tm-conteudo');
     $('#tela-team').dataset.aba = TM.aba;
@@ -4215,7 +4291,8 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   }
   // ---------- Alertas de prazo da matriz: 5 dias antes (amarelo) e no último dia / vencida (vermelho) ----------
   // O alerta só some com "Ciente"; o ciente fica registrado como observação da tarefa.
-  const MZ_ALERTA = { tarefas: null };
+  const MZ_ALERTA = { tarefas: null, obs: [] };
+  const mzObsPend = () => ((TM.mz && TM.mz.observacoes) || MZ_ALERTA.obs || []);
   function mzDiasCal(q) { const d0 = new Date(); d0.setHours(0, 0, 0, 0); const d1 = new Date(q); d1.setHours(0, 0, 0, 0); return Math.round((d1 - d0) / 864e5); }
   function mzAlertaDe(t) {
     if (t.feito || !t.quando) return null;
@@ -4227,18 +4304,21 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   const mzPendentes = () => ((TM.mz || {}).tarefas || MZ_ALERTA.tarefas || []).map(t => ({ t, a: mzAlertaDe(t) })).filter(x => x.a)
     .sort((x, y) => (x.a.tipo === 'd0' ? 0 : 1) - (y.a.tipo === 'd0' ? 0 : 1) || x.a.dias - y.a.dias);
   function htmlAlertasMz(onde) {
-    const l = mzPendentes(); if (!l.length) return '';
+    const l = mzPendentes(), ob = mzObsPend(); if (!l.length && !ob.length) return '';
     const vermelho = l.some(x => x.a.cor === 'vermelho');
-    return `<div class="mz-alertas ${vermelho ? 'vermelho' : 'amarelo'}"><div class="mz-al-cab"><span>${vermelho ? '⏰' : '🔔'}</span><b>Matriz de Eisenhower: ${l.length} alerta${l.length === 1 ? '' : 's'} de prazo</b><small>Toque em "Ciente" para confirmar que viu.</small></div>
+    const titulo = [l.length ? `${l.length} alerta${l.length === 1 ? '' : 's'} de prazo` : '', ob.length ? `${ob.length} observaç${ob.length === 1 ? 'ão' : 'ões'} do administrador` : ''].filter(Boolean).join(' e ');
+    return `<div class="mz-alertas ${vermelho ? 'vermelho' : 'amarelo'}"><div class="mz-al-cab"><span>${vermelho ? '⏰' : '🔔'}</span><b>Matriz de Eisenhower: ${titulo}</b><small>Toque em "Ciente" para confirmar que viu.</small></div>
+      ${ob.map(o => `<div class="mz-al-item azul"><span><b>👁️ ${esc(o.de)} (administrador)${o.titulo ? ' · ' + esc(o.titulo) : ' · sua matriz'}</b><small>${esc(o.texto)} · ${new Date(o.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</small></span>
+        ${onde === 'hub' ? `<button type="button" class="btn-mini" data-mz-ir="${esc(o.tarefaId || '')}">Ver</button>` : ''}<button type="button" class="btn-ciente" data-mz-ciente-obs="${esc(o.id)}">✅ Ciente</button></div>`).join('')}
       ${l.slice(0, 8).map(({ t, a }) => `<div class="mz-al-item ${a.cor}"><span><b>${esc(t.titulo)}</b><small>${a.txt} · prazo ${new Date(t.quando).toLocaleDateString('pt-BR')}</small></span>
         ${onde === 'hub' ? `<button type="button" class="btn-mini" data-mz-ir="${esc(t.id)}">Ver</button>` : ''}<button type="button" class="btn-ciente" data-mz-ciente="${esc(t.id)}" data-tipo="${a.tipo}">✅ Ciente</button></div>`).join('')}</div>`;
   }
   async function mzCarregarAlertas() {
-    try { MZ_ALERTA.tarefas = (await api('/api/matriz')).tarefas || []; } catch { MZ_ALERTA.tarefas = []; }
+    try { const r = await api('/api/matriz'); MZ_ALERTA.tarefas = r.tarefas || []; MZ_ALERTA.obs = r.observacoes || []; } catch { MZ_ALERTA.tarefas = []; MZ_ALERTA.obs = []; }
     mzMarcarCartaoHub();
   }
   function mzMarcarCartaoHub() {
-    const l = (MZ_ALERTA.tarefas || []).map(mzAlertaDe).filter(Boolean), cor = l.some(a => a.cor === 'vermelho') ? 'vermelho' : l.length ? 'amarelo' : '';
+    const l = [...(MZ_ALERTA.tarefas || []).map(mzAlertaDe).filter(Boolean), ...(MZ_ALERTA.obs || []).map(() => ({ cor: 'amarelo' }))], cor = l.some(a => a.cor === 'vermelho') ? 'vermelho' : l.length ? 'amarelo' : '';
     document.querySelectorAll('.card-hub[data-chave="field"]').forEach(c => { c.classList.toggle('mz-borda-amarelo', cor === 'amarelo'); c.classList.toggle('mz-borda-vermelho', cor === 'vermelho');
       c.querySelector('.selo-mz')?.remove(); if (cor) c.insertAdjacentHTML('beforeend', `<span class="selo-mz ${cor}">${cor === 'vermelho' ? '⏰' : '🔔'} Matriz · ${l.length}</span>`); });
     const box = $('#hub-mz-alertas'); if (box) { const h = htmlAlertasMz('hub'); box.innerHTML = h; box.classList.toggle('oculto', !h); }
@@ -4253,8 +4333,15 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       await mzCarregarAlertas();
       return;
     }
+    const co = e.target.closest('[data-mz-ciente-obs]');
+    if (co) {
+      co.disabled = true;
+      try { await api('/api/matriz', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'ciente-obs', id: co.dataset.mzCienteObs }) }); } catch { co.disabled = false; return; }
+      if (!$('#tela-team').classList.contains('oculto')) await carregarTeam();
+      await mzCarregarAlertas(); return;
+    }
     const ir = e.target.closest('[data-mz-ir]');
-    if (ir) { TM.aba = 'matriz'; abrirTeam(); }
+    if (ir) { TM.aba = 'matriz'; if (!$('#tela-team').classList.contains('oculto')) desenharTeam(); else abrirTeam(); }
   });
   function mzCard(t, k) {
     const [pc, pt] = eisPrazo(k.dias), pr = MZ_PRI[t.prioridade] || MZ_PRI.media, al = mzAlertaDe(t), obs = t.obs || [];

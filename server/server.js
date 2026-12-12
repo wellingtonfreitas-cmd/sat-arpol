@@ -401,10 +401,23 @@ const servidor = http.createServer(async (req, res) => {
             console.log(`[CTA] pedido de acesso de ${usuario.usuario}`);
             return enviar(res, 200, r);
           }
+          if (rota === '/api/admin/meu-pedido' && req.method === 'GET') return enviar(res, 200, await adm.meuPedido(url.searchParams.get('modulo') || '', usuario));
           if (rota === '/api/admin/resumo' && req.method === 'GET') return enviar(res, 200, await adm.resumo(usuario));
           if (rota === '/api/admin/caixa' && req.method === 'GET') return enviar(res, 200, await adm.caixa(usuario));
           if (rota === '/api/admin/mensagem' && req.method === 'POST') return enviar(res, 200, await adm.acaoMensagem(await lerJson(req, 4000), usuario));
           if (rota === '/api/admin/notas' && req.method === 'POST') return enviar(res, 200, await adm.acaoNota(await lerJson(req, 8000), usuario));
+        } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
+      }
+      // Administradores: matriz de qualquer pessoa (só leitura) e observações
+      if (rota.startsWith('/api/matriz/adm/')) {
+        try {
+          if (rota === '/api/matriz/adm/pessoas' && req.method === 'GET') return enviar(res, 200, await matriz.pessoasAdm(usuario));
+          if (rota === '/api/matriz/adm/ver' && req.method === 'GET') return enviar(res, 200, await matriz.verAdm(url.searchParams.get('u') || '', usuario));
+          if (rota === '/api/matriz/adm/observar' && req.method === 'POST') {
+            const d = await lerJson(req, 6000); await matriz.observarAdm(d, usuario);
+            console.log(`[CTA] observação na matriz de ${d.usuario} por ${usuario.usuario}`);
+            return enviar(res, 200, { ok: true });
+          }
         } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
       }
       if (rota === '/api/matriz') {

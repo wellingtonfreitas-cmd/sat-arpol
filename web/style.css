@@ -2067,3 +2067,16 @@ html.tema-escuro .mz-card-al.amarelo, :root[data-tema="escuro"] .mz-card-al.amar
 .adm-res { font-size: 12.5px; color: #16a34a; }
 .adm-com { font-size: 13px; padding: 6px 10px; border-radius: 8px; background: rgba(138,148,166,.1); } .adm-com small { color: var(--suave); }
 .adm-bts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; } .adm-bts .btn-ciente { margin: 0; width: auto; }
+.adm-negar { color: #dc2626; border-color: rgba(220,38,38,.4); }
+.adm-res.negado { color: #dc2626; }
+.mz-al-item.azul { border-left-color: #3b82f6; }
+.mtz-busca { width: 100%; box-sizing: border-box; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--borda); background: var(--painel); color: var(--texto); font: inherit; margin-bottom: 12px; }
+.mtz-pessoas { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.mtz-pessoa { font: inherit; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--borda); background: var(--painel); color: var(--texto); cursor: pointer; text-align: left; }
+.mtz-pessoa:hover { border-color: #f3c316; transform: translateY(-1px); }
+.mtz-pessoa .eis-av { width: 38px; height: 38px; font-size: 13px; margin: 0; }
+.mtz-p-txt { flex: 1; display: flex; flex-direction: column; min-width: 0; } .mtz-p-txt small { color: var(--suave); font-size: 12px; }
+.mtz-p-obs { font-size: 12px; font-weight: 800; color: #3b82f6; }
+.mtz-acoes { display: flex; gap: 8px; flex-wrap: wrap; } .mtz-acoes button { width: auto; }
+.mtz-det { font-size: 12.5px; color: var(--suave); white-space: pre-wrap; }
+.mtz-acoes .btn-sec { color: #fff; border-color: rgba(255,255,255,.55); background: rgba(255,255,255,.08); }

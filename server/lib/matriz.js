@@ -18,7 +18,40 @@ const dataOuVazio = v => { if (!v) return ''; const d = new Date(v); if (isNaN(d
 async function listar(u) {
   exigir(u);
   const d = await loja.ler();
-  return { tarefas: (d.porUsuario || {})[k(u.usuario)] || [] };
+  // observações que os administradores deixaram para esta pessoa (alerta no CTA Team até ela dar ciente)
+  return { tarefas: (d.porUsuario || {})[k(u.usuario)] || [], observacoes: ((d.avisos || {})[k(u.usuario)] || []) };
+}
+
+// ---------- Administradores: veem a matriz de qualquer pessoa (só leitura) e deixam observações ----------
+const ehAdmin = u => u && u.nivel === 'admin';
+async function pessoasAdm(u) {
+  if (!ehAdmin(u)) throw Object.assign(new Error('Só o CTA Administrador.'), { status: 403 });
+  const d = await loja.ler(), lista = await auth.listarPublico();
+  return { pessoas: lista.filter(p => !p.excluido && auth.abasTeam(p).includes('matriz')).map(p => {
+    const t = (d.porUsuario || {})[k(p.usuario)] || [];
+    return { usuario: p.usuario, nome: p.nome || p.usuario, nivel: perfis.ROTULO[p.nivel] || p.nivel, abertas: t.filter(x => !x.feito).length, concluidas: t.filter(x => x.feito).length,
+      observacoesPendentes: ((d.avisos || {})[k(p.usuario)] || []).length };
+  }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) };
+}
+async function verAdm(login, u) {
+  if (!ehAdmin(u)) throw Object.assign(new Error('Só o CTA Administrador.'), { status: 403 });
+  const d = await loja.ler(), p = (await auth.listarPublico()).find(x => k(x.usuario) === k(login));
+  if (!p) throw new Error('Pessoa não encontrada.');
+  return { pessoa: { usuario: p.usuario, nome: p.nome || p.usuario, nivel: perfis.ROTULO[p.nivel] || p.nivel }, tarefas: (d.porUsuario || {})[k(p.usuario)] || [] };
+}
+async function observarAdm({ usuario, id, texto }, u) {
+  if (!ehAdmin(u)) throw Object.assign(new Error('Só o CTA Administrador.'), { status: 403 });
+  const txt = limpo(texto, 1000); if (txt.length < 2) throw new Error('Escreva a observação.');
+  const dono = k(usuario), agora = new Date().toISOString(), de = u.nome || u.usuario;
+  await loja.alterar(d => {
+    const lista = (d.porUsuario || {})[dono] || [];
+    const t = id ? lista.find(x => x.id === id) : null;
+    if (id && !t) throw new Error('Tarefa não encontrada.');
+    if (t) t.obs = [...(t.obs || []), { em: agora, texto: `👁️ Observação de ${de} (administrador): ${txt}`, adm: true }].slice(-50);
+    d.avisos = d.avisos || {};
+    d.avisos[dono] = [...(d.avisos[dono] || []), { id: crypto.randomUUID(), tarefaId: t ? t.id : '', titulo: t ? t.titulo : '', texto: txt, de, em: agora }].slice(-100);
+  });
+  return { ok: true };
 }
 
 async function acao(dados, u) {
@@ -39,6 +72,10 @@ async function acao(dados, u) {
         lista.push(nova); saida.tarefa = nova;
       } else { const t = achar(); if ((t.quando || '') !== campos.quando) delete t.alertas; Object.assign(t, campos); }
     } else if (a === 'prazo') { const t = achar(), q = dataOuVazio(dados.quando); if ((t.quando || '') !== q) delete t.alertas; t.quando = q; }
+    else if (a === 'ciente-obs') {
+      // a pessoa confirma que viu a observação do administrador
+      d.avisos = d.avisos || {}; d.avisos[eu] = (d.avisos[eu] || []).filter(x => x.id !== dados.id);
+    }
     else if (a === 'ciente') {
       // alerta de prazo (5 dias antes / último dia): só some com o "Ciente", e fica registrado como observação da tarefa
       const t = achar(), tipo = dados.tipo === 'd0' ? 'd0' : 'd5', agora = new Date();
@@ -60,4 +97,4 @@ async function acao(dados, u) {
   return saida;
 }
 
-module.exports = { listar, acao };
+module.exports = { listar, acao, pessoasAdm, verAdm, observarAdm };

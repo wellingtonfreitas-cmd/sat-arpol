@@ -32,6 +32,11 @@ async function pedirAcesso(dados, u) {
   const m = await enviarMensagem({ tipo: 'acesso', de: quem(u), modulo, moduloNome, texto: dados.texto });
   return { ok: true, repetido: !m };
 }
+async function meuPedido(modulo, u) {
+  const l = ((await loja.ler()).mensagens || []).filter(m => m.tipo === 'acesso' && m.modulo === modulo && k(m.de.usuario) === k(u.usuario));
+  const m = l[0]; if (!m) return { pedido: null };
+  return { pedido: { status: m.status, decisao: m.decisao || '', resposta: m.resposta || '', em: m.resolvidoEm || m.criadoEm } };
+}
 async function caixa(u) {
   if (!ehAdmin(u)) throw erro('Só o CTA Administrador acessa o CTA ADMIN.', 403);
   const d = await loja.ler(), mod = ehModerador(u);
@@ -46,6 +51,26 @@ async function resumo(u) {
 async function acaoMensagem(dados, u) {
   if (!ehAdmin(u)) throw erro('Só o CTA Administrador.', 403);
   const a = String(dados.acao || '');
+  // pedido de acesso: autorizar (libera o módulo no cadastro da pessoa) ou negar (com motivo opcional)
+  if (a === 'autorizar' || a === 'negar') {
+    const m = ((await loja.ler()).mensagens || []).find(x => x.id === dados.id);
+    if (!m || m.tipo !== 'acesso') throw erro('Pedido de acesso não encontrado.');
+    if (a === 'autorizar') {
+      const auth = require('./auth');
+      const alvo = (await auth.listarPublico()).find(x => k(x.usuario) === k(m.de.usuario));
+      if (!alvo) throw erro('Cadastro de quem pediu não encontrado.');
+      const atuais = (alvo.modulos || []).filter(x => x !== '*');
+      const novos = [...new Set([...atuais, m.modulo, ...(m.modulo === 'hub' ? ['hub-geral'] : [])])];
+      if (!(alvo.modulos || []).includes('*')) await auth.gerenciar({ acao: 'modulos', usuario: alvo.usuario, modulos: novos }, u);
+    }
+    await loja.alterar(d => {
+      const x = (d.mensagens || []).find(y => y.id === m.id); if (!x) return;
+      x.status = 'resolvida'; x.decisao = a === 'autorizar' ? 'autorizado' : 'negado';
+      x.resolvidoPor = u.nome || u.usuario; x.resolvidoEm = new Date().toISOString(); x.resposta = limpo(dados.resposta, 500);
+    });
+    console.log(`[CTA] pedido de acesso de ${m.de.usuario} ao ${m.moduloNome || m.modulo}: ${a === 'autorizar' ? 'AUTORIZADO' : 'NEGADO'} por ${u.usuario}`);
+    return { ok: true };
+  }
   await loja.alterar(d => {
     const m = (d.mensagens || []).find(x => x.id === dados.id); if (!m) throw erro('Mensagem não encontrada.');
     if (a === 'lida') { if (m.status === 'nova') m.status = 'lida'; }
@@ -85,4 +110,4 @@ async function acaoNota(dados, u) {
   return saida;
 }
 
-module.exports = { enviarMensagem, pedirAcesso, caixa, resumo, acaoMensagem, acaoNota, ehModerador };
+module.exports = { meuPedido, enviarMensagem, pedirAcesso, caixa, resumo, acaoMensagem, acaoNota, ehModerador };

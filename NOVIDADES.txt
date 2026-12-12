@@ -1,3 +1,3 @@
-CTA V.199
+CTA V.200
 
-CTA ADMIN (só administradores, já nos favoritos): mensagens para os administradores e Anotações de trabalho; módulo bloqueado agora tem 'Pedir acesso ao administrador'
+CTA ADMIN: arte do logo oficial do CTA; pedidos de acesso com Autorizar, Negar ou Decidir depois; anotações de trabalho vão para a Matriz (15/30/60/90 dias); administradores veem a Matriz de qualquer pessoa (só leitura) e mandam Observação, que vira alerta no CTA Team com Ciente
