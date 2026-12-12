@@ -37,8 +37,21 @@ async function acao(dados, u) {
         if (lista.length >= MAX) throw new Error(`Limite de ${MAX} tarefas. Exclua as concluídas antigas.`);
         const nova = { id: crypto.randomUUID(), ...campos, feito: false, criadoEm: new Date().toISOString() };
         lista.push(nova); saida.tarefa = nova;
-      } else Object.assign(achar(), campos);
-    } else if (a === 'prazo') achar().quando = dataOuVazio(dados.quando);
+      } else { const t = achar(); if ((t.quando || '') !== campos.quando) delete t.alertas; Object.assign(t, campos); }
+    } else if (a === 'prazo') { const t = achar(), q = dataOuVazio(dados.quando); if ((t.quando || '') !== q) delete t.alertas; t.quando = q; }
+    else if (a === 'ciente') {
+      // alerta de prazo (5 dias antes / último dia): só some com o "Ciente", e fica registrado como observação da tarefa
+      const t = achar(), tipo = dados.tipo === 'd0' ? 'd0' : 'd5', agora = new Date();
+      t.alertas = t.alertas || {};
+      if (!t.alertas[tipo]) {
+        t.alertas[tipo] = agora.toISOString();
+        const br = d => new Date(d).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+        const hora = agora.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+        const venceu = br(t.quando) !== br(agora) && new Date(t.quando) < agora;
+        const txt = tipo === 'd5' ? `🔔 Alerta: prazo em até 5 dias (${br(t.quando)})` : venceu ? `⏰ Alerta: prazo vencido (${br(t.quando)})` : `⏰ Alerta: último dia do prazo (${br(t.quando)})`;
+        t.obs = [...(t.obs || []), { em: agora.toISOString(), texto: `${txt} — ciente em ${br(agora)} às ${hora}` }].slice(-50);
+      }
+    }
     else if (a === 'concluir') { const t = achar(); t.feito = true; t.feitoEm = new Date().toISOString(); }
     else if (a === 'reabrir') { const t = achar(); t.feito = false; delete t.feitoEm; }
     else if (a === 'apagar') { achar(); d.porUsuario[eu] = lista.filter(x => x.id !== dados.id); }

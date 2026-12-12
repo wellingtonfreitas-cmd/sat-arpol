@@ -2164,6 +2164,7 @@
     aplicarFiltroHub();
     desenharFavoritos();
     desenharAvisos();
+    if (projetosHub.some(p => p.chave === 'field' && p.liberado !== false)) mzCarregarAlertas(); else mzMarcarCartaoHub();
     $('#btn-hub-usuarios').classList.toggle('oculto', !souGerencia);
     if (souAdmin) {
       const n = document.createElement('button');
@@ -4089,17 +4090,63 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
         <li>A matriz é <b>individual</b>: cada um preenche a sua e ninguém mais vê. As Ações / Providências não entram aqui, ficam só na aba delas.</li></ul></details>
       ${mzConcluidas()}`;
   }
+  // ---------- Alertas de prazo da matriz: 5 dias antes (amarelo) e no último dia / vencida (vermelho) ----------
+  // O alerta só some com "Ciente"; o ciente fica registrado como observação da tarefa.
+  const MZ_ALERTA = { tarefas: null };
+  function mzDiasCal(q) { const d0 = new Date(); d0.setHours(0, 0, 0, 0); const d1 = new Date(q); d1.setHours(0, 0, 0, 0); return Math.round((d1 - d0) / 864e5); }
+  function mzAlertaDe(t) {
+    if (t.feito || !t.quando) return null;
+    const dias = mzDiasCal(t.quando), al = t.alertas || {};
+    if (dias <= 0) return al.d0 ? null : { tipo: 'd0', dias, cor: 'vermelho', txt: dias < 0 ? `Prazo vencido há ${-dias} dia${dias === -1 ? '' : 's'}` : 'Último dia do prazo: vence hoje' };
+    if (dias <= 5) return al.d5 ? null : { tipo: 'd5', dias, cor: 'amarelo', txt: `Faltam ${dias} dia${dias === 1 ? '' : 's'} para o prazo` };
+    return null;
+  }
+  const mzPendentes = () => ((TM.mz || {}).tarefas || MZ_ALERTA.tarefas || []).map(t => ({ t, a: mzAlertaDe(t) })).filter(x => x.a)
+    .sort((x, y) => (x.a.tipo === 'd0' ? 0 : 1) - (y.a.tipo === 'd0' ? 0 : 1) || x.a.dias - y.a.dias);
+  function htmlAlertasMz(onde) {
+    const l = mzPendentes(); if (!l.length) return '';
+    const vermelho = l.some(x => x.a.cor === 'vermelho');
+    return `<div class="mz-alertas ${vermelho ? 'vermelho' : 'amarelo'}"><div class="mz-al-cab"><span>${vermelho ? '⏰' : '🔔'}</span><b>Matriz de Eisenhower: ${l.length} alerta${l.length === 1 ? '' : 's'} de prazo</b><small>Toque em "Ciente" para confirmar que viu.</small></div>
+      ${l.slice(0, 8).map(({ t, a }) => `<div class="mz-al-item ${a.cor}"><span><b>${esc(t.titulo)}</b><small>${a.txt} · prazo ${new Date(t.quando).toLocaleDateString('pt-BR')}</small></span>
+        ${onde === 'hub' ? `<button type="button" class="btn-mini" data-mz-ir="${esc(t.id)}">Ver</button>` : ''}<button type="button" class="btn-ciente" data-mz-ciente="${esc(t.id)}" data-tipo="${a.tipo}">✅ Ciente</button></div>`).join('')}</div>`;
+  }
+  async function mzCarregarAlertas() {
+    try { MZ_ALERTA.tarefas = (await api('/api/matriz')).tarefas || []; } catch { MZ_ALERTA.tarefas = []; }
+    mzMarcarCartaoHub();
+  }
+  function mzMarcarCartaoHub() {
+    const l = (MZ_ALERTA.tarefas || []).map(mzAlertaDe).filter(Boolean), cor = l.some(a => a.cor === 'vermelho') ? 'vermelho' : l.length ? 'amarelo' : '';
+    document.querySelectorAll('.card-hub[data-chave="field"]').forEach(c => { c.classList.toggle('mz-borda-amarelo', cor === 'amarelo'); c.classList.toggle('mz-borda-vermelho', cor === 'vermelho');
+      c.querySelector('.selo-mz')?.remove(); if (cor) c.insertAdjacentHTML('beforeend', `<span class="selo-mz ${cor}">${cor === 'vermelho' ? '⏰' : '🔔'} Matriz · ${l.length}</span>`); });
+    const box = $('#hub-mz-alertas'); if (box) { const h = htmlAlertasMz('hub'); box.innerHTML = h; box.classList.toggle('oculto', !h); }
+  }
+  document.addEventListener('click', async e => {
+    const c = e.target.closest('[data-mz-ciente]');
+    if (c) {
+      c.disabled = true;
+      try { await api('/api/matriz', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'ciente', id: c.dataset.mzCiente, tipo: c.dataset.tipo }) }); }
+      catch (er) { c.disabled = false; return; }
+      if (!$('#tela-team').classList.contains('oculto')) await carregarTeam();
+      await mzCarregarAlertas();
+      return;
+    }
+    const ir = e.target.closest('[data-mz-ir]');
+    if (ir) { TM.aba = 'matriz'; abrirTeam(); }
+  });
   function mzCard(t, k) {
-    const [pc, pt] = eisPrazo(k.dias), pr = MZ_PRI[t.prioridade] || MZ_PRI.media;
-    return `<article class="eis-card mz-card ${t.nivel}${pc === 'vencido' ? ' vencido' : ''}" data-eis-id="${esc(t.id)}" draggable="true" tabindex="0">
+    const [pc, pt] = eisPrazo(k.dias), pr = MZ_PRI[t.prioridade] || MZ_PRI.media, al = mzAlertaDe(t), obs = t.obs || [];
+    return `<article class="eis-card mz-card ${t.nivel}${pc === 'vencido' ? ' vencido' : ''}${al ? ' mz-al-' + al.cor : ''}" data-eis-id="${esc(t.id)}" draggable="true" tabindex="0">
+      ${al ? `<div class="mz-card-al ${al.cor}"><span>${al.cor === 'vermelho' ? '⏰' : '🔔'} ${al.txt}</span><button type="button" class="btn-ciente" data-mz-ciente="${esc(t.id)}" data-tipo="${al.tipo}">✅ Ciente</button></div>` : ''}
       <div class="eis-card-top"><span class="eis-crit mz-tag">📝 Minha tarefa · ${pr[2]}</span><span class="eis-prazo ${pc}">${pt}</span></div>
       <div class="eis-card-tit">${esc(t.titulo)}</div>
       <div class="eis-motivo">🤖 ${esc(k.motivo)}</div>
+      ${obs.length ? `<div class="mz-obs-ult" title="Observações">📌 ${esc(obs[obs.length - 1].texto)}${obs.length > 1 ? ` <small>(+${obs.length - 1})</small>` : ''}</div>` : ''}
       <div class="eis-rod mz-rod"><span class="mz-ico"><button type="button" data-mz-editar="${esc(t.id)}" title="Editar" aria-label="Editar">✏️</button><button type="button" data-mz-apagar="${esc(t.id)}" title="Excluir" aria-label="Excluir">🗑️</button></span>
         <button type="button" class="mz-feito" data-mz-concluir="${esc(t.id)}" title="Marcar como concluída">✓ Concluir</button></div>
       <div class="eis-det">
         ${t.texto ? `<p>${esc(t.texto)}</p>` : ''}
         <div class="eis-det-m">criada em ${new Date(t.criadoEm).toLocaleDateString('pt-BR')}${t.quando ? ' · prazo ' + new Date(t.quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</div>
+        ${obs.length ? `<div class="mz-obs"><b>Observações</b>${obs.slice().reverse().map(o => `<div>${esc(o.texto)}</div>`).join('')}</div>` : ''}
         <div class="eis-bts"><button type="button" class="btn-mini" data-eis-prazo="${esc(t.id)}">📅 Prazo</button><button type="button" class="btn-mini" data-eis-mover="${esc(t.id)}">↔️ Mover</button></div>
       </div></article>`;
   }
@@ -4231,6 +4278,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   function desenharMatrizTeam(box) {
     box.innerHTML = `<div class="tav-cab eis-cab"><div><b>🎯 Matriz de Eisenhower</b><span>Controle individual: só você preenche e só você vê. Suas tarefas separadas pelo prazo: 15, 30, 60 e 90 dias. Arraste um cartão para mudar o prazo.</span></div>
         <button type="button" class="btn-primario" data-mz-nova>📝 Nova tarefa</button></div>
+      ${htmlAlertasMz('matriz')}
       <div id="mz-form"></div>
       <div class="eis-barra">
         <input type="search" id="eis-busca" placeholder="🔎 Buscar na matriz…" value="${esc(EIS_ST.busca)}"></div>
