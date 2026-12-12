@@ -60,7 +60,13 @@ REGRAS:
    - Você pode analisar e opinar de verdade: o que está atrasado, o que priorizar, riscos, o que falta, próximos passos,
      sempre com base nos dados e no seu conhecimento de HVAC-R e de gestão de manutenção. Bata papo sobre o assunto
      de forma natural, como um colega experiente.
-   - Nunca invente item que não está nos dados. Se não achar, diga que não encontrou e pergunte um detalhe.`;
+   - Nunca invente item que não está nos dados. Se não achar, diga que não encontrou e pergunte um detalhe.
+8. TELA E NAVEGAÇÃO: quando vier "TELA ABERTA NO APARELHO", você vê exatamente o que a pessoa vê; leia, explique,
+   compare e comente o que está ali. Para abrir/clicar algo, termine a resposta com linhas de ação (o app executa):
+   ABRIR: destino | aba        (destino: principal, hub, implantacao, cyberbot, screen, supply, team, feedback, activemind,
+                                cadastros, configuracoes, ou o nome de um projeto; aba opcional, como aparece na tela)
+   CLICAR: nome do botão/aba   (um por linha, na ordem; só o que existe em "Botões e abas clicáveis" ou na tela aberta)
+   Ex.: "abre a matriz" → "ABRIR: team | Matriz de Eisenhower". Escreva uma frase curta antes das linhas de ação.`;
 
 // Com a voz feminina escolhida, o S.A.T. se refere a si mesmo no feminino
 const GENERO = voz => voz === 'f'
@@ -81,7 +87,7 @@ function montarContexto(trechos, videos) {
   return `TRECHOS DOS MANUAIS:\n${t}\n\nVÍDEOS DISPONÍVEIS:\n${v}`;
 }
 
-async function responder({ historico, pergunta, trechos, videos, voz, nome, dadosCta }) {
+async function responder({ historico, pergunta, trechos, videos, voz, nome, dadosCta, tela }) {
   const google = require('./google');
 const { antesDaApi } = require('./pausa');
   const chave = process.env.ANTHROPIC_API_KEY;
@@ -89,7 +95,7 @@ const { antesDaApi } = require('./pausa');
 
   const mensagens = [
     ...historico.slice(-10).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content).slice(0, 4000) })),
-    { role: 'user', content: `${montarContexto(trechos, videos)}${dadosCta ? `\n\nDADOS DO CTA (conteúdo real do sistema, já filtrado pelo que esta pessoa pode ver; "12º pavimento" = "12º andar"):\n${JSON.stringify(dadosCta).slice(0, 14000)}` : ''}\n\nPERGUNTA DO TÉCNICO:\n${pergunta}` },
+    { role: 'user', content: `${montarContexto(trechos, videos)}${dadosCta ? `\n\nDADOS DO CTA (conteúdo real do sistema, já filtrado pelo que esta pessoa pode ver; "12º pavimento" = "12º andar"):\n${JSON.stringify(dadosCta).slice(0, 14000)}` : ''}${tela && (tela.texto || tela.local) ? `\n\nTELA ABERTA NO APARELHO AGORA (o que a pessoa está vendo; use para "o que tem aqui", "lê isso", "o terceiro item" etc.):\nLocal: ${String(tela.local || '').slice(0, 200)}${(tela.abas_ativas || []).length ? '\nAbas ativas: ' + tela.abas_ativas.slice(0, 8).join(', ') : ''}\nTexto visível:\n${String(tela.texto || '').slice(0, 9000)}\nBotões e abas clicáveis: ${(tela.opcoes || []).slice(0, 90).join(' | ')}` : ''}\n\nPERGUNTA DO TÉCNICO:\n${pergunta}` },
   ];
   // A API exige que a conversa comece pelo usuário
   while (mensagens.length && mensagens[0].role !== 'user') mensagens.shift();

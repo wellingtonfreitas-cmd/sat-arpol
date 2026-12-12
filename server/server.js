@@ -631,7 +631,7 @@ const servidor = http.createServer(async (req, res) => {
       }
 
       if (rota === '/api/chat' && req.method === 'POST') {
-        const { mensagem, historico = [], voz, canal, plataforma } = await lerJson(req);
+        const { mensagem, historico = [], voz, canal, plataforma, tela } = await lerJson(req, 200000);
         if (!mensagem || !String(mensagem).trim()) return enviar(res, 400, { erro: 'Mensagem vazia' });
         // Usa também a pergunta anterior para dar contexto a perguntas curtas ("e no VRV III?")
         const anterior = [...historico].reverse().find(m => m.role === 'user')?.content || '';
@@ -648,7 +648,7 @@ const servidor = http.createServer(async (req, res) => {
           const r = await require('./lib/consultaCta').consultar(curta && anterior ? `${mensagem} ${anterior}` : mensagem, usuario).then(x => x.resultado).catch(() => null);
           if (r && typeof r === 'object' && (r.resultados || []).length) dadosCta = r;
         }
-        const { texto, idsVideos, web } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos, voz, nome: usuario.nome, dadosCta });
+        const { texto, idsVideos, web } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos, voz, nome: usuario.nome, dadosCta, tela: tela && typeof tela === 'object' ? tela : null });
         const videos = idsVideos.map(id => candidatos.find(v => String(v.id) === id)).filter(Boolean).map(yt.publico);
         const fontes = [...new Map(trechos.map(t => [t.fonte + (t.pagina || '') + (t.inicio_seg ?? ''),
           { arquivo: t.fonte, pagina: t.pagina, tipo: t.tipo, inicio_seg: t.inicio_seg,

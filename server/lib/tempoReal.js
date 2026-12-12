@@ -80,6 +80,10 @@ ABRIR APLICAÇÕES (você é a "mão" do técnico quando ele estiver ocupado):
 - Nomes: o sistema inteiro se chama "CTA" (sigla de Central Técnica Arpol) e a tela inicial é a "tela principal do CTA". "CTA HUB" (ou "HUB") NÃO é a tela
   principal: é o módulo HUB, o painel com a Visão geral e a Implantação. "Abre o CTA HUB" / "vai para o HUB" → destino "hub".
   "Volta para o início / tela principal / CTA" → destino "principal".
+- TELA: você enxerga a tela do aparelho com ler_tela e navega com clicar (abas, sub-abas, botões) e abrir_aplicacao (módulos).
+  "O que tem aqui?", "lê pra mim", "qual o status do segundo item?" → ler_tela e responda com o que está escrito.
+  "Abre a aba X", "clica em Y", "volta" → clicar (ou abrir_aplicacao para trocar de módulo) e diga numa frase o que abriu.
+  Se não achar o nome, leia a tela e ofereça as opções parecidas. Para dados que não estão na tela, use consultar_cta.
 - O nome do assistente pode chegar como "One", "Om", "Ona" ou "Onna": é você.
 
 CTA SUPPLY (ferramentas):
@@ -139,6 +143,18 @@ const FERRAMENTAS = [
       },
       required: ['destino'],
     },
+  },
+  {
+    type: 'function',
+    name: 'ler_tela',
+    description: 'Lê o que está na TELA do aparelho agora: tela/módulo e janela abertos, abas ativas, todo o texto visível (tabelas, cartões, listas, formulários, inclusive o Estoque HVAC) e os botões/abas que dá para clicar. Use quando perguntarem "o que tem aqui/nessa tela", "lê isso", "o que está escrito", "qual o terceiro item", ou antes de clicar em algo que você não sabe o nome exato.',
+    parameters: { type: 'object', properties: {} },
+  },
+  {
+    type: 'function',
+    name: 'clicar',
+    description: 'Clica num botão, aba, sub-aba, link ou opção que está VISÍVEL na tela, pelo nome que aparece (aceita nome aproximado). Para vários cliques seguidos use " > " (ex.: "Lista de Ativos > 12º ANDAR"). Devolve o que foi clicado e a tela depois do clique. Use para navegar dentro da tela já aberta; para trocar de módulo use abrir_aplicacao.',
+    parameters: { type: 'object', properties: { texto: { type: 'string', description: 'Nome do botão/aba como aparece na tela; vários separados por " > ".' } }, required: ['texto'] },
   },
   {
     type: 'function',

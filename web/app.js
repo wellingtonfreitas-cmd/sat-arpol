@@ -387,10 +387,12 @@
       const r = await api('/api/chat', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ mensagem: texto, historico, voz: VOZ, canal: veioDaVoz ? 'voz' : 'texto', plataforma: plataforma() }),
+        body: JSON.stringify({ mensagem: texto, historico, voz: VOZ, canal: veioDaVoz ? 'voz' : 'texto', plataforma: plataforma(), tela: (() => { try { return lerTela(); } catch { return null; } })() }),
       });
       aguarde.remove();
       if (typeof r.resposta !== 'string') throw new Error('o servidor não enviou resposta.');
+      // o bot pode navegar: linhas CLICAR:/ABRIR: no fim da resposta viram cliques na tela
+      if (/^\s*(CLICAR|ABRIR)\s*:/im.test(r.resposta)) { const a = await executarAcoesBot(r.resposta); r.resposta = a.texto || (a.feitas.length ? 'Pronto.' : r.resposta); if (a.feitas.length && !a.texto) r.resposta = 'Pronto, abri ' + a.feitas.join(' › ') + '.'; }
       const bolha = adicionar('sat', r.resposta, r);
       if (r.idMensagem) adicionarAvaliacao(bolha, r.idMensagem);
       historico.push({ role: 'user', content: texto }, { role: 'assistant', content: r.resposta });
@@ -944,6 +946,19 @@
           if (RT.dc?.readyState === 'open') {
             RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id,
               output: JSON.stringify({ ok: true, janela: 'aberta', instrucao: 'Diga em uma frase curta para escolher o arquivo na janela e tocar em Editar com IA; antes de substituir o original ele confere o resultado. Depois aguarde.' }) } }));
+            RT.dc.send(JSON.stringify({ type: 'response.create' }));
+          }
+          break;
+        }
+        if (ev.name === 'ler_tela' || ev.name === 'clicar') {
+          let args = {}; try { args = JSON.parse(ev.arguments || '{}'); } catch {}
+          let saida;
+          if (ev.name === 'ler_tela') { try { saida = lerTela(); } catch (e) { saida = { erro: e.message }; } }
+          else { const passos = String(args.texto || '').split(/\s*(?:>|›|→)\s*/).filter(Boolean), feitos = [];
+            for (const p of passos) { const r = clicarOpcao(p); if (!r) break; feitos.push(r); await new Promise(x => setTimeout(x, 700)); }
+            saida = feitos.length === passos.length && feitos.length ? { ok: true, clicado: feitos, tela_agora: lerTela() } : { ok: false, clicado: feitos, motivo: `não achei "${passos[feitos.length] || args.texto}" na tela`, opcoes_visiveis: lerTela().opcoes }; }
+          if (RT.dc?.readyState === 'open') {
+            RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id, output: JSON.stringify(saida).slice(0, 12000) } }));
             RT.dc.send(JSON.stringify({ type: 'response.create' }));
           }
           break;
@@ -2985,6 +3000,54 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   // Abre uma tela e, se pedido, uma aba ou opção dentro dela. Só clica no que está VISÍVEL para a pessoa,
   // então o nível de acesso vale automaticamente (o que não é liberado nem aparece na tela).
   const visivelEl = el => !!(el && el.offsetParent !== null && !el.disabled && !el.closest('.oculto'));
+  // ---------- O bot enxerga a tela: texto visível, abas ativas e opções clicáveis (inclui o que está dentro dos quadros) ----------
+  const TELAS_NOMES = { 'tela-hub': 'CTA HUB (tela principal com os módulos)', 'tela-painel': 'Painel CTA HUB', 'tela-supply': 'CTA Supply', 'tela-team': 'CTA Team',
+    'tela-activemind': 'Active Mind', 'tela-feedback': 'Feedback', 'tela-modulo': 'Módulo aberto' };
+  function docsVisiveis(raiz) {
+    const docs = [{ doc: document, raiz: raiz || document.body, onde: '' }];
+    for (const f of (raiz || document).querySelectorAll('iframe')) {
+      try { if (f.offsetParent !== null && f.contentDocument && f.contentDocument.body) docs.push({ doc: f.contentDocument, raiz: f.contentDocument.body, onde: f.title || f.id || 'quadro' }); } catch {}
+    }
+    return docs;
+  }
+  function lerTela() {
+    const tela = Object.keys(TELAS_NOMES).map(id => document.getElementById(id)).find(e => e && !e.classList.contains('oculto'));
+    const modais = [...document.querySelectorAll('.modal:not(.oculto)')].filter(m => m.offsetParent !== null || getComputedStyle(m).display !== 'none');
+    const raiz = modais.length ? modais[modais.length - 1] : tela;
+    if (!raiz) return { local: 'tela do chat', texto: '', opcoes: [] };
+    const ativo = sel => [...(tela || document).querySelectorAll(sel)].filter(visivelEl).map(e => e.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    let local = tela ? TELAS_NOMES[tela.id] : '';
+    if (tela && tela.id === 'tela-modulo') { const p = (projetosImpl || []).find(x => 'impl:' + x.id === moduloAberto); local = p ? `Projeto de implantação ${p.nome}` : `Módulo ${moduloAberto || ''}`; }
+    const abas = [...new Set(ativo('.painel-aba.ativo, .painel-aba.ativa, .tm-aba.ativa, .tm-aba.ativo, .sp-aba.ativo, .sp-aba.ativa, .conh-aba.ativa, [role="tab"][aria-selected="true"], .aba.ativa, .ativo[data-aba]'))].slice(0, 8);
+    let texto = '';
+    for (const d of docsVisiveis(raiz)) {
+      let t = ''; try { t = (d.raiz.innerText || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim(); } catch {}
+      if (t) texto += (d.onde ? `\n[dentro de ${d.onde}]\n` : '') + t + '\n';
+    }
+    const opcoes = [];
+    for (const d of docsVisiveis(raiz)) for (const el of d.raiz.querySelectorAll('button, [role="tab"], a, summary, .chip, label')) {
+      if (el.offsetParent === null || el.disabled || el.closest('#fab-bot, #conversa-flutuante, .conversa')) continue;
+      const tx = (el.getAttribute('aria-label') || el.textContent || el.title || '').replace(/\s+/g, ' ').trim();
+      if (tx && tx.length <= 50 && !opcoes.includes(tx)) opcoes.push(tx);
+      if (opcoes.length >= 90) break;
+    }
+    return { local: [local, modais.length ? 'janela aberta: ' + ((raiz.querySelector('h2, h3, .tit, b') || {}).textContent || '').trim().slice(0, 60) : ''].filter(Boolean).join(' · '), abas_ativas: abas,
+      texto: texto.slice(0, 9000) + (texto.length > 9000 ? '\n…(continua; role a tela para ver o resto)' : ''), opcoes };
+  }
+  // ações que o bot do chat escreve no fim da resposta ("CLICAR: Lista Consolidada" / "ABRIR: team | Matriz de Eisenhower")
+  async function executarAcoesBot(texto) {
+    const linhas = String(texto || '').split('\n'), feitas = [];
+    const resto = linhas.filter(l => !/^\s*(CLICAR|ABRIR)\s*:/i.test(l)).join('\n').trim();
+    for (const l of linhas) {
+      const m = /^\s*(CLICAR|ABRIR)\s*:\s*(.+)$/i.exec(l); if (!m) continue;
+      try {
+        if (/^abrir$/i.test(m[1])) { const [dest, aba] = m[2].split('|').map(s => s.trim()); const r = await irPara(dest, '', aba || ''); if (r && r.ok) feitas.push(r.opcao ? `${r.aberto} › ${r.opcao}` : r.aberto); }
+        else { const r = clicarOpcao(m[2].trim()); if (r) feitas.push(r); }
+      } catch {}
+      await new Promise(r => setTimeout(r, 700));
+    }
+    return { texto: resto, feitas };
+  }
   function clicarOpcao(alvo) {
     const a = semAcento(alvo).replace(/^(a |o )?(aba|opcao|botao|menu)\s+(de |do |da )?/, '').trim().replace(/^(os |as )?chamados?$/, 'providencias');
     if (!a) return null;
@@ -2992,8 +3055,9 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     if (/eisenhower|aisenhower|matriz/.test(a) && abaMz && visivelEl(abaMz)) { TM.aba = 'matriz'; desenharTeam(); return 'Matriz de Eisenhower'; }
     const sel = 'button, [role="tab"], a, summary, .aba-mod, [data-aba], [data-mod], [data-sub], .chip, .aba, .sub-aba, label, .card-modulo, .cartao, li[tabindex]';
     let melhor = null, pts = 0;
-    for (const el of document.querySelectorAll(sel)) {
-      if (!visivelEl(el) || el.closest('#fab-bot, #conversa-flutuante, .conversa')) continue;
+    const todos = docsVisiveis().flatMap(d => [...d.raiz.querySelectorAll(sel)]);
+    for (const el of todos) {
+      if (el.offsetParent === null || el.disabled || el.closest('.oculto') || el.closest('#fab-bot, #conversa-flutuante, .conversa')) continue;
       const tx = semAcento((el.getAttribute('aria-label') || '') + ' ' + (el.textContent || '') + ' ' + (el.title || '')).replace(/\s+/g, ' ').trim();
       if (!tx || tx.length > 80) continue;
       let p = 0;
