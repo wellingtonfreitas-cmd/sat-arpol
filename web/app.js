@@ -3733,8 +3733,9 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     pinta(); await previa();
   }
   // desenha cada crachá fora da tela em tamanho real (1012×638 ≈ 300 dpi em 85,6 mm) e captura
-  async function crCapturar(p) {
-    const area = document.createElement('div'); area.className = 'cr-captura';
+  // impressao = true: sem sombras (só na folha impressa / PDF; a visualização no CTA e o PNG continuam iguais)
+  async function crCapturar(p, impressao = false) {
+    const area = document.createElement('div'); area.className = 'cr-captura' + (impressao ? ' cr-impressao' : '');
     area.innerHTML = p.avulso ? htmlCrachaDados(p.dados, p.foto) : htmlCracha(p, await fotoDe(p.usuario)); document.body.appendChild(area);
     try {
       await Promise.all([...area.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
@@ -3761,7 +3762,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       const nativo = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
       if (!nativo) {
         const imgs = [];
-        for (let i = 0; i < alvo.length; i++) { botao.textContent = `Preparando ${i + 1}/${alvo.length}…`; imgs.push((await crCapturar(alvo[i])).toDataURL('image/png')); }
+        for (let i = 0; i < alvo.length; i++) { botao.textContent = `Preparando ${i + 1}/${alvo.length}…`; imgs.push((await crCapturar(alvo[i], true)).toDataURL('image/png')); }
         const folhas = [];
         for (let i = 0; i < imgs.length; i += 10) folhas.push(imgs.slice(i, i + 10));
         const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Crachás</title><style>
@@ -3786,7 +3787,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       for (let i = 0; i < alvo.length; i++) {
         if (i && i % 10 === 0) pdf.addPage();
         botao.textContent = `Gerando ${i + 1}/${alvo.length}…`;
-        const c = await crCapturar(alvo[i]), col = i % 2, lin = Math.floor((i % 10) / 2), x = x0 + col * (W + gap), y = y0 + lin * (H + gap);
+        const c = await crCapturar(alvo[i], true), col = i % 2, lin = Math.floor((i % 10) / 2), x = x0 + col * (W + gap), y = y0 + lin * (H + gap);
         pdf.addImage(c.toDataURL('image/jpeg', 0.95), 'JPEG', x, y, W, H);
         pdf.setDrawColor(160); pdf.setLineWidth(0.15); pdf.setLineDashPattern([1, 1], 0); pdf.rect(x, y, W, H);
       }
