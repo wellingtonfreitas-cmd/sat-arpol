@@ -3601,7 +3601,9 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       // círculos (anel da foto e ícone do telefone) seguem a cor da faixa
       anel: { 1: `radial-gradient(circle at 35% 30%, #4a54a0, ${CR_P[1]} 55%, #1a2050 100%)`, 2: `radial-gradient(circle at 35% 30%, #ffe066, ${CR_P[2]} 45%, #d4a900 100%)`,
         3: `radial-gradient(circle at 35% 30%, #fdc778, ${CR_P[3]} 50%, #e08d14 100%)`, 4: `radial-gradient(circle at 35% 30%, #f9a94a, ${CR_P[4]} 50%, #c96f05 100%)`, 5: 'radial-gradient(circle at 35% 30%, #ffffff, #f4f5f8 55%, #d9dce6 100%)' }[c],
-      tel: ac, telIc: CR_P[c], telIcCor: CR_P[d], id: ac, qrFundo: CR_P[5], qrCor: CR_P[1] };
+      tel: ac, telIc: CR_P[c], telIcCor: CR_P[d], id: ac, qrFundo: CR_P[5], qrCor: CR_P[1],
+      // impressão: cores lisas (sem o degradê que, impresso, vira sombra)
+      fundoLiso: fundo[1], anelLiso: CR_P[c] };
   };
   const CR_TEMAS = {
     padrao: null, // modelo original (só para níveis sem modelo próprio)
@@ -3620,7 +3622,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     const st = (k, prop) => t ? ` style="${prop}:${t[k]}"` : '';
     const fN = crTam(nome, 70, 540, 400, "'DM Serif Display', Georgia, serif"), fS = crTam(sobrenome, 50, 540, 500, 'Montserrat, sans-serif'),
       fD = crTam(setor, 31, 520, 800, 'Montserrat, sans-serif', true, .5), fT = crTam(tel, 38, 320, 600, 'Montserrat, sans-serif');
-    return `<div class="cr-card"${t ? ` style="background:${t.fundo}"` : ''}>
+    return `<div class="cr-card" data-liso="${t ? t.fundoLiso : '#1d3961'}" data-anel-liso="${t ? t.anelLiso : '#f3c316'}"${t ? ` style="background:${t.fundo}"` : ''}>
       <div class="cr-top"${st('destaque', 'background')}></div>
       <svg class="cr-cab" viewBox="0 0 1012 150"><defs><linearGradient id="crh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t ? t.cab : '#2a4b7e'}" stop-opacity="${t ? 1 : .55}"/><stop offset="1" stop-color="#1d3961" stop-opacity="0"/></linearGradient></defs>
         <path d="M0,9 H1012 V76 H650 C612,76 604,84 584,104 C565,123 556,130 524,130 H488 C456,130 447,123 428,104 C408,84 400,76 362,76 H0 Z" fill="url(#crh)"/>
@@ -3737,6 +3739,11 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   async function crCapturar(p, impressao = false) {
     const area = document.createElement('div'); area.className = 'cr-captura' + (impressao ? ' cr-impressao' : '');
     area.innerHTML = p.avulso ? htmlCrachaDados(p.dados, p.foto) : htmlCracha(p, await fotoDe(p.usuario)); document.body.appendChild(area);
+    if (impressao) {   // fundo e anel em cor lisa: sem degradê escurecendo o crachá impresso
+      const card = area.querySelector('.cr-card'), anel = area.querySelector('.cr-anel'), faixa = area.querySelector('.cr-faixa');
+      card.style.background = card.dataset.liso; if (anel) anel.style.background = card.dataset.anelLiso;
+      if (faixa && !faixa.getAttribute('style')) faixa.style.background = '#f3c316';
+    }
     try {
       await Promise.all([...area.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
       if (document.fonts && document.fonts.ready) await document.fonts.ready;

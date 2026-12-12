@@ -2020,3 +2020,5 @@ button.mz-vazio:hover { background: color-mix(in srgb, var(--qc) 8%, transparent
 .ct-dica { color: var(--suave, #7d9db1); font-size: 12px; line-height: 1.4; }
 /* Crachá para impressão (folha A4 / PDF): sem sombras internas. A visualização no CTA não muda. */
 .cr-impressao *, .cr-impressao > * { box-shadow: none !important; text-shadow: none !important; filter: none !important; }
+.cr-impressao .cr-sombra { display: none !important; }
+.cr-impressao .cr-top { background: #f3c316; }

@@ -1,3 +1,3 @@
-CTA V.194
+CTA V.195
 
-Crachás: impressão e PDF sem sombras (a visualização no CTA continua igual)
+Crachás: impressão com cores lisas, sem o escurecido do degradê (visualização no CTA igual)
