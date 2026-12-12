@@ -1,3 +1,3 @@
-CTA V.200
+CTA V.201
 
-CTA ADMIN: arte do logo oficial do CTA; pedidos de acesso com Autorizar, Negar ou Decidir depois; anotações de trabalho vão para a Matriz (15/30/60/90 dias); administradores veem a Matriz de qualquer pessoa (só leitura) e mandam Observação, que vira alerta no CTA Team com Ciente
+Matriz de Eisenhower: opção 'Autorizar visualização' — quem marcar deixa o superior imediato e os de cima na hierarquia verem a matriz (só leitura), pelo botão 'Matrizes da equipe' no CTA Team

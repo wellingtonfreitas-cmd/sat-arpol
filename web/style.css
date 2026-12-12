@@ -2080,3 +2080,8 @@ html.tema-escuro .mz-card-al.amarelo, :root[data-tema="escuro"] .mz-card-al.amar
 .mtz-acoes { display: flex; gap: 8px; flex-wrap: wrap; } .mtz-acoes button { width: auto; }
 .mtz-det { font-size: 12.5px; color: var(--suave); white-space: pre-wrap; }
 .mtz-acoes .btn-sec { color: #fff; border-color: rgba(255,255,255,.55); background: rgba(255,255,255,.08); }
+.mz-visivel { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; margin: 0 0 12px; border-radius: 14px; border: 1px dashed var(--borda); background: var(--painel); cursor: pointer; }
+.mz-visivel input { width: 18px; height: 18px; margin-top: 2px; accent-color: #16a34a; flex: none; }
+.mz-visivel span { display: flex; flex-direction: column; } .mz-visivel small { color: var(--suave); font-size: 12.5px; }
+.mz-visivel.on { border-style: solid; border-color: #16a34a; background: rgba(22,163,74,.07); }
+.eis-cab .mtz-acoes .btn-sec { color: inherit; border-color: var(--borda); background: transparent; }

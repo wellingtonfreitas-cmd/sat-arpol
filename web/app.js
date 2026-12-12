@@ -2264,7 +2264,7 @@
     try { ADM.dados = await api('/api/admin/caixa'); } catch (e) { $('#adm-conteudo').innerHTML = `<div class="vazio">${esc(e.message)}</div>`; return; }
     const n = ADM.dados.novas; $('#adm-n').textContent = n; $('#adm-n').classList.toggle('oculto', !n);
     document.querySelectorAll('.adm-aba').forEach(b => b.classList.toggle('ativa', b.dataset.adm === ADM.aba));
-    ADM.aba === 'notas' ? desenharNotasAdm() : ADM.aba === 'mtz' ? (ADM.pessoa ? desenharMatrizAdm() : desenharMatrizesAdm()) : desenharMsgsAdm();
+    ADM.aba === 'notas' ? desenharNotasAdm() : ADM.aba === 'mtz' ? (MV.onde = 'adm', MV.pessoa ? desenharMatrizAdm() : desenharMatrizesAdm()) : desenharMsgsAdm();
   }
   const ADM_TIPO = { acesso: ['🔐', 'Pedido de acesso'], senha: ['🔑', 'Pedido de senha'], mensagem: ['💬', 'Mensagem'] };
   const quando = d => new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -2302,35 +2302,40 @@
       <div class="adm-lista">${abertas.length ? abertas.map(card).join('') : '<div class="vazio">Nenhuma anotação em aberto.</div>'}</div>
       ${feitas.length ? `<details class="tav-fechados"><summary>✅ Feitas (${feitas.length})</summary>${feitas.map(card).join('')}</details>` : ''}`;
   }
+  // estado do visualizador: no CTA ADMIN (todas, com Observação) ou no CTA Team (equipe que autorizou, só leitura)
+  const MV = { onde: 'adm', pessoa: null, mtz: null };
+  const mvBox = () => MV.onde === 'adm' ? $('#adm-conteudo') : $('#tm-conteudo');
   // ---------- Matrizes de todos (só leitura para o administrador, com Observação) ----------
   async function desenharMatrizesAdm() {
-    const box = $('#adm-conteudo'); box.innerHTML = '<div class="vazio">Carregando…</div>';
+    const box = mvBox(); box.innerHTML = '<div class="vazio">Carregando…</div>';
     let r; try { r = await api('/api/matriz/adm/pessoas'); } catch (e) { box.innerHTML = `<div class="vazio">${esc(e.message)}</div>`; return; }
-    box.innerHTML = `<div class="tav-cab"><div><b>🎯 Matrizes de Eisenhower</b><span>Veja a matriz de cada pessoa (só leitura). Use "Observação" para deixar um recado: a pessoa recebe um alerta no CTA Team.</span></div></div>
+    const adm = MV.onde === 'adm';
+    box.innerHTML = `<div class="tav-cab"><div><b>🎯 ${adm ? 'Matrizes de Eisenhower' : 'Matrizes da minha equipe'}</b><span>${adm ? 'Veja a matriz de cada pessoa (só leitura). Use "Observação" para deixar um recado: a pessoa recebe um alerta no CTA Team.' : 'Pessoas abaixo de você na hierarquia que autorizaram a visualização da matriz delas (só leitura).'}</span></div>
+      ${adm ? '' : '<span class="mtz-acoes"><button type="button" class="btn-sec" data-mz-minha>← Minha matriz</button></span>'}</div>
       <input type="search" id="mtz-busca" class="mtz-busca" placeholder="🔎 Buscar pessoa…">
       <div class="mtz-pessoas">${r.pessoas.map(p => `<button type="button" class="mtz-pessoa" data-mtz-pessoa="${esc(p.usuario)}" data-nome="${esc(semAcento(p.nome))}">
         <span class="eis-av foto-p" data-foto="${esc(tmK(p.usuario))}" style="--c:${eisCor(p.usuario)}">${esc(eisIniciais(p.nome))}</span>
         <span class="mtz-p-txt"><b>${esc(p.nome)}</b><small>${esc(p.nivel)} · ${p.abertas} em aberto${p.concluidas ? ` · ${p.concluidas} concluída${p.concluidas === 1 ? '' : 's'}` : ''}</small></span>
-        ${p.observacoesPendentes ? `<span class="mtz-p-obs" title="Observações ainda sem ciente">👁️ ${p.observacoesPendentes}</span>` : ''}</button>`).join('') || '<div class="vazio">Ninguém com Matriz de Eisenhower ainda.</div>'}</div>`;
+        ${p.observacoesPendentes ? `<span class="mtz-p-obs" title="Observações ainda sem ciente">👁️ ${p.observacoesPendentes}</span>` : ''}</button>`).join('') || `<div class="vazio">${adm ? 'Ninguém com Matriz de Eisenhower ainda.' : 'Ninguém da sua equipe autorizou a visualização ainda.'}</div>`}</div>`;
     eisPreencherFotos(box);
     $('#mtz-busca').addEventListener('input', e => { const q = semAcento(e.target.value); box.querySelectorAll('.mtz-pessoa').forEach(b => b.classList.toggle('oculto', !!q && !b.dataset.nome.includes(q))); });
   }
   async function desenharMatrizAdm() {
-    const box = $('#adm-conteudo'); box.innerHTML = '<div class="vazio">Carregando…</div>';
-    try { ADM.mtz = await api('/api/matriz/adm/ver?u=' + encodeURIComponent(ADM.pessoa)); } catch (e) { box.innerHTML = `<div class="vazio">${esc(e.message)}</div>`; return; }
-    const abertas = ADM.mtz.tarefas.filter(t => !t.feito).map(mzTarefa), grupos = { q1: [], q2: [], q3: [], q4: [] };
+    const box = mvBox(); box.innerHTML = '<div class="vazio">Carregando…</div>';
+    try { MV.mtz = await api('/api/matriz/adm/ver?u=' + encodeURIComponent(MV.pessoa)); } catch (e) { box.innerHTML = `<div class="vazio">${esc(e.message)}</div>`; return; }
+    const abertas = MV.mtz.tarefas.filter(t => !t.feito).map(mzTarefa), grupos = { q1: [], q2: [], q3: [], q4: [] };
     for (const t of abertas) { const k = eisClassificar(t); grupos[k.q].push([t, k]); }
     for (const g of Object.values(grupos)) g.sort((x, y) => y[1].ordem - x[1].ordem);
     const card = ([t, k]) => { const [pc, pt] = eisPrazo(k.dias), al = mzAlertaDe(t), pr = MZ_PRI[t.prioridade] || MZ_PRI.media;
       return `<article class="eis-card mz-card ${t.nivel}${al ? ' mz-al-' + al.cor : ''}"><div class="eis-card-top"><span class="eis-crit mz-tag">${pr[2]}</span><span class="eis-prazo ${pc}">${pt}</span></div>
         <div class="eis-card-tit">${esc(t.titulo)}</div>${t.texto ? `<div class="mtz-det">${esc(t.texto)}</div>` : ''}
         ${(t.obs || []).length ? `<div class="mz-obs">${t.obs.slice(-4).reverse().map(o => `<div>${esc(o.texto)}</div>`).join('')}</div>` : ''}
-        <div class="adm-bts"><button type="button" class="btn-mini" data-mtz-obs="${esc(t.id)}">💬 Observação</button></div></article>`; };
-    box.innerHTML = `<div class="tav-cab"><div><b>🎯 Matriz de ${esc(ADM.mtz.pessoa.nome)}</b><span>${esc(ADM.mtz.pessoa.nivel)} · só leitura. Sua observação vira um alerta no CTA Team da pessoa e fica registrada na tarefa.</span></div>
-        <span class="mtz-acoes"><button type="button" class="btn-sec" data-mtz-voltar>← Todas as matrizes</button><button type="button" class="btn-primario" data-mtz-obs="">💬 Observação geral</button></span></div>
+        ${MV.onde === 'adm' ? `<div class="adm-bts"><button type="button" class="btn-mini" data-mtz-obs="${esc(t.id)}">💬 Observação</button></div>` : ''}</article>`; };
+    box.innerHTML = `<div class="tav-cab"><div><b>🎯 Matriz de ${esc(MV.mtz.pessoa.nome)}</b><span>${esc(MV.mtz.pessoa.nivel)} · só leitura.${MV.onde === 'adm' ? ' Sua observação vira um alerta no CTA Team da pessoa e fica registrada na tarefa.' : ' A pessoa autorizou a visualização pelos superiores.'}</span></div>
+        <span class="mtz-acoes"><button type="button" class="btn-sec" data-mtz-voltar>← ${MV.onde === 'adm' ? 'Todas as matrizes' : 'Minha equipe'}</button>${MV.onde === 'adm' ? '<button type="button" class="btn-primario" data-mtz-obs="">💬 Observação geral</button>' : ''}</span></div>
       <div class="eis"><div class="eis-grade">${['q1', 'q2', 'q3', 'q4'].map(id => `<section class="eis-q ${id}"><header class="eis-q-cab"><span class="eis-q-n">${EIS[id].n}</span><div class="eis-q-t"><b>${EIS[id].ic} ${EIS[id].t}</b><small>${EIS[id].s}</small></div><span class="eis-q-cont">${grupos[id].length}</span></header>
         <div class="eis-q-lista">${grupos[id].length ? grupos[id].map(card).join('') : '<div class="eis-vazio"><span>✨</span>Nada aqui.</div>'}</div></section>`).join('')}</div></div>
-      ${ADM.mtz.tarefas.some(t => t.feito) ? `<details class="tav-fechados"><summary>✅ Concluídas (${ADM.mtz.tarefas.filter(t => t.feito).length})</summary>${ADM.mtz.tarefas.filter(t => t.feito).map(t => `<div class="mz-feita"><span><b>${esc(t.titulo)}</b><small>concluída em ${new Date(t.feitoEm).toLocaleDateString('pt-BR')}</small></span></div>`).join('')}</details>` : ''}`;
+      ${MV.mtz.tarefas.some(t => t.feito) ? `<details class="tav-fechados"><summary>✅ Concluídas (${MV.mtz.tarefas.filter(t => t.feito).length})</summary>${MV.mtz.tarefas.filter(t => t.feito).map(t => `<div class="mz-feita"><span><b>${esc(t.titulo)}</b><small>concluída em ${new Date(t.feitoEm).toLocaleDateString('pt-BR')}</small></span></div>`).join('')}</details>` : ''}`;
   }
   function formNotaAdm(n) {
     $('#adm-nota-form').innerHTML = `<form class="tav-novo" id="adm-nota-f"><div class="tav-tit2">${n ? '✏️ Editar anotação' : '📝 Nova anotação de trabalho'}</div>
@@ -2351,16 +2356,16 @@
     const aba = t.closest('.adm-aba'); if (aba) { ADM.aba = aba.dataset.adm; return carregarAdmin(); }
     const f = t.closest('[data-adm-filtro]'); if (f) { ADM.filtro = f.dataset.admFiltro; return desenharMsgsAdm(); }
     if (t.closest('[data-adm-depois]')) { $('#adm-msg').textContent = '⏳ O pedido fica em aberto para você decidir depois.'; t.closest('.adm-item')?.classList.remove('nova'); return; }
-    const mp = t.closest('[data-mtz-pessoa]'); if (mp) { ADM.pessoa = mp.dataset.mtzPessoa; return desenharMatrizAdm(); }
-    if (t.closest('[data-mtz-voltar]')) { ADM.pessoa = null; return desenharMatrizesAdm(); }
+    const mp = t.closest('[data-mtz-pessoa]'); if (mp) { MV.onde = 'adm'; MV.pessoa = mp.dataset.mtzPessoa; return desenharMatrizAdm(); }
+    if (t.closest('[data-mtz-voltar]')) { MV.onde = 'adm'; MV.pessoa = null; return desenharMatrizesAdm(); }
     const ob = t.closest('[data-mtz-obs]');
     if (ob) {
-      const tid = ob.dataset.mtzObs, tf = (ADM.mtz?.tarefas || []).find(x => x.id === tid);
-      const v = await dialogo({ titulo: '💬 Observação do administrador', texto: `${tf ? `Tarefa: <b>${esc(tf.titulo)}</b><br>` : 'Observação geral sobre a matriz de '}<b>${esc(ADM.mtz.pessoa.nome)}</b>. A pessoa recebe um alerta no CTA Team.`,
+      const tid = ob.dataset.mtzObs, tf = (MV.mtz?.tarefas || []).find(x => x.id === tid);
+      const v = await dialogo({ titulo: '💬 Observação do administrador', texto: `${tf ? `Tarefa: <b>${esc(tf.titulo)}</b><br>` : 'Observação geral sobre a matriz de '}<b>${esc(MV.mtz.pessoa.nome)}</b>. A pessoa recebe um alerta no CTA Team.`,
         extra: '<textarea id="mtz-obs-txt" rows="3" maxlength="1000" placeholder="Escreva a observação" style="width:100%;box-sizing:border-box;margin-top:10px"></textarea>', botoes: [['nao', 'Cancelar'], ['sim', 'Enviar observação', 'primario']] });
       const txt = document.querySelector('#mtz-obs-txt')?.value || ''; if (v !== 'sim' || !txt.trim()) return;
-      try { await api('/api/matriz/adm/observar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ usuario: ADM.mtz.pessoa.usuario, id: tid || '', texto: txt }) });
-        $('#adm-msg').textContent = `✅ Observação enviada para ${ADM.mtz.pessoa.nome}.`; await desenharMatrizAdm(); }
+      try { await api('/api/matriz/adm/observar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ usuario: MV.mtz.pessoa.usuario, id: tid || '', texto: txt }) });
+        $('#adm-msg').textContent = `✅ Observação enviada para ${MV.mtz.pessoa.nome}.`; await desenharMatrizAdm(); }
       catch (er) { $('#adm-msg').textContent = er.message; }
       return;
     }
@@ -4486,8 +4491,11 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   document.addEventListener('dragover', e => { const q = e.target.closest?.('.eis-q'); if (!q || !e.dataTransfer.types.includes('text/eis')) return; e.preventDefault(); document.querySelectorAll('.eis-q.alvo').forEach(x => x !== q && x.classList.remove('alvo')); q.classList.add('alvo'); });
   document.addEventListener('drop', e => { const q = e.target.closest?.('.eis-q'); const id = e.dataTransfer.getData('text/eis'); if (!q || !id) return; e.preventDefault(); q.classList.remove('alvo'); eisMoverPara(id, q.dataset.eisQ); });
   function desenharMatrizTeam(box) {
-    box.innerHTML = `<div class="tav-cab eis-cab"><div><b>🎯 Matriz de Eisenhower</b><span>Controle individual: só você preenche e só você vê. Suas tarefas separadas pelo prazo: 15, 30, 60 e 90 dias. Arraste um cartão para mudar o prazo.</span></div>
-        <button type="button" class="btn-primario" data-mz-nova>📝 Nova tarefa</button></div>
+    if (TM.mzVer) { MV.onde = 'team'; return MV.pessoa ? desenharMatrizAdm() : desenharMatrizesAdm(); }
+    const vis = !!(TM.mz && TM.mz.visivel), eq = (TM.mz && TM.mz.equipe) || 0;
+    box.innerHTML = `<div class="tav-cab eis-cab"><div><b>🎯 Matriz de Eisenhower</b><span>Controle individual: só você preenche. Suas tarefas separadas pelo prazo: 15, 30, 60 e 90 dias. Arraste um cartão para mudar o prazo.</span></div>
+        <span class="mtz-acoes">${eq ? `<button type="button" class="btn-sec" data-mz-equipe>👥 Matrizes da equipe (${eq})</button>` : ''}<button type="button" class="btn-primario" data-mz-nova>📝 Nova tarefa</button></span></div>
+      <label class="mz-visivel ${vis ? 'on' : ''}"><input type="checkbox" data-mz-visivel ${vis ? 'checked' : ''}><span><b>👁️ Autorizar visualização</b><small>${vis ? 'Seu superior imediato e quem está acima dele na hierarquia podem ver sua matriz (só leitura). Desmarque para voltar a ser só sua.' : 'Marque para que seu superior imediato e quem está acima dele na hierarquia possam ver sua matriz (só leitura).'}</small></span></label>
       ${htmlAlertasMz('matriz')}
       <div id="mz-form"></div>
       <div class="eis-barra">
@@ -4877,9 +4885,23 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     try { TM.dados = await api('/api/team/contrato', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'apagar', contrato: { id } }) }); desenharTeam(); $('#tm-msg').textContent = 'Contrato excluído.'; }
     catch (e) { $('#tm-msg').textContent = e.message; }
   }
+  $('#tela-team').addEventListener('change', async ev => {
+    const cb = ev.target.closest('[data-mz-visivel]'); if (!cb) return;
+    cb.disabled = true;
+    try { await api('/api/matriz', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'visibilidade', ativo: cb.checked }) });
+      TM.mz.visivel = cb.checked; desenharTeam(); $('#tm-msg').textContent = cb.checked ? '👁️ Visualização autorizada para os seus superiores.' : '🔒 Sua matriz voltou a ser só sua.'; }
+    catch (e) { cb.checked = !cb.checked; cb.disabled = false; $('#tm-msg').textContent = e.message; }
+  });
   $('#tela-team').addEventListener('click', ev => {
     const t = ev.target;
-    const aba = t.closest('.tm-aba'); if (aba) { TM.aba = aba.dataset.tm; desenharTeam(); return; }
+    // Matrizes da equipe (quem autorizou a visualização), só leitura
+    if (t.closest('[data-mz-equipe]')) { TM.mzVer = true; MV.pessoa = null; return desenharTeam(); }
+    if (t.closest('[data-mz-minha]')) { TM.mzVer = false; MV.pessoa = null; return desenharTeam(); }
+    if (TM.mzVer && t.closest('#tm-conteudo')) {
+      const mp = t.closest('[data-mtz-pessoa]'); if (mp) { MV.onde = 'team'; MV.pessoa = mp.dataset.mtzPessoa; return desenharMatrizAdm(); }
+      if (t.closest('[data-mtz-voltar]')) { MV.onde = 'team'; MV.pessoa = null; return desenharMatrizesAdm(); }
+    }
+    const aba = t.closest('.tm-aba'); if (aba) { TM.aba = aba.dataset.tm; TM.mzVer = false; MV.pessoa = null; desenharTeam(); return; }
     const nv = t.closest('.tm-nivel'); if (nv) { TM.nivel = nv.dataset.nivel; desenharTeam(); return; }
     const ir = t.closest('[data-tm-ir]'); if (ir) { TM.aba = ir.dataset.tmIr; desenharTeam(); return; }
     const sub = t.closest('.tm-sub'); if (sub) { TM.sub[TM.nivel] = sub.dataset.sub; desenharTeam(); return; }

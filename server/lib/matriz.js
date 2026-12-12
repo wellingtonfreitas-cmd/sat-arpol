@@ -19,24 +19,44 @@ async function listar(u) {
   exigir(u);
   const d = await loja.ler();
   // observações que os administradores deixaram para esta pessoa (alerta no CTA Team até ela dar ciente)
-  return { tarefas: (d.porUsuario || {})[k(u.usuario)] || [], observacoes: ((d.avisos || {})[k(u.usuario)] || []) };
+  let equipe = 0; try { equipe = (await visiveisPara(u, d)).length; } catch { /* sem lista de pessoas: só esconde o botão */ }
+  return { tarefas: (d.porUsuario || {})[k(u.usuario)] || [], observacoes: ((d.avisos || {})[k(u.usuario)] || []), visivel: !!(d.visivel || {})[k(u.usuario)], equipe };
+}
+
+// ---------- Visualização autorizada pela própria pessoa: superior imediato e quem está acima dele ----------
+// Cadeia de superiores (campo "superior" do cadastro), subindo até o topo.
+function cadeiaSuperiores(login, lista) {
+  const por = new Map(lista.map(p => [k(p.usuario), p])), fora = new Set(), saida = [];
+  let atual = por.get(k(login));
+  while (atual && atual.superior && !fora.has(k(atual.superior))) { const s = k(atual.superior); fora.add(s); saida.push(s); atual = por.get(s); }
+  return saida;
+}
+async function visiveisPara(u, d, lista) {
+  lista = lista || await auth.listarPublico();
+  const vis = d.visivel || {};
+  return lista.filter(p => !p.excluido && vis[k(p.usuario)] && k(p.usuario) !== k(u.usuario) && auth.abasTeam(p).includes('matriz') && cadeiaSuperiores(p.usuario, lista).includes(k(u.usuario)));
 }
 
 // ---------- Administradores: veem a matriz de qualquer pessoa (só leitura) e deixam observações ----------
 const ehAdmin = u => u && u.nivel === 'admin';
 async function pessoasAdm(u) {
-  if (!ehAdmin(u)) throw Object.assign(new Error('Só o CTA Administrador.'), { status: 403 });
-  const d = await loja.ler(), lista = await auth.listarPublico();
-  return { pessoas: lista.filter(p => !p.excluido && auth.abasTeam(p).includes('matriz')).map(p => {
+  const d = await loja.ler(), lista = await auth.listarPublico(), adm = ehAdmin(u);
+  if (!adm) exigir(u);
+  const base = adm ? lista.filter(p => !p.excluido && auth.abasTeam(p).includes('matriz')) : await visiveisPara(u, d, lista);
+  return { admin: adm, pessoas: base.map(p => {
     const t = (d.porUsuario || {})[k(p.usuario)] || [];
     return { usuario: p.usuario, nome: p.nome || p.usuario, nivel: perfis.ROTULO[p.nivel] || p.nivel, abertas: t.filter(x => !x.feito).length, concluidas: t.filter(x => x.feito).length,
-      observacoesPendentes: ((d.avisos || {})[k(p.usuario)] || []).length };
+      observacoesPendentes: ((d.avisos || {})[k(p.usuario)] || []).length, visivel: !!(d.visivel || {})[k(p.usuario)] };
   }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) };
 }
 async function verAdm(login, u) {
-  if (!ehAdmin(u)) throw Object.assign(new Error('Só o CTA Administrador.'), { status: 403 });
-  const d = await loja.ler(), p = (await auth.listarPublico()).find(x => k(x.usuario) === k(login));
+  const d = await loja.ler(), lista = await auth.listarPublico(), p = lista.find(x => k(x.usuario) === k(login));
   if (!p) throw new Error('Pessoa não encontrada.');
+  if (!ehAdmin(u)) {
+    exigir(u);
+    if (!(await visiveisPara(u, d, lista)).some(x => k(x.usuario) === k(login)))
+      throw Object.assign(new Error('Essa pessoa não autorizou a visualização da matriz, ou você não está acima dela na hierarquia.'), { status: 403 });
+  }
   return { pessoa: { usuario: p.usuario, nome: p.nome || p.usuario, nivel: perfis.ROTULO[p.nivel] || p.nivel }, tarefas: (d.porUsuario || {})[k(p.usuario)] || [] };
 }
 async function observarAdm({ usuario, id, texto }, u) {
@@ -72,6 +92,11 @@ async function acao(dados, u) {
         lista.push(nova); saida.tarefa = nova;
       } else { const t = achar(); if ((t.quando || '') !== campos.quando) delete t.alertas; Object.assign(t, campos); }
     } else if (a === 'prazo') { const t = achar(), q = dataOuVazio(dados.quando); if ((t.quando || '') !== q) delete t.alertas; t.quando = q; }
+    else if (a === 'visibilidade') {
+      // a própria pessoa autoriza (ou retira) a visualização pelos superiores na hierarquia
+      d.visivel = d.visivel || {}; if (dados.ativo) d.visivel[eu] = new Date().toISOString(); else delete d.visivel[eu];
+      saida.visivel = !!dados.ativo;
+    }
     else if (a === 'ciente-obs') {
       // a pessoa confirma que viu a observação do administrador
       d.avisos = d.avisos || {}; d.avisos[eu] = (d.avisos[eu] || []).filter(x => x.id !== dados.id);
