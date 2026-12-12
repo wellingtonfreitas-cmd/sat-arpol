@@ -536,9 +536,31 @@ const servidor = http.createServer(async (req, res) => {
           return enviar(res, 200, { conteudos: await db.selecionar('documentos',
             'select=id,tipo,titulo,marca,modelo,equipamento,status,erro,paginas,duracao_seg,criado_por,criado_em&tipo=neq.caso&order=criado_em.desc&limit=300') });
         }
+        // Vídeo/áudio em buffer: o aparelho manda o áudio em partes; nada fica guardado, só o texto
+        if (rota.startsWith('/api/moderador/midia/') && req.method === 'POST') {
+          if (!db.ativo) return semBanco();
+          if (!require('./lib/google').usar() && !process.env.OPENAI_API_KEY) return enviar(res, 400, { erro: 'A transcrição precisa da chave do Google (GOOGLE_API_KEY) no servidor.' });
+          try {
+            if (rota === '/api/moderador/midia/iniciar') {
+              const meta = await lerJson(req, 8000);
+              if (!meta.titulo) return enviar(res, 400, { erro: 'Informe o título.' });
+              const doc = await baseDados.midiaIniciar(meta, usuario.usuario);
+              console.log(`[CTA] ${meta.tipo === 'audio' ? 'áudio' : 'vídeo'} em partes iniciado por ${usuario.usuario}: "${meta.titulo}" (${Number(meta.partes) || '?'} partes)`);
+              return enviar(res, 200, { ok: true, id: doc.id });
+            }
+            if (rota === '/api/moderador/midia/parte') {
+              const audio = await lerCorpo(req, 14 * 1024 * 1024);
+              return enviar(res, 200, { ok: true, ...await baseDados.midiaParte(url.searchParams.get('id'), Number(url.searchParams.get('i')) || 0, Number(url.searchParams.get('inicio')) || 0, audio, req.headers['content-type'] || 'audio/wav') });
+            }
+            if (rota === '/api/moderador/midia/concluir') { const d = await lerJson(req, 4000); return enviar(res, 200, await baseDados.midiaConcluir(d.id, d)); }
+          } catch (e) {
+            if (e.limite) return enviar(res, 429, { erro: e.diaria ? 'A cota gratuita diária do Google acabou. Ela volta amanhã.' : 'O Google limitou o uso agora.', diaria: !!e.diaria });
+            return enviar(res, 400, { erro: e.message });
+          }
+        }
         if (rota === '/api/moderador/conteudo' && req.method === 'POST') {
           if (!db.ativo) return semBanco();
-          if (!process.env.OPENAI_API_KEY) return enviar(res, 400, { erro: 'A base precisa da OPENAI_API_KEY (busca inteligente e transcrição).' });
+          if (!require('./lib/google').usar() && !process.env.OPENAI_API_KEY) return enviar(res, 400, { erro: 'A base precisa da chave do Google (GOOGLE_API_KEY) no servidor (busca inteligente e transcrição).' });
           const meta = JSON.parse(Buffer.from(String(req.headers['x-meta'] || ''), 'base64').toString('utf8') || '{}');
           if ((!meta.titulo && meta.tipo !== 'pasta') || !['manual', 'audio', 'video', 'nota', 'pasta'].includes(meta.tipo)) return enviar(res, 400, { erro: 'Informe o tipo e o título.' });
           const buffer = Number(req.headers['content-length'] || 0) > 0 ? await lerCorpo(req, 50 * 1024 * 1024) : null;

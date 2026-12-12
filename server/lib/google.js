@@ -189,16 +189,24 @@ async function transcrever(audio, tipo = 'audio/webm', dica = '', rapido = false
 }
 // transcrição de vídeo/áudio longo com o segundo de início de cada trecho
 async function transcreverComTempo(audio, tipo = 'audio/mpeg', dica = '') {
-  const model = await modelo('texto');
-  const j = await chamar(model, 'generateContent', {
+  // tenta os modelos de texto em ordem (cada um tem a sua cota gratuita)
+  const lista = await modelosTexto(), erros = []; let j;
+  for (const [i, model] of lista.entries()) {
+    try { j = await chamar(model, 'generateContent', corpoTranscricao(audio, tipo, dica), i === lista.length - 1 ? 2 : 1); break; }
+    catch (e) { erros.push(e); if (!e.status || ![404, 400, 429, 503].includes(e.status)) throw e; }
+  }
+  if (!j) throw erroPrincipal(erros);
+  try { const d = JSON.parse(textoDe(j)); return { duration: d.duracao || 0, segments: d.segmentos || [], text: (d.segmentos || []).map(s => s.text).join(' ') }; }
+  catch { const t = textoDe(j); return { duration: 0, segments: [{ start: 0, end: 0, text: t }], text: t }; }
+}
+function corpoTranscricao(audio, tipo, dica) {
+  return {
     contents: [{ role: 'user', parts: [
       { inlineData: { mimeType: tipo, data: Buffer.from(audio).toString('base64') } },
       { text: `Transcreva o áudio em português do Brasil, em trechos de até ~1 minuto. Responda só JSON: {"duracao":segundos,"segmentos":[{"start":segundo_inicial,"end":segundo_final,"text":"fala"}]}.${dica ? ' Vocabulário: ' + dica : ''}` },
     ] }],
     generationConfig: { responseMimeType: 'application/json' },
-  });
-  try { const d = JSON.parse(textoDe(j)); return { duration: d.duracao || 0, segments: d.segmentos || [], text: (d.segmentos || []).map(s => s.text).join(' ') }; }
-  catch { const t = textoDe(j); return { duration: 0, segments: [{ start: 0, end: 0, text: t }], text: t }; }
+  };
 }
 
 // ---------- fala (texto → voz) ----------

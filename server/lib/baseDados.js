@@ -98,11 +98,11 @@ function cabecalhoDoc(d) {
   return [d.titulo, d.marca, d.modelo, d.equipamento, d.assunto].filter(Boolean).join(' | ');
 }
 
-async function gravarTrechos(doc, trechos) {
+async function gravarTrechos(doc, trechos, ordemBase = 0) {
   // O cabeçalho (título/marca/modelo) entra no vetor para melhorar a busca
   const vetores = await gerarVetores(trechos.map(t => `${cabecalhoDoc(doc)}\n${t.texto}`));
   const linhas = trechos.map((t, i) => ({
-    documento_id: doc.id, ordem: i, pagina: t.pagina ?? null, inicio_seg: t.inicio_seg ?? null,
+    documento_id: doc.id, ordem: ordemBase + i, pagina: t.pagina ?? null, inicio_seg: t.inicio_seg ?? null,
     texto: t.texto, embedding: paraPg(vetores[i]),
   }));
   for (let i = 0; i < linhas.length; i += 100) await db.inserir('trechos', linhas.slice(i, i + 100), { retornar: false });
@@ -148,7 +148,8 @@ async function cadastrar(meta, { buffer, nomeArquivo, tipoArquivo, obter } = {},
     equipamento: meta.equipamento || null, assunto: meta.assunto || null,
     origem: meta.link || nomeArquivo || null, status: 'processando', criado_por: usuario,
   }]);
-  if (buffer) {
+  // áudio e vídeo: só o texto vai para o banco (o arquivo original não é guardado, para não gastar o armazenamento)
+  if (buffer && !['audio', 'video'].includes(tipo)) {
     const caminho = `${tipo}/${doc.id}${path.extname(nomeArquivo || '') || ''}`;
     await db.enviarArquivo(caminho, buffer, tipoArquivo);
     await db.atualizar('documentos', `id=eq.${doc.id}`, { arquivo: caminho });
@@ -263,4 +264,47 @@ async function listarTranscricoes(desde) {
     texto: (porDoc[d.id] || []).sort((a, b) => a.ordem - b.ordem).map(t => t.texto).join('') }));
 }
 
-module.exports = { reindexarSeMudou, REIDX, ativo: () => db.ativo, gravarTrechos, cadastrar, buscar, registrarMensagens, registrarLacuna, aprovarCaso, extrairPdf, picotar, salvarTranscricao, listarTranscricoes };
+// ---------------- vídeo/áudio em buffer (enviado em partes pelo aparelho) ----------------
+// O aparelho tira o áudio do vídeo e manda partes curtas (WAV 16 kHz mono). Nada é guardado: cada parte é
+// transcrita, vira blocos de texto com o segundo de início e vai para a tabela "trechos" do Supabase.
+const DICA = 'VRV, VRF, Daikin, condensadora, evaporadora, compressor, R-410A, R-32, superaquecimento, sub-resfriamento, vácuo';
+async function midiaIniciar(meta, usuario) {
+  const [doc] = await db.inserir('documentos', [{
+    tipo: meta.tipo === 'audio' ? 'audio' : 'video', titulo: meta.titulo, marca: meta.marca || null, modelo: meta.modelo || null,
+    equipamento: meta.equipamento || null, assunto: meta.assunto || null, origem: meta.link || meta.arquivo || null,
+    status: 'processando', criado_por: usuario,
+  }]);
+  return doc;
+}
+async function midiaParte(id, indice, inicioSeg, audio, tipo = 'audio/wav') {
+  const [doc] = await db.selecionar('documentos', `select=id,titulo,marca,modelo,equipamento,assunto,tipo&id=eq.${db.q(id)}`);
+  if (!doc) throw new Error('Conteúdo não encontrado.');
+  let res;
+  if (require('./google').usar()) res = await require('./google').transcreverComTempo(audio, tipo, DICA);
+  else {
+    const arq = path.join(os.tmpdir(), `cta-parte-${Date.now()}.wav`); fs.writeFileSync(arq, audio);
+    try { res = await transcreverParte(arq); } finally { fs.rmSync(arq, { force: true }); }
+  }
+  const blocos = []; let atual = null;
+  for (const s of res.segments || [{ start: 0, text: res.text }]) {
+    const ini = Math.floor(Number(s.start) || 0) + inicioSeg;
+    if (!atual || ini - atual.inicio_seg > 60) { if (atual) blocos.push(atual); atual = { inicio_seg: ini, texto: '' }; }
+    atual.texto += String(s.text || '').trim() + ' ';
+  }
+  if (atual) blocos.push(atual);
+  const trechos = [];
+  blocos.filter(b => b.texto.trim().length > 15).forEach(b => trechos.push(...picotar(b.texto, { inicio_seg: b.inicio_seg })));
+  if (trechos.length) await gravarTrechos(doc, trechos, indice * 1000);
+  return { trechos: trechos.length };
+}
+async function midiaConcluir(id, { duracao, erro } = {}) {
+  const tem = (await db.selecionar('trechos', `select=id&documento_id=eq.${db.q(id)}&limit=1`).catch(() => [])).length > 0;
+  await db.atualizar('documentos', `id=eq.${db.q(id)}`, { status: tem ? 'pronto' : 'erro', duracao_seg: Math.round(Number(duracao) || 0) || null,
+    erro: erro ? String(erro).slice(0, 500) : tem ? null : 'Nenhuma fala encontrada no áudio.' });
+  const [doc] = await db.selecionar('documentos', `select=tipo,titulo&id=eq.${db.q(id)}`);
+  if (doc?.tipo === 'video') require('./conhecimento').carregar().catch(() => {});
+  console.log(`[CTA] mídia em partes ${tem ? 'pronta' : 'sem texto'}: "${doc?.titulo}"${erro ? ' (' + erro + ')' : ''}`);
+  return { ok: true, pronto: tem };
+}
+
+module.exports = { midiaIniciar, midiaParte, midiaConcluir, reindexarSeMudou, REIDX, ativo: () => db.ativo, gravarTrechos, cadastrar, buscar, registrarMensagens, registrarLacuna, aprovarCaso, extrairPdf, picotar, salvarTranscricao, listarTranscricoes };

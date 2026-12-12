@@ -2017,3 +2017,4 @@ button.mz-vazio:hover { background: color-mix(in srgb, var(--qc) 8%, transparent
 #sp-est.ativo { display: block; }
 .sp-est-box { height: 100%; }
 .sp-est-frame { display: block; width: 100%; height: calc(100vh - 150px); min-height: 520px; border: 0; border-radius: 14px; background: transparent; }
+.ct-dica { color: var(--suave, #7d9db1); font-size: 12px; line-height: 1.4; }

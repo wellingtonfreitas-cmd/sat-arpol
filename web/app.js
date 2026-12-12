@@ -1733,8 +1733,17 @@
     if (meta.tipo === 'pasta' && !meta.link) return msgMod('Cole o link da pasta da nuvem.', true);
     if (meta.tipo !== 'pasta' && !meta.titulo) return msgMod('Informe o título.', true);
     if (!arq && !meta.texto && !meta.link) return msgMod('Escolha um arquivo, cole um link ou escreva o texto.', true);
+    const botao = e.submitter || $('#form-conteudo button[type=submit]');
+    // vídeo/áudio: o aparelho tira o áudio e manda em partes (buffer); o arquivo original não é enviado nem guardado
+    const ehMidia = arq && (['audio', 'video'].includes(meta.tipo) || /^(audio|video)\//.test(arq.type) || /\.(mp4|mov|m4v|webm|mkv|avi|3gp|mp3|m4a|wav|ogg|opus|aac|flac)$/i.test(arq.name));
+    if (ehMidia) {
+      if (!['audio', 'video'].includes(meta.tipo)) meta.tipo = /^audio\//.test(arq.type) || /\.(mp3|m4a|wav|ogg|opus|aac|flac)$/i.test(arq.name) ? 'audio' : 'video';
+      botao.disabled = true;
+      enviarMidiaEmPartes(arq, meta).then(ok => { if (ok) { e.target.reset(); carregarConteudos(); } }).finally(() => { botao.disabled = false; });
+      return;
+    }
     if (arq && arq.size > 50 * 1024 * 1024) return msgMod('Arquivo maior que 50 MB. Divida em partes ou comprima.', true);
-    const botao = e.submitter || $('#form-conteudo button[type=submit]'); botao.disabled = true;
+    botao.disabled = true;
     const xhr = new XMLHttpRequest();
     xhr.open('POST', API + '/api/moderador/conteudo');
     xhr.setRequestHeader('authorization', 'Bearer ' + token);
@@ -1753,6 +1762,73 @@
     xhr.onerror = () => { botao.disabled = false; $('#ct-barra').classList.add('oculto'); msgMod('Falha de conexão no envio.', true); };
     xhr.send(arq || null);
   });
+
+  // ---------- Vídeo/áudio em buffer: transcrição grátis, sem guardar o arquivo ----------
+  // 1) decodifica o áudio no próprio aparelho já em 16 kHz; 2) junta os canais (mono); 3) manda partes de 5 min (WAV)
+  // 4) o servidor transcreve cada parte (Google) e grava os blocos de texto no Supabase; o vídeo nunca sai do aparelho.
+  const MIDIA_PARTE_SEG = 300;
+  function wav16(amostras, taxa) {
+    const n = amostras.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const txt = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    txt(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); txt(8, 'WAVE'); txt(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, taxa, true); v.setUint32(28, taxa * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); txt(36, 'data'); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) { const s = Math.max(-1, Math.min(1, amostras[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+  async function decodificarAudio(arq) {
+    let dados = await arq.arrayBuffer();
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    let ctx; try { ctx = new Ctx({ sampleRate: 16000 }); } catch { ctx = new Ctx(); }
+    try { return await new Promise((ok, erro) => { const p = ctx.decodeAudioData(dados, ok, erro); if (p && p.then) p.then(ok, erro); }); }
+    finally { dados = null; try { ctx.close(); } catch {} }
+  }
+  function parteMono(audio, ini, fim) {
+    // mistura os canais e (se o aparelho não decodificou em 16 kHz) reduz a taxa para 16 kHz
+    const taxa = audio.sampleRate, alvo = 16000, passo = taxa / alvo, can = [];
+    for (let c = 0; c < audio.numberOfChannels; c++) can.push(audio.getChannelData(c));
+    const a0 = Math.floor(ini * taxa), a1 = Math.min(audio.length, Math.floor(fim * taxa)), n = Math.floor((a1 - a0) / passo), out = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const k = a0 + Math.floor(i * passo); let s = 0; for (const ch of can) s += ch[k]; out[i] = s / can.length; }
+    return wav16(out, alvo);
+  }
+  async function enviarMidiaEmPartes(arq, meta) {
+    const barra = $('#ct-barra'), fio = $('#ct-barra i');
+    const pausaMs = ms => new Promise(r => setTimeout(r, ms));
+    barra.classList.remove('oculto'); fio.style.width = '2%';
+    msgMod('🎧 Tirando o áudio do arquivo neste aparelho (o vídeo não é enviado)…');
+    let audio;
+    try { audio = await decodificarAudio(arq); }
+    catch { barra.classList.add('oculto'); msgMod('Não consegui tirar o áudio deste arquivo neste aparelho (formato não suportado ou vídeo longo demais para a memória). Tente no computador ou divida o vídeo.', true); return false; }
+    const duracao = audio.duration, partes = Math.max(1, Math.ceil(duracao / MIDIA_PARTE_SEG));
+    let id;
+    try { ({ id } = await api('/api/moderador/midia/iniciar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...meta, partes, duracao }) })); }
+    catch (e) { barra.classList.add('oculto'); msgMod(e.message, true); return false; }
+    let erroFinal = '';
+    for (let i = 0; i < partes; i++) {
+      const ini = i * MIDIA_PARTE_SEG, fim = Math.min(duracao, ini + MIDIA_PARTE_SEG);
+      const corpo = parteMono(audio, ini, fim);
+      let feito = false;
+      for (let tent = 1; tent <= 5 && !feito; tent++) {
+        msgMod(`📝 Transcrevendo parte ${i + 1} de ${partes} (${fmtTempo(ini)}–${fmtTempo(fim)})${tent > 1 ? ` · tentativa ${tent}` : ''}…`);
+        try {
+          const r = await fetch(`${API}/api/moderador/midia/parte?id=${encodeURIComponent(id)}&i=${i}&inicio=${Math.floor(ini)}`, { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'audio/wav' }, body: corpo });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok) { feito = true; break; }
+          if (r.status === 429 && d.diaria) { erroFinal = `Transcrito até ${fmtTempo(ini)}: ${d.erro}`; break; }
+          if (r.status === 429 || r.status >= 500) { await pausaMs(Math.min(60000, 15000 * tent)); continue; }   // limite por minuto: espera e tenta de novo
+          erroFinal = d.erro || `Falha na parte ${i + 1} (${r.status}).`; break;
+        } catch { await pausaMs(5000 * tent); }
+      }
+      if (!feito && !erroFinal) erroFinal = `A parte ${i + 1} não pôde ser transcrita agora.`;
+      if (erroFinal && /cota gratuita diária/.test(erroFinal)) break;
+      fio.style.width = Math.round((i + 1) / partes * 100) + '%';
+    }
+    audio = null;
+    try { await api('/api/moderador/midia/concluir', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, duracao, erro: erroFinal }) }); } catch {}
+    barra.classList.add('oculto'); fio.style.width = '0';
+    msgMod(erroFinal ? '⚠️ ' + erroFinal : `✅ Pronto! ${partes} parte(s) transcritas e gravadas na base. O vídeo não foi guardado, só o texto.`, !!erroFinal);
+    return !erroFinal;
+  }
+  const fmtTempo = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(ss).padStart(2, '0'); };
 
   async function carregarCasos() {
     const box = $('#lista-casos'); box.innerHTML = '<div class="vazio">Carregando…</div>';
