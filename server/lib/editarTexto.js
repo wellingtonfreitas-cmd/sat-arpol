@@ -1,5 +1,6 @@
 // Edita um arquivo de texto com a OpenAI: recebe o conteúdo e o pedido e devolve o texto completo já editado.
 // O arquivo em si é aberto e substituído no aparelho do usuário (o servidor só vê o texto, não guarda nada).
+const { antesDaApi } = require('./pausa');
 const LIMITE = 200000; // caracteres
 const MODELOS = [process.env.OPENAI_MODELO_TEXTO, 'gpt-5-mini', 'gpt-4.1-mini', 'gpt-4o-mini'].filter(Boolean);
 
@@ -13,7 +14,6 @@ Aplique EXATAMENTE o pedido ao arquivo e devolva SOMENTE o conteúdo completo do
 async function editarTexto({ nome = '', texto = '', pedido = '' }) {
   const chave = process.env.OPENAI_API_KEY;
   if (!chave && !require('./google').usar()) throw new Error('a edição de arquivos precisa da GOOGLE_API_KEY (ou OPENAI_API_KEY) no servidor.');
-const { antesDaApi } = require('./pausa');
   texto = String(texto); pedido = String(pedido || '').trim();
   if (!pedido) throw new Error('Diga o que fazer no arquivo (ex.: "corrija a ortografia").');
   if (!texto.trim()) throw new Error('O arquivo está vazio.');

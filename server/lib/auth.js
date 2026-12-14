@@ -293,6 +293,8 @@ async function gerenciar(dados, quem) {
       mudarPerfil = p => { for (const k of Object.keys(p)) delete p[k]; p.nivel = nivel; if (sup) p.superior = sup; p.criadoPor = quemObj.usuario; p.criadoEm = new Date().toISOString(); if (cel) p.celular = cel; if (mail) p.email = mail; };
       // dados do primeiro acesso, para enviar por WhatsApp / e-mail depois de salvar
       dados._boasVindas = (cel || mail) ? { usuario: u.usuario, nome: u.nome, celular: cel, email: mail, senha: senhaIni, senhaPadrao: SENHA_PADRAO } : null;
+      // login reaproveitado de um cadastro excluído: a foto antiga não volta no cadastro novo
+      try { const fotos = require('./fotos'); if ((await fotos.indice())[u.usuario.toLowerCase().replace(/[^a-z0-9_.-]/g, '')]) await fotos.definir(u.usuario, ''); } catch (e) { console.warn('[CTA] foto antiga do login não foi limpa:', e.message); }
       break;
     }
     case 'modulos': {
@@ -381,6 +383,8 @@ async function gerenciar(dados, quem) {
       cache = { quando: 0, lista: null };
       if (apagou) await perfis.apagarPerfil(u.usuario);
       else { u.ativo = false; await salvarUsuario(u); await perfis.mudarPerfil(u.usuario, p => { p.excluido = true; p.sessao = (p.sessao || 0) + 1; }); }
+      // a foto sai junto: um cadastro novo com o mesmo login não herda a foto antiga
+      if (apagou) try { await require('./fotos').definir(u.usuario, ''); } catch (e) { console.warn('[CTA] foto do usuário excluído ficou:', e.message); }
       // quem tinha essa pessoa como chefe fica sem chefe
       for (const [k, p] of Object.entries(await perfis.todosPerfis())) if (p.superior && p.superior.toLowerCase() === u.usuario.toLowerCase()) await perfis.mudarPerfil(k, q => { delete q.superior; });
       return listarPublico();

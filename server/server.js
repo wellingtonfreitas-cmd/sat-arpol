@@ -234,12 +234,13 @@ const servidor = http.createServer(async (req, res) => {
       // ----- Daqui para baixo, só usuários logados -----
       const usuario = await auth.usuarioDaRequisicao(req);
       if (!usuario) return enviar(res, 401, { erro: 'Sessão expirada. Faça login novamente.', login: true });
-      if (excedeu(contagem, usuario.usuario, 60)) return enviar(res, 429, { erro: 'Muitas solicitações. Aguarde um minuto.' });
+      // fotos (uma por pessoa em Cadastros, Crachás e Matriz) não contam: com muita gente, só elas passavam de 60 por minuto
+      if (!(rota === '/api/usuarios/foto' && req.method === 'GET') && excedeu(contagem, usuario.usuario, 240)) return enviar(res, 429, { erro: 'Muitas solicitações. Aguarde um minuto.' });
 
       // quem está com o CTA aberto agora (bolinha "online" em Cadastros): atualizado a cada pedido do app
       vistos.set(usuario.usuario.toLowerCase(), Date.now());
       if (rota === '/api/ping') { if (url.searchParams.get('saindo')) vistos.delete(usuario.usuario.toLowerCase()); return enviar(res, 200, { ok: true }); }
-      if (rota === '/api/eu') { auth.registrarAcesso(usuario.usuario, false); return enviar(res, 200, usuario); }
+      if (rota === '/api/eu') { auth.registrarAcesso(usuario.usuario, false); return enviar(res, 200, { ...usuario, abasTeam: auth.abasTeam(usuario) }); }
       if (rota === '/api/minha-senha' && req.method === 'POST') {
         const { nova, atual } = await lerJson(req, 2000);
         try { const token = await auth.trocarPropriaSenha(usuario.usuario, nova, atual); return enviar(res, 200, { ok: true, token }); }
@@ -493,7 +494,8 @@ const servidor = http.createServer(async (req, res) => {
         if (!img) return enviar(res, 404, { erro: 'Sem foto.' });
         const m = /^data:(image\/[a-z]+);base64,(.*)$/.exec(img);
         const buf = Buffer.from(m[2], 'base64');
-        res.writeHead(200, { 'content-type': m[1], 'content-length': buf.length, 'cache-control': 'private, max-age=600' });
+        // com ?v= (versão da foto) o endereço muda a cada troca e pode ficar em cache; sem versão, sempre confere no servidor
+        res.writeHead(200, { 'content-type': m[1], 'content-length': buf.length, 'cache-control': url.searchParams.get('v') ? 'private, max-age=86400' : 'no-cache' });
         return res.end(buf);
       }
       if (rota === '/api/usuarios/foto' && req.method === 'POST') {

@@ -40,7 +40,7 @@
     const dados = await r.json().catch(() => ({}));
     if (r.status === 401 && dados.login) { sair(dados.erro); throw new Error(dados.erro); }
     if (r.status === 403 && dados.trocarSenha) { abrirSenha(true); throw new Error(dados.erro); }
-    if (!r.ok) throw new Error(dados.erro || `Falha de conexão (${r.status})`);
+    if (!r.ok) throw Object.assign(new Error(dados.erro || `Falha de conexão (${r.status})`), { status: r.status });
     return dados;
   }
 
@@ -1369,7 +1369,8 @@
   async function fotoDe(login) {
     const k = String(login || '').toLowerCase(); const v = FOTOS[k]; if (!v) return null;
     const ch = k + ':' + v; if (fotosUrl.has(ch)) return fotosUrl.get(ch);
-    try { const r = await fetch(API + '/api/usuarios/foto?u=' + encodeURIComponent(k), { headers: token ? { authorization: 'Bearer ' + token } : {} });
+    // a versão vai no endereço: foto trocada = endereço novo (o navegador não devolve a foto antiga do cache)
+    try { const r = await fetch(API + '/api/usuarios/foto?u=' + encodeURIComponent(k) + '&v=' + encodeURIComponent(v), { headers: token ? { authorization: 'Bearer ' + token } : {}, cache: 'no-cache' });
       if (!r.ok) return null; const url = URL.createObjectURL(await r.blob()); fotosUrl.set(ch, url); return url; } catch { return null; }
   }
   // recorte quadrado no centro, 480 px, JPEG: leve para guardar e nítido no crachá
@@ -3806,7 +3807,8 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   }
   async function carregarTeam() {
     try {
-      const [dt, av, mz] = await Promise.all([api('/api/team'), api('/api/avisos').catch(() => null), api('/api/matriz').catch(() => null)]);
+      const semMz = MZ_ALERTA.sem && MZ_ALERTA.sem === meuUsuario; // sem a Matriz liberada: não pede (o servidor negaria)
+      const [dt, av, mz] = await Promise.all([api('/api/team'), api('/api/avisos').catch(() => null), semMz ? null : api('/api/matriz').catch(() => null)]);
       TM.dados = dt; TM.av = av || { itens: [], pessoas: [], podeCriar: false }; TM.mz = mz || { tarefas: [] };
       $('#tm-msg').textContent = ''; desenharTeam();
     }
@@ -4126,6 +4128,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     const d = TM.dados, niveis = NIVEIS_TM.filter(n => (d.abas || []).includes(n[0]));
     // abas liberadas no cadastro da pessoa (Estrutura e Dashboard dependem também do nível)
     const lib = d.abasTeam || ['estrutura', 'reunioes', 'chamados', 'matriz', 'crachas'];
+    if (lib.includes('matriz') && MZ_ALERTA.sem) { MZ_ALERTA.sem = null; mzCarregarAlertas(); carregarTeam(); return; } // a Matriz foi liberada nesta sessão
     const abas = [...(niveis.length ? ['dashboard'] : []), ...(niveis.length && lib.includes('estrutura') ? ['estrutura'] : []), ...['reunioes', 'chamados', 'matriz', 'crachas'].filter(a => lib.includes(a))];
     { const n = eisItens().filter(a => eisClassificar(a).q === 'q1').length + mzObsPend().length, el = document.querySelector('[data-tm-n15]');
       if (el) { el.textContent = n; el.classList.toggle('oculto', !n); el.title = n + ' para os próximos 15 dias'; } }
@@ -4319,7 +4322,10 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
         ${onde === 'hub' ? `<button type="button" class="btn-mini" data-mz-ir="${esc(t.id)}">Ver</button>` : ''}<button type="button" class="btn-ciente" data-mz-ciente="${esc(t.id)}" data-tipo="${a.tipo}">✅ Ciente</button></div>`).join('')}</div>`;
   }
   async function mzCarregarAlertas() {
-    try { const r = await api('/api/matriz'); MZ_ALERTA.tarefas = r.tarefas || []; MZ_ALERTA.obs = r.observacoes || []; } catch { MZ_ALERTA.tarefas = []; MZ_ALERTA.obs = []; }
+    // quem não tem a Matriz liberada não fica pedindo os alertas a cada tela (o servidor responde "sem acesso")
+    if (MZ_ALERTA.sem && MZ_ALERTA.sem === meuUsuario) { MZ_ALERTA.tarefas = []; MZ_ALERTA.obs = []; return mzMarcarCartaoHub(); }
+    try { const r = await api('/api/matriz'); MZ_ALERTA.tarefas = r.tarefas || []; MZ_ALERTA.obs = r.observacoes || []; MZ_ALERTA.sem = null; }
+    catch (e) { MZ_ALERTA.tarefas = []; MZ_ALERTA.obs = []; if (e.status === 403) MZ_ALERTA.sem = meuUsuario; }
     mzMarcarCartaoHub();
   }
   function mzMarcarCartaoHub() {
@@ -5561,6 +5567,8 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
     if (u.trocarSenha) { abrirSenha(true); return; }
     if (u.pedirNome) { abrirNome(true); return; }   // moderador informa o próprio nome antes de começar
     souAdmin = u.papel === 'admin'; meuUsuario = u.usuario; meuNivel = u.nivel || (souAdmin ? 'admin' : 'tecnico');
+    // sem a Matriz liberada: nem pede os alertas dela
+    if (Array.isArray(u.abasTeam)) MZ_ALERTA.sem = u.abasTeam.includes('matriz') ? null : u.usuario;
     souGerencia = souAdmin || !!u.gerencia;
     if (!window.__ctaPing) window.__ctaPing = setInterval(() => { if (token && !document.hidden) api('/api/ping').catch(() => {}); }, 60_000);
     souCliente = !!u.somenteLeitura || meuNivel === 'cliente';

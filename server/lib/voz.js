@@ -1,11 +1,11 @@
 // Transcrição de voz (fala → texto) para o app de Windows.
 // No Android a transcrição é feita no próprio celular e não passa por aqui.
 // Usa a API de transcrição da OpenAI (Whisper). Basta definir OPENAI_API_KEY.
+const { antesDaApi } = require('./pausa');
 
 async function transcrever(audio, tipo = 'audio/webm', opc = {}) {
   // escuta de "bot ativar" (várias por minuto): continua na OpenAI quando houver chave, para não gastar a cota do Google
   if (require('./google').usar() && !(opc.rapido && process.env.OPENAI_API_KEY)) {
-const { antesDaApi } = require('./pausa');
     const dica = opc.rapido ? '' : (process.env.STT_VOCABULARIO || 'VRV, VRF, EEV, PMOC, R-410A, R-32') + (opc.nomes && opc.nomes.length ? ', ' + opc.nomes.slice(0, 40).join(', ') : '');
     return limparTranscricao(await require('./google').transcrever(audio, tipo, dica, !!opc.rapido));
   }

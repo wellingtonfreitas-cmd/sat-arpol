@@ -1,3 +1,3 @@
-CTA V.201
+CTA V.202
 
-Matriz de Eisenhower: opção 'Autorizar visualização' — quem marcar deixa o superior imediato e os de cima na hierarquia verem a matriz (só leitura), pelo botão 'Matrizes da equipe' no CTA Team
+Varredura de erros: foto do usuário troca na hora (endereço com versão), login reaproveitado não herda foto antiga, fotos fora do limite de requisições (que bloqueava salvar a foto com muitos cadastros), escuta do 'bot ativar' no Windows e edição/pesquisa com OpenAI/Anthropic voltaram a funcionar, sem chamadas negadas à Matriz para quem não tem acesso

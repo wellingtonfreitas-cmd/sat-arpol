@@ -1,4 +1,5 @@
 // Conversa com o modelo Claude (API da Anthropic) usando os trechos encontrados nos manuais.
+const { antesDaApi } = require('./pausa');
 const MODELO = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
 
 const PERSONA = `Você é o assistente técnico do aplicativo CTA CYBER BOT, da Arpol, para climatização,
@@ -89,7 +90,6 @@ function montarContexto(trechos, videos) {
 
 async function responder({ historico, pergunta, trechos, videos, voz, nome, dadosCta, tela }) {
   const google = require('./google');
-const { antesDaApi } = require('./pausa');
   const chave = process.env.ANTHROPIC_API_KEY;
   if (!chave && !google.usar()) throw new Error('A IA não está configurada no servidor.');
 
