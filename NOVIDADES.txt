@@ -1,3 +1,3 @@
-CTA V.202
+CTA V.203
 
-Varredura de erros: foto do usuário troca na hora (endereço com versão), login reaproveitado não herda foto antiga, fotos fora do limite de requisições (que bloqueava salvar a foto com muitos cadastros), escuta do 'bot ativar' no Windows e edição/pesquisa com OpenAI/Anthropic voltaram a funcionar, sem chamadas negadas à Matriz para quem não tem acesso
+Crachás: o arquivo PNG sai sem a sombra interna (cores lisas, igual à impressão); a visualização no CTA continua a mesma

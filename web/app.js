@@ -4004,7 +4004,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     pinta(); await previa();
   }
   // desenha cada crachá fora da tela em tamanho real (1012×638 ≈ 300 dpi em 85,6 mm) e captura
-  // impressao = true: sem sombras (só na folha impressa / PDF; a visualização no CTA e o PNG continuam iguais)
+  // impressao = true: sem sombras e com cores lisas (folha impressa, PDF e PNG; a visualização no CTA continua igual)
   async function crCapturar(p, impressao = false) {
     const area = document.createElement('div'); area.className = 'cr-captura' + (impressao ? ' cr-impressao' : '');
     area.innerHTML = p.avulso ? htmlCrachaDados(p.dados, p.foto) : htmlCracha(p, await fotoDe(p.usuario)); document.body.appendChild(area);
@@ -4029,7 +4029,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       await carregarScript(['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js']);
       const nomeArq = s => semAcento(String(s)).replace(/[^A-Za-z0-9_-]+/g, '_');
       if (tipo === 'png') {
-        const c = await crCapturar(alvo[0]); const a = document.createElement('a');
+        const c = await crCapturar(alvo[0], true); const a = document.createElement('a');   // PNG também sem sombra interna
         a.href = c.toDataURL('image/png'); a.download = `Cracha_${nomeArq(alvo[0].nome || alvo[0].usuario)}.png`; a.click(); return;
       }
       const W = 85.6, H = 54, gap = 3, x0 = 17.9, y0 = 7.5;
