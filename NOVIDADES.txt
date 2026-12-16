@@ -1,3 +1,3 @@
-CTA V.214
+CTA V.215
 
-Bot: ligar por voz e frases novas; botão flutuante vermelho (desativado) e verde (ativado)
+Botão flutuante do CyberBot: vermelho o tempo todo, verde só em conversa (toque ou Bot ativar)

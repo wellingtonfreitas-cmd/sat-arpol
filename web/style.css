@@ -2090,9 +2090,9 @@ html.tema-escuro .mz-card-al.amarelo, :root[data-tema="escuro"] .mz-card-al.amar
 .btn-assistir { font: inherit; font-size: 13.5px; font-weight: 700; padding: 8px 14px; border-radius: 999px; border: 1px solid #1d4ed8; background: #1d4ed8; color: #fff; cursor: pointer; text-align: left; }
 .btn-assistir:hover { background: #1e40af; }
 
-/* V.214: botão flutuante do CyberBot — vermelho = desativado, verde = ativado (ouvindo ou conversando) */
-.fab-escuta { background: #e5484d; }
-.fab-bot:not(.escutando):not(.conversando) { border-color: #e5484d; box-shadow: 0 4px 16px rgba(0,0,0,.4), 0 0 12px rgba(229,72,77,.55); }
-html .fab-bot.escutando, html .fab-bot.conversando { border-color: #2fd27a; box-shadow: 0 4px 16px rgba(0,0,0,.4), 0 0 12px rgba(47,210,122,.55); }
-.fab-bot.conversando .fab-escuta { background: #2fd27a; }
+/* V.215: botão flutuante do CyberBot — vermelho o tempo todo; verde só em conversa (toque no botão ou "Bot ativar") */
+.fab-escuta, .fab-bot.escutando .fab-escuta { background: #e5484d; animation: none; }
+html .fab-bot:not(.conversando) { border-color: #e5484d; box-shadow: 0 4px 16px rgba(0,0,0,.4), 0 0 12px rgba(229,72,77,.55); }
+html .fab-bot.conversando { border-color: #2fd27a; box-shadow: 0 4px 16px rgba(0,0,0,.4), 0 0 12px rgba(47,210,122,.55); }
+html .fab-bot.conversando .fab-escuta { background: #2fd27a; }
 .fab-bot.conversando::after { border-color: rgba(47,210,122,.75); }
