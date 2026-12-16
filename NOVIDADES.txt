@@ -1,3 +1,3 @@
-CTA V.205
+CTA V.206
 
-Bot sabe exatamente em que módulo e aba a pessoa está (antes achava que estava na tela principal); respostas mais completas e linguagem profissional com gestão/diretoria; nunca promete vídeo que não aparece (botão ▶️ Assistir para vídeos da base com link); modo Registro/transcrição volta a transcrever; pasta pública do Google Drive (com subpastas) importada e sincronizada na Base
+Base do bot com legislação oficial (Lei 13.589 PMOC, Portaria MS 3.523, NR-10 em vigor, CONAMA 267) baixada direto das fontes do governo, e novas notas técnicas CTA: PMOC e qualidade do ar (RE 09 revogada em 2024 → NBR 17037), vácuo e carga de fluido, classes de segurança A1/A2L/A3, NR-10 (nova redação vigora em 01/06/2027)

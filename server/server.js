@@ -871,6 +871,7 @@ base.carregar().then(async () => {
     const bd = require('./lib/baseDados');
     await bd.retomarPendentes().catch(e => console.error('[CTA] retomar:', e.message));
     await require('./lib/curadoria').semear().catch(e => console.error('[CTA] notas curadas:', e.message));
+    await require('./lib/curadoria').semearFontes().catch(e => console.error('[CTA] textos oficiais:', e.message));
     bd.completarVetores().catch(() => {});
     setInterval(() => bd.completarVetores().catch(() => {}), 15 * 60e3);
   }, 20000);
