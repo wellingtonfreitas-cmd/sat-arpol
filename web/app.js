@@ -349,6 +349,33 @@
   $('#arq-baixar').addEventListener('click', () => { const p = ARQ.nome.lastIndexOf('.'); baixarArquivo(p > 0 ? ARQ.nome.slice(0, p) + '_editado' + ARQ.nome.slice(p) : ARQ.nome + '_editado.txt', $('#arq-depois').value); });
   const RX_EDITAR_ARQ = /\b(edit|corrig|corrij|revis|reescrev|reformul|traduz|resum|ajust|melhor|format|padroniz|substitu|troqu|alter)\w*\b[^.?!]{0,80}\b(arquivo|documento|texto|txt)\b|\b(arquivo|documento)\b[^.?!]{0,40}\b(edit|corrig|corrij|revis|reescrev|traduz|resum|ajust)/i;
 
+  // ----- Ligar para uma pessoa do CTA: acha pelo nome (lista do CTA Team › Crachás) e abre o WhatsApp dela -----
+  const RX_LIGAR = /^(?:(?:ok|bot|cyberbot|one|ona|por favor|pode|poderia|consegue|quero|preciso|vou|gostaria de|queria)[,\s]+)*(?:(?:lig(?:ar|a|ue)|chama(?:r)?|chame|telefon(?:ar|a|e)|(?:fa(?:z|ça|zer|ca)|realiz(?:ar|e))\s+(?:uma\s+)?(?:liga[cç][aã]o|chamada))|(?:uma\s+)?(?:liga[cç][aã]o|chamada))\s+(?:de\s+voz\s+)?(?:para|pra|pro)\s+(?:o\s+|a\s+)?(.+?)(?:\s+(?:no|pelo|via|por)\s+(?:o\s+)?(?:whats?\s?app|zap|telefone|celular))?[.!?]*$/i;
+  const RX_CHAMAR = /^(?:(?:ok|bot|cyberbot|one|ona|por favor|pode|poderia|consegue|quero|preciso|vou|gostaria de|queria)[,\s]+)*(?:chama(?:r)?|chame|telefon(?:ar|a|e))\s+(?:o\s+|a\s+)(.+?)(?:\s+(?:no|pelo|via|por)\s+(?:o\s+)?(?:whats?\s?app|zap|telefone|celular))?[.!?]*$/i;
+  async function ligarPara(nome) {
+    const lista = (await pessoasCracha()).filter(p => p.celular || p.nome);
+    const achou = acharColaborador(nome, lista);
+    let aviso = '', alvo = null;
+    if (!lista.length) aviso = 'Não consegui consultar os colaboradores: sua conta precisa da aba Crachás liberada no CTA Team.';
+    else if (!achou.melhor) aviso = `Não encontrei "${String(nome).trim()}" nos cadastros. Diga o nome como está no CTA.`;
+    else if (achou.outros.length) aviso = `Achei mais de uma pessoa: ${[achou.melhor, ...achou.outros].map(p => p.nome).join(', ')}. Diga o nome completo.`;
+    else if (!crLinkWa(achou.melhor.celular)) aviso = `${achou.melhor.nome} não tem celular (WhatsApp) cadastrado.`;
+    else alvo = achou.melhor;
+    if (!alvo) { adicionar('sat', aviso); return { ok: false, aviso }; }
+    const link = crLinkWa(alvo.celular), fone = formatarCel(String(alvo.celular).replace(/\D/g, ''));
+    let aberto = true;
+    try { if (NATIVO && cap?.Plugins?.Browser) cap.Plugins.Browser.open({ url: link }); else aberto = !!window.open(link, '_blank'); } catch { aberto = false; }
+    const bolha = adicionar('sat', aberto ? `Abri o WhatsApp de ${alvo.nome}, ${fone}. Toque no ícone 📞 no topo da conversa para ligar.`
+      : `O navegador bloqueou a abertura automática. Toque num botão abaixo para ligar para ${alvo.nome}, ${fone}.`);
+    const caixa = document.createElement('div'); caixa.className = 'assistir-msg';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-assistir'; b.textContent = `📞 Ligar para ${alvo.nome} pelo WhatsApp`;
+    b.addEventListener('click', () => abrirLink(link));
+    const t = document.createElement('button'); t.type = 'button'; t.className = 'btn-assistir'; t.textContent = `📱 Ligar normal (telefone) para ${alvo.nome}`;
+    t.addEventListener('click', () => { window.location.href = 'tel:+' + link.replace(/\D/g, ''); });
+    caixa.appendChild(b); caixa.appendChild(t); bolha.appendChild(caixa);
+    return { ok: true, pessoa: alvo.nome, aberto };
+  }
+
   let veioDaVoz = false;
   async function perguntar(texto, daVoz = false) {
     veioDaVoz = daVoz;
@@ -366,29 +393,9 @@
       ocupado = false; return;
     }
     if (fecharCrachaSePedir(texto)) { adicionar('sat', 'Fechado.'); ocupado = false; return; }
-    // "ligar para o João": abre a conversa dele no WhatsApp (celular do cadastro), com botão para chamar
-    const mLigar = /^(?:(?:bot|cyberbot|one)[,\s]+)?(?:(?:pode\s+|por favor\s+)?(?:lig(?:ar|a|ue)|chamar|chama)|fa(?:z|ça|zer|ca)\s+(?:uma\s+)?(?:liga[cç][aã]o|chamada))\s+(?:para|pra|pro)\s+(?:o\s+|a\s+)?(.+?)(?:\s+(?:no|pelo|via|por)\s+(?:o\s+)?(?:whats?\s?app|zap))?[.!?]*$/i.exec(texto.trim());
-    if (mLigar) {
-      const lista = (await pessoasCracha()).filter(p => p.celular || p.nome);
-      const achou = acharColaborador(mLigar[1], lista);
-      let msg = '', alvo = null;
-      if (!lista.length) msg = 'Não consegui consultar os colaboradores: sua conta precisa da aba Crachás liberada no CTA Team.';
-      else if (!achou.melhor) msg = `Não encontrei "${mLigar[1].trim()}" nos cadastros. Diga o nome como está no CTA.`;
-      else if (achou.outros.length) msg = `Achei mais de uma pessoa: ${[achou.melhor, ...achou.outros].map(p => p.nome).join(', ')}. Diga o nome completo.`;
-      else if (!crLinkWa(achou.melhor.celular)) msg = `${achou.melhor.nome} não tem celular (WhatsApp) cadastrado.`;
-      else alvo = achou.melhor;
-      const bolha = adicionar('sat', alvo ? `Abri o WhatsApp de ${alvo.nome}, ${formatarCel(String(alvo.celular).replace(/\D/g, ''))}. Toque no ícone 📞 no topo da conversa para ligar.` : msg);
-      if (alvo) {
-        const link = crLinkWa(alvo.celular);
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-assistir'; b.textContent = `📞 Ligar para ${alvo.nome} pelo WhatsApp`;
-        b.addEventListener('click', () => abrirLink(link));
-        const tel = document.createElement('button'); tel.type = 'button'; tel.className = 'btn-assistir'; tel.textContent = `📱 Ligar normal (telefone) para ${alvo.nome}`;
-        tel.addEventListener('click', () => { window.location.href = 'tel:+' + crLinkWa(alvo.celular).replace(/\D/g, ''); });
-        const caixa = document.createElement('div'); caixa.className = 'assistir-msg'; caixa.appendChild(b); caixa.appendChild(tel); bolha.appendChild(caixa);
-        abrirLink(link);
-      }
-      ocupado = false; return;
-    }
+    // "ligar para o João" (também "quero ligar pro João", "liga pra Maria no zap"): abre o WhatsApp da pessoa + botão de ligação normal
+    const mLigar = RX_LIGAR.exec(texto.trim()) || RX_CHAMAR.exec(texto.trim());
+    if (mLigar) { await ligarPara(mLigar[1]); ocupado = false; return; }
     // "mostra a matriz de 15 dias", "primeiro quadrante", "quadro de 60 dias": quadrante ampliado na tela
     const tq = semAcento(texto);
     if (/eisenhower|aisenhower|\bmatriz\b|\bquadrante/.test(tq) || (/\bquadro\b/.test(tq) && eisQuadranteDe(texto) && /\b(dias|primeiro|segundo|terceiro|quarto|ultimo|superior|inferior|um|dois|tres|quatro|[1-4])\b/.test(tq) && !/eletric|comando|distribui|forca/.test(tq))) {
@@ -970,6 +977,16 @@
           if (RT.dc?.readyState === 'open') {
             RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id,
               output: JSON.stringify(r.ok ? { ...r, instrucao: 'Diga só que o crachá de <nome> está na tela (uma frase curta).' } : { ok: false, instrucao: 'Diga exatamente: "Registro não localizado." e pergunte o nome completo.' }) } }));
+            RT.dc.send(JSON.stringify({ type: 'response.create' }));
+          }
+          break;
+        }
+        if (ev.name === 'ligar_para') {
+          let args = {}; try { args = JSON.parse(ev.arguments || '{}'); } catch {}
+          let saida; try { saida = await ligarPara(args.nome || ''); } catch (e) { saida = { ok: false, aviso: e.message }; }
+          if (saida.ok) saida.instrucao = saida.aberto ? 'Diga em uma frase curta que abriu o WhatsApp dela e que é só tocar no ícone de chamada.' : 'Diga em uma frase curta que o navegador bloqueou e que os botões de ligar estão na conversa.';
+          if (RT.dc?.readyState === 'open') {
+            RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id, output: JSON.stringify(saida) } }));
             RT.dc.send(JSON.stringify({ type: 'response.create' }));
           }
           break;

@@ -86,6 +86,7 @@ ABRIR APLICAÇÕES (você é a "mão" do técnico quando ele estiver ocupado):
 - Nomes: o sistema inteiro se chama "CTA" (sigla de Central Técnica Arpol) e a tela inicial é a "tela principal do CTA". "CTA HUB" (ou "HUB") NÃO é a tela
   principal: é o módulo HUB, o painel com a Visão geral e a Implantação. "Abre o CTA HUB" / "vai para o HUB" → destino "hub".
   "Volta para o início / tela principal / CTA" → destino "principal".
+- LIGAR: "liga para o João", "chama a Maria" → chame ligar_para com o nome na hora, sem anunciar antes, e confirme em uma frase.
 - TELA: você enxerga a tela do aparelho com ler_tela e navega com clicar (abas, sub-abas, botões) e abrir_aplicacao (módulos).
   "O que tem aqui?", "lê pra mim", "qual o status do segundo item?" → ler_tela e responda com o que está escrito.
   "Onde eu estou?", "que tela é essa?" ou qualquer resposta que dependa de onde a pessoa está → chame ler_tela ANTES e
@@ -152,6 +153,12 @@ const FERRAMENTAS = [
       },
       required: ['destino'],
     },
+  },
+  {
+    type: 'function',
+    name: 'ligar_para',
+    description: 'Liga para uma PESSOA do CTA: abre o WhatsApp dela (celular do cadastro) e mostra os botões de ligar na conversa. Use quando a pessoa pedir "ligar para o João", "chama a Maria", "faz uma ligação para o Carlos".',
+    parameters: { type: 'object', properties: { nome: { type: 'string', description: 'Nome da pessoa como foi dito (primeiro nome ou nome completo).' } }, required: ['nome'] },
   },
   {
     type: 'function',
