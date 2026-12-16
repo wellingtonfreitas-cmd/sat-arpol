@@ -458,7 +458,7 @@ const servidor = http.createServer(async (req, res) => {
           // Crachás: quem tem a aba liberada vê a lista completa de usuários ativos (só os dados do crachá)
           if (rota === '/api/team/crachas' && req.method === 'GET') {
             if (!auth.abasTeam(usuario).includes('crachas')) return enviar(res, 403, { erro: 'A aba Cartões de identificação não está liberada no seu cadastro.' });
-            const lista = (await auth.listarPublico()).filter(u => u.ativo && !u.excluido && u.nivel !== 'cliente')
+            const lista = (await auth.listarPublico()).filter(u => u.ativo && !u.excluido)
               .map(u => ({ usuario: u.usuario, nome: u.nome || u.usuario, nivel: u.nivel, celular: u.celular || '' }));
             return enviar(res, 200, { pessoas: lista });
           }

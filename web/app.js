@@ -3978,7 +3978,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   // crachás avulsos: até 10 diferentes, cada um com suas cópias (só na tela, nada é salvo)
   const crNovoAv = (nivel = 'tecnico') => ({ nome: '', sobrenome: '', setor: '', cel: '', id: '', foto: '', nivel, copias: 1 });
   // modelos do avulso por nível da hierarquia (as cores seguem o nível)
-  const CR_NIVEIS_AV = ['diretor', 'gerente', 'coordenador', 'supervisor', 'lider', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente', 'auxiliar'];
+  const CR_NIVEIS_AV = ['diretor', 'gerente', 'coordenador', 'supervisor', 'lider', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente', 'auxiliar', 'cliente'];
   CR.avs = [crNovoAv()]; CR.av = CR.avs[0]; // cartão de identificação avulso: só na tela, nada é salvo
   const crTotalAv = () => CR.avs.reduce((t, a) => t + (a.copias || 0), 0);
   const crDadosAvulso = (a = CR.av) => { const dig = celularDigitos(a.cel); return { nome: a.nome || 'Nome', sobrenome: a.sobrenome, setor: a.setor || tmNivel(a.nivel || 'tecnico'), tel: a.cel.trim(), cel: dig.length >= 10 ? dig : '', id: a.id.trim(), tema: crTemaDe(a.nivel || 'tecnico') }; };
@@ -4029,8 +4029,9 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     supervisor: crTema(1, 2, 1, 5), // Supervisor e CTA Administrador
     campo: crTema(5, 1, 2, 1),      // Técnico, Mecânico de Ref., Mec. Especialista, 1/2 Oficial de Ref., Assistente, Auxiliar
     lider: crTema(5, 1, 5, 1),      // Líder
+    cliente: crTema(1, 5, 2, 1),    // Cliente: nome azul-marinho, fundo branco, faixa amarela, texto da faixa azul-marinho
   };
-  const crTemaDe = nivel => ['diretor', 'gerente', 'coordenador'].includes(nivel) ? 'gestao' : (nivel === 'supervisor' || nivel === 'admin') ? 'supervisor' : nivel === 'lider' ? 'lider' : (TM.dados && (TM.dados.campo || []).includes(nivel)) || ['tecnico', 'mecanico', 'mecanico-especialista', 'meio-oficial', 'assistente', 'auxiliar'].includes(nivel) ? 'campo' : 'padrao';
+  const crTemaDe = nivel => nivel === 'cliente' ? 'cliente' : ['diretor', 'gerente', 'coordenador'].includes(nivel) ? 'gestao' : (nivel === 'supervisor' || nivel === 'admin') ? 'supervisor' : nivel === 'lider' ? 'lider' : (TM.dados && (TM.dados.campo || []).includes(nivel)) || ['tecnico', 'mecanico', 'mecanico-especialista', 'meio-oficial', 'assistente', 'auxiliar'].includes(nivel) ? 'campo' : 'padrao';
   function htmlCracha(p, foto) {
     const [nome, sobrenome] = crPartes(p.nome || p.usuario);
     return htmlCrachaDados({ nome, sobrenome, setor: tmNivel(p.nivel), tel: formatarCel(p.celular), cel: p.celular, id: crId(p), tema: crTemaDe(p.nivel) }, foto);
