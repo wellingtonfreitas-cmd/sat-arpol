@@ -1,3 +1,3 @@
-CTA V.207
+CTA V.208
 
-Legionella e PMOC na base do bot: procedimento CTA de controle de Legionella em torres (CDC traduzido: projeto, operação, parada, desinfecção de emergência com 20/10 ppm, registro no PMOC) e documentos originais do CDC e do ECDC (português) baixados das fontes oficiais
+MELICIDADE: levantamentos de campo incluídos sem duplicar – 78 built-in por bloco/pavimento/setor/salas, 46 cassetes do Piso Superior nos registros de setor, 22 filtros de fancoil (medidas nos ativos com TAG e nas premissas por casa de máquinas, resumo por medida para compra) e 6 atividades de acompanhamento

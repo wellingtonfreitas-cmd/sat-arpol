@@ -1,0 +1,260 @@
+{
+ "chave": "melicidade-levantamentos-2026-12-16",
+ "projeto": "melicidade",
+ "emp": {},
+ "pav": [],
+ "at": [],
+ "prem": [
+  {
+   "b": "LEVANTAMENTOS DE CAMPO RECEBIDOS EM 16/12/2026 — BUILT-IN, CASSETES E FILTROS DOS FANCOILS",
+   "c": null,
+   "d": null
+  },
+  {
+   "b": "Ar-condicionado Built-in – Blocos A e B (Levantamento de Ar-Condicionado, Contrato Mercado Livre)",
+   "c": "78 equipamentos · 112 salas",
+   "d": "Mapeamento por bloco, pavimento, setor e salas (ordem Térreo → Superior). Piso Superior associado aos pavimentos do cadastro: Bloco A → \"Bloco A – Mezanino\" (R07: Setor A – 1º Andar, Nível 1) e Bloco B → \"Bloco B – 1º Andar\". Os nomes de setor se repetem entre os blocos (Chuí e Florianópolis no térreo dos dois blocos; São Paulo e Sorriso no superior dos dois blocos): sempre informar o bloco."
+  },
+  {
+   "b": "Built-in – Bloco A – Piso Térreo (BLOCO A - TÉRREO)",
+   "c": "19 equipamentos · 32 salas (01 a 32)",
+   "d": "Botucatu: salas 01 a 08 – 4 built-in; Chuí: salas 09 a 16 – 6 built-in; Cafelândia: salas 17 a 24 – 4 built-in; Florianópolis: salas 25 a 32 – 5 built-in."
+  },
+  {
+   "b": "Built-in – Bloco A – Piso Superior (BLOCO A - MEZANINO)",
+   "c": "20 equipamentos · 24 salas (33 a 56)",
+   "d": "Ouro Preto: salas 33 a 38 – 5 built-in; São Paulo: salas 39 a 44 – 5 built-in; Rio de Janeiro: salas 45 a 50 – 5 built-in; Sorriso: salas 51 a 56 – 5 built-in."
+  },
+  {
+   "b": "Built-in – Bloco B – Piso Térreo (BLOCO B - TÉRREO)",
+   "c": "19 equipamentos · 32 salas (01 a 32)",
+   "d": "Chuí: salas 01 a 08 – 6 built-in; Itu: salas 09 a 16 – 4 built-in; Florianópolis: salas 17 a 24 – 5 built-in; Oiapoque: salas 25 a 32 – 4 built-in."
+  },
+  {
+   "b": "Built-in – Bloco B – Piso Superior (BLOCO B - 1º ANDAR)",
+   "c": "20 equipamentos · 24 salas (33 a 56)",
+   "d": "São Paulo: salas 33 a 38 – 5 built-in; Uruguaiana: salas 39 a 44 – 5 built-in; Sorriso: salas 45 a 50 – 5 built-in; Vitória: salas 51 a 56 – 5 built-in."
+  },
+  {
+   "b": "Built-in – vínculo com o cadastro",
+   "c": "Pendente (TAG por sala)",
+   "d": "O cadastro tem as evaporadoras dutadas Daikin (FXS/FXM) sem sala definida; os 78 built-in do levantamento não foram criados como ativos novos para não duplicar equipamentos. Vincular a TAG de cada máquina à sala/setor em campo (atividade LEV-BI-02)."
+  },
+  {
+   "b": "Cassetes – Piso Superior (Levantamento de Ar-Condicionado – Cassete, Contrato Mercado Livre)",
+   "c": "46 equipamentos · 6 setores",
+   "d": "Ouro Preto 07; Rio de Janeiro 07; São Paulo 08; Vitória 08; Uruguaiana 08; Sorriso 08. Quantidades lançadas nos registros de grupo NC-VRV-OP, -RJ, -SP, -VI, -UR e -SO (Bloco A – Mezanino). Divergência: o registro de 03/12/2026 citava 48 cassetes VRV Daikin no mezanino; o levantamento contou 46 (diferença de 2) – conferir em campo."
+  },
+  {
+   "b": "Filtros dos fancoils – medidas por casa de máquinas (Relatório de Medidas de Filtros)",
+   "c": "22 filtros · 11 casas de máquinas",
+   "d": "Medidas transcritas exatamente como anotadas em campo (largura sem unidade = metros; demais em cm ou mm) e convertidas para mm. Relatório nº 2 (8 filtros: A8, A1, A10, A9, A12) conferido: idêntico aos 8 primeiros itens do relatório nº 3 – lançado uma única vez."
+  },
+  {
+   "b": "Filtros – Casa de Máquina A8",
+   "c": "2 filtro(s)",
+   "d": "Fancoil 04: medidas no ativo FC-1PV-004; Fancoil 03: medidas no ativo NC-FC-A8-03."
+  },
+  {
+   "b": "Filtros – Casa de Máquina A1",
+   "c": "2 filtro(s)",
+   "d": "Fancoil 05: medidas no ativo FC-TE-05; Fancoil 06: medidas no ativo FC-TE-06."
+  },
+  {
+   "b": "Filtros – Casa de Máquina A10",
+   "c": "1 filtro(s)",
+   "d": "Fancoil 02: medidas no ativo FC-TE-20."
+  },
+  {
+   "b": "Filtros – Casa de Máquina A9",
+   "c": "1 filtro(s)",
+   "d": "Fancoil 01: medidas no ativo NC-FC-A9-01."
+  },
+  {
+   "b": "Filtros – Casa de Máquina A12",
+   "c": "2 filtro(s)",
+   "d": "Fancoil 01: 1,47 × 38 cm × 5 cm (L × A × E, como anotado em campo) = 1470 × 380 × 50 mm (sem TAG no cadastro); Fancoil 02: 1,47 × 38 cm × 5 cm (L × A × E, como anotado em campo) = 1470 × 380 × 50 mm (sem TAG no cadastro)."
+  },
+  {
+   "b": "Filtros – Casa de Máquina A6",
+   "c": "3 filtro(s)",
+   "d": "Fancoil 05: 1,47 × 38 cm × 5 cm (L × A × E, como anotado em campo) = 1470 × 380 × 50 mm (sem TAG no cadastro); Fancoil 06: 1,47 × 38 cm × 5 cm (L × A × E, como anotado em campo) = 1470 × 380 × 50 mm (sem TAG no cadastro); Fancoil 14: 1,47 × 38 cm × 5 cm (L × A × E, como anotado em campo) = 1470 × 380 × 50 mm (sem TAG no cadastro)."
+  },
+  {
+   "b": "Filtros – Casa de Máquina A5",
+   "c": "3 filtro(s)",
+   "d": "Fancoil 16: 355 × 380 × 20 mm (L × A × E) (sem TAG no cadastro); Fancoil 10: 355 × 380 × 20 mm (L × A × E) (sem TAG no cadastro); Fancoil 09: 370 × 400 × 50 mm (L × A × E) (sem TAG no cadastro)."
+  },
+  {
+   "b": "Filtros – Casa de Máquina A11",
+   "c": "3 filtro(s)",
+   "d": "Fancoil 03: medidas no ativo NC-FC-A11; Fancoil 04: medidas no ativo NC-FC-A11; Fancoil 13: medidas no ativo NC-FC-A11."
+  },
+  {
+   "b": "Filtros – Casa de Máquina A4",
+   "c": "3 filtro(s)",
+   "d": "Fancoil 07: 380 × 505 × 50 mm (L × A × E) (sem TAG no cadastro); Fancoil 08: 420 × 570 × 50 mm (L × A × E) (sem TAG no cadastro); Fancoil 15: 370 × 400 × 50 mm (L × A × E) (sem TAG no cadastro)."
+  },
+  {
+   "b": "Filtros – Casa de Máquina A3",
+   "c": "1 filtro(s)",
+   "d": "Fancoil —: 420 × 570 × 50 mm (L × A × E) (sem TAG no cadastro)."
+  },
+  {
+   "b": "Filtros – Casa de Máquina A13",
+   "c": "1 filtro(s)",
+   "d": "Fancoil 25: medidas no ativo FC-TE-25."
+  },
+  {
+   "b": "Filtros – quantidade por medida (para compra/estoque)",
+   "c": "12 medidas diferentes",
+   "d": "5× 1470 × 380 × 50 mm; 3× 370 × 400 × 50 mm; 2× 355 × 380 × 20 mm; 2× 380 × 505 × 50 mm; 2× 420 × 570 × 50 mm; 2× 1800 × 370 × 50 mm; 1× 360 × 380 × 50 mm; 1× 1060 × 370 × 50 mm; 1× 1080 × 370 × 50 mm; 1× 1140 × 490 × 50 mm; 1× 1280 × 720 × 50 mm; 1× 1700 × 370 × 50 mm. Atenção: A5 fancoils 16 e 10 têm espessura de 20 mm (os demais 50 mm)."
+  }
+ ],
+ "rows": [
+  {
+   "id": "LEV-BI-01",
+   "n": "Levantamento de ar-condicionado Built-in – Blocos A e B (78 equipamentos / 112 salas)",
+   "f": "07 Implantação e gestão do contrato",
+   "st": "Concluído",
+   "fim": "2026-12-16",
+   "ob": "Relatório recebido em 16/12/2026; mapeamento por bloco, pavimento, setor e salas lançado nas Premissas.",
+   "tk": [
+    {
+     "t": "Relatório recebido e conferido (subtotais 19 + 20 + 19 + 20 = 78)",
+     "p": "2026-12-16",
+     "ok": true
+    }
+   ],
+   "r": "Contratada",
+   "e": "Time de Implantação Arpol",
+   "ini": "2026-12-16"
+  },
+  {
+   "id": "LEV-BI-02",
+   "n": "Vincular as TAGs das evaporadoras dutadas (built-in) às salas/setores levantados",
+   "f": "07 Implantação e gestão do contrato",
+   "st": "A Iniciar",
+   "fim": "",
+   "ob": "Dados de origem: premissas \"Built-in – Bloco/Piso\".",
+   "tk": [
+    {
+     "t": "Bloco A – Térreo (19)",
+     "p": "",
+     "ok": false
+    },
+    {
+     "t": "Bloco A – Superior (20)",
+     "p": "",
+     "ok": false
+    },
+    {
+     "t": "Bloco B – Térreo (19)",
+     "p": "",
+     "ok": false
+    },
+    {
+     "t": "Bloco B – Superior (20)",
+     "p": "",
+     "ok": false
+    }
+   ],
+   "r": "Contratada",
+   "e": "Time de Implantação Arpol",
+   "ini": "2026-12-16"
+  },
+  {
+   "id": "LEV-CAS-01",
+   "n": "Levantamento de cassetes do Piso Superior (46 equipamentos / 6 setores)",
+   "f": "07 Implantação e gestão do contrato",
+   "st": "Concluído",
+   "fim": "2026-12-16",
+   "ob": "Quantidades lançadas nos registros de grupo NC-VRV (OP, RJ, SP, VI, UR, SO).",
+   "tk": [
+    {
+     "t": "Relatório recebido e conferido (7 + 7 + 8 + 8 + 8 + 8 = 46)",
+     "p": "2026-12-16",
+     "ok": true
+    }
+   ],
+   "r": "Contratada",
+   "e": "Time de Implantação Arpol",
+   "ini": "2026-12-16"
+  },
+  {
+   "id": "LEV-CAS-02",
+   "n": "Conferir divergência de quantidade de cassetes no Piso Superior (46 no levantamento × 48 no registro de 03/12)",
+   "f": "07 Implantação e gestão do contrato",
+   "st": "A Iniciar",
+   "fim": "",
+   "ob": "Recontar e registrar TAG e sala de cada cassete (dados na premissa \"Cassetes – Piso Superior\").",
+   "tk": [
+    {
+     "t": "Recontar em campo e registrar TAGs",
+     "p": "",
+     "ok": false
+    }
+   ],
+   "r": "Contratada",
+   "e": "Time de Implantação Arpol",
+   "ini": "2026-12-16"
+  },
+  {
+   "id": "LEV-FLT-01",
+   "n": "Levantamento de medidas dos filtros dos fancoils (22 filtros / 11 casas de máquinas)",
+   "f": "07 Implantação e gestão do contrato",
+   "st": "Concluído",
+   "fim": "2026-12-16",
+   "ob": "Relatórios nº 2 e nº 3 recebidos; nº 2 idêntico aos 8 primeiros itens do nº 3 (lançado uma única vez). Medidas por casa e resumo por medida nas Premissas.",
+   "tk": [
+    {
+     "t": "Relatórios conferidos e lançados",
+     "p": "2026-12-16",
+     "ok": true
+    }
+   ],
+   "r": "Contratada",
+   "e": "Time de Implantação Arpol",
+   "ini": "2026-12-16"
+  },
+  {
+   "id": "LEV-FLT-02",
+   "n": "Vincular os filtros sem TAG aos fancoils do cadastro e confirmar unidades de medida",
+   "f": "07 Implantação e gestão do contrato",
+   "st": "A Iniciar",
+   "fim": "",
+   "ob": "Itens marcados \"sem TAG no cadastro\" nas premissas \"Filtros – Casa de Máquina\" (A5, A12, A6, A4, A3). Confirmar os vínculos prováveis FC-TE-20 (A10) e FC-TE-25 (A13) e as larguras anotadas sem unidade (tratadas como metros). Na casa A5 o cadastro tem 3 fancoils (FC-1PV-021, -022 e -027) sem número de campo.",
+   "tk": [
+    {
+     "t": "Confirmar vínculos e numeração em campo",
+     "p": "",
+     "ok": false
+    },
+    {
+     "t": "Confirmar unidades de medida antes da compra",
+     "p": "",
+     "ok": false
+    }
+   ],
+   "r": "Contratada",
+   "e": "Time de Implantação Arpol",
+   "ini": "2026-12-16"
+  }
+ ],
+ "apont": {
+  "FC-1PV-004": "• Filtro (levantamento de medidas – Relatório de Medidas de Filtros, recebido em 16/12/2026): Casa de Máquina A8, Fancoil 04 – 1,14 × 49 cm × 5 cm (L × A × E, como anotado em campo) = 1140 × 490 × 50 mm.",
+  "NC-FC-A8-03": "• Filtro (levantamento de medidas – Relatório de Medidas de Filtros, recebido em 16/12/2026): Casa de Máquina A8, Fancoil 03 – 1,08 × 37 cm × 5 cm (L × A × E, como anotado em campo) = 1080 × 370 × 50 mm.",
+  "FC-TE-05": "• Filtro (levantamento de medidas – Relatório de Medidas de Filtros, recebido em 16/12/2026): Casa de Máquina A1, Fancoil 05 – 1,8 × 37 cm × 5 cm (L × A × E, como anotado em campo) = 1800 × 370 × 50 mm.",
+  "FC-TE-06": "• Filtro (levantamento de medidas – Relatório de Medidas de Filtros, recebido em 16/12/2026): Casa de Máquina A1, Fancoil 06 – 1,8 × 37 cm × 5 cm (L × A × E, como anotado em campo) = 1800 × 370 × 50 mm.",
+  "FC-TE-20": "• Filtro (levantamento de medidas – Relatório de Medidas de Filtros, recebido em 16/12/2026): Casa de Máquina A10, Fancoil 02 – 1,06 × 37 cm × 5 cm (L × A × E, como anotado em campo) = 1060 × 370 × 50 mm. Vínculo provável: FC-TE-20 é o único fancoil cadastrado na casa A10, mas o relatório numera o fancoil como 02 – confirmar a numeração em campo.",
+  "NC-FC-A9-01": "• Filtro (levantamento de medidas – Relatório de Medidas de Filtros, recebido em 16/12/2026): Casa de Máquina A9, Fancoil 01 – 1,7 × 37 cm × 5 cm (L × A × E, como anotado em campo) = 1700 × 370 × 50 mm.",
+  "FC-TE-25": "• Filtro (levantamento de medidas – Relatório de Medidas de Filtros, recebido em 16/12/2026): Casa de Máquina A13, Fancoil 25 – 1,28 × 72 cm × 5 cm (L × A × E, como anotado em campo) = 1280 × 720 × 50 mm. Vínculo provável pela numeração (fancoil 25); no cadastro a casa de máquinas está \"a confirmar\" – o relatório indica Casa de Máquina A13.",
+  "NC-FC-A11": "• Filtros (levantamento de medidas – Relatório de Medidas de Filtros, recebido em 16/12/2026), Casa de Máquina A11: Fancoil 03 – 380 × 505 × 50 mm (L × A × E); Fancoil 04 – 360 × 380 × 50 mm (L × A × E); Fancoil 13 – 370 × 400 × 50 mm (L × A × E).",
+  "NC-VRV-OP": "• Quantidade levantada (Levantamento de Ar-Condicionado – Cassete – Piso Superior, Contrato Mercado Livre, recebido em 16/12/2026): 07 cassetes atendem o setor Ouro Preto no Piso Superior.",
+  "NC-VRV-RJ": "• Quantidade levantada (Levantamento de Ar-Condicionado – Cassete – Piso Superior, Contrato Mercado Livre, recebido em 16/12/2026): 07 cassetes atendem o setor Rio de Janeiro no Piso Superior.",
+  "NC-VRV-SP": "• Quantidade levantada (Levantamento de Ar-Condicionado – Cassete – Piso Superior, Contrato Mercado Livre, recebido em 16/12/2026): 08 cassetes atendem o setor São Paulo no Piso Superior.",
+  "NC-VRV-VI": "• Quantidade levantada (Levantamento de Ar-Condicionado – Cassete – Piso Superior, Contrato Mercado Livre, recebido em 16/12/2026): 08 cassetes atendem o setor Vitória no Piso Superior.",
+  "NC-VRV-UR": "• Quantidade levantada (Levantamento de Ar-Condicionado – Cassete – Piso Superior, Contrato Mercado Livre, recebido em 16/12/2026): 08 cassetes atendem o setor Uruguaiana no Piso Superior.",
+  "NC-VRV-SO": "• Quantidade levantada (Levantamento de Ar-Condicionado – Cassete – Piso Superior, Contrato Mercado Livre, recebido em 16/12/2026): 08 cassetes atendem o setor Sorriso no Piso Superior."
+ }
+}
