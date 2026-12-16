@@ -1583,7 +1583,7 @@
     const ver = u.acessou ? `<span class="selo-verificado" title="Verificado: já fez o primeiro acesso${u.primeiroAcesso ? ' em ' + fmtDataMod(u.primeiroAcesso) : ''}">✓</span>` : '';
     return `${on}${esc(u.nome || u.usuario)}${ver}`;
   }
-  const contaAcessos = u => { const n = u.acessos || 0; return `<span class="n-acessos" title="${u.ultimoAcesso ? 'Último acesso: ' + fmtDataMod(u.ultimoAcesso) : 'Nenhum acesso ainda'}">${n} acesso${n === 1 ? '' : 's'}</span>`; };
+  const contaAcessos = u => { const n = u.acessos || 0; const ult = u.ultimoAcesso ? fmtDataMod(u.ultimoAcesso) : ''; return `<span class="n-acessos" title="${ult ? 'Último acesso: ' + ult : 'Nenhum acesso ainda'}">${n} acesso${n === 1 ? '' : 's'}</span> <span class="ult-acesso">${ult ? '(último: ' + ult.replace(',', ' às') + ')' : '(nunca acessou)'}</span>`; };
   // com o painel aberto, atualiza online/acessos a cada 30 s
   setInterval(async () => {
     if ($('#modal-moderador').classList.contains('oculto') || !souGerencia || document.hidden) return;
