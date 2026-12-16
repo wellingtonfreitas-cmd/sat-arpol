@@ -352,7 +352,16 @@
   // ----- Ligar para uma pessoa do CTA: acha pelo nome (lista do CTA Team › Crachás) e abre o WhatsApp dela -----
   const RX_LIGAR = /^(?:(?:ok|bot|cyberbot|one|ona|por favor|pode|poderia|consegue|quero|preciso|vou|gostaria de|queria)[,\s]+)*(?:(?:lig(?:ar|a|ue)|chama(?:r)?|chame|telefon(?:ar|a|e)|(?:fa(?:z|ça|zer|ca)|realiz(?:ar|e))\s+(?:uma\s+)?(?:liga[cç][aã]o|chamada))|(?:uma\s+)?(?:liga[cç][aã]o|chamada))\s+(?:de\s+voz\s+)?(?:para|pra|pro)\s+(?:o\s+|a\s+)?(.+?)(?:\s+(?:no|pelo|via|por)\s+(?:o\s+)?(?:whats?\s?app|zap|telefone|celular))?[.!?]*$/i;
   const RX_CHAMAR = /^(?:(?:ok|bot|cyberbot|one|ona|por favor|pode|poderia|consegue|quero|preciso|vou|gostaria de|queria)[,\s]+)*(?:chama(?:r)?|chame|telefon(?:ar|a|e))\s+(?:o\s+|a\s+)(.+?)(?:\s+(?:no|pelo|via|por)\s+(?:o\s+)?(?:whats?\s?app|zap|telefone|celular))?[.!?]*$/i;
-  async function ligarPara(nome) {
+  // tira o nome do bot da frase ("Cyber bot, liga para o João") e acha o pedido de ligação; devolve só o nome da pessoa
+  function acharPedidoLigar(texto) {
+    const limpo = semAcento(texto).replace(new RegExp(BOT_FALADO, 'g'), ' ').replace(/^[\s,.!?-]+/, '').trim();
+    const m = RX_LIGAR.exec(limpo) || RX_CHAMAR.exec(limpo);
+    return m ? m[1].trim() : null;
+  }
+  const LIG = { chave: '', em: 0 };   // evita abrir duas vezes o mesmo pedido (voz direta + ferramenta da IA)
+  async function ligarPara(nome, voz) {
+    const chave = semAcento(nome).trim();
+    if (chave && chave === LIG.chave && Date.now() - LIG.em < 8000) return { ok: true, repetido: true, aberto: true };
     const lista = (await pessoasCracha()).filter(p => p.celular || p.nome);
     const achou = acharColaborador(nome, lista);
     let aviso = '', alvo = null;
@@ -361,10 +370,14 @@
     else if (achou.outros.length) aviso = `Achei mais de uma pessoa: ${[achou.melhor, ...achou.outros].map(p => p.nome).join(', ')}. Diga o nome completo.`;
     else if (!crLinkWa(achou.melhor.celular)) aviso = `${achou.melhor.nome} não tem celular (WhatsApp) cadastrado.`;
     else alvo = achou.melhor;
-    if (!alvo) { adicionar('sat', aviso); return { ok: false, aviso }; }
+    if (!alvo) { adicionar('sat', aviso); if (voz) mostrarBalao(aviso); return { ok: false, aviso }; }
+    LIG.chave = chave; LIG.em = Date.now();
     const link = crLinkWa(alvo.celular), fone = formatarCel(String(alvo.celular).replace(/\D/g, ''));
     let aberto = true;
     try { if (NATIVO && cap?.Plugins?.Browser) cap.Plugins.Browser.open({ url: link }); else aberto = !!window.open(link, '_blank'); } catch { aberto = false; }
+    // sem toque na tela (voz) o navegador do celular bloqueia janela nova: nele, vai direto para o link do WhatsApp
+    if (!aberto && /Android|iPhone|iPad/i.test(navigator.userAgent)) { aberto = true; setTimeout(() => { window.location.href = link; }, 400); }
+    if (voz) mostrarBalao(aberto ? `Abrindo o WhatsApp de ${alvo.nome}…` : `Toque na conversa para ligar para ${alvo.nome}.`);
     const bolha = adicionar('sat', aberto ? `Abri o WhatsApp de ${alvo.nome}, ${fone}. Toque no ícone 📞 no topo da conversa para ligar.`
       : `O navegador bloqueou a abertura automática. Toque num botão abaixo para ligar para ${alvo.nome}, ${fone}.`);
     const caixa = document.createElement('div'); caixa.className = 'assistir-msg';
@@ -394,8 +407,8 @@
     }
     if (fecharCrachaSePedir(texto)) { adicionar('sat', 'Fechado.'); ocupado = false; return; }
     // "ligar para o João" (também "quero ligar pro João", "liga pra Maria no zap"): abre o WhatsApp da pessoa + botão de ligação normal
-    const mLigar = RX_LIGAR.exec(texto.trim()) || RX_CHAMAR.exec(texto.trim());
-    if (mLigar) { await ligarPara(mLigar[1]); ocupado = false; return; }
+    const nomeLigar = acharPedidoLigar(texto);
+    if (nomeLigar) { await ligarPara(nomeLigar, veioDaVoz); ocupado = false; return; }
     // "mostra a matriz de 15 dias", "primeiro quadrante", "quadro de 60 dias": quadrante ampliado na tela
     const tq = semAcento(texto);
     if (/eisenhower|aisenhower|\bmatriz\b|\bquadrante/.test(tq) || (/\bquadro\b/.test(tq) && eisQuadranteDe(texto) && /\b(dias|primeiro|segundo|terceiro|quarto|ultimo|superior|inferior|um|dois|tres|quatro|[1-4])\b/.test(tq) && !/eletric|comando|distribui|forca/.test(tq))) {
@@ -907,6 +920,12 @@
         if (t && RX_DESATIVAR.test(semAcento(t))) {
           try { RT.dc?.readyState === 'open' && RT.dc.send(JSON.stringify({ type: 'response.cancel' })); } catch {}
           desativarBot(); break;
+        }
+        // "ligar para o João": abre o WhatsApp direto, sem esperar a IA (cancela a resposta que ela já começou a dar)
+        const nomeLig = t ? acharPedidoLigar(t) : null;
+        if (nomeLig) {
+          try { if (RT.dc?.readyState === 'open') { RT.dc.send(JSON.stringify({ type: 'response.cancel' })); RT.dc.send(JSON.stringify({ type: 'output_audio_buffer.clear' })); } } catch {}
+          legenda('usuario', t); ligarPara(nomeLig, true); break;
         }
         // botão flutuante: conversa só por voz — o texto serve só para reconhecer comandos, não aparece nem é registrado
         if (t && !RT.flutuante) { legenda('usuario', t); adicionar('usuario', t); historico.push({ role: 'user', content: t }); registrarFala('user', t); }
@@ -3256,6 +3275,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     // escuta passiva: ignora frase inventada pela transcrição e só obedece quando o nome do bot foi dito
     if (origem === 'ativacao' && (RX_ALUCINACAO.test(t) || !RX_BOT.test(t))) return false;
     if (RX_DESATIVAR.test(t)) { desativarBot(); return true; }
+    { const nomeLig = acharPedidoLigar(texto); if (nomeLig) { ligarPara(nomeLig, true); return true; } }
     if (RX_REGISTRAR.test(t)) {
       if (RX_POR_FAVOR.test(t)) { abrirDitado(); return true; }
       if (origem !== 'tempo-real') { AS.ocupado = true; await falar('Registro sim! É só pedir com um por favor.'); AS.ocupado = false; }
