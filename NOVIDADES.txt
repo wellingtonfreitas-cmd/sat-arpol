@@ -1,3 +1,3 @@
-CTA V.215
+CTA V.216
 
-Botão flutuante do CyberBot: vermelho o tempo todo, verde só em conversa (toque ou Bot ativar)
+Ativação por voz: reconhece também bob/bolt/bod/bode/bota/both/bat/bó e 'activate' no lugar de 'bot'

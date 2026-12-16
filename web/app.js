@@ -3115,7 +3115,10 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   // V.123: mais restrito (ativava sozinho). Precisa do nome do bot E de um verbo de ativação perto.
   const BOT_FALADO = '\\b(?:(?:c[iy]ber|saiber|siber|sa[iy]ber)\\s*-?\\s*)?(?:bot|bote|bots|boot|boti)\\b|\\brob[oô]\\b|\\bc[iy]berbot\\w*|\\bmodo\\s+(?:de\\s+)?conversa\\w*';
   const VERBO_ATIVAR = '\\b(?:ativ|lig[au]|acord)\\w*';
-  const RX_ATIVAR = new RegExp(`(?:${BOT_FALADO}).{0,20}${VERBO_ATIVAR}|${VERBO_ATIVAR}.{0,12}(?:${BOT_FALADO})`);
+  // V.216: o reconhecimento de voz às vezes ouve "bot" como bob/bolt/bod/bode/bota/both/bat/bó: só vale com o verbo COLADO ("bob ativar", "ativar bolt")
+  const BOT_PARECIDO = '\\b(?:bob|bolt|bod|bode|bota|both|bat|bo)\\b';
+  const VERBO_COLADO = '\\b(?:ativ|activ|lig[au]|acord)\\w*';
+  const RX_ATIVAR = new RegExp(`(?:${BOT_FALADO}).{0,20}${VERBO_ATIVAR}|${VERBO_ATIVAR}.{0,12}(?:${BOT_FALADO})|${BOT_PARECIDO}[\\s,.!-]{0,3}${VERBO_COLADO}|${VERBO_COLADO}[\\s,.!-]{0,3}(?:o\\s+|a\\s+)?${BOT_PARECIDO}|(?:${BOT_FALADO})[\\s,.!-]{0,3}\\bactiv\\w*`);
   const RX_BOT = new RegExp(BOT_FALADO);
   // frases que a transcrição costuma inventar com ruído ou silêncio: nunca ativam
   const RX_ALUCINACAO = /legenda|amara\.org|inscreva|obrigad[oa] por assistir|^\W*(obrigad[oa]|tchau|ok)\W*$/;
