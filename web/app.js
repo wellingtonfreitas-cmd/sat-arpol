@@ -382,7 +382,9 @@
         const link = crLinkWa(alvo.celular);
         const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-assistir'; b.textContent = `📞 Ligar para ${alvo.nome} pelo WhatsApp`;
         b.addEventListener('click', () => abrirLink(link));
-        const caixa = document.createElement('div'); caixa.className = 'assistir-msg'; caixa.appendChild(b); bolha.appendChild(caixa);
+        const tel = document.createElement('button'); tel.type = 'button'; tel.className = 'btn-assistir'; tel.textContent = `📱 Ligar normal (telefone) para ${alvo.nome}`;
+        tel.addEventListener('click', () => { window.location.href = 'tel:+' + crLinkWa(alvo.celular).replace(/\D/g, ''); });
+        const caixa = document.createElement('div'); caixa.className = 'assistir-msg'; caixa.appendChild(b); caixa.appendChild(tel); bolha.appendChild(caixa);
         abrirLink(link);
       }
       ocupado = false; return;
