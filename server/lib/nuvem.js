@@ -9,7 +9,7 @@ const path = require('path');
 const db = require('./db');
 
 const LIMITE = 100 * 1024 * 1024;       // 100 MB por arquivo
-const MAX_PASTA = 40;                     // arquivos por importação de pasta
+const MAX_PASTA = 300;                    // arquivos por importação de pasta (incluindo subpastas)
 const SUPORTADOS = /\.(pdf|txt|md|mp3|m4a|wav|ogg|opus|aac|flac|mp4|mov|m4v|webm|mkv|avi|3gp)$/i;
 
 // ---------------- identificação do link ----------------
@@ -95,9 +95,52 @@ async function baixarGoogle(id, googleDoc) {
   return lerResposta(await fetch(`https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`), 'arquivo');
 }
 
+// Pasta PÚBLICA ("qualquer pessoa com o link"): lê a lista pela página de visualização incorporada do Drive, sem conta de
+// serviço. Entra nas subpastas (até 3 níveis) e guarda o caminho no nome ("Daikin / VRV III / manual.pdf").
+async function listarGooglePublico(id, prefixo = '', nivel = 0, vistos = new Set()) {
+  if (vistos.has(id) || nivel > 3) return [];
+  vistos.add(id);
+  const r = await fetch(`https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(id)}`, { headers: { 'accept-language': 'pt-BR' } });
+  if (!r.ok) throw new Error(`Google Drive respondeu ${r.status} ao listar a pasta (ela está como "qualquer pessoa com o link"?)`);
+  const html = await r.text();
+  if (/accounts\.google\.com\/(ServiceLogin|v3\/signin)/.test(html) && !/flip-entry/.test(html))
+    throw new Error('a pasta do Google Drive é restrita: compartilhe como "qualquer pessoa com o link" (Leitor) ou configure a conexão Google.');
+  const tiraHtml = s => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+  const saida = [];
+  for (const bloco of html.split(/<div class="flip-entry"/).slice(1)) {
+    const href = (bloco.match(/href="([^"]+)"/) || [])[1] || '';
+    const nome = tiraHtml((bloco.match(/class="flip-entry-title">([\s\S]*?)<\/div>/) || [])[1] || '');
+    const pasta = href.match(/\/folders\/([\w-]+)/), arq = href.match(/\/file\/d\/([\w-]+)/) || href.match(/[?&]id=([\w-]+)/);
+    const gdoc = href.match(/\/(document|presentation)\/d\/([\w-]+)/);
+    if (pasta) saida.push(...await listarGooglePublico(pasta[1], prefixo + nome + ' / ', nivel + 1, vistos));
+    else if (gdoc) saida.push({ nome: prefixo + nome + '.pdf', link: href.replace(/&amp;/g, '&'), baixar: () => baixarGoogle(gdoc[2], gdoc[1]) });
+    else if (arq && SUPORTADOS.test(nome)) { const fid = arq[1]; saida.push({ nome: prefixo + nome, link: `https://drive.google.com/file/d/${fid}/view`, baixar: () => baixarGoogle(fid) }); }
+    if (saida.length >= MAX_PASTA) break;
+  }
+  return saida;
+}
+
+async function listarGoogleChave(id, prefixo = '', nivel = 0) {
+  if (nivel > 3) return [];
+  const q = encodeURIComponent(`'${id}' in parents and trashed=false`);
+  const d = await (await fetch(`${API_G}?q=${q}&fields=files(id,name,mimeType)&pageSize=300&key=${encodeURIComponent(process.env.GOOGLE_API_KEY)}`)).json();
+  if (d.error) throw new Error(`não consegui listar a pasta do Google Drive (${d.error.message}). Confira se ela está como "qualquer pessoa com o link".`);
+  const saida = [];
+  for (const f of d.files || []) {
+    if (f.mimeType === 'application/vnd.google-apps.folder') saida.push(...await listarGoogleChave(f.id, prefixo + f.name + ' / ', nivel + 1));
+    else if (EXPORTAR[f.mimeType]) saida.push({ nome: prefixo + f.name + '.pdf', link: `https://drive.google.com/file/d/${f.id}/view`, baixar: () => baixarGoogle(f.id, f.mimeType.includes('presentation') ? 'presentation' : 'document') });
+    else if (SUPORTADOS.test(f.name)) saida.push({ nome: prefixo + f.name, link: `https://drive.google.com/file/d/${f.id}/view`, baixar: () => baixarGoogle(f.id) });
+  }
+  return saida;
+}
+
 async function listarGoogle(id) {
   const tok = await acessoGoogle();
-  if (!tok) throw new Error('para importar pastas do Google Drive, configure a conexão Google (veja o guia no painel).');
+  if (!tok) {   // sem conexão Google: pasta pública
+    const lista = await listarGooglePublico(id).catch(e => { if (!process.env.GOOGLE_API_KEY) throw e; return []; });
+    if (lista.length || !process.env.GOOGLE_API_KEY) return lista;
+    return listarGoogleChave(id);   // 2ª via: API do Drive com a chave do Google (se a API do Drive estiver ativa no projeto)
+  }
   const q = encodeURIComponent(`'${id}' in parents and trashed=false`);
   const d = await (await fetch(`${API_G}?q=${q}&fields=files(id,name,mimeType)&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true`,
     { headers: { authorization: `Bearer ${tok}` } })).json();

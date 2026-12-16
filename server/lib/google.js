@@ -180,13 +180,24 @@ async function vetores(textos, tarefa = 'RETRIEVAL_DOCUMENT') {
 // ---------- transcrição (áudio → texto) ----------
 async function transcrever(audio, tipo = 'audio/webm', dica = '', rapido = false) {
   if (rapido && Date.now() < LIMITE.ate) return '';
-  const model = await modelo(rapido ? 'rapido' : 'texto');
-  const j = await chamar(model, 'generateContent', {
-    contents: [{ role: 'user', parts: [
-      { inlineData: { mimeType: String(tipo).split(';')[0] || 'audio/webm', data: Buffer.from(audio).toString('base64') } },
-      { text: `Transcreva exatamente o que foi falado neste áudio, em português do Brasil. Responda só com o texto falado, sem comentários. Se não houver fala, responda vazio.${dica ? ' Palavras que podem aparecer: ' + dica : ''}` },
-    ] }],
-  });
+  const mime = String(tipo).split(';')[0].replace('audio/x-wav', 'audio/wav') || 'audio/webm';
+  const corpo = { contents: [{ role: 'user', parts: [
+    { inlineData: { mimeType: mime, data: Buffer.from(audio).toString('base64') } },
+    { text: `Transcreva exatamente o que foi falado neste áudio, em português do Brasil. Responda só com o texto falado, sem comentários. Se não houver fala, responda vazio.${dica ? ' Palavras que podem aparecer: ' + dica : ''}` },
+  ] }] };
+  // escuta de ativação: um modelo só (rápido). Ditado/registro: tenta os modelos em ordem (cada um tem a sua cota)
+  if (rapido) return textoDe(await chamar(await modelo('rapido'), 'generateContent', corpo)).trim().replace(/^["“]|["”]$/g, '');
+  const lista = await modelosTexto(), erros = []; let j;
+  for (const [i, model] of lista.entries()) {
+    try { j = await chamar(model, 'generateContent', corpo, i === lista.length - 1 ? 2 : 1); break; }
+    catch (e) { erros.push(e); if (!e.status || ![404, 400, 429, 503].includes(e.status)) throw e; }
+  }
+  if (!j) {
+    const e = erroPrincipal(erros);
+    console.error('[CTA] transcrição falhou em todos os modelos:', erros.map(x => `${x.status || ''} ${String(x.message).slice(0, 80)}`).join(' | '));
+    throw new Error(e.status === 429 ? (e.diaria ? 'a cota diária gratuita da IA do Google acabou (volta amanhã)' : 'limite por minuto da IA do Google; aguarde uns segundos')
+      : e.status === 400 ? 'o Google não aceitou este áudio (formato)' : 'o serviço de transcrição está instável agora');
+  }
   return textoDe(j).trim().replace(/^["“]|["”]$/g, '');
 }
 // transcrição de vídeo/áudio longo com o segundo de início de cada trecho

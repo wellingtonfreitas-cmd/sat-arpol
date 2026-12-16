@@ -605,12 +605,18 @@ const servidor = http.createServer(async (req, res) => {
             if (meta.tipo === 'pasta' || info.pasta) {
               const arquivos = await nuvem.listarPasta(meta.link);
               if (!arquivos.length) return enviar(res, 400, { erro: 'Nenhum arquivo compatível (PDF, áudio ou vídeo) encontrado na pasta.' });
+              // sincroniza: o que já veio desta pasta antes (mesmo link de arquivo) não entra de novo
+              const ja = new Set((await db.selecionar('documentos', 'select=origem&status=neq.erro&origem=like.https://drive.google.com*&limit=5000').catch(() => [])).map(d => d.origem));
+              let novos = 0;
               for (const a of arquivos) {
-                await baseDados.cadastrar({ ...meta, tipo: tipoPorNome(a.nome, meta.tipo), titulo: meta.titulo ? `${meta.titulo} — ${a.nome}` : a.nome, link: a.link, texto: '' },
+                if (ja.has(a.link)) continue;
+                const nome = a.nome.replace(/\.(pdf|txt|md)$/i, '');
+                await baseDados.cadastrar({ ...meta, tipo: tipoPorNome(a.nome, meta.tipo), titulo: meta.titulo ? `${meta.titulo} — ${nome}` : nome, link: a.link, texto: '' },
                   { obter: a.baixar }, usuario.usuario);
+                novos++;
               }
-              console.log(`[CTA] pasta da nuvem importada por ${usuario.usuario}: ${arquivos.length} arquivo(s)`);
-              return enviar(res, 200, { ok: true, quantidade: arquivos.length });
+              console.log(`[CTA] pasta da nuvem importada por ${usuario.usuario}: ${novos} novo(s) de ${arquivos.length}`);
+              return enviar(res, 200, { ok: true, quantidade: novos, total: arquivos.length, jaNaBase: arquivos.length - novos });
             }
             const doc = await baseDados.cadastrar({ ...meta, tipo: meta.tipo === 'pasta' ? 'manual' : meta.tipo }, { obter: () => nuvem.baixar(meta.link) }, usuario.usuario);
             return enviar(res, 200, { ok: true, id: doc.id });
@@ -688,6 +694,9 @@ const servidor = http.createServer(async (req, res) => {
         }
         const { texto, idsVideos, web } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos, voz, nome: usuario.nome, dadosCta, tela: tela && typeof tela === 'object' ? tela : null });
         const videos = idsVideos.map(id => candidatos.find(v => String(v.id) === id)).filter(Boolean).map(yt.publico);
+        // vídeos/áudios da base que têm link (ex.: Google Drive): botão "Assistir" visível abaixo da resposta
+        const assistir = [...new Map(trechos.filter(t => (t.tipo === 'video' || t.tipo === 'audio') && /^https?:\/\//.test(t.origem || ''))
+          .map(t => [t.origem, { titulo: t.fonte, link: t.origem, tipo: t.tipo, inicio_seg: t.inicio_seg ?? null }])).values()].slice(0, 3);
         const fontes = [...new Map(trechos.map(t => [t.fonte + (t.pagina || '') + (t.inicio_seg ?? ''),
           { arquivo: t.fonte, pagina: t.pagina, tipo: t.tipo, inicio_seg: t.inicio_seg,
             link: /^https?:\/\//.test(t.origem || '') && !/youtu/.test(t.origem) ? t.origem : undefined }])).values()];
@@ -697,7 +706,7 @@ const servidor = http.createServer(async (req, res) => {
           { usuario: usuario.usuario, papel: 'user', texto: mensagem, canal: canal === 'voz' ? 'voz' : 'texto', plataforma },
           { usuario: usuario.usuario, papel: 'assistant', texto, canal: canal === 'voz' ? 'voz' : 'texto', plataforma, fontes },
         ]);
-        return enviar(res, 200, { resposta: texto, videos, fontes, idMensagem: reg?.[1]?.id || null });
+        return enviar(res, 200, { resposta: texto, videos, assistir, fontes, idMensagem: reg?.[1]?.id || null });
       }
 
       if (rota === '/api/conversa/sessao' && req.method === 'POST') {

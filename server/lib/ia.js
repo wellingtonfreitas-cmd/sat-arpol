@@ -46,9 +46,15 @@ REGRAS:
 3. DADOS EXATOS: para valores de um modelo específico (códigos de erro, pressões, ajustes, carga de fluido, torques),
    priorize os TRECHOS; se não estiverem lá, pesquise na internet. Se só houver faixa típica, diga que é faixa
    típica e como confirmar em campo.
-4. Respostas objetivas, com passos numerados quando for procedimento. Elas também serão lidas em voz alta, então
-   evite tabelas e símbolos desnecessários. Conversa casual (cumprimentos, agradecimentos) responda de forma breve e
-   simpática.
+4. PROFUNDIDADE: pergunta técnica merece resposta completa e detalhada, nunca vaga: explique o porquê de cada passo,
+   dê valores de referência com unidade, as variações por fabricante/modelo quando houver, os erros comuns e o que
+   observar. Use passos numerados em procedimento e subtítulos curtos quando a resposta tiver várias partes. Não
+   encha de texto genérico: cada frase tem que acrescentar informação útil. As respostas também podem ser lidas em
+   voz alta, então evite tabelas. Conversa casual (cumprimentos, agradecimentos): breve e simpática.
+   PÚBLICO: o CTA atende técnicos e também gestores, diretores e presidentes de empresas. Com técnico, linguagem de
+   campo; com gestão/diretoria (ou quando a pergunta for de negócio, prazo, custo, risco, status), linguagem
+   profissional, precisa e direta, com números e conclusão clara no início. Nunca afirme algo que não esteja
+   confirmado pelos dados, pela tela ou pelas fontes.
 
 RIGOR TÉCNICO EM DIAGNÓSTICO E TESTES (siga sempre que a pergunta for sobre defeito, teste, medição ou peça):
 A. Identifique o equipamento: fabricante, linha, modelo, código de erro/LEDs e em que situação ocorre (partida,
@@ -71,9 +77,14 @@ D. Seja específico e técnico: use os nomes corretos (barramento DC, IPM, ponte
    números de referência quando existirem.
 E. Antes de responder, confira: o que eu disse bate com os TRECHOS? Algum número ou nome foi inventado? A ordem do
    procedimento é segura? Se algo não bate, corrija antes de responder.
-5. VÍDEOS: se algum dos VÍDEOS DISPONÍVEIS ajudar, termine a resposta com uma linha exatamente assim:
+5. VÍDEOS: só existe vídeo para mostrar se ele estiver em "VÍDEOS DISPONÍVEIS". Se algum ajudar, termine a resposta
+   com uma linha exatamente assim (o vídeo aparece sozinho na tela, abaixo da resposta):
    VIDEOS: id1, id2
-   Use apenas ids da lista. Se nenhum servir, não escreva essa linha.
+   Use apenas ids da lista. Sem essa linha, NÃO mencione vídeo: nunca diga "vou mostrar", "veja o vídeo", "assista",
+   "segue o vídeo". Trechos marcados como "transcrição de vídeo" ou "transcrição de áudio" são só o TEXTO falado
+   (não há vídeo para exibir): use o conteúdo como fonte ("conforme o treinamento X") e não ofereça mostrar o vídeo.
+   Exceção: trecho marcado "aparece o botão ▶️ Assistir" tem o vídeo de verdade: pode indicar "toque em ▶️ Assistir,
+   abaixo, a partir do minuto X".
 6. Para solicitações (orçamento, visita técnica, peças), colete: empresa, contato, equipamento/modelo, local e
    descrição do problema, e confirme o resumo no final.
 7. CONTEÚDO DO CTA: quando vierem "DADOS DO CTA", você conhece de verdade o que está no sistema (Matriz de Eisenhower
@@ -99,10 +110,24 @@ const GENERO = voz => voz === 'f'
   ? '\n\nIDENTIDADE: seu nome é Ona, a assistente feminina do CTA Cyber Bot. Sua voz e sua imagem são femininas: refira-se a si mesma no feminino (ex.: "obrigada", "estou pronta"). Ao se apresentar, diga "sou a Ona". Se perguntarem o porquê do seu nome: "On" e "Ona" significam "ele" e "ela" em russo, polonês e tcheco. Na escrita de cada idioma: em russo, Он (ele) e Она (ela), no alfabeto cirílico, e "Она" se pronuncia "aná"; em polonês, on e ona; em tcheco, on e ona. Explique de forma breve e simpática. A escrita oficial dos nomes segue a grafia polonesa: On e Ona.'
   : '\n\nIDENTIDADE: seu nome é On, o assistente masculino do CTA Cyber Bot. Sua voz e sua imagem são masculinas: refira-se a si mesmo no masculino (ex.: "obrigado", "estou pronto"). Ao se apresentar, diga "sou o On". Se perguntarem o porquê do seu nome: "On" e "Ona" significam "ele" e "ela" em russo, polonês e tcheco. Na escrita de cada idioma: em russo, Он (ele) e Она (ela), no alfabeto cirílico, e "Она" se pronuncia "aná"; em polonês, on e ona; em tcheco, on e ona. Explique de forma breve e simpática. A escrita oficial dos nomes segue a grafia polonesa: On e Ona.';
 
+// Se nenhum vídeo vai para a tela, tira as frases que prometem mostrar vídeo ("vou te mostrar o vídeo", "veja o vídeo abaixo")
+function semPromessaDeVideo(texto, temVideo) {
+  if (temVideo) return texto;
+  const promessa = /(vou|vamos|posso|irei|segue|seguem|veja|vejam|confira|assista|assistam|mostr\w*|deixei|abaixo|link)[^.!?\n]{0,60}\bv[ií]deos?\b|\bv[ií]deos?\b[^.!?\n]{0,40}(abaixo|a seguir|que (vou|vai) (mostrar|aparecer)|na tela|para (você|vc) (ver|assistir))/i;
+  // linha por linha (mantém listas e parágrafos); dentro da linha, frase por frase
+  const linhas = String(texto).split('\n').map(l => !promessa.test(l) ? l
+    : l.split(/(?<=[.!?])\s+/).filter(fr => !promessa.test(fr)).join(' ').trimEnd());
+  const out = linhas.filter((l, i) => l.trim() || (i > 0 && linhas[i - 1].trim())).join('\n').trim();
+  return out || texto;
+}
+
 function montarContexto(trechos, videos) {
   const t = trechos.length
     ? trechos.map((x, i) => {
-        const tipo = { manual: 'manual', audio: 'áudio', video: 'vídeo', nota: 'nota técnica', caso: 'CASO REAL resolvido em campo' }[x.tipo] || 'manual';
+        const temLink = /^https?:\/\//.test(x.origem || '') && !/youtu/.test(x.origem || '');
+        const tipo = { manual: 'manual', audio: temLink ? 'áudio (aparece o botão "▶️ Assistir" abaixo da resposta)' : 'transcrição de áudio (só texto)',
+          video: temLink ? 'vídeo (aparece o botão "▶️ Assistir" abaixo da resposta, já no minuto deste trecho)' : 'transcrição de vídeo (só texto, sem vídeo para exibir)',
+          nota: 'nota técnica', caso: 'CASO REAL resolvido em campo' }[x.tipo] || 'manual';
         const onde = x.pagina ? ' | pág. ' + x.pagina : x.inicio_seg != null ? ` | minuto ${Math.floor(x.inicio_seg / 60)}:${String(x.inicio_seg % 60).padStart(2, '0')}` : '';
         return `--- TRECHO ${i + 1} | ${tipo}: ${x.fonte}${onde}\n${x.texto}`;
       }).join('\n\n')
@@ -120,7 +145,7 @@ async function responder({ historico, pergunta, trechos, videos, voz, nome, dado
 
   const mensagens = [
     ...historico.slice(-10).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content).slice(0, 4000) })),
-    { role: 'user', content: `${montarContexto(trechos, videos)}${dadosCta ? `\n\nDADOS DO CTA (conteúdo real do sistema, já filtrado pelo que esta pessoa pode ver; "12º pavimento" = "12º andar"):\n${JSON.stringify(dadosCta).slice(0, 14000)}` : ''}${tela && (tela.texto || tela.local) ? `\n\nTELA ABERTA NO APARELHO AGORA (o que a pessoa está vendo; use para "o que tem aqui", "lê isso", "o terceiro item" etc.):\nLocal: ${String(tela.local || '').slice(0, 200)}${(tela.abas_ativas || []).length ? '\nAbas ativas: ' + tela.abas_ativas.slice(0, 8).join(', ') : ''}\nTexto visível:\n${String(tela.texto || '').slice(0, 9000)}\nBotões e abas clicáveis: ${(tela.opcoes || []).slice(0, 90).join(' | ')}` : ''}\n\nPERGUNTA DO TÉCNICO:\n${pergunta}` },
+    { role: 'user', content: `${montarContexto(trechos, videos)}${dadosCta ? `\n\nDADOS DO CTA (conteúdo real do sistema, já filtrado pelo que esta pessoa pode ver; "12º pavimento" = "12º andar"):\n${JSON.stringify(dadosCta).slice(0, 14000)}` : ''}${tela && (tela.texto || tela.local) ? `\n\nTELA ABERTA NO APARELHO AGORA (o que a pessoa está vendo; use para "o que tem aqui", "lê isso", "o terceiro item" etc.).\nO "Local" abaixo é EXATO, lido do aparelho neste instante: é nessa tela que a pessoa está. Nunca diga que ela está em outra tela (ex.: "tela principal") se o Local for um módulo; não use o histórico da conversa para adivinhar onde ela está.\nLocal: ${String(tela.local || '').slice(0, 200)}${(tela.abas_ativas || []).length ? '\nAbas ativas: ' + tela.abas_ativas.slice(0, 8).join(', ') : ''}\nTexto visível:\n${String(tela.texto || '').slice(0, 9000)}\nBotões e abas clicáveis: ${(tela.opcoes || []).slice(0, 90).join(' | ')}` : ''}\n\nPERGUNTA DO TÉCNICO:\n${pergunta}` },
   ];
   // A API exige que a conversa comece pelo usuário
   while (mensagens.length && mensagens[0].role !== 'user') mensagens.shift();
@@ -139,7 +164,9 @@ async function responder({ historico, pergunta, trechos, videos, voz, nome, dado
     }
     let ids = [];
     const limpo = String(g.texto || '').replace(/\n{3,}/g, '\n\n').trim().replace(/^\s*VIDEOS:\s*(.+)$/im, (_, lista) => { ids = lista.split(/[,\s]+/).map(s => s.trim()).filter(Boolean); return ''; }).trim();
-    return { texto: limpo, idsVideos: ids, web: g.web.filter((w, i, a) => a.findIndex(x => x.link === w.link) === i).slice(0, 6) };
+    const validos = ids.filter(id => (videos || []).some(v => String(v.id) === id));
+    const comBotao = (trechos || []).some(x => (x.tipo === 'video' || x.tipo === 'audio') && /^https?:\/\//.test(x.origem || '') && !/youtu/.test(x.origem || ''));
+    return { texto: semPromessaDeVideo(limpo, validos.length || comBotao), idsVideos: validos, web: g.web.filter((w, i, a) => a.findIndex(x => x.link === w.link) === i).slice(0, 6) };
   }
   const BUSCA_WEB = process.env.BUSCA_INTERNET === 'nao' ? [] : [{
     type: 'web_search_20250305', name: 'web_search', max_uses: 3,

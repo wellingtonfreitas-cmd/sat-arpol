@@ -185,6 +185,17 @@
       div.appendChild(ver);
       div.appendChild(f);
     }
+    if (extras.assistir?.length) {
+      const a = document.createElement('div'); a.className = 'assistir-msg';
+      extras.assistir.forEach(x => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-assistir';
+        const min = x.inicio_seg != null ? ` · a partir de ${Math.floor(x.inicio_seg / 60)}:${String(x.inicio_seg % 60).padStart(2, '0')}` : '';
+        b.textContent = `${x.tipo === 'audio' ? '🎧 Ouvir' : '▶️ Assistir'}: ${String(x.titulo || 'vídeo').replace(/\.(mp4|mov|m4v|webm|mkv|avi|mp3|m4a|wav)$/i, '')}${min}`;
+        b.addEventListener('click', () => abrirLink(x.link));
+        a.appendChild(b);
+      });
+      div.appendChild(a);
+    }
     if (extras.videos?.length) {
       const v = document.createElement('div'); v.className = 'videos-msg';
       extras.videos.forEach(x => v.appendChild(cardVideo(x)));
@@ -396,7 +407,7 @@
       const bolha = adicionar('sat', r.resposta, r);
       if (r.idMensagem) adicionarAvaliacao(bolha, r.idMensagem);
       historico.push({ role: 'user', content: texto }, { role: 'assistant', content: r.resposta });
-      if (falarAtivo()) await falar(r.resposta + (r.videos?.length ? ' Separei vídeos que podem ajudar.' : ''));
+      if (falarAtivo()) await falar(r.resposta + (r.videos?.length || r.assistir?.length ? ' O vídeo está no botão abaixo da resposta.' : ''));
     } catch (e) {
       aguarde.remove();
       adicionar('sat', 'Não consegui responder agora: ' + e.message, { erro: true });
@@ -1815,7 +1826,8 @@
       botao.disabled = false; $('#ct-barra').classList.add('oculto'); $('#ct-barra i').style.width = '0';
       let d = {}; try { d = JSON.parse(xhr.responseText); } catch {}
       if (xhr.status === 200) {
-        msgMod(d.quantidade ? `Pasta importada: ${d.quantidade} arquivo(s) sendo lidos. Pode levar alguns minutos.` : 'Enviado! O CTA está lendo o conteúdo. Arquivos grandes podem levar alguns minutos.');
+        msgMod(d.total != null ? (d.quantidade ? `Pasta sincronizada: ${d.quantidade} arquivo(s) novo(s) entrando na base${d.jaNaBase ? ` (${d.jaNaBase} já estavam lá)` : ''}. O CTA lê um por vez em segundo plano.` : `Nada novo: os ${d.total} arquivo(s) da pasta já estão na base.`)
+          : 'Enviado! O CTA está lendo o conteúdo. Arquivos grandes podem levar alguns minutos.');
         e.target.reset(); carregarConteudos();
       } else msgMod(d.erro || 'Falha no envio (' + xhr.status + ').', true);
     };
@@ -3136,6 +3148,10 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   }
   async function transcreverAudio(audio, uso) {
     if (!audio || audio.size < 1500) return '';
+    // o navegador grava em webm/mp4; a IA do Google aceita com segurança WAV/MP3/OGG: converte aqui no aparelho
+    if (!/wav|mp3|mpeg|ogg|flac/.test(audio.type || '')) {
+      try { const a = await decodificarAudio(audio); if (a && a.duration > 0.2) audio = parteMono(a, 0, a.duration); } catch { /* manda como veio */ }
+    }
     const r = await api('/api/voz' + (uso ? '?uso=' + uso : ''), { method: 'POST', headers: { 'content-type': audio.type || 'audio/webm' }, body: audio });
     return String(r.texto || '').trim();
   }
@@ -3254,14 +3270,34 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     }
     return docs;
   }
+  // Qual tela está NA FRENTE da pessoa. Os módulos abrem por cima do CTA HUB (o HUB continua "aceso" por baixo),
+  // então não vale "a primeira tela aberta": pergunta ao navegador o que está desenhado no centro da tela e,
+  // se não der, usa a ordem de cima para baixo (módulos antes do HUB).
+  function telaVisivel() {
+    const abertas = Object.keys(TELAS_NOMES).map(id => document.getElementById(id))
+      .filter(e => e && !e.classList.contains('oculto') && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden');
+    if (!abertas.length) return null;
+    const pontos = [[0.5, 0.5], [0.5, 0.3], [0.3, 0.7], [0.7, 0.7]];
+    for (const [x, y] of pontos) {
+      for (const el of document.elementsFromPoint(innerWidth * x, innerHeight * y) || []) {
+        if (el.closest('#fab-bot, #fab-balao, #conversa-flutuante, .conversa, .modal')) continue;
+        const t = el.closest('[id^="tela-"]');
+        if (t && abertas.includes(t)) return t;
+        if (t) break;
+      }
+    }
+    const ordem = ['tela-admin', 'tela-modulo', 'tela-supply', 'tela-team', 'tela-feedback', 'tela-activemind', 'tela-painel', 'tela-hub'];
+    return ordem.map(id => abertas.find(e => e.id === id)).find(Boolean) || abertas[0];
+  }
   function lerTela() {
-    const tela = Object.keys(TELAS_NOMES).map(id => document.getElementById(id)).find(e => e && !e.classList.contains('oculto'));
+    const tela = telaVisivel();
     const modais = [...document.querySelectorAll('.modal:not(.oculto)')].filter(m => m.offsetParent !== null || getComputedStyle(m).display !== 'none');
     const raiz = modais.length ? modais[modais.length - 1] : tela;
-    if (!raiz) return { local: 'tela do chat', texto: '', opcoes: [] };
+    if (!raiz) return { local: 'CTA CyberBot (tela de conversa com o bot)', texto: '', opcoes: [] };
     const ativo = sel => [...(tela || document).querySelectorAll(sel)].filter(visivelEl).map(e => e.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
     let local = tela ? TELAS_NOMES[tela.id] : '';
-    if (tela && tela.id === 'tela-modulo') { const p = (projetosImpl || []).find(x => 'impl:' + x.id === moduloAberto); local = p ? `Projeto de implantação ${p.nome}` : `Módulo ${moduloAberto || ''}`; }
+    if (tela && tela.id === 'tela-modulo') { const p = (projetosImpl || []).find(x => 'impl:' + x.id === moduloAberto); local = p ? `Projeto de implantação ${p.nome}` : `Módulo ${($('#modulo-titulo').textContent || '').trim() || moduloAberto || ''}`; }
+    if (!tela && document.body.dataset.logado === 'sim') local = 'CTA CyberBot (tela de conversa com o bot)';
     const abas = [...new Set(ativo('.painel-aba.ativo, .painel-aba.ativa, .tm-aba.ativa, .tm-aba.ativo, .sp-aba.ativo, .sp-aba.ativa, .conh-aba.ativa, [role="tab"][aria-selected="true"], .aba.ativa, .ativo[data-aba]'))].slice(0, 8);
     let texto = '';
     for (const d of docsVisiveis(raiz)) {
@@ -3275,9 +3311,11 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       if (tx && tx.length <= 50 && !opcoes.includes(tx)) opcoes.push(tx);
       if (opcoes.length >= 90) break;
     }
+    if (abas.length && local) local += ' › ' + abas[0].replace(/\s*\d+$/, '');   // aba aberta (ex.: "CTA Team › 🎯 Matriz de Eisenhower")
     return { local: [local, modais.length ? 'janela aberta: ' + ((raiz.querySelector('h2, h3, .tit, b') || {}).textContent || '').trim().slice(0, 60) : ''].filter(Boolean).join(' · '), abas_ativas: abas,
       texto: texto.slice(0, 9000) + (texto.length > 9000 ? '\n…(continua; role a tela para ver o resto)' : ''), opcoes };
   }
+  window.CTA_TELA = () => { try { return lerTela().local; } catch (e) { return 'erro: ' + e.message; } };   // diagnóstico: onde o bot acha que a pessoa está
   // ações que o bot do chat escreve no fim da resposta ("CLICAR: Lista Consolidada" / "ABRIR: team | Matriz de Eisenhower")
   async function executarAcoesBot(texto) {
     const linhas = String(texto || '').split('\n'), feitas = [];
@@ -3536,7 +3574,8 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
         if (DT.cancelado || DT.encerradoPorVoz) return;
         estadoDitado('Transcrevendo…');
         let texto = '';
-        try { texto = await transcreverAudio(audio); } catch (e) { estadoDitado('Falha ao transcrever um trecho: ' + e.message); return; }
+        try { texto = await transcreverAudio(audio); }
+        catch (e) { estadoDitado('⚠️ Não transcreveu este trecho: ' + e.message); DT.erros = (DT.erros || 0) + 1; await esperar(2500); return; }
         if (DT.cancelado || DT.encerradoPorVoz) return;
         const t = semAcento(texto);
         if (RX_CANCELAR.test(t)) { cancelarDitado(); return; }

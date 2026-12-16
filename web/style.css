@@ -2085,3 +2085,6 @@ html.tema-escuro .mz-card-al.amarelo, :root[data-tema="escuro"] .mz-card-al.amar
 .mz-visivel span { display: flex; flex-direction: column; } .mz-visivel small { color: var(--suave); font-size: 12.5px; }
 .mz-visivel.on { border-style: solid; border-color: #16a34a; background: rgba(22,163,74,.07); }
 .eis-cab .mtz-acoes .btn-sec { color: inherit; border-color: var(--borda); background: transparent; }
+.assistir-msg { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.btn-assistir { font: inherit; font-size: 13.5px; font-weight: 700; padding: 8px 14px; border-radius: 999px; border: 1px solid #1d4ed8; background: #1d4ed8; color: #fff; cursor: pointer; text-align: left; }
+.btn-assistir:hover { background: #1e40af; }
