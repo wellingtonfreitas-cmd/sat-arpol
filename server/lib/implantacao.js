@@ -103,6 +103,24 @@ async function obter(id) {
   });
 }
 
+// Forma canônica de um pavimento, para reconhecer o mesmo andar escrito de jeitos diferentes
+function canonPav(v) {
+  let s = String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[º°ª]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  const regras = [
+    [/(\d+)\s*o?\s*(ss|sub ?solo)\b/, m => 'ss' + Number(m[1])], [/\bsub ?solo\s*(\d+)/, m => 'ss' + Number(m[1])],
+    [/\bterreo\b/, () => 'ter'], [/\bmezanino\b/, () => 'mez'], [/\bcobertura\b/, () => 'cob'], [/\batico\b/, () => 'atc'],
+    [/(\d+)\s*o?\s*(p|pav|pavto|pavimento|andar)\b\.?/, m => 'p' + Number(m[1])], [/\b(pavimento|andar)\s*(\d+)/, m => 'p' + Number(m[2])],
+  ];
+  for (const [re, f] of regras) {
+    const m = s.match(re); if (!m) continue;
+    // o que sobra (ex.: "bloco a", "edificio 1") faz parte da chave, para não juntar andares de blocos diferentes
+    const resto = s.replace(m[0], ' ').replace(/\b(pavimento|pavto|pav|andar|piso|nivel)\b/g, ' ').replace(/[^a-z0-9]/g, '');
+    return (resto ? resto + ':' : '') + f(m);
+  }
+  return s.replace(/[^a-z0-9]/g, '');
+}
+
 function idDe(nome) {
   return String(nome).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'projeto';
 }
@@ -401,16 +419,48 @@ async function aplicarImp(projId, imp, autor = 'importação de planilhas', arq 
     // empreendimento: preenche só os campos vazios (a imagem nunca é trocada)
     d.emp = d.emp && typeof d.emp === 'object' ? d.emp : { nome: '', cliente: '', local: '', img: '' };
     for (const k of ['nome', 'cliente', 'local']) if (!d.emp[k] && imp.emp && imp.emp[k]) d.emp[k] = imp.emp[k];
-    // pavimentos: acrescenta os que faltam, na ordem da planilha
+    // imagem: só entra quando o projeto ainda não tem (nunca troca a existente)
+    if (!d.emp.img && imp.emp && /^data:image\/(jpeg|png|webp);base64,/.test(imp.emp.img || '')) d.emp.img = imp.emp.img;
+    // pavimentos: acrescenta os que faltam, na ordem da planilha. Um pavimento já cadastrado com outro
+    // código/nome equivalente (ex.: "1º ANDAR" × "1º PAVIMENTO", "TERREO" × "TÉRREO") é reaproveitado.
     d.pav = Array.isArray(d.pav) ? d.pav : [];
     const cods = new Set(d.pav.map(x => x[0]));
-    for (const p of imp.pav || []) if (!cods.has(p[0])) { d.pav.push(p); cods.add(p[0]); }
-    // ativos: acrescenta os que ainda não estão na lista (pela TAG)
+    const porCanon = new Map();
+    for (const x of d.pav) for (const v of [x[0], x[1]]) { const c = canonPav(v); if (c && !porCanon.has(c)) porCanon.set(c, x[0]); }
+    const mapaPav = {};
+    for (const p of imp.pav || []) {
+      if (cods.has(p[0])) continue;
+      const alias = [p[0], p[1], ...((imp.pavAlias || {})[p[0]] || [])];
+      const ja = alias.map(canonPav).filter(Boolean).map(c => porCanon.get(c)).find(Boolean);
+      if (ja) { mapaPav[p[0]] = ja; continue; }
+      d.pav.push(p); cods.add(p[0]);
+    }
+    // ativos: acrescenta os que ainda não estão na lista (pela TAG; com imp.prefixoTag, "WT-FC1-1P-01" também
+    // reconhece "FC1-1P-01" já cadastrado). Com imp.mesclar, o ativo existente só recebe os campos que estão vazios.
     d.at = Array.isArray(d.at) ? d.at : [];
     const chaveTag = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    const tags = new Set(d.at.map(a => chaveTag(a.t)).filter(Boolean));
-    let novos = 0;
-    for (const a of imp.at || []) { const k = chaveTag(a.t); if (k && tags.has(k) && !/repetida/i.test(a.a || '')) continue; d.at.push(a); if (k) tags.add(k); novos++; }
+    const semPref = t => { const pf = chaveTag(imp.prefixoTag); const k = chaveTag(t); return pf && k.startsWith(pf) && k.length > pf.length + 2 ? k.slice(pf.length) : k; };
+    const existentes = new Map();
+    for (const a of d.at) { const k = chaveTag(a.t); if (k) { if (!existentes.has(k)) existentes.set(k, a); const k2 = semPref(a.t); if (!existentes.has(k2)) existentes.set(k2, a); } }
+    let novos = 0, mesclados = 0;
+    for (const a0 of imp.at || []) {
+      const a = { ...a0 };
+      if (mapaPav[a.p]) a.p = mapaPav[a.p];
+      const k = chaveTag(a.t);
+      const ex = k && (existentes.get(k) || existentes.get(semPref(a.t)));
+      if (ex && !/repetida/i.test(a.a || '')) {
+        if (imp.mesclar) {
+          let mudou = false;
+          for (const c of ['d', 's', 'te', 'f', 'p', 'l', 'o']) if (!String(ex[c] || '').trim() && String(a[c] || '').trim()) { ex[c] = a[c]; mudou = true; }
+          if (a.s && ex.s && chaveTag(a.s) !== chaveTag(ex.s)) { const l = `• Nº de série na ${imp.origem || 'lista importada'}: ${a.s} (diferente do cadastro: ${ex.s}).`; if (!String(ex.a || '').includes(l)) { ex.a = (ex.a ? ex.a + '\n' : '') + l; mudou = true; } }
+          for (const l of String(a.a || '').split('\n').filter(Boolean)) if (!String(ex.a || '').includes(l)) { ex.a = (ex.a ? ex.a + '\n' : '') + l; mudou = true; }
+          if (mudou) mesclados++;
+        }
+        continue;
+      }
+      d.at.push(a); if (k) { existentes.set(k, a); existentes.set(semPref(a.t), a); } novos++;
+    }
+    if (mesclados) console.log(`[implantação] ${mesclados} ativos já cadastrados complementados com os campos vazios.`);
     // premissas: acrescenta o resumo do mapeamento, as divergências R07 e as pendências
     d.prem = Array.isArray(d.prem) ? d.prem : [];
     d.prem.push(...(imp.prem || []));
@@ -459,9 +509,9 @@ async function aplicarImp(projId, imp, autor = 'importação de planilhas', arq 
       if (banco) await db.atualizar('implantacoes', `id=eq.${db.q(proj.id)}`, mud);
       else memoria.set(proj.id, { ...memoria.get(proj.id), ...mud });
     });
-    console.log(`[implantação] ${arq || imp.chave} importado em "${proj.id}": ${novos} ativos, ${ativ} atividades, ${(imp.pav || []).length} pavimentos, ${(imp.prem || []).length} linhas de premissas.`);
-    return { ativos: novos, atividades: ativ, pavimentos: d.pav.length, premissas: (imp.prem || []).length, verificacoes: verif };
+    console.log(`[implantação] ${arq || imp.chave} importado em "${proj.id}": ${novos} ativos (+${mesclados} complementados), ${ativ} atividades, ${(imp.pav || []).length} pavimentos, ${(imp.prem || []).length} linhas de premissas.`);
+    return { ativos: novos, complementados: mesclados, atividades: ativ, pavimentos: d.pav.length, premissas: (imp.prem || []).length, verificacoes: verif };
   }
 }
 
-module.exports = { editarDados, historico, restaurar, sincronizar, aplicarImportacoes, aplicarImp, atualizarAtividades, modelo, idDe, listar, obter, criar, renomear, apagar, servir, persistente: () => tabelaOk };
+module.exports = { canonPav, editarDados, historico, restaurar, sincronizar, aplicarImportacoes, aplicarImp, atualizarAtividades, modelo, idDe, listar, obter, criar, renomear, apagar, servir, persistente: () => tabelaOk };
