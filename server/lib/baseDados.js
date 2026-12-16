@@ -87,9 +87,30 @@ async function transcreverMidia(buffer, nome) {
 function picotar(texto, extra = {}) {
   const limpo = String(texto || '').replace(/\s+\n/g, '\n').trim();
   const out = [];
-  for (let i = 0; i < limpo.length; i += TAM - SOBRA) {
-    const t = limpo.slice(i, i + TAM).trim();
+  // corta perto do fim de um parágrafo ou de uma frase (não no meio da palavra), com sobreposição
+  for (let i = 0; i < limpo.length;) {
+    let fim = Math.min(limpo.length, i + TAM);
+    if (fim < limpo.length) {
+      const janela = limpo.slice(i + TAM * 0.6, fim);
+      const corte = Math.max(janela.lastIndexOf('\n'), janela.lastIndexOf('. '), janela.lastIndexOf('; '));
+      if (corte > 0) fim = i + Math.floor(TAM * 0.6) + corte + 1;
+    }
+    const t = limpo.slice(i, fim).trim();
     if (t.length > 40) out.push({ ...extra, texto: t });
+    if (fim >= limpo.length) break;
+    let prox = fim - SOBRA; const esp = limpo.indexOf(' ', prox); if (esp > 0 && esp < fim) prox = esp + 1;
+    i = Math.max(prox, i + 1);
+  }
+  return out;
+}
+// texto convertido de PDF com marcas "[[PAGINA n]]": cada trecho guarda a página (o bot cita "pág. n")
+function picotarComPaginas(texto, extra = {}) {
+  const s = String(texto || '');
+  if (!/\[\[PAGINA \d+\]\]/.test(s)) return picotar(s, extra);
+  const out = [];
+  for (const parte of s.split(/\[\[PAGINA (?=\d+\]\])/)) {
+    const m = /^(\d+)\]\]\s*([\s\S]*)$/.exec(parte);
+    if (m) out.push(...picotar(m[2], { ...extra, pagina: Number(m[1]) })); else if (parte.trim()) out.push(...picotar(parte, extra));
   }
   return out;
 }
@@ -98,14 +119,91 @@ function cabecalhoDoc(d) {
   return [d.titulo, d.marca, d.modelo, d.equipamento, d.assunto].filter(Boolean).join(' | ');
 }
 
+const ANDAMENTO = new Map();   // documento → { feitos, total } (mostrado na lista da Base enquanto lê)
+let SEM_VETOR_ATE = 0;         // cota de vetores do Google esgotada: grava só o texto até essa hora
 async function gravarTrechos(doc, trechos, ordemBase = 0) {
-  // O cabeçalho (título/marca/modelo) entra no vetor para melhorar a busca
-  const vetores = await gerarVetores(trechos.map(t => `${cabecalhoDoc(doc)}\n${t.texto}`));
-  const linhas = trechos.map((t, i) => ({
-    documento_id: doc.id, ordem: ordemBase + i, pagina: t.pagina ?? null, inicio_seg: t.inicio_seg ?? null,
-    texto: t.texto, embedding: paraPg(vetores[i]),
-  }));
-  for (let i = 0; i < linhas.length; i += 100) await db.inserir('trechos', linhas.slice(i, i + 100), { retornar: false });
+  // em lotes: o que já foi gravado fica salvo (se o servidor reiniciar, continua de onde parou)
+  const LOTE = 40;
+  for (let i = 0; i < trechos.length; i += LOTE) {
+    const parte = trechos.slice(i, i + LOTE);
+    let vetores = null;
+    if (Date.now() > SEM_VETOR_ATE) {
+      // O cabeçalho (título/marca/modelo) entra no vetor para melhorar a busca
+      try { vetores = await gerarVetores(parte.map(t => `${cabecalhoDoc(doc)}\n${t.texto}`)); }
+      catch (e) {
+        if (!e.limite && !/429|cota|quota|limit/i.test(e.message)) throw e;
+        // cota do Google acabou: o texto entra assim mesmo (a busca por palavras já encontra) e os vetores vêm depois
+        SEM_VETOR_ATE = Date.now() + (e.diaria ? 60 : 10) * 60000;
+        console.warn(`[CTA] sem vetores por ${e.diaria ? 60 : 10} min (cota do Google); gravando só o texto de "${doc.titulo}"`);
+      }
+    }
+    const linhas = parte.map((t, j) => ({
+      documento_id: doc.id, ordem: ordemBase + i + j, pagina: t.pagina ?? null, inicio_seg: t.inicio_seg ?? null,
+      texto: t.texto, embedding: vetores && vetores[j] ? paraPg(vetores[j]) : null,
+    }));
+    await db.inserir('trechos', linhas, { retornar: false });
+    ANDAMENTO.set(doc.id, { feitos: ordemBase + i + parte.length, total: ordemBase + trechos.length });
+  }
+}
+
+// ---------------- vetores que ficaram para depois (cota do Google): completa aos poucos, em segundo plano ----------------
+const COMPLETAR = { rodando: false, feitos: 0 };
+async function completarVetores() {
+  if (!db.ativo || COMPLETAR.rodando || Date.now() < SEM_VETOR_ATE) return;
+  COMPLETAR.rodando = true;
+  try {
+    const docs = new Map();
+    for (let rodada = 0; rodada < 50; rodada++) {
+      const lote = await db.selecionar('trechos', 'select=id,documento_id,texto&embedding=is.null&order=id.asc&limit=40');
+      if (!lote.length) break;
+      const faltam = [...new Set(lote.map(t => t.documento_id))].filter(id => !docs.has(id));
+      if (faltam.length) for (const d of await db.selecionar('documentos', `select=*&id=in.(${faltam.join(',')})`)) docs.set(d.id, d);
+      let vet;
+      try { vet = await gerarVetores(lote.map(t => `${cabecalhoDoc(docs.get(t.documento_id) || {})}\n${t.texto}`)); }
+      catch (e) { if (e.limite || /429/.test(e.message)) SEM_VETOR_ATE = Date.now() + (e.diaria ? 60 : 10) * 60000; break; }
+      for (let i = 0; i < lote.length; i++) await db.atualizar('trechos', `id=eq.${lote[i].id}`, { embedding: paraPg(vet[i]) });
+      COMPLETAR.feitos += lote.length;
+    }
+    if (COMPLETAR.feitos) console.log(`[CTA] vetores completados: ${COMPLETAR.feitos} trechos`);
+  } catch (e) { console.error('[CTA] completar vetores:', e.message); }
+  finally { COMPLETAR.rodando = false; }
+}
+
+// ---------------- fila: um conteúdo por vez (vários arquivos de uma vez não estouram a cota do Google) ----------------
+let FILA = Promise.resolve(), NA_FILA = 0;
+function enfileirar(fn) {
+  NA_FILA++;
+  const p = FILA.then(fn).finally(() => { NA_FILA--; });
+  FILA = p.catch(() => {});
+  return p;
+}
+// conteúdos que estavam sendo lidos quando o servidor reiniciou: continua de onde parou
+const INICIO = Date.now();   // só retoma o que já estava pendente antes deste servidor ligar
+async function retomarPendentes() {
+  if (!db.ativo) return;
+  try {
+    const docs = (await db.selecionar('documentos', "select=*&status=eq.processando&tipo=in.(manual,nota)&order=criado_em.asc&limit=200"))
+      .filter(d => new Date(d.criado_em).getTime() < INICIO - 5000);
+    for (const d of docs) {
+      if (!d.arquivo) {
+        if (Date.now() - new Date(d.criado_em).getTime() > 3600e3) await db.atualizar('documentos', `id=eq.${d.id}`, { status: 'erro', erro: 'A leitura foi interrompida. Envie de novo.' });
+        continue;
+      }
+      enfileirar(async () => {
+        const [agora] = await db.selecionar('documentos', `select=status&id=eq.${d.id}`);
+        if (!agora || agora.status !== 'processando') return;   // já terminou ou foi apagado
+        const [ult] = await db.selecionar('trechos', `select=ordem&documento_id=eq.${d.id}&order=ordem.desc&limit=1`);
+        const feitos = ult ? ult.ordem + 1 : 0;
+        const buffer = await db.baixarArquivo(d.arquivo);
+        console.log(`[CTA] retomando a leitura de "${d.titulo}" a partir do trecho ${feitos}`);
+        await processar(d, d, buffer, d.arquivo, feitos);
+      }).catch(async e => {
+        console.error('[CTA] erro ao retomar', d.titulo, e.message);
+        await db.atualizar('documentos', `id=eq.${d.id}`, { status: 'erro', erro: e.message.slice(0, 500) }).catch(() => {});
+      });
+    }
+    if (docs.length) console.log(`[CTA] ${docs.length} conteúdo(s) para continuar lendo`);
+  } catch (e) { console.error('[CTA] retomar leituras:', e.message); }
 }
 
 // ---------------- reindexação: quando o modelo de vetores muda (ex.: OpenAI → Google), refaz os vetores dos manuais ----------------
@@ -154,19 +252,19 @@ async function cadastrar(meta, { buffer, nomeArquivo, tipoArquivo, obter } = {},
     await db.enviarArquivo(caminho, buffer, tipoArquivo);
     await db.atualizar('documentos', `id=eq.${doc.id}`, { arquivo: caminho });
   }
-  // Processa em segundo plano (pode levar alguns minutos em arquivos grandes)
-  (async () => {
+  // Processa em segundo plano, na fila (um por vez; arquivos grandes podem levar alguns minutos)
+  enfileirar(async () => {
     // Link de nuvem: baixa em segundo plano (não guarda cópia; o link original fica como "Abrir")
     if (obter) { const arq = await obter(); buffer = arq.buffer; nomeArquivo = arq.nome; }
     await processar(doc, meta, buffer, nomeArquivo);
-  })().catch(async e => {
+  }).catch(async e => {
     console.error('[CTA] erro ao processar', doc.titulo, e.message);
     await db.atualizar('documentos', `id=eq.${doc.id}`, { status: 'erro', erro: e.message.slice(0, 500) }).catch(() => {});
   });
   return doc;
 }
 
-async function processar(doc, meta, buffer, nomeArquivo) {
+async function processar(doc, meta, buffer, nomeArquivo, jaFeitos = 0) {
   let trechos = [], extra = {};
   const ext = path.extname(nomeArquivo || '').toLowerCase();
   if (buffer && ext === '.pdf') {
@@ -177,38 +275,106 @@ async function processar(doc, meta, buffer, nomeArquivo) {
     if (!trechos.length) throw new Error('O PDF não tem texto selecionável (parece escaneado). Envie uma versão com texto ou use OCR.');
     if (semTexto > paginas.length * 0.3) extra.erro = `${semTexto} de ${paginas.length} páginas sem texto (escaneadas) não foram lidas.`;
   } else if (buffer && /\.(txt|md)$/.test(ext)) {
-    trechos = picotar(buffer.toString('utf8'));
+    trechos = picotarComPaginas(buffer.toString('utf8'));
+    const pags = buffer.toString('utf8').match(/\[\[PAGINA \d+\]\]/g); if (pags) extra.paginas = pags.length;
   } else if (buffer) {
     const { blocos, duracao } = await transcreverMidia(buffer, nomeArquivo);
     blocos.forEach(b => trechos.push(...picotar(b.texto, { inicio_seg: b.inicio_seg })));
     extra.duracao_seg = duracao;
   }
-  if (meta.texto) trechos.push(...picotar(meta.texto));   // nota escrita ou transcrição colada (ex.: vídeo do YouTube)
+  if (meta.texto) trechos.push(...picotarComPaginas(meta.texto));   // nota escrita ou transcrição colada (ex.: vídeo do YouTube)
   if (!trechos.length) throw new Error('Nenhum texto encontrado para cadastrar.');
-  await gravarTrechos(doc, trechos);
+  ANDAMENTO.set(doc.id, { feitos: jaFeitos, total: trechos.length });
+  try { if (jaFeitos < trechos.length) await gravarTrechos(doc, trechos.slice(jaFeitos), jaFeitos); }
+  finally { ANDAMENTO.delete(doc.id); }
+  if (Date.now() < SEM_VETOR_ATE) setTimeout(() => completarVetores().catch(() => {}), SEM_VETOR_ATE - Date.now() + 5000);
   await db.atualizar('documentos', `id=eq.${doc.id}`, { status: 'pronto', ...extra });
   console.log(`[CTA] conteúdo pronto: "${doc.titulo}" (${trechos.length} trechos)`);
   if (doc.tipo === 'video') require('./conhecimento').carregar().catch(() => {});   // aparece na aba Vídeos
 }
 
 // ---------------- busca ----------------
+// Híbrida: significado (vetor) + palavras-chave. As palavras pesam de verdade (código de erro, modelo, "VRV III",
+// "fusível", "IPM"), e a busca por palavras funciona sozinha se o Google recusar o vetor (cota): o bot nunca fica sem base.
+const PARADAS = new Set(('a o e é as os um uma uns umas de do da dos das no na nos nas em por para pra pro com sem que se ' +
+  'como qual quais quando onde porque por que pq isso isto esse essa este esta aquele aquela ele ela eles elas eu voce você ' +
+  'me te nos lhe meu minha seu sua ao aos à às ou mas mais menos muito pouco já não nao sim tem ter está esta tá ta estão ' +
+  'estao ser foi era vai vou fazer faz fica ficar dar dá deu pode posso preciso quero gostaria sobre entre até ate também ' +
+  'tambem então entao aí ai la lá aqui ali bem bom boa tipo coisa algo alguém alguem todo toda todos todas cada outro outra ' +
+  'oi olá ola bot ona on cta favor obrigado obrigada dia tarde noite tudo').split(/\s+/));
+const semAc = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function termosDe(consulta) {
+  const vistos = new Set(), out = [];
+  for (const bruto of String(consulta || '').toLowerCase().match(/[\p{L}\p{N}]+(?:[.,/-][\p{L}\p{N}]+)*/gu) || []) {
+    for (const t of bruto.split(/[.,/-]/)) {
+      if (t.length < 2) continue;
+      if (PARADAS.has(t) || vistos.has(semAc(t))) continue;
+      vistos.add(semAc(t)); out.push(t);
+    }
+  }
+  return out.slice(0, 14);
+}
+// peso: código/modelo (tem número ou letra+número) e siglas valem mais que palavra comum
+const pesoTermo = t => /\d/.test(t) ? 2.5 : t.length <= 4 ? 1.5 : 1;
+async function buscarPalavras(termos, limite) {
+  const ok = termos.filter(t => /^[\p{L}\p{N}]+$/u.test(t));
+  if (!ok.length) return [];
+  // o banco não ordena por relevância nessa consulta: primeiro pede trechos com TODAS as palavras juntas e vai soltando
+  // as menos importantes (palavra comum sai antes de código/modelo); por último, qualquer uma delas
+  const consultar = (expr, n) => db.selecionar('trechos',
+    `select=id,documento_id,pagina,inicio_seg,texto,documentos!inner(titulo,tipo,marca,modelo,origem,status)&documentos.status=eq.pronto&busca=fts(portuguese).${encodeURIComponent(expr)}&limit=${n}`).catch(() => []);
+  // códigos/siglas (ex.: "NBR", "5410", "VRV") muitas vezes estão só no título do documento: as palavras do assunto
+  // ("queda", "tensão", "circuitos") é que precisam estar juntas no texto. Pede: todas; só as palavras; e as palavras
+  // tirando uma de cada vez. Por último, qualquer uma delas.
+  const palavras = ok.filter(t => !/\d/.test(t) && t.length > 3);
+  const conjuntos = [ok, palavras, ...(palavras.length > 2 ? palavras.map((_, i) => palavras.filter((__, j) => j !== i)) : [])]
+    .filter(c => c.length >= 2).map(c => c.join(' & '));
+  const pedidos = [...new Set(conjuntos)].slice(0, 9).map(e => consultar(e, 25));
+  pedidos.push(consultar(ok.join(' | '), limite));
+  const vistos = new Map();
+  for (const lista of await Promise.all(pedidos)) for (const l of lista || []) if (!vistos.has(l.id)) vistos.set(l.id, l);
+  const linhas = [...vistos.values()];
+  const total = ok.reduce((s, t) => s + pesoTermo(t), 0);
+  return linhas.map(l => {
+    const d = l.documentos || {}, alvo = semAc(`${d.titulo} ${d.marca || ''} ${d.modelo || ''} ${l.texto}`);
+    let pegou = 0, n = 0;
+    for (const t of ok) if (new RegExp(`${/\d/.test(t) ? '' : '(^|[^a-z0-9])'}${semAc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(alvo)) { pegou += pesoTermo(t); n++; }
+    return { id: l.id, documento_id: l.documento_id, pagina: l.pagina, inicio_seg: l.inicio_seg, texto: l.texto,
+      titulo: d.titulo, tipo: d.tipo, marca: d.marca, modelo: d.modelo, origem: d.origem, cobertura: pegou / total, n };
+  });
+}
 async function buscar(consulta, limite = 6) {
   if (!db.ativo) return [];
+  const termos = termosDe(consulta), juntos = new Map();
+  // 1) por significado (vetor)
   try {
     // a pergunta usa o mesmo modelo com que os manuais foram indexados (até a reindexação terminar)
     let prov = '';
     try { const cfg = await lojaIA().ler(); prov = String(cfg.vetores || 'openai').split(':')[0]; } catch {}
     if (prov === 'openai' && !process.env.OPENAI_API_KEY) prov = '';
     const [vetor] = await gerarVetores([consulta], 'RETRIEVAL_QUERY', prov);
-    const linhas = await db.rpc('buscar_trechos', { consulta_embedding: paraPg(vetor), consulta_texto: consulta.slice(0, 300), limite });
-    return (linhas || []).filter(l => l.pontuacao > 0.3).map(l => ({
-      fonte: l.titulo, tipo: l.tipo, pagina: l.pagina, inicio_seg: l.inicio_seg, origem: l.origem,
-      marca: l.marca, modelo: l.modelo, texto: l.texto, documento_id: l.documento_id, pontuacao: l.pontuacao,
-    }));
-  } catch (e) {
-    console.error('[CTA] busca no banco falhou:', e.message);
-    return [];
+    const linhas = await db.rpc('buscar_trechos', { consulta_embedding: paraPg(vetor), consulta_texto: termos.join(' or ').slice(0, 300), limite: limite * 2 });
+    for (const l of linhas || []) if (l.pontuacao > 0.3) juntos.set(l.trecho_id, { ...l, id: l.trecho_id, nota: l.pontuacao });
+  } catch (e) { console.error('[CTA] busca por significado indisponível (seguindo só por palavras):', e.message); }
+  // 2) por palavras-chave (sempre)
+  try {
+    const n = termos.length, minimo = n <= 2 ? 1 : 2;
+    for (const l of await buscarPalavras(termos, 80)) {
+      if (l.cobertura < 0.5 && (l.n < minimo || l.cobertura < 0.35)) continue;   // pouco a ver com a pergunta: fica de fora
+      const nota = 0.3 + 0.6 * l.cobertura, ja = juntos.get(l.id);
+      if (ja) ja.nota = Math.max(ja.nota, nota) + 0.15 * Math.min(ja.nota, nota);
+      else juntos.set(l.id, { ...l, trecho_id: l.id, nota });
+    }
+  } catch (e) { console.error('[CTA] busca por palavras falhou:', e.message); }
+  // no máximo 3 trechos do mesmo documento e página vizinha, para variar as fontes
+  const porDoc = new Map(), saida = [];
+  for (const l of [...juntos.values()].sort((a, b) => b.nota - a.nota)) {
+    const k = l.documento_id, c = porDoc.get(k) || 0; if (c >= 3) continue; porDoc.set(k, c + 1);
+    saida.push({ fonte: l.titulo, tipo: l.tipo, pagina: l.pagina, inicio_seg: l.inicio_seg, origem: l.origem,
+      marca: l.marca, modelo: l.modelo, texto: l.texto, documento_id: l.documento_id, pontuacao: Math.round(l.nota * 1000) / 1000 });
+    if (saida.length >= limite) break;
   }
+  return saida;
 }
 
 // ---------------- memória dos atendimentos ----------------
@@ -307,4 +473,4 @@ async function midiaConcluir(id, { duracao, erro } = {}) {
   return { ok: true, pronto: tem };
 }
 
-module.exports = { midiaIniciar, midiaParte, midiaConcluir, reindexarSeMudou, REIDX, ativo: () => db.ativo, gravarTrechos, cadastrar, buscar, registrarMensagens, registrarLacuna, aprovarCaso, extrairPdf, picotar, salvarTranscricao, listarTranscricoes };
+module.exports = { liberarVetores: () => { SEM_VETOR_ATE = 0; }, termosDe, enfileirar, retomarPendentes, completarVetores, ANDAMENTO, fila: () => NA_FILA, midiaIniciar, midiaParte, midiaConcluir, reindexarSeMudou, REIDX, ativo: () => db.ativo, gravarTrechos, cadastrar, buscar, registrarMensagens, registrarLacuna, aprovarCaso, extrairPdf, picotar, salvarTranscricao, listarTranscricoes };

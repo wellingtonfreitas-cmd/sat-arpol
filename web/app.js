@@ -118,7 +118,7 @@
   }
 
   // ---------- mensagens ----------
-  const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   function formatar(texto) {
     // Markdown simples: negrito, listas e parágrafos
@@ -1706,7 +1706,8 @@
       box.innerHTML = conteudos.length ? '' : '<div class="vazio">Nenhum conteúdo ainda. Envie o primeiro manual!</div>';
       for (const c of conteudos) {
         const l = document.createElement('div'); l.className = 'linha-usuario';
-        const det = [c.marca, c.modelo, c.paginas ? c.paginas + ' pág.' : '', c.duracao_seg ? Math.round(c.duracao_seg / 60) + ' min' : ''].filter(Boolean).join(' · ');
+        const det = [c.marca, c.modelo, c.paginas ? c.paginas + ' pág.' : '', c.duracao_seg ? Math.round(c.duracao_seg / 60) + ' min' : '',
+          c.andamento ? `lendo: ${c.andamento.feitos} de ${c.andamento.total} trechos` : c.status === 'processando' ? 'na fila' : ''].filter(Boolean).join(' · ');
         l.innerHTML = `<div class="info"><b>${ICONE[c.tipo] || ''} ${esc(c.titulo)}</b><span class="papel">${esc(det)}${c.erro ? ' · ⚠ ' + esc(c.erro) : ''}</span></div>
           <span class="status-ct ${c.status}">${STATUS[c.status] || c.status}</span><button data-apagar>Apagar</button>`;
         l.querySelector('[data-apagar]').addEventListener('click', async () => {
@@ -1740,9 +1741,52 @@
   function confirmarAcao(texto) { try { return window.confirm(texto); } catch { return true; } }
   $('#btn-atualizar-base').addEventListener('click', () => { carregarConteudos(); carregarNuvens(); });
 
+  // ---------- Importação em lote: vários PDF/TXT ou um .zip (cada arquivo vira um conteúdo; o servidor lê um por vez) ----------
+  const tituloDoArquivo = n => String(n).split('/').pop().replace(/#U([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\.(pdf|txt|md)$/i, '').replace(/[_]+/g, ' ').trim();
+  async function importarLote(arquivos, base, botao) {
+    const itens = [];
+    for (const f of arquivos) {
+      if (/\.zip$/i.test(f.name)) {
+        if (!window.JSZip) { msgMod('Carregando o leitor de .zip…'); await carregarScript(['https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js']); }
+        const z = await JSZip.loadAsync(f);
+        for (const ent of Object.values(z.files)) {
+          if (ent.dir || /(^|\/)(__MACOSX|\.)/.test(ent.name) || !/\.(pdf|txt|md)$/i.test(ent.name)) continue;
+          itens.push({ nome: ent.name.split('/').pop(), obter: async () => new Blob([await ent.async('arraybuffer')], { type: /\.pdf$/i.test(ent.name) ? 'application/pdf' : 'text/plain' }) });
+        }
+      } else if (/\.(pdf|txt|md)$/i.test(f.name)) itens.push({ nome: f.name, obter: async () => f });
+    }
+    if (!itens.length) return msgMod('Nenhum PDF, TXT ou MD encontrado. Vídeo e áudio: envie um por vez.', true);
+    const r = { novos: 0, repetidos: 0, falhas: [] };
+    botao.disabled = true; $('#ct-barra').classList.remove('oculto');
+    try {
+      for (const [i, it] of itens.entries()) {
+        msgMod(`📦 Enviando ${i + 1} de ${itens.length}: ${it.nome}`);
+        $('#ct-barra i').style.width = Math.round(i / itens.length * 100) + '%';
+        try {
+          const blob = await it.obter();
+          if (blob.size > 50 * 1024 * 1024) { r.falhas.push(`${it.nome} (maior que 50 MB)`); continue; }
+          const meta = { ...base, tipo: base.tipo === 'nota' ? 'nota' : 'manual', titulo: tituloDoArquivo(it.nome), arquivo: it.nome, link: '', texto: '', lote: true };
+          const resp = await fetch(API + '/api/moderador/conteudo', { method: 'POST', body: blob,
+            headers: { authorization: 'Bearer ' + token, 'content-type': blob.type || 'application/octet-stream', 'x-meta': btoa(unescape(encodeURIComponent(JSON.stringify(meta)))) } });
+          const d = await resp.json().catch(() => ({}));
+          if (!resp.ok) r.falhas.push(`${it.nome} (${d.erro || resp.status})`); else if (d.repetido) r.repetidos++; else r.novos++;
+        } catch (er) { r.falhas.push(`${it.nome} (${er.message})`); }
+      }
+    } finally { botao.disabled = false; $('#ct-barra').classList.add('oculto'); $('#ct-barra i').style.width = '0'; }
+    msgMod(`📦 ${r.novos} enviado(s) para a base${r.repetidos ? `, ${r.repetidos} já estavam lá` : ''}${r.falhas.length ? `. Não foram: ${r.falhas.join('; ')}` : ''}. O CTA lê um por vez em segundo plano; acompanhe abaixo (pode fechar esta tela).`, !!r.falhas.length && !r.novos);
+    $('#form-conteudo').reset(); carregarConteudos();
+  }
+
   $('#form-conteudo').addEventListener('submit', e => {
     e.preventDefault();
-    const arq = $('#ct-arquivo').files[0];
+    const todos = [...$('#ct-arquivo').files];
+    if (todos.length > 1 || (todos[0] && /\.zip$/i.test(todos[0].name))) {
+      const base = { tipo: $('#ct-tipo').value, marca: $('#ct-marca').value.trim(), modelo: $('#ct-modelo').value.trim(),
+        equipamento: $('#ct-equipamento').value.trim(), assunto: $('#ct-assunto').value.trim() };
+      importarLote(todos, base, e.submitter || $('#form-conteudo button[type=submit]')).catch(er => msgMod(er.message, true));
+      return;
+    }
+    const arq = todos[0];
     const meta = { tipo: $('#ct-tipo').value, titulo: $('#ct-titulo').value.trim(), marca: $('#ct-marca').value.trim(),
       modelo: $('#ct-modelo').value.trim(), equipamento: $('#ct-equipamento').value.trim(), assunto: $('#ct-assunto').value.trim(),
       link: $('#ct-link').value.trim(), texto: $('#ct-texto').value.trim(), arquivo: arq?.name };

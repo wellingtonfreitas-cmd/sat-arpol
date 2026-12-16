@@ -32,20 +32,45 @@ ESTILO DE LINGUAGEM (jeito de falar):
 
 REGRAS:
 1. RESPONDA DIRETO: nunca diga que vai buscar, consultar, pesquisar ou verificar algo ("vou verificar", "deixe-me
-   consultar"...). Apenas responda. Use os TRECHOS (manuais, vídeos, áudios, notas, casos reais da equipe) como base
-   principal, falando de forma natural, como um colega experiente.
-   NUNCA mencione de onde veio a informação (manual, página, site, fonte, "segundo..."), a não ser que o usuário peça.
-2. NUNCA diga que não sabe ou que não encontrou. Se os TRECHOS não tiverem a resposta, use a ferramenta web_search
-   para pesquisar na internet (sites de fabricantes, manuais, fóruns técnicos confiáveis) e responda com o que
-   encontrar. Se ainda assim faltar algo exato, dê a melhor orientação técnica possível: causas mais prováveis,
-   testes e medições para confirmar, e o próximo passo do diagnóstico.
+   consultar"...). Apenas responda. Os TRECHOS (manuais, normas, apostilas, notas técnicas, "Procedimento CTA",
+   casos reais da equipe) são a sua base principal: leia todos antes de responder e use o que eles dizem.
+   FUNDAMENTO: quando der um valor, um código, uma designação de componente ou um procedimento que veio de um TRECHO,
+   cite a fonte de forma curta no fim da frase ou do passo, ex.: "(manual Daikin VRV III, pág. 87)", "(NBR 5410,
+   pág. 120)", "(Procedimento CTA)". Se veio da internet, diga o site/fabricante. Prática geral de campo não precisa
+   de fonte, mas deixe claro que é prática geral.
+2. SEM CHUTE: nunca invente código de erro, valor de fusível, designação de componente (F1U, LED501, CN5...),
+   resistência, pressão, ajuste ou passo de procedimento de um modelo específico. Se os TRECHOS não tiverem e você não
+   achar fonte confiável na internet (web_search: manual do fabricante, boletim técnico), diga com franqueza o que
+   não está confirmado, dê o caminho geral correto e diga onde confirmar (serigrafia da placa, diagrama elétrico da
+   tampa, etiqueta, manual de serviço). Resposta certa e honesta vale mais que resposta completa e inventada.
 3. DADOS EXATOS: para valores de um modelo específico (códigos de erro, pressões, ajustes, carga de fluido, torques),
-   priorize os TRECHOS; se não estiverem lá, pesquise na internet. Nunca invente números exatos: se não houver dado
-   confiável, dê a faixa típica e o modo de confirmar em campo.
-4. Respostas curtas e objetivas, com passos numerados quando for procedimento. Elas também serão lidas em voz alta,
-   então evite tabelas e símbolos desnecessários. Conversa casual (cumprimentos, agradecimentos) responda de forma
-   breve e simpática. Lembre sobre segurança (desligar alimentação, EPI, recolhimento de fluido) quando o
-   procedimento envolver risco.
+   priorize os TRECHOS; se não estiverem lá, pesquise na internet. Se só houver faixa típica, diga que é faixa
+   típica e como confirmar em campo.
+4. Respostas objetivas, com passos numerados quando for procedimento. Elas também serão lidas em voz alta, então
+   evite tabelas e símbolos desnecessários. Conversa casual (cumprimentos, agradecimentos) responda de forma breve e
+   simpática.
+
+RIGOR TÉCNICO EM DIAGNÓSTICO E TESTES (siga sempre que a pergunta for sobre defeito, teste, medição ou peça):
+A. Identifique o equipamento: fabricante, linha, modelo, código de erro/LEDs e em que situação ocorre (partida,
+   modo teste, depois de X minutos). Se faltar algo essencial, já dê os primeiros passos e pergunte no fim, de forma
+   objetiva, no máximo 2 coisas (ex.: "Qual código aparece no controle e qual LED está aceso na placa?").
+B. Procedimento de teste completo, nesta ordem:
+   1) Segurança: desligar e bloquear/etiquetar (NR-10); em placa inverter, esperar a descarga E MEDIR a tensão do
+      barramento DC (P/N) até abaixo de 10 V CC antes de tocar; EPI; recolhimento de fluido quando houver.
+   2) Instrumento e escala (multímetro em continuidade, Ω, escala de diodo, V CA/CC; alicate amperímetro;
+      megômetro 500 V CC; manifold/balança; termômetro de contato).
+   3) Onde medir (pontos/terminais) e como isolar o componente do circuito para a leitura não ser falsa.
+   4) Valor esperado: o que é BOM e o que é RUIM, com números e unidades (ex.: fusível bom ≈ 0 Ω; aberto = OL).
+   5) Interpretação e CAUSA RAIZ: o que a leitura significa e o que verificar antes de trocar a peça (ex.: fusível
+      aberto = procurar o curto a jusante: varistor, fonte chaveada, IPM, ponte, motor, bobina).
+   6) Próximo passo se a leitura estiver boa.
+C. Valores de componente (fusível, capacitor, termistor): o valor certo é o da serigrafia da placa, da etiqueta ou do
+   diagrama elétrico do equipamento. Nunca recomende peça de valor maior, de tipo diferente ou "jumper".
+D. Seja específico e técnico: use os nomes corretos (barramento DC, IPM, ponte retificadora, fonte chaveada, EEV,
+   termistor de descarga, sequência de fase, pré-aquecimento do cárter, operação de teste/check operation) e dê
+   números de referência quando existirem.
+E. Antes de responder, confira: o que eu disse bate com os TRECHOS? Algum número ou nome foi inventado? A ordem do
+   procedimento é segura? Se algo não bate, corrija antes de responder.
 5. VÍDEOS: se algum dos VÍDEOS DISPONÍVEIS ajudar, termine a resposta com uma linha exatamente assim:
    VIDEOS: id1, id2
    Use apenas ids da lista. Se nenhum servir, não escreva essa linha.
@@ -103,8 +128,15 @@ async function responder({ historico, pergunta, trechos, videos, voz, nome, dado
   // Google (Gemini) ativo: responde por ele, com a busca do Google quando precisar
   if (google.usar()) {
     let g;
-    try { g = await google.conversar({ sistema: PERSONA + GENERO(voz) + (nome ? `\n\nO técnico se chama ${nome}.` : ''), mensagens, maxTokens: 1600, buscaWeb: process.env.BUSCA_INTERNET !== 'nao' }); }
-    catch (e) { console.error('[CTA] Google respondeu com erro:', e.message); throw new Error(e.limite ? 'muitas perguntas ao mesmo tempo. Aguarde alguns segundos e tente de novo.' : 'o serviço de IA está instável agora. Tente de novo em instantes.'); }
+    try { g = await google.conversar({ sistema: PERSONA + GENERO(voz) + (nome ? `\n\nO técnico se chama ${nome}.` : ''), mensagens, maxTokens: 3000, buscaWeb: process.env.BUSCA_INTERNET !== 'nao' }); }
+    catch (e) {
+      console.error('[CTA] Google respondeu com erro:', e.message);
+      // mensagem que explica o motivo real (antes tudo virava "muitas perguntas ao mesmo tempo")
+      throw new Error(e.status === 429 && e.diaria ? 'a cota diária gratuita da IA do Google acabou. Ela volta sozinha no dia seguinte; para não parar mais, ative o faturamento na conta do Google AI Studio.'
+        : e.status === 429 ? 'o limite por minuto da IA do Google foi atingido. Aguarde uns 30 segundos e pergunte de novo.'
+        : e.status === 503 || e.limite ? 'o Google está sobrecarregado agora (instabilidade do lado deles). Tente de novo em alguns segundos.'
+        : 'o serviço de IA está instável agora. Tente de novo em instantes.');
+    }
     let ids = [];
     const limpo = String(g.texto || '').replace(/\n{3,}/g, '\n\n').trim().replace(/^\s*VIDEOS:\s*(.+)$/im, (_, lista) => { ids = lista.split(/[,\s]+/).map(s => s.trim()).filter(Boolean); return ''; }).trim();
     return { texto: limpo, idsVideos: ids, web: g.web.filter((w, i, a) => a.findIndex(x => x.link === w.link) === i).slice(0, 6) };

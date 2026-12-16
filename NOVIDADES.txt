@@ -1,3 +1,3 @@
-CTA V.203
+CTA V.204
 
-Crachás: o arquivo PNG sai sem a sombra interna (cores lisas, igual à impressão); a visualização no CTA continua a mesma
+Bot mais certeiro e técnico: busca no Supabase por significado + palavras-chave (código de erro, modelo, norma) e funciona mesmo quando a cota do Google acaba; regras de rigor técnico (segurança, instrumento, valor bom/ruim, causa raiz, fonte com página, sem chute); notas técnicas CTA (fusíveis, IPM/compressor, componentes, VRF em teste); importação em lote (.zip ou vários arquivos) com fila e retomada; mensagem de erro da IA explica o motivo real

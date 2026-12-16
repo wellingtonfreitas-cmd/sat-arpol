@@ -149,6 +149,8 @@ async function conversar({ sistema = '', mensagens = [], maxTokens, json = false
       erros.push(e); if (!e.status || ![404, 400, 429, 503].includes(e.status)) throw e;
     }
   }
+  // a pesquisa na internet tem cota própria: se ela esgotou, responde sem a pesquisa (com a base do CTA) em vez de falhar
+  if (!j && buscaWeb && erros.some(e => e.status === 429)) { console.warn('[CTA] sem pesquisa na internet (cota); respondendo só com a base'); return conversar({ sistema, mensagens, maxTokens, json }); }
   if (!j) throw erroPrincipal(erros);
   const c = (j.candidates || [])[0] || {};
   if (c.finishReason === 'MAX_TOKENS' && !textoDe(j)) throw new Error('a resposta da IA ficou grande demais; envie menos coisa por vez.');

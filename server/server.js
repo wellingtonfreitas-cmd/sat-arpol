@@ -563,8 +563,11 @@ const servidor = http.createServer(async (req, res) => {
         }
         if (rota === '/api/moderador/conteudos' && req.method === 'GET') {
           if (!db.ativo) return semBanco();
-          return enviar(res, 200, { conteudos: await db.selecionar('documentos',
-            'select=id,tipo,titulo,marca,modelo,equipamento,status,erro,paginas,duracao_seg,criado_por,criado_em&tipo=neq.caso&order=criado_em.desc&limit=300') });
+          const lista = await db.selecionar('documentos',
+            'select=id,tipo,titulo,marca,modelo,equipamento,status,erro,paginas,duracao_seg,criado_por,criado_em&tipo=neq.caso&order=criado_em.desc&limit=500');
+          // andamento de quem está sendo lido agora (trechos gravados / total) e quantos esperam na fila
+          const conteudos = lista.map(c => { const a = baseDados.ANDAMENTO.get(c.id); return a ? { ...c, andamento: a } : c; });
+          return enviar(res, 200, { conteudos, fila: baseDados.fila() });
         }
         // Vídeo/áudio em buffer: o aparelho manda o áudio em partes; nada fica guardado, só o texto
         if (rota.startsWith('/api/moderador/midia/') && req.method === 'POST') {
@@ -613,6 +616,11 @@ const servidor = http.createServer(async (req, res) => {
             return enviar(res, 200, { ok: true, id: doc.id });
           }
           if (!buffer?.length && !meta.texto) return enviar(res, 400, { erro: 'Envie um arquivo, um link ou escreva o texto.' });
+          // importação em lote: o mesmo título já na base (pronto ou lendo) não entra de novo
+          if (meta.lote) {
+            const ja = await db.selecionar('documentos', `select=id,status&titulo=eq.${encodeURIComponent(meta.titulo)}&status=neq.erro&limit=1`);
+            if (ja.length) return enviar(res, 200, { ok: true, repetido: true, id: ja[0].id });
+          }
           const doc = await baseDados.cadastrar(meta, buffer?.length ? { buffer, nomeArquivo: meta.arquivo || 'arquivo', tipoArquivo: req.headers['content-type'] } : {}, usuario.usuario);
           console.log(`[CTA] conteúdo enviado por ${usuario.usuario}: ${meta.tipo} "${meta.titulo}"`);
           return enviar(res, 200, { ok: true, id: doc.id });
@@ -849,6 +857,14 @@ base.carregar().then(async () => {
   await auth.migrarParaBanco().catch(e => console.error('[CTA] migração de usuários falhou:', e.message));
   // troca do provedor de IA: refaz os vetores dos manuais em segundo plano (a busca volta a funcionar quando terminar)
   setTimeout(() => require('./lib/baseDados').reindexarSeMudou().catch(e => console.error('[S.A.T] reindexação:', e.message)), 15000);
+  // base do bot: continua leituras interrompidas, grava as notas técnicas curadas e completa vetores que ficaram para depois
+  setTimeout(async () => {
+    const bd = require('./lib/baseDados');
+    await bd.retomarPendentes().catch(e => console.error('[CTA] retomar:', e.message));
+    await require('./lib/curadoria').semear().catch(e => console.error('[CTA] notas curadas:', e.message));
+    bd.completarVetores().catch(() => {});
+    setInterval(() => bd.completarVetores().catch(() => {}), 15 * 60e3);
+  }, 20000);
   servidor.listen(PORTA, () => {
   console.log(`[S.A.T] servidor no ar: http://localhost:${PORTA}`);
   setTimeout(() => { perfis.perfil('').catch(() => {}); perfis.team.ler().catch(() => {}); }, 1500);
