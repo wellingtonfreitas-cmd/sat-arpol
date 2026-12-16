@@ -2096,3 +2096,6 @@ html .fab-bot:not(.conversando) { border-color: #e5484d; box-shadow: 0 4px 16px 
 html .fab-bot.conversando { border-color: #2fd27a; box-shadow: 0 4px 16px rgba(0,0,0,.4), 0 0 12px rgba(47,210,122,.55); }
 html .fab-bot.conversando .fab-escuta { background: #2fd27a; }
 .fab-bot.conversando::after { border-color: rgba(47,210,122,.75); }
+
+/* V.218: cartão de identificação ampliado fica acima do painel de usuários e de outras janelas */
+#modal-crz { z-index: 60; }

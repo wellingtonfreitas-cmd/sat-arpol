@@ -10,7 +10,7 @@ const db = require('./db');
 const implantacao = require('./implantacao');
 const { editarTexto, iaJson } = require('./editarTexto');
 
-const ROT = { impl: 'Projeto de implantação', conhec: 'Base de conhecimento', avisos: 'Avisos / Ações e Reuniões', cracha: 'Crachá' };
+const ROT = { impl: 'Projeto de implantação', conhec: 'Base de conhecimento', avisos: 'Avisos / Ações e Reuniões', cracha: 'Cartão de identificação' };
 const ST = ['A Iniciar', 'Em Andamento', 'Aguardando', 'Concluído'];
 const lojaAvisos = require('./avisos').loja;
 const k = s => String(s || '').toLowerCase();
@@ -75,7 +75,7 @@ async function campos(u, parte, id) {
     return { titulo: a.titulo, c: { titulo: a.titulo || '', texto: a.texto || '', local: a.local || '' } };
   }
   if (parte === 'cracha') {
-    if (u.nivel !== 'admin' && k(id) !== k(u.usuario)) throw new Error('Você só pode editar o seu próprio crachá.');
+    if (u.nivel !== 'admin' && k(id) !== k(u.usuario)) throw new Error('Você só pode editar o seu próprio cartão de identificação.');
     const x = (await auth.listarPublico()).find(y => k(y.usuario) === k(id)); if (!x) throw new Error('Usuário não encontrado.');
     return { titulo: x.nome || x.usuario, c: { nome: x.nome || '', celular: x.celular || '' } };
   }

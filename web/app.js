@@ -216,7 +216,7 @@
     catch { return new TextDecoder('windows-1252').decode(buf); } // arquivos antigos do Bloco de Notas
   }
   // partes liberadas pelo CTA Administrador no cadastro (ia-arquivos, ia-impl, ia-conhec, ia-avisos, ia-cracha)
-  const PARTES_IA = { arquivos: '📄 Arquivo do aparelho', impl: '🏗️ Projeto de implantação', conhec: '📚 Base de conhecimento', avisos: '📣 Reuniões e Ações', cracha: '🪪 Crachá' };
+  const PARTES_IA = { arquivos: '📄 Arquivo do aparelho', impl: '🏗️ Projeto de implantação', conhec: '📚 Base de conhecimento', avisos: '📣 Reuniões e Ações', cracha: '🪪 Cartão de identificação' };
   const ALVO_IA = { impl: 'Projeto', conhec: 'Documento da base', avisos: 'Reunião ou ação / providência', cracha: 'Pessoa' };
   const EDIA = { partes: [], parte: 'arquivos', prev: null };
   async function carregarPartesIA() {
@@ -365,7 +365,7 @@
     const lista = (await pessoasCracha()).filter(p => p.celular || p.nome);
     const achou = acharColaborador(nome, lista);
     let aviso = '', alvo = null;
-    if (!lista.length) aviso = 'Não consegui consultar os colaboradores: sua conta precisa da aba Crachás liberada no CTA Team.';
+    if (!lista.length) aviso = 'Não consegui consultar os colaboradores: sua conta precisa da aba Cartões de identificação liberada no CTA Team.';
     else if (!achou.melhor) aviso = `Não encontrei "${String(nome).trim()}" nos cadastros. Diga o nome como está no CTA.`;
     else if (achou.outros.length) aviso = `Achei mais de uma pessoa: ${[achou.melhor, ...achou.outros].map(p => p.nome).join(', ')}. Diga o nome completo.`;
     else if (!crLinkWa(achou.melhor.celular)) aviso = `${achou.melhor.nome} não tem celular (WhatsApp) cadastrado.`;
@@ -398,7 +398,7 @@
     pararFala();
     adicionar('usuario', texto);
     // "corrige meu arquivo de texto…": abre a janela para escolher o arquivo, já com o pedido
-    const parteTexto = /\bcrach|\bmeu (celular|telefone|nome)\b/i.test(texto) ? 'cracha' : /\b(premissa|atividade|cronograma|projeto|implanta)/i.test(texto) ? 'impl'
+    const parteTexto = /\bcrach|\bcart[aã]o de identifica|\bmeu (celular|telefone|nome)\b/i.test(texto) ? 'cracha' : /\b(premissa|atividade|cronograma|projeto|implanta)/i.test(texto) ? 'impl'
       : /\b(reuni|a[cç][aã]o|provid[eê]ncia|aviso|pauta)/i.test(texto) ? 'avisos' : /\b(conhecimento|procedimento|nota da base|manual)/i.test(texto) ? 'conhec' : /arquivo|documento|\btxt\b/i.test(texto) ? 'arquivos' : '';
     if (parteTexto && /\b(edit|corrig|corrij|revis|reescrev|reformul|traduz|resum|ajust|melhor|format|padroniz|substitu|troqu|troc|alter|mud[ae]|atualiz|acrescent|inclu|adicion)\w*/i.test(texto)) {
       abrirEditorArquivo(texto, parteTexto, texto);
@@ -417,12 +417,12 @@
       ocupado = false; return;
     }
     // "mostra o crachá do João" ou só o nome de um colaborador: crachá ampliado na tela
-    if (/\bcrach[aá]/i.test(texto) || texto.split(/\s+/).length <= 4 && !/[?]/.test(texto)) {
+    if (/\b(?:crach[aá]|cart[aã]o de identifica)/i.test(texto) || texto.split(/\s+/).length <= 4 && !/[?]/.test(texto)) {
       const lista = await pessoasCracha();
-      const pedeCracha = /\bcrach[aá]/i.test(texto), achou = acharColaborador(texto, lista);
+      const pedeCracha = /\b(?:crach[aá]|cart[aã]o de identifica)/i.test(texto), achou = acharColaborador(texto, lista);
       if (pedeCracha || achou.melhor) {
         const r = await mostrarCrachaDe(texto);
-        adicionar('sat', r.ok ? `Aqui está o crachá de ${r.nome} (${r.nivel}).` : 'Registro não localizado: não encontrei esse colaborador nos cadastros.');
+        adicionar('sat', r.ok ? `Aqui está o cartão de identificação de ${r.nome} (${r.nivel}).` : 'Registro não localizado: não encontrei esse colaborador nos cadastros.');
         ocupado = false; return;
       }
     }
@@ -963,7 +963,7 @@
           // com o crachá ampliado aberto, "voltar"/"fechar" (destino principal) só fecha o crachá
           const fechaCrz = crachaAberto() && /^(principal|inicio|voltar|fechar|home|tela principal)?$/i.test(semAcento(args.destino || '').trim());
           if (fechaCrz) { $('#modal-crz').classList.add('oculto'); $('#modal-eisz').classList.add('oculto'); }
-          const resultado = fechaCrz ? { ok: true, aberto: 'crachá fechado' } : await irPara(args.destino || '', args.nome || '', args.aba || '');
+          const resultado = fechaCrz ? { ok: true, aberto: 'cartão de identificação fechado' } : await irPara(args.destino || '', args.nome || '', args.aba || '');
           if (RT.dc?.readyState === 'open') {
             RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id, output: JSON.stringify(resultado) } }));
             RT.dc.send(JSON.stringify({ type: 'response.create' }));
@@ -995,7 +995,7 @@
           let r; try { r = await mostrarCrachaDe(args.nome || ''); } catch (e) { r = { ok: false, motivo: e.message }; }
           if (RT.dc?.readyState === 'open') {
             RT.dc.send(JSON.stringify({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: ev.call_id,
-              output: JSON.stringify(r.ok ? { ...r, instrucao: 'Diga só que o crachá de <nome> está na tela (uma frase curta).' } : { ok: false, instrucao: 'Diga exatamente: "Registro não localizado." e pergunte o nome completo.' }) } }));
+              output: JSON.stringify(r.ok ? { ...r, instrucao: 'Diga só que o cartão de identificação de <nome> está na tela (uma frase curta).' } : { ok: false, instrucao: 'Diga exatamente: "Registro não localizado." e pergunte o nome completo.' }) } }));
             RT.dc.send(JSON.stringify({ type: 'response.create' }));
           }
           break;
@@ -1334,7 +1334,7 @@
   }
 
   // Acessos: módulos + "Hub" (com as sub-abas Visão geral e Implantação e, dentro dela, os projetos)
-  const ABAS_TEAM_CAD = [['estrutura', '🏢 Estrutura Operacional'], ['reunioes', '📅 Reuniões'], ['chamados', '🛠️ Ação / Providência'], ['crachas', '🪪 Crachás']];
+  const ABAS_TEAM_CAD = [['estrutura', '🏢 Estrutura Operacional'], ['reunioes', '📅 Reuniões'], ['chamados', '🛠️ Ação / Providência'], ['crachas', '🪪 Cartões de identificação']];
   const NIVEIS_MATRIZ = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor'];
   function normalizarAcessos(m) {
     const s = new Set(m || []);
@@ -1608,12 +1608,15 @@
         const av = document.createElement('span'); av.className = 'cad-av nv-' + u.nivel; av.textContent = String(u.nome || u.usuario).trim().charAt(0).toUpperCase();
         cab.insertBefore(av, nome);
         fotoDe(u.usuario).then(url => { if (url) { av.style.backgroundImage = `url(${url})`; av.textContent = ''; av.classList.add('com-foto'); } });
-        if (mexe || u.usuario === meuUsuario) {
+        {
+          const podeFoto = mexe || u.usuario === meuUsuario;
           const fb = document.createElement('div'); fb.className = 'cad-foto-linha';
-          fb.innerHTML = `<label class="btn-mini">📷 ${FOTOS[u.usuario.toLowerCase()] ? 'Trocar foto' : 'Incluir foto'}<input type="file" accept="image/*" hidden></label>${FOTOS[u.usuario.toLowerCase()] ? '<button type="button" class="btn-mini" data-tirar-foto>Remover foto</button>' : ''}`;
-          fb.querySelector('input').addEventListener('change', async ev => { const f = ev.target.files[0]; if (!f) return;
+          fb.innerHTML = (podeFoto ? `<label class="btn-mini">📷 ${FOTOS[u.usuario.toLowerCase()] ? 'Trocar foto' : 'Incluir foto'}<input type="file" accept="image/*" hidden></label>${FOTOS[u.usuario.toLowerCase()] ? '<button type="button" class="btn-mini" data-tirar-foto>Remover foto</button>' : ''}` : '')
+            + '<button type="button" class="btn-mini" data-ver-cartao>🪪 Visualizar cartão</button>';
+          fb.querySelector('input')?.addEventListener('change', async ev => { const f = ev.target.files[0]; if (!f) return;
             try { await salvarFoto(u.usuario, await fotoParaDataUrl(f)); msgMod(`Foto de ${u.nome || u.usuario} salva.`); desenharUsuarios(); } catch (er) { msgMod(er.message, true); } });
           fb.querySelector('[data-tirar-foto]')?.addEventListener('click', async () => { try { await salvarFoto(u.usuario, ''); msgMod('Foto removida.'); desenharUsuarios(); } catch (er) { msgMod(er.message, true); } });
+          fb.querySelector('[data-ver-cartao]').addEventListener('click', () => exibirCracha({ usuario: u.usuario, nome: u.nome, nivel: u.nivel, celular: u.celular }).catch(er => msgMod(er.message, true)));
           det.prepend(fb);
         }
         const meta = document.createElement('span'); meta.className = 'cad-meta';
@@ -3394,7 +3397,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     return { texto: resto, feitas };
   }
   function clicarOpcao(alvo) {
-    const a = semAcento(alvo).replace(/^(a |o )?(aba|opcao|botao|menu)\s+(de |do |da )?/, '').trim().replace(/^(os |as )?chamados?$/, 'providencias');
+    const a = semAcento(alvo).replace(/^(a |o )?(aba|opcao|botao|menu)\s+(de |do |da )?/, '').trim().replace(/^(os |as )?chamados?$/, 'providencias').replace(/^(?:o |os |a |as )?(?:crachas?|(?:cartao|cartoes) de identificacao)$/, 'cartoes de identificacao');
     if (!a) return null;
     const abaMz = document.querySelector('.tm-aba[data-tm="matriz"]');
     if (/eisenhower|aisenhower|matriz/.test(a) && abaMz && visivelEl(abaMz)) { TM.aba = 'matriz'; desenharTeam(); return 'Matriz de Eisenhower'; }
@@ -3976,7 +3979,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   const crNovoAv = (nivel = 'tecnico') => ({ nome: '', sobrenome: '', setor: '', cel: '', id: '', foto: '', nivel, copias: 1 });
   // modelos do avulso por nível da hierarquia (as cores seguem o nível)
   const CR_NIVEIS_AV = ['diretor', 'gerente', 'coordenador', 'supervisor', 'lider', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente', 'auxiliar'];
-  CR.avs = [crNovoAv()]; CR.av = CR.avs[0]; // crachá avulso: só na tela, nada é salvo
+  CR.avs = [crNovoAv()]; CR.av = CR.avs[0]; // cartão de identificação avulso: só na tela, nada é salvo
   const crTotalAv = () => CR.avs.reduce((t, a) => t + (a.copias || 0), 0);
   const crDadosAvulso = (a = CR.av) => { const dig = celularDigitos(a.cel); return { nome: a.nome || 'Nome', sobrenome: a.sobrenome, setor: a.setor || tmNivel(a.nivel || 'tecnico'), tel: a.cel.trim(), cel: dig.length >= 10 ? dig : '', id: a.id.trim(), tema: crTemaDe(a.nivel || 'tecnico') }; };
   const crPartes = nome => { const p = String(nome || '').trim().split(/\s+/); return p.length < 2 ? [p[0] || '', ''] : [p[0], p.slice(1).join(' ')]; };
@@ -4064,10 +4067,10 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     for (const u of [...CR.sel]) if (!todos.some(p => tmK(p.usuario) === u)) CR.sel.delete(u);
     box.innerHTML = `<div class="cr-tela">
       <aside class="cr-lado">
-        <div class="cr-modos"><button type="button" class="${CR.modo === 'cadastro' ? 'ativo' : ''}" data-cr-modo="cadastro">👥 Cadastrados</button><button type="button" class="${CR.modo === 'avulso' ? 'ativo' : ''}" data-cr-modo="avulso">➕ Crachá avulso</button></div>
+        <div class="cr-modos"><button type="button" class="${CR.modo === 'cadastro' ? 'ativo' : ''}" data-cr-modo="cadastro">👥 Cadastrados</button><button type="button" class="${CR.modo === 'avulso' ? 'ativo' : ''}" data-cr-modo="avulso">➕ Cartão de identificação avulso</button></div>
         ${CR.modo === 'avulso' ? `<div class="cr-avulso">
-          <div class="cr-av-lista">${CR.avs.map((a, i) => `<button type="button" data-av-i="${i}" class="${i === CR.avI ? 'ativo' : ''}" title="Editar este crachá">${i + 1}. ${esc((a.nome || 'Sem nome').slice(0, 14))}${a.copias > 1 ? ` ×${a.copias}` : ''}</button>`).join('')}${CR.avs.length < 10 ? '<button type="button" data-crav-novo class="novo">➕ Novo crachá</button>' : ''}</div>
-          <div class="cr-av-total">Crachá ${CR.avI + 1} de ${CR.avs.length} · ${crTotalAv()} para imprimir${crTotalAv() > 10 ? ` (${Math.ceil(crTotalAv() / 10)} folhas)` : ''}${CR.avs.length > 1 ? ' · <button type="button" class="link-mini" id="cr-av-remover">🗑️ Remover este</button>' : ''}</div>
+          <div class="cr-av-lista">${CR.avs.map((a, i) => `<button type="button" data-av-i="${i}" class="${i === CR.avI ? 'ativo' : ''}" title="Editar este cartão de identificação">${i + 1}. ${esc((a.nome || 'Sem nome').slice(0, 14))}${a.copias > 1 ? ` ×${a.copias}` : ''}</button>`).join('')}${CR.avs.length < 10 ? '<button type="button" data-crav-novo class="novo">➕ Novo cartão de identificação</button>' : ''}</div>
+          <div class="cr-av-total">Cartão de identificação ${CR.avI + 1} de ${CR.avs.length} · ${crTotalAv()} para imprimir${crTotalAv() > 10 ? ` (${Math.ceil(crTotalAv() / 10)} folhas)` : ''}${CR.avs.length > 1 ? ' · <button type="button" class="link-mini" id="cr-av-remover">🗑️ Remover este</button>' : ''}</div>
           <label class="cr-av-foto" title="Carregar foto"><input type="file" id="cr-av-arq" accept="image/*" hidden>${CR.av.foto ? `<img src="${CR.av.foto}" alt="">` : '<span>📷<br>Carregar foto</span>'}</label>
           ${CR.av.foto ? '<button type="button" class="btn-mini" id="cr-av-tirar">Remover foto</button>' : ''}
           <div class="cr-av-grade">
@@ -4080,27 +4083,27 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
             <label>ID <input data-av="id" maxlength="30" value="${esc(CR.av.id)}" placeholder="ID: BR-SP-104"></label>
           </div>
           <label>Modelo (nível da hierarquia) <select data-av="nivel">${CR_NIVEIS_AV.map(v => `<option value="${v}" ${CR.av.nivel === v ? 'selected' : ''}>${esc(tmNivel(v))}</option>`).join('')}</select></label>
-          <label>Cópias deste crachá <input type="number" id="cr-copias" min="0" max="10" value="${CR.av.copias}"></label>
-          <div class="cr-nota">🗒️ O crachá avulso <b>não é salvo</b> e não cria usuário. Os dados e a foto ficam só nesta tela e somem ao fechar o CTA.</div>
+          <label>Cópias deste cartão de identificação <input type="number" id="cr-copias" min="0" max="10" value="${CR.av.copias}"></label>
+          <div class="cr-nota">🗒️ O cartão de identificação avulso <b>não é salvo</b> e não cria usuário. Os dados e a foto ficam só nesta tela e somem ao fechar o CTA.</div>
           <button type="button" class="btn-mini" id="cr-av-limpar">Limpar tudo</button>
         </div>` : `
         <div class="cr-lado-cab"><b>Colaboradores</b><span>${todos.length} cadastro(s)</span></div>
         <input type="search" id="cr-busca" placeholder="🔎 Pesquisar nome, login ou nível…" value="${esc(CR.busca)}">
         <div class="cr-sel-acoes"><button type="button" class="btn-mini" id="cr-todos">Marcar todos</button><button type="button" class="btn-mini" id="cr-nenhum">Limpar</button><span id="cr-nsel"></span></div>
         <div id="cr-lista" class="cr-lista"></div>
-        <div class="cr-nota">ℹ️ Os dados do crachá vêm do <b>cadastro do usuário</b> (nome, nível, celular, login e foto). Para alterar um crachá, edite o usuário em <b>Cadastros</b>.</div>`}
+        <div class="cr-nota">ℹ️ Os dados do cartão de identificação vêm do <b>cadastro do usuário</b> (nome, nível, celular, login e foto). Para alterar um cartão de identificação, edite o usuário em <b>Cadastros</b>.</div>`}
       </aside>
       <section class="cr-palco">
         <div class="cr-palco-cab"><span id="cr-quem"></span>
           <div class="cr-botoes"><button type="button" class="btn-mini" id="cr-png">⬇️ Baixar PNG</button><button type="button" class="btn-primario" id="cr-pdf">🖨️ ${CR.modo === 'avulso' ? `Imprimir todos (${crTotalAv()})` : 'Imprimir selecionados (A4)'}</button></div></div>
         <div class="cr-escala" id="cr-escala"><div class="cr-escala-in" id="cr-previa"></div></div>
-        <div class="cr-dica">${CR.modo === 'avulso' ? 'Até 10 crachás avulsos diferentes, cada um com suas cópias. Folha A4 com até 10 crachás (85,6 × 54 mm) e linhas de corte.' : 'Folha A4 com até 10 crachás (85,6 × 54 mm) e linhas de corte. Marque os colaboradores na lista para imprimir em lote.'}</div>
+        <div class="cr-dica">${CR.modo === 'avulso' ? 'Até 10 cartões de identificação avulsos diferentes, cada um com suas cópias. Folha A4 com até 10 cartões de identificação (85,6 × 54 mm) e linhas de corte.' : 'Folha A4 com até 10 cartões de identificação (85,6 × 54 mm) e linhas de corte. Marque os colaboradores na lista para imprimir em lote.'}</div>
       </section>
     </div>`;
     box.querySelectorAll('[data-cr-modo]').forEach(b => b.addEventListener('click', () => { if (CR.modo !== b.dataset.crModo) { CR.modo = b.dataset.crModo; desenharCrachas(box); } }));
     const ajustarAv = () => { const e = $('#cr-escala'); if (!e) return; const s = Math.min(1, (e.clientWidth || 1012) / 1012); $('#cr-previa').style.transform = `scale(${s})`; e.style.height = (638 * s) + 'px'; };
     if (CR.modo === 'avulso') {
-      const previaAv = () => { $('#cr-quem').innerHTML = '<b>Crachá avulso</b> · não é salvo'; $('#cr-previa').innerHTML = htmlCrachaDados(crDadosAvulso(), CR.av.foto); ajustarAv(); };
+      const previaAv = () => { $('#cr-quem').innerHTML = '<b>Cartão de identificação avulso</b> · não é salvo'; $('#cr-previa').innerHTML = htmlCrachaDados(crDadosAvulso(), CR.av.foto); ajustarAv(); };
       box.querySelectorAll('[data-av]').forEach(i => { if (i.dataset.av === 'cel') mascararCel(i); i.addEventListener('input', () => {
         // ao trocar o nível, o setor acompanha (se ainda estiver vazio ou com o nome do nível anterior)
         if (i.dataset.av === 'nivel') { const ant = tmNivel(CR.av.nivel); if (!CR.av.setor || CR.av.setor === ant) { CR.av.setor = tmNivel(i.value); const st = box.querySelector('[data-av="setor"]'); if (st) st.value = CR.av.setor; } }
@@ -4154,7 +4157,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   async function crCapturar(p, impressao = false) {
     const area = document.createElement('div'); area.className = 'cr-captura' + (impressao ? ' cr-impressao' : '');
     area.innerHTML = p.avulso ? htmlCrachaDados(p.dados, p.foto) : htmlCracha(p, await fotoDe(p.usuario)); document.body.appendChild(area);
-    if (impressao) {   // fundo e anel em cor lisa: sem degradê escurecendo o crachá impresso
+    if (impressao) {   // fundo e anel em cor lisa: sem degradê escurecendo o cartão de identificação impresso
       const card = area.querySelector('.cr-card'), anel = area.querySelector('.cr-anel'), faixa = area.querySelector('.cr-faixa');
       card.style.background = card.dataset.liso; if (anel) anel.style.background = card.dataset.anelLiso;
       if (faixa && !faixa.getAttribute('style')) faixa.style.background = '#f3c316';
@@ -4187,7 +4190,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
         for (let i = 0; i < alvo.length; i++) { botao.textContent = `Preparando ${i + 1}/${alvo.length}…`; imgs.push((await crCapturar(alvo[i], true)).toDataURL('image/png')); }
         const folhas = [];
         for (let i = 0; i < imgs.length; i += 10) folhas.push(imgs.slice(i, i + 10));
-        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Crachás</title><style>
+        const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Cartões de identificação</title><style>
           @page { size: A4 portrait; margin: 0 } html, body { margin: 0 } * { -webkit-print-color-adjust: exact; print-color-adjust: exact }
           .folha { width: 210mm; height: 297mm; position: relative; overflow: hidden; page-break-after: always; break-after: page }
           .folha:last-child { page-break-after: auto; break-after: auto }
@@ -4228,7 +4231,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   }
   // nota de 0 a 1: nome completo, nome + sobrenome, só o primeiro nome ou o login
   function acharColaborador(frase, lista) {
-    const ws = semAcento(frase || '').replace(/[^a-z0-9_ ]+/g, ' ').split(/\s+/).filter(w => w.length >= 2 && !/^(o|a|do|da|de|dos|das|e|crach[a]?|cracha|mostra|mostre|abre|abra|ver|veja|quem|eh|e|me|mostrar|exibe|exiba|foto|colaborador|funcionario|tecnico)$/.test(w));
+    const ws = semAcento(frase || '').replace(/[^a-z0-9_ ]+/g, ' ').split(/\s+/).filter(w => w.length >= 2 && !/^(o|a|do|da|de|dos|das|e|crach[a]?|cracha|cartao|cartoes|identificacao|mostra|mostre|abre|abra|ver|veja|quem|eh|e|me|mostrar|exibe|exiba|foto|colaborador|funcionario|tecnico)$/.test(w));
     if (!ws.length) return { melhor: null, outros: [] };
     const nota = (g, alvo) => !alvo ? 0 : alvo.length < 4 ? (g === alvo ? 1 : 0) : 1 - distTxt(g, alvo) / Math.max(g.length, alvo.length);
     const res = lista.map(p => {
@@ -4246,18 +4249,21 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     return { melhor: res.length ? res[0].p : null, outros: res.filter(x => x !== res[0] && topo - x.s < 0.05).map(x => x.p) };
   }
   // "voltar", "fecha", "fechar", "fechar crachá" (o reconhecimento às vezes ouve "carrão") fecham o crachá ampliado
-  const RX_FECHAR_CRZ = /^(?:(?:bot|cyberbot|one|ok)[, ]+)?(?:pode\s+|por favor\s+)?(?:volta|voltar|fecha|fechar|fechou|sair|sai|tira|tirar)(?:\s+(?:o|a|esse|essa|este|esta))?(?:\s+(?:cracha|crachas|carrao|carao|craxa|crach|tela|janela|isso|foto|imagem|matriz|quadrante|quadro))?(?:\s+(?:por favor|ai|aí))?[.!]*$/;
+  const RX_FECHAR_CRZ = /^(?:(?:bot|cyberbot|one|ok)[, ]+)?(?:pode\s+|por favor\s+)?(?:volta|voltar|fecha|fechar|fechou|sair|sai|tira|tirar)(?:\s+(?:o|a|esse|essa|este|esta))?(?:\s+(?:cracha|crachas|cartao|cartoes|carrao|carao|craxa|crach|tela|janela|isso|foto|imagem|matriz|quadrante|quadro))?(?:\s+(?:por favor|ai|aí))?[.!]*$/;
   const crachaAberto = () => !$('#modal-crz').classList.contains('oculto') || !$('#modal-eisz').classList.contains('oculto');
   function fecharCrachaSePedir(texto) {
     if (!crachaAberto() || !RX_FECHAR_CRZ.test(semAcento(String(texto || '').trim()).replace(/[.!?,]+$/, ''))) return false;
     $('#modal-crz').classList.add('oculto'); $('#modal-eisz').classList.add('oculto'); return true;
   }
   async function mostrarCrachaDe(frase) {
-    crCarregarFontes();
     const [lista] = await Promise.all([pessoasCracha(), carregarIndiceFotos()]);
     const { melhor, outros } = acharColaborador(frase, lista);
     if (!melhor) return { ok: false, motivo: 'registro não localizado' };
-    const p = melhor;
+    return exibirCracha(melhor, outros);
+  }
+  // abre o cartão de identificação ampliado de uma pessoa (p = { usuario, nome, nivel, celular })
+  async function exibirCracha(p, outros = []) {
+    crCarregarFontes(); await carregarIndiceFotos();
     $('#crz-in').innerHTML = htmlCracha(p, await fotoDe(p.usuario));
     $('#crz-nome').innerHTML = `<b>${esc(p.nome || p.usuario)}</b> · ${esc(tmNivel(p.nivel))}${outros.length ? ` · também parecidos: ${outros.slice(0, 3).map(o => `<button type="button" class="link-arq" data-crz="${esc(o.usuario)}">${esc(o.nome || o.usuario)}</button>`).join(' ')}` : ''}`;
     $('#modal-crz').classList.remove('oculto'); ajustarCrz();
