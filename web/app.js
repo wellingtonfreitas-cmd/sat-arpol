@@ -366,6 +366,27 @@
       ocupado = false; return;
     }
     if (fecharCrachaSePedir(texto)) { adicionar('sat', 'Fechado.'); ocupado = false; return; }
+    // "ligar para o João": abre a conversa dele no WhatsApp (celular do cadastro), com botão para chamar
+    const mLigar = /^(?:(?:bot|cyberbot|one)[,\s]+)?(?:(?:pode\s+|por favor\s+)?(?:lig(?:ar|a|ue)|chamar|chama)|fa(?:z|ça|zer|ca)\s+(?:uma\s+)?(?:liga[cç][aã]o|chamada))\s+(?:para|pra|pro)\s+(?:o\s+|a\s+)?(.+?)(?:\s+(?:no|pelo|via|por)\s+(?:o\s+)?(?:whats?\s?app|zap))?[.!?]*$/i.exec(texto.trim());
+    if (mLigar) {
+      const lista = (await pessoasCracha()).filter(p => p.celular || p.nome);
+      const achou = acharColaborador(mLigar[1], lista);
+      let msg = '', alvo = null;
+      if (!lista.length) msg = 'Não consegui consultar os colaboradores: sua conta precisa da aba Crachás liberada no CTA Team.';
+      else if (!achou.melhor) msg = `Não encontrei "${mLigar[1].trim()}" nos cadastros. Diga o nome como está no CTA.`;
+      else if (achou.outros.length) msg = `Achei mais de uma pessoa: ${[achou.melhor, ...achou.outros].map(p => p.nome).join(', ')}. Diga o nome completo.`;
+      else if (!crLinkWa(achou.melhor.celular)) msg = `${achou.melhor.nome} não tem celular (WhatsApp) cadastrado.`;
+      else alvo = achou.melhor;
+      const bolha = adicionar('sat', alvo ? `Abri o WhatsApp de ${alvo.nome}, ${formatarCel(String(alvo.celular).replace(/\D/g, ''))}. Toque no ícone 📞 no topo da conversa para ligar.` : msg);
+      if (alvo) {
+        const link = crLinkWa(alvo.celular);
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-assistir'; b.textContent = `📞 Ligar para ${alvo.nome} pelo WhatsApp`;
+        b.addEventListener('click', () => abrirLink(link));
+        const caixa = document.createElement('div'); caixa.className = 'assistir-msg'; caixa.appendChild(b); bolha.appendChild(caixa);
+        abrirLink(link);
+      }
+      ocupado = false; return;
+    }
     // "mostra a matriz de 15 dias", "primeiro quadrante", "quadro de 60 dias": quadrante ampliado na tela
     const tq = semAcento(texto);
     if (/eisenhower|aisenhower|\bmatriz\b|\bquadrante/.test(tq) || (/\bquadro\b/.test(tq) && eisQuadranteDe(texto) && /\b(dias|primeiro|segundo|terceiro|quarto|ultimo|superior|inferior|um|dois|tres|quatro|[1-4])\b/.test(tq) && !/eletric|comando|distribui|forca/.test(tq))) {
