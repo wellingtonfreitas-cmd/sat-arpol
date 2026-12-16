@@ -36,6 +36,12 @@ const FONTES_OFICIAIS = [
     urls: ['https://bvsms.saude.gov.br/bvs/saudelegis/gm/1998/prt3523_28_08_1998.html', 'https://www.normasbrasil.com.br/norma/portaria-3523-1998_181096.html'] },
   { chave: 'nr-10-vigente', titulo: 'NR-10 – texto em vigor até 31/05/2027 (Portaria 598/2004 e alterações) – texto oficial', assunto: 'segurança em eletricidade',
     urls: ['https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/arquivos/normas-regulamentadoras/nr-10-atualizada-2019-1.pdf'] },
+  { chave: 'cdc-legionella-torres', titulo: 'CDC – Controlling Legionella in Cooling Towers (original em inglês, domínio público EUA)', assunto: 'Legionella torre de resfriamento',
+    urls: ['https://www.cdc.gov/control-legionella/media/pdfs/Control-Toolkit-Cooling-Towers.pdf'] },
+  { chave: 'cdc-legionella-wmp', titulo: 'CDC – Developing a Legionella Water Management Program (original em inglês, domínio público EUA)', assunto: 'Legionella plano de gestão da água',
+    urls: ['https://www.cdc.gov/control-legionella/media/pdfs/toolkit.pdf'] },
+  { chave: 'ecdc-legionella-pt', titulo: 'ECDC – Legionella: prevenção em alojamentos (folheto em português) – © ECDC, licença CC BY 4.0 (creativecommons.org/licenses/by/4.0), texto original sem modificação', assunto: 'Legionella prevenção',
+    urls: ['https://ecdc.europa.eu/sites/default/files/documents/ECDC_2016_00190000_PT_TRA-rev.pdf'] },
   { chave: 'conama-267-2000', titulo: 'Resolução CONAMA 267/2000 (substâncias que destroem a camada de ozônio) – texto oficial', assunto: 'legislação ambiental fluidos refrigerantes',
     urls: ['https://cetesb.sp.gov.br/inventario-gee-sp/wp-content/uploads/sites/34/2014/08/resolucao_conama_n_267_14_setembro_2000.pdf'] },
 ];
