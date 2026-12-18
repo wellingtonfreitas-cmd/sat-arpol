@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#020611">
+<title>Game Active Mind</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23061a44'/%3E%3Cg stroke='%234de1ff' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M32 8v48M11 20l42 24M11 44l42-24'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+/*@@FONTS@@*/
+/*@@CSS@@*/
+</style>
+</head>
+<body>
+<canvas id="fx-bg"></canvas>
+
+<div id="app">
+  <section class="screen" id="s-menu"></section>
+  <section class="screen" id="s-quiz"></section>
+  <section class="screen" id="s-teste"></section>
+  <section class="screen" id="s-resultado"></section>
+  <section class="screen" id="s-revisao"></section>
+</div>
+
+<div class="tools"><button class="iconbtn" id="tool-som" aria-label="Ligar ou desligar o som" title="Som"></button><button class="iconbtn" id="tool-full" aria-label="Tela cheia" title="Tela cheia"></button></div>
+<canvas id="fx-top"></canvas>
+<div id="sweep"></div>
+
+<div id="celebra" role="dialog" aria-label="Celebração">
+  <div class="rays"></div>
+  <div class="congrats">PARABÉNS!</div>
+  <p class="cel-name"></p>
+  <div id="trophy-wrap"><div id="trophy"></div><div class="trophy-fb" id="trophy-fb"></div></div>
+  <button class="btn gold" id="btn-fechar-cel">Ocupar o trono</button>
+</div>
+
+<div id="modal-bg" role="dialog" aria-modal="true"></div>
+<div id="toasts" aria-live="polite"></div>
+
+<script>/*@@THREE@@*/</script>
+<script src="banco.js"></script>
+<script>
+/*@@CORE@@*/
+/*@@GAME@@*/
+</script>
+</body>
+</html>

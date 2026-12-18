@@ -1,0 +1,6 @@
+{
+  "name": "game-quiz-active-mind",
+  "private": true,
+  "description": "Ferramentas de build do Game Active Mind (gera web/game/quiz.html). Não vai para o app.",
+  "dependencies": { "three": "0.149.0", "@fontsource/orbitron": "5.3.1", "@fontsource/dancing-script": "5.3.1", "@fontsource/playfair-display": "5.3.1", "@fontsource/inter": "5.3.2" }
+}

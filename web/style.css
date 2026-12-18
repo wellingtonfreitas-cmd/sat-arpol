@@ -2099,3 +2099,14 @@ html .fab-bot.conversando .fab-escuta { background: #2fd27a; }
 
 /* V.218: cartão de identificação ampliado fica acima do painel de usuários e de outras janelas */
 #modal-crz { z-index: 60; }
+
+/* ACTIVE MIND: alternador de rankings e quadro do Game */
+.am-rank-modos { display: flex; gap: 6px; margin: 4px 0 10px; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.07); }
+.am-modo { flex: 1; padding: 9px 8px; border: 0; border-radius: 9px; background: transparent; color: rgba(255,255,255,.7); font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; transition: background .2s, color .2s; }
+.am-modo.ativo { background: linear-gradient(180deg, #fff3b0, #e8b84a); color: #3a2600; box-shadow: 0 2px 8px rgba(232,184,74,.35); }
+.am-modo:not(.ativo):hover { background: rgba(255,255,255,.1); color: #fff; }
+.painel-corpo:has(.am-game) { max-width: none; padding: 0; overflow: hidden; display: flex; }
+.painel-corpo:has(.am-game) > #am-conteudo { flex: 1; min-width: 0; min-height: 0; display: flex; }
+.painel-corpo:has(.am-game) > #am-msg { display: none; }
+.am-game { flex: 1; min-width: 0; min-height: 0; display: flex; }
+.am-game iframe { flex: 1; width: 100%; height: 100%; border: 0; background: #020611; display: block; }

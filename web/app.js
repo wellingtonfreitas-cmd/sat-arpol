@@ -5400,14 +5400,16 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   const FB_ST_COR = { novo: '#1b74c4', analise: '#e08a00', planejado: '#7b5cff', concluido: '#16a34a', recusado: '#8a94a6' };
   const FB_TIPO_IC = { sugestao: '💡', opiniao: '💬', problema: '🐞' };
   // ---------- ACTIVE MIND: Dashboard (ranking dos 10 primeiros), Cursos e Game ----------
-  const AM = { aba: 'dashboard', dados: null };
+  const AM = { aba: 'dashboard', dados: null, rank: 'survival' };
+  const AM_MODOS = { survival: 'Survival Técnico', avaliacao: 'Avaliação de Elite' };
+  const amValor = (modo, v) => modo === 'avaliacao' ? Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Number(v).toLocaleString('pt-BR') + ' pts';
   async function abrirActiveMind() {
     $('#hub-msg').textContent = '';
     $('#tela-activemind').classList.remove('oculto');
     abaActiveMind('dashboard');
     api('/api/activemind', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'visto' }) }).then(() => { const am = projetosHub.find(p => p.chave === 'activemind'); if (am) am.alerta = null; }).catch(() => {});
     try { const [d, av] = await Promise.all([api('/api/activemind'), api('/api/avisos').catch(() => null)]); AM.dados = d; AM.av = av || { itens: [], pessoas: [] }; $('#am-msg').textContent = ''; }
-    catch (e) { AM.dados = { ranking: [], cursos: [], participantes: 0, meusPontos: 0, gameEmDesenvolvimento: true }; AM.av = { itens: [] }; $('#am-msg').textContent = e.message; }
+    catch (e) { AM.dados = { ranking: [], rankingAvaliacao: [], cursos: [], participantes: 0, meus: {} }; AM.av = { itens: [] }; $('#am-msg').textContent = e.message; }
     abaActiveMind(AM.aba);
   }
   function abaActiveMind(aba) {
@@ -5455,18 +5457,18 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
   }
   const amArpol = () => ((AM.av || {}).itens || []).filter(a => a.tipo === 'curso' && !a.encerrado);
   function htmlAmRanking(d) {
-    const r = d.ranking || [], top = [r[1], r[0], r[2]], ordem = [2, 1, 3];
+    const modo = AM.rank, r = (modo === 'avaliacao' ? d.rankingAvaliacao : d.ranking) || [], top = [r[1], r[0], r[2]], ordem = [2, 1, 3];
     const podio = top.map((x, i) => { const pos = ordem[i];
       return `<div class="am-podio-col p${pos}${x && x.eu ? ' eu' : ''}">
         ${amTrofeu(pos)}
         <div class="am-avatar">${x ? esc(amIniciais(x.nome)) : '?'}</div>
         <div class="am-nome">${x ? esc(x.nome) : 'A conquistar'}</div>
-        <div class="am-pts">${x ? `${x.pontos.toLocaleString('pt-BR')} pts` : '—'}</div>
+        <div class="am-pts">${x ? amValor(modo, x.valor) : '—'}</div>
         <div class="am-degrau"><span>${pos}º</span></div></div>`; }).join('');
     const resto = Array.from({ length: 7 }, (_, i) => { const x = r[i + 3], pos = i + 4;
       return `<div class="am-linha${x && x.eu ? ' eu' : ''}${x ? '' : ' vazia'}"><span class="am-pos">${pos}º</span>
         <span class="am-av-p">${x ? esc(amIniciais(x.nome)) : ''}</span><span class="am-nm">${x ? esc(x.nome) : 'Posição livre'}</span>
-        <span class="am-pt">${x ? x.pontos.toLocaleString('pt-BR') + ' pts' : '—'}</span></div>`; }).join('');
+        <span class="am-pt">${x ? amValor(modo, x.valor) : '—'}</span></div>`; }).join('');
     // ---- painel (esquerda): indicadores do módulo ----
     const cursos = d.cursos || [], arpol = amArpol();
     const hoje = d.hoje || new Date().toISOString().slice(0, 10);
@@ -5474,14 +5476,14 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
     const terminando = cursos.filter(c => c.limite && diasAte(c.limite) <= 3);
     const meusArpol = arpol.filter(a => a.pendente || (a.participantes || []).some(p => tmK(p.usuario) === tmK(meuUsuario)));
     const proximos = [...arpol].filter(a => a.quando).sort((a, b) => String(a.quando).localeCompare(String(b.quando))).slice(0, 4);
-    const minhaPos = r.find(x => x.eu)?.posicao;
+    const meu = (d.meus || {})[modo] || {}, minhaPos = meu.posicao;
     const kpi = (ic, v, rot, det) => `<div class="amd-kpi"><span class="amd-ic">${ic}</span><div><b>${v}</b><span>${rot}</span>${det ? `<small>${det}</small>` : ''}</div></div>`;
     const painel = `<div class="amd">
         <div class="amd-kpis">
           ${kpi('🎓', cursos.length, 'Cursos publicados', terminando.length ? `${terminando.length} com inscrição terminando` : 'inscrições abertas')}
           ${kpi('🏢', arpol.length, 'Cursos pela Arpol', meusArpol.filter(a => a.pendente).length ? `${meusArpol.filter(a => a.pendente).length} aguardando seu ciente` : 'agendados')}
-          ${kpi('👥', d.participantes || 0, 'Participantes do game', 'ranking geral')}
-          ${kpi('⭐', minhaPos ? minhaPos + 'º' : '—', 'Minha posição', `${(d.meusPontos || 0).toLocaleString('pt-BR')} pontos`)}
+          ${kpi('👥', d.participantes || 0, 'Participantes do game', 'Survival e Avaliação')}
+          ${kpi('⭐', minhaPos ? minhaPos + 'º' : '—', 'Minha posição', meu.melhor ? `${AM_MODOS[modo]}: ${amValor(modo, meu.melhor)}` : `${AM_MODOS[modo]}: ainda não jogou`)}
         </div>
         <div class="amd-card"><div class="amd-tit">📅 Próximos cursos pela Arpol</div>
           ${proximos.length ? proximos.map(a => `<div class="amd-linha"><span class="amd-data"><b>${new Date(a.quando).toLocaleDateString('pt-BR', { day: '2-digit' })}</b>${new Date(a.quando).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}</span>
@@ -5495,7 +5497,8 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
       </div>`;
     return `<div class="am-dash2">${painel}
       <div class="am-rank"><div class="am-rank-tit"><span>🏆 Ranking</span><small>Top 10</small></div>
-        ${!r.length ? '<div class="am-aviso">🚧 Game em desenvolvimento: o ranking começa a contar no lançamento.</div>' : ''}
+        <div class="am-rank-modos" role="tablist">${Object.entries(AM_MODOS).map(([k, n]) => `<button type="button" role="tab" aria-selected="${k === modo}" class="am-modo${k === modo ? ' ativo' : ''}" data-am-rank="${k}">${n}</button>`).join('')}</div>
+        ${!r.length ? `<div class="am-aviso">🎮 Ninguém pontuou no ${AM_MODOS[modo]} ainda. Jogue na aba Game e seja o primeiro!</div>` : ''}
         <div class="am-podio">${podio}</div>
         <div class="am-lista">${resto}</div></div></div>`;
   }
@@ -5567,10 +5570,26 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
     try { await api('/api/activemind', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'apagar', id: b.dataset.amApagar }) }); AM.dados = await api('/api/activemind'); abaActiveMind('cursos'); }
     catch (er) { $('#am-msg').textContent = er.message; }
   });
+  // Game: o jogo roda num quadro (web/game/quiz.html). Ele manda o resultado por mensagem e o CTA grava no ranking.
   function htmlAmGame() {
-    return `<div class="am-card am-vazio"><div class="am-ic">🎮</div><span class="am-selo">EM DESENVOLVIMENTO</span><b>Game Active Mind</b>
-      <p>Desafios de ação, produtividade, foco e inteligência. Cada desafio vale pontos, e os pontos formam o ranking do Dashboard.</p></div>`;
+    const nome = usuarioAtual?.nome || meuUsuario || '';
+    return `<div class="am-game"><iframe id="am-game-frame" title="Game Active Mind" allow="fullscreen; autoplay" src="game/quiz.html?v=${encodeURIComponent(window.SAT_VERSAO || '')}#nome=${encodeURIComponent(nome)}"></iframe></div>`;
   }
+  window.addEventListener('message', async e => {
+    const fr = document.getElementById('am-game-frame');
+    if (!fr || e.source !== fr.contentWindow || !e.data || e.data.tipo !== 'am-game-resultado') return;
+    const d = e.data, responder = r => { try { fr.contentWindow.postMessage({ tipo: 'am-game-posicao', id: d.id, ...r }, '*'); } catch {} };
+    try {
+      const r = await api('/api/activemind', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'pontuar', modo: d.modo, valor: d.valor, acertos: d.acertos, total: d.total, segundos: d.segundos }) });
+      responder(r);
+      AM.rank = d.modo === 'avaliacao' ? 'avaliacao' : 'survival';
+      api('/api/activemind').then(n => { AM.dados = n; }).catch(() => {});
+    } catch (er) { responder({ ok: false, erro: er.message }); }
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-am-rank]'); if (!b) return;
+    AM.rank = b.dataset.amRank; abaActiveMind('dashboard');
+  });
   $('#am-abas').addEventListener('click', e => { const b = e.target.closest('[data-am]'); if (b) abaActiveMind(b.dataset.am); });
   $('#btn-am-voltar').addEventListener('click', () => { $('#tela-activemind').classList.add('oculto'); abrirHub(); });
   async function abrirFeedback() {
