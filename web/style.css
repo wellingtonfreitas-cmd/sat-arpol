@@ -2110,3 +2110,31 @@ html .fab-bot.conversando .fab-escuta { background: #2fd27a; }
 .painel-corpo:has(.am-game) > #am-msg { display: none; }
 .am-game { flex: 1; min-width: 0; min-height: 0; display: flex; }
 .am-game iframe { flex: 1; width: 100%; height: 100%; border: 0; background: #020611; display: block; }
+
+/* ---------- TST: treinamentos, certificado e dashboard do moderador ---------- */
+.tst-lista { display: grid; gap: 12px; max-width: 820px; }
+.tst-curso { display: flex; gap: 14px; padding: 16px; border: 1px solid var(--borda); border-radius: 16px; background: var(--painel); }
+html.tema-claro .tst-curso { background: #fff; }
+.tst-ic { font-size: 34px; width: 56px; height: 56px; flex: none; display: grid; place-items: center; border-radius: 14px; background: rgba(245,185,66,.14); }
+.tst-info { flex: 1; min-width: 0; } .tst-tit { font-size: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tst-sub, .tst-det { font-size: 12.5px; color: var(--suave); margin-top: 3px; } .tst-det b { color: var(--texto); }
+.tst-prog { height: 7px; border-radius: 9px; background: rgba(255,255,255,.1); margin: 10px 0 4px; overflow: hidden; } .tst-prog i { display: block; height: 100%; background: linear-gradient(90deg, #00d2ff, #f5b942); }
+.tst-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.tst-btn { padding: 9px 14px; font-weight: 700; font-size: 13px; background: linear-gradient(180deg, #ffd777, #f5b942) !important; color: #1a1000 !important; border: 0 !important; border-radius: 11px; cursor: pointer; }
+.tst-btn.sec { background: rgba(255,255,255,.09) !important; color: var(--texto) !important; border: 1px solid var(--borda) !important; } .tst-btn.mini { padding: 5px 10px; font-size: 12px; }
+.tst-etq { display: inline-block; font-size: 10.5px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; padding: 2px 9px; border-radius: 99px; background: rgba(160,175,200,.18); color: var(--suave); }
+.tst-etq.ok { background: rgba(51,224,138,.16); color: #33e08a; } .tst-etq.ou { background: rgba(255,176,32,.16); color: #ffb020; } .tst-etq.at { background: rgba(255,107,107,.16); color: #ff7b7b; }
+.painel-corpo:has(.tst-frame) { max-width: none; padding: 0; overflow: hidden; display: flex; }
+.painel-corpo:has(.tst-frame) > #tst-conteudo { flex: 1; min-width: 0; min-height: 0; display: flex; } .painel-corpo:has(.tst-frame) > #tst-msg { display: none; }
+.tst-frame { flex: 1; width: 100%; border: 0; background: #06142e; }
+.tst-dash { max-width: 1100px; } .tst-tit2 { font-size: 18px; font-weight: 800; margin: 2px 0 12px; } .tst-tit2 small { display: block; font-size: 12px; font-weight: 500; color: var(--suave); margin-top: 2px; }
+.tst-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.tst-kpi { border: 1px solid var(--borda); border-radius: 14px; padding: 11px 12px; background: var(--painel); text-align: center; } html.tema-claro .tst-kpi { background: #fff; }
+.tst-kpi span { font-size: 18px; } .tst-kpi b { display: block; font-size: 24px; font-weight: 800; } .tst-kpi small { font-size: 11px; letter-spacing: .5px; text-transform: uppercase; color: var(--suave); }
+.tst-barra { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; } .tst-barra input, .tst-barra select { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel); color: var(--texto); font: inherit; font-size: 13px; } .tst-barra input { flex: 1; min-width: 160px; }
+.tst-tabela-r { overflow-x: auto; border: 1px solid var(--borda); border-radius: 14px; } .tst-tabela { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 760px; }
+.tst-tabela th { text-align: left; font-size: 11px; letter-spacing: .6px; text-transform: uppercase; color: var(--suave); padding: 10px 12px; border-bottom: 1px solid var(--borda); white-space: nowrap; }
+.tst-tabela td { padding: 10px 12px; border-bottom: 1px solid rgba(120,150,190,.14); vertical-align: middle; } .tst-tabela td small { display: block; color: var(--suave); font-size: 11px; } .tst-tabela tr:last-child td { border-bottom: 0; }
+.tst-tdacoes { white-space: nowrap; text-align: right; } .tst-tdacoes .tst-btn { margin-left: 5px; }
+.tst-mods { list-style: none; padding: 0; margin: 0 0 14px; } .tst-mods li { padding: 5px 0; color: var(--suave); } .tst-mods li.f { color: #33e08a; }
+@media (max-width: 600px) { .tst-curso { flex-direction: column; } .tst-ic { width: 46px; height: 46px; font-size: 26px; } }

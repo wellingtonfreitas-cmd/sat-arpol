@@ -48,6 +48,7 @@ const supply = require('./lib/supply');
 const team = require('./lib/team');
 const feedback = require('./lib/feedback');
 const activemind = require('./lib/activemind');
+const tst = require('./lib/tst');
 const avisos = require('./lib/avisos');
 const { antesDaApi } = require('./lib/pausa');
 const matriz = require('./lib/matriz');
@@ -425,6 +426,13 @@ const servidor = http.createServer(async (req, res) => {
         try {
           if (req.method === 'GET') return enviar(res, 200, await matriz.listar(usuario));
           if (req.method === 'POST') return enviar(res, 200, await matriz.acao(await lerJson(req, 8000), usuario));
+        } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
+      }
+      if (rota === '/api/tst') {
+        if (!auth.podeAbrir(usuario, 'tst')) return enviar(res, 403, { erro: 'Você ainda não tem acesso ao TST. Peça a liberação ao administrador.' });
+        try {
+          if (req.method === 'GET') return enviar(res, 200, await tst.consultar(Object.fromEntries(url.searchParams), usuario));
+          if (req.method === 'POST') return enviar(res, 200, await tst.acao(await lerJson(req, 20000), usuario));
         } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
       }
       if (rota === '/api/activemind') {

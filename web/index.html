@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=220">
+  <link rel="stylesheet" href="style.css?v=221">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -305,6 +305,21 @@
       <button class="painel-aba am-aba" data-am="game">🎮 Game</button>
     </nav>
     <div class="painel-corpo"><div id="am-conteudo"></div><div id="am-msg" class="mod-msg"></div></div>
+  </div>
+
+  <!-- TST · treinamentos de segurança do trabalho -->
+  <div id="tela-tst" class="tela-supply tela-am tela-tst oculto">
+    <div class="painel-topo">
+      <button id="btn-tst-voltar" class="btn-hub btn-seta" title="Voltar" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
+      <img src="assets/projeto-tst.jpg" class="hub-mini" alt="">
+      <div class="marca"><div class="nome"><span class="lj">TST</span></div><div class="sub">Treinamentos de Segurança do Trabalho</div></div>
+    </div>
+    <nav class="painel-abas" id="tst-abas">
+      <button class="painel-aba tst-aba ativa" data-tst="treinamentos">📚 Treinamentos</button>
+      <button class="painel-aba tst-aba" data-tst="certificados">🎓 Meus certificados</button>
+      <button class="painel-aba tst-aba oculto" data-tst="dashboard">📊 Dashboard</button>
+    </nav>
+    <div class="painel-corpo"><div id="tst-conteudo"></div><div id="tst-msg" class="mod-msg"></div></div>
   </div>
 
   <div id="tela-feedback" class="tela-supply tela-feedback oculto">
@@ -845,10 +860,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=220"></script>
+  <script src="versao.js?v=221"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=220"></script>
+  <script src="app.js?v=221"></script>
 </body>
 </html>

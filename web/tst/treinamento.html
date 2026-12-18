@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TST | Treinamento NR-06</title>
+<style>
+:root { --fundo:#06142e; --fundo2:#0b2552; --card:rgba(11,28,60,.86); --borda:rgba(90,200,255,.28); --ouro:#f5b942; --ciano:#00d2ff; --texto:#e8f0fb; --suave:#9fb3d1; --ok:#34d399; --erro:#fb7185; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body { font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--texto); background: radial-gradient(1200px 700px at 50% -10%, #12356e 0%, var(--fundo) 60%); overflow-x: hidden; }
+.app { max-width: 980px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
+header { position: sticky; top: 0; z-index: 5; background: rgba(6,20,46,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--borda); }
+.topo { display: flex; align-items: center; gap: 10px; padding: 8px 14px; }
+.topo img { height: 40px; width: auto; display: block; }
+.marca { line-height: 1.15; flex: 1; min-width: 0; }
+.marca b { font-size: 15px; letter-spacing: .5px; } .marca b i { color: var(--ouro); font-style: normal; } .marca b span { color: var(--ciano); font-weight: 600; font-size: 12px; }
+.marca small { display: block; font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--suave); }
+.hud { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.pil { padding: 5px 10px; border-radius: 9px; background: rgba(2,10,28,.75); border: 1px solid var(--borda); white-space: nowrap; }
+.pil.salvo { color: var(--ok); } .pil.pend { color: var(--ouro); border-color: rgba(245,185,66,.5); }
+.barra { height: 5px; background: rgba(255,255,255,.08); } .barra i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--ciano), var(--ouro)); transition: width .5s; }
+main { padding: 16px 14px 40px; flex: 1; }
+h1 { font-size: 26px; margin: 4px 0 6px; } h2 { font-size: 20px; margin: 0 0 4px; } h3 { margin: 0 0 6px; }
+.suave { color: var(--suave); } .pequeno { font-size: 13px; }
+.cartao { background: var(--card); border: 1px solid var(--borda); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+.cartao.ouro { border-color: rgba(245,185,66,.45); }
+.grade { display: grid; gap: 12px; } .g2 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.mod { display: flex; gap: 12px; align-items: flex-start; text-align: left; width: 100%; font: inherit; color: inherit; cursor: pointer; }
+.mod .ic { font-size: 28px; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 12px; background: rgba(0,210,255,.12); flex: none; }
+.mod.feito { border-color: rgba(52,211,153,.55); } .mod.feito .ic { background: rgba(52,211,153,.18); }
+.mod.trava { opacity: .5; cursor: not-allowed; }
+.etq { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; background: rgba(0,210,255,.15); color: var(--ciano); margin-right: 6px; }
+.etq.ok { background: rgba(52,211,153,.18); color: var(--ok); } .etq.ouro { background: rgba(245,185,66,.18); color: var(--ouro); }
+button { font: inherit; }
+.btn { border: 0; cursor: pointer; font-weight: 800; border-radius: 12px; padding: 11px 18px; font-size: 14px; color: #1a1000; background: linear-gradient(180deg, #ffd777, var(--ouro)); box-shadow: 0 4px 14px rgba(245,185,66,.25); }
+.btn.c { color: #021625; background: linear-gradient(180deg, #6fe6ff, var(--ciano)); box-shadow: 0 4px 14px rgba(0,210,255,.2); }
+.btn.l { color: var(--texto); background: rgba(255,255,255,.08); box-shadow: none; border: 1px solid var(--borda); }
+.btn:disabled { opacity: .5; cursor: default; }
+.abas { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 14px; }
+.aba { border: 1px solid var(--borda); background: rgba(2,10,28,.6); color: var(--suave); padding: 8px 12px; border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 600; }
+.aba.ativa { color: #fff; border-color: var(--ouro); background: rgba(245,185,66,.14); }
+.bx { background: rgba(2,10,28,.6); border: 1px solid var(--borda); border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.5; }
+.bx h4 { margin: 0 0 6px; font-size: 12px; letter-spacing: .8px; text-transform: uppercase; color: var(--ciano); }
+.bx.o { border-color: rgba(245,185,66,.4); } .bx.o h4 { color: var(--ouro); }
+.bx p { margin: 4px 0; } .bx ul, .bx ol { margin: 4px 0; padding-left: 20px; } .bx li { margin: 3px 0; }
+blockquote { margin: 0; padding: 14px 16px; border-left: 4px solid var(--ouro); background: rgba(245,185,66,.09); border-radius: 0 12px 12px 0; font-style: italic; line-height: 1.5; }
+blockquote footer { font-style: normal; font-size: 12px; font-weight: 700; color: var(--ciano); margin-top: 6px; }
+.fluxo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; font-size: 13px; font-weight: 700; }
+.fluxo span { padding: 6px 10px; border-radius: 8px; background: rgba(0,210,255,.12); border: 1px solid var(--borda); } .fluxo em { font-style: normal; color: var(--ouro); }
+.pir { display: grid; gap: 6px; margin: 8px auto; }
+.pir div { padding: 9px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; text-align: center; color: #06142e; }
+.pergunta { font-size: 17px; font-weight: 700; line-height: 1.4; padding: 16px; border-radius: 14px; background: rgba(2,10,28,.7); border: 1px solid rgba(245,185,66,.4); margin: 10px 0; }
+.opc { display: grid; gap: 9px; } .opcs { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.opt { text-align: left; padding: 13px 14px; border-radius: 12px; border: 1px solid var(--borda); background: rgba(2,10,28,.7); color: var(--texto); cursor: pointer; font-size: 14px; font-weight: 600; }
+.opt:hover:not(:disabled) { border-color: var(--ouro); } .opt.certa { border-color: var(--ok); background: rgba(52,211,153,.16); } .opt.errada { border-color: var(--erro); background: rgba(251,113,133,.14); }
+.fb { margin-top: 12px; padding: 13px 14px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
+.fb.ok { background: rgba(6,78,59,.55); border: 1px solid var(--ok); } .fb.no { background: rgba(127,29,29,.45); border: 1px solid var(--erro); }
+.linha { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; font-weight: 700; margin: 6px 0; }
+.seq { padding: 10px 12px; border-radius: 10px; background: rgba(0,210,255,.12); border: 1px solid rgba(0,210,255,.4); font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.centro { text-align: center; } .acoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; } .acoes.dir { justify-content: flex-end; } .acoes.cen { justify-content: center; }
+.cert { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--borda); background: #fff; display: block; }
+#aviso { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 20; max-width: 92%; padding: 11px 16px; border-radius: 12px; background: #0b2552; border: 1px solid var(--ciano); font-size: 13px; font-weight: 600; display: none; }
+@media (max-width: 520px) { h1 { font-size: 21px; } .topo img { height: 34px; } .hud .pil.t { display: none; } .pergunta { font-size: 16px; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="topo">
+      <img src="selo-arpol.png" alt="ARPOL">
+      <div class="marca"><b>TST <span>| NR-06</span></b><small>ARPOL Conforto Térmico</small></div>
+      <div class="hud">
+        <span class="pil t" title="Tempo de estudo">⏱ <span id="rel">00:00</span></span>
+        <span class="pil salvo" id="estado">● Salvo</span>
+        <button class="btn l" id="btn-mapa" style="padding:6px 11px;font-size:12px">Mapa</button>
+      </div>
+    </div>
+    <div class="barra"><i id="prog"></i></div>
+  </header>
+  <main id="tela"><div class="cartao centro suave">Carregando o treinamento…</div></main>
+</div>
+<div id="aviso"></div>
+<script src="documentos.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
+
+  // ---------- conversa com o aplicativo (ele fala com o servidor e guarda o que falta enviar quando a internet cai) ----------
+  const pend = new Map(); let rid = 0;
+  function rpc(metodo, args) {
+    return new Promise((ok, no) => {
+      if (window.parent === window) return no(new Error('Abra este treinamento pelo módulo TST.'));
+      const id = ++rid; pend.set(id, { ok, no });
+      parent.postMessage({ tst: 'rpc', id, metodo, args: args || {} }, '*');
+      setTimeout(() => { if (pend.has(id)) { pend.delete(id); no(Object.assign(new Error('O aplicativo não respondeu. Verifique a internet e tente de novo.'), { rede: true })); } }, 40000);
+    });
+  }
+  addEventListener('message', e => {
+    if (e.source !== parent || !e.data) return; const d = e.data;
+    if (d.tst === 'estado') return mostrarEstado(d);
+    if (d.tst !== 'rpc-res') return;
+    const p = pend.get(d.id); if (!p) return; pend.delete(d.id);
+    d.ok ? p.ok(d.dados) : p.no(Object.assign(new Error(d.erro || 'Falha de comunicação.'), { rede: !!d.rede }));
+  });
+  function mostrarEstado(d) {
+    const e = $('#estado'); e.className = 'pil ' + (d.online && !d.pendente ? 'salvo' : 'pend');
+    e.textContent = !d.online ? '● Sem conexão: salvo no aparelho' : d.pendente ? '● Enviando…' : '● Salvo';
+  }
+  function aviso(t, ms = 3500) { const a = $('#aviso'); a.textContent = t; a.style.display = 'block'; clearTimeout(aviso.t); aviso.t = setTimeout(() => { a.style.display = 'none'; }, ms); }
+
+  // ---------- conteúdo do curso ----------
+  const META = [
+    { ic: '🛡️', t: '5–6 min', d: 'Definição NR-06, finalidade real do EPI, vantagens dos EPCs, NR-01 e NR-09.' },
+    { ic: '⚖️', t: '5–6 min', d: 'Pirâmide invertida, Art. 191 CLT, deveres (6.5.1 / 6.6.1), Ficha de EPI e Biometria.' },
+    { ic: '🎧', t: '6 min', d: 'Plug, moldável, concha, PFF2 + teste de vedação, particulados vs químicos e óculos.' },
+    { ic: '🪖', t: '6 min', d: 'Luvas, AEAT 2017 (pés), capacetes Tipo/Classe, vestimentas e cinto paraquedista (A e A/2).' },
+    { ic: '✨', t: '3 min', d: 'Vantagens da higienização, responsabilidade de troca e mensagem de segurança.' },
+  ];
+  const AULA = {
+    1: `
+      <div class="bx o"><h4>O que é EPI? (definição NR-06)</h4>
+        <p>“Todo dispositivo ou produto, de uso individual utilizado pelo trabalhador, destinado à proteção de riscos suscetíveis de ameaçar a segurança e a saúde no trabalho.”</p>
+        <p><b>Atenção:</b> mesmo utilizando o EPI de forma correta, ele <b>NÃO elimina 100%</b> as chances de ocorrer o acidente! Sua finalidade é atuar no controle do risco: minimizar, reduzir, controlar, neutralizar e proteger contra os riscos.</p></div>
+      <div class="bx"><h4>O que é EPC?</h4>
+        <p>Equipamento de Proteção Coletiva fornecido pela empresa para proteger trabalhadores e terceiros de forma coletiva. Podem ser fixos ou móveis.</p>
+        <ul><li>Guarda-corpo em beirada de edifício</li><li>Sensor de segurança</li><li>Sistema de exaustão/ventilação (espaço confinado)</li><li>Detectores de gás</li><li>Barreiras físicas (grade, fechamento acrílico)</li><li>Proteções acústicas e iluminação de emergência</li></ul></div>
+      <div class="bx"><h4>Fluxograma comparativo: EPC vs EPI</h4>
+        <div class="fluxo"><b>EPC</b><em>→</em><span>AMBIENTE</span><em>→</em><span>ELIMINA / NEUTRALIZA</span><em>→</em><span>RISCO</span></div>
+        <div class="fluxo"><b>EPI</b><em>→</em><span>HOMEM</span><em>→</em><span>EVITA / DIMINUI</span><em>→</em><span>LESÃO</span></div>
+        <p><b>Prioridade da empresa:</b> 1. Eliminar o risco → 2. Neutralizar/isolar com EPC → 3. Proteger com EPI.</p></div>
+      <div class="grade g2">
+        <div class="bx"><h4>Vantagens de utilizar EPCs</h4><ul><li>Redução de acidentes de trabalho e melhor comodidade coletiva;</li><li>Baixo custo a longo prazo e não precisa ser trocado com frequência (investimento inicial + manutenção periódica);</li><li>Minimiza perdas e aumenta a produtividade;</li><li>Penalidades por descumprimento: multas, embargos e responsabilidade criminal em casos de acidentes.</li></ul></div>
+        <div class="bx"><h4>Outras normas relacionadas</h4><p>Além da NR-06, a NR-01 (Disposições Gerais e Gerenciamento de Riscos) e a NR-09 também abordam a obrigatoriedade. De acordo com a NR-09, quando comprovada a inviabilidade técnica de medidas coletivas, ou enquanto estiverem em estudo/implantação ou insuficientes, devem ser adotadas medidas administrativas e EPIs.</p></div>
+      </div>`,
+    2: `
+      <div class="bx o"><h4>Hierarquia de controle de riscos (pirâmide invertida)</h4>
+        <div class="pir">
+          <div style="background:#34d399;width:100%">1. ELIMINAÇÃO (mais eficaz)</div><div style="background:#7fe0b4;width:88%;margin:0 auto">2. REDUÇÃO OU SUBSTITUIÇÃO</div>
+          <div style="background:#ffd777;width:76%;margin:0 auto">3. CONTROLE DE ENGENHARIA</div><div style="background:#ffb86b;width:64%;margin:0 auto">4. CONTROLE ADMINISTRATIVO / SINALIZAÇÃO</div>
+          <div style="background:#fb7185;width:52%;margin:0 auto">5. EPI (último recurso)</div></div>
+        <p>Graduação prévia do risco: crítico, grave, moderado ou leve.</p></div>
+      <div class="bx"><h4>Por que empresas optam primeiro pelo EPI?</h4>
+        <ul><li>Alto custo financeiro para adequação do layout da fábrica;</li><li>Custo menor para aplicar o EPI no usuário do que eliminar o risco na fonte ou trajetória.</li></ul>
+        <p>O Art. 191 da CLT entende que a eliminação ou neutralização da exposição com EPI é aceita como medida eficaz.</p></div>
+      <div class="bx o"><h4>Entrega legal, Ficha de EPI e biometria</h4>
+        <ul><li><b>Proibido desconto em folha de pagamento</b> pela entrega de EPIs.</li><li>A ficha registra: motivo (A-Admissão, T-Troca, TT-Teste), data, descrição, assinatura e código CA (Certificado de Aprovação).</li><li>Coleta de assinatura: ficha física ou biometria facial (sistema eletrônico).</li><li>Recusa injustificada = ato faltoso (art. 482 CLT), sujeito a advertência até demissão por justa causa.</li></ul></div>
+      <div class="grade g2">
+        <div class="bx"><h4>Responsabilidades da organização (NR-06 6.5.1)</h4><ul style="list-style:none;padding-left:0">
+          <li><b>a)</b> Adquirir somente o aprovado pelo órgão nacional competente;</li><li><b>b)</b> Orientar e treinar o empregado;</li><li><b>c)</b> Fornecer gratuitamente, adequado ao risco e em perfeito estado (NR-01 1.5.5.1.2);</li>
+          <li><b>d)</b> Registrar fornecimento (livros, fichas ou sistema eletrônico/biométrico);</li><li><b>e)</b> Exigir seu uso;</li><li><b>f)</b> Higienização e manutenção periódica (quando aplicável);</li>
+          <li><b>g)</b> Substituir imediatamente quando danificado ou extraviado;</li><li><b>h)</b> Comunicar irregularidades ao órgão competente.</li></ul></div>
+        <div class="bx"><h4>Responsabilidades do trabalhador (NR-06 6.6.1)</h4><ul style="list-style:none;padding-left:0">
+          <li><b>a)</b> Usar o fornecido pela organização;</li><li><b>b)</b> Utilizar apenas para a finalidade a que se destina;</li><li><b>c)</b> Responsabilizar-se pela limpeza, guarda e conservação;</li>
+          <li><b>d)</b> Comunicar à organização quando extraviado, danificado ou impróprio para uso;</li><li><b>e)</b> Cumprir as determinações da organização sobre o uso adequado.</li></ul></div>
+      </div>`,
+    3: `
+      <div class="grade g2">
+        <div class="bx"><h4>Auricular moldável (espuma)</h4><p>Formato de cone com topo arredondado. Ajusta-se a praticamente todos os ouvidos. <b>Geralmente descartável (uso único).</b></p></div>
+        <div class="bx"><h4>Pré-moldado (tipo plug)</h4><p>Em silicone cônico. <b>Lavável e reutilizável</b> (atenção rigorosa à higiene!). Indicado para uso intermitente.</p></div>
+        <div class="bx"><h4>Tipo concha</h4><p>Duas conchas plásticas almofadadas ligadas por arco. Veda todo o ouvido: <b>maior proteção e conforto.</b></p></div>
+      </div>
+      <div class="grade g2">
+        <div class="bx o"><h4>4 passos: colocação do plug pré-moldado</h4><ol><li>Com as <b>mãos limpas</b>, segure o protetor com polegar e indicador;</li><li>Passe a outra mão ao redor da cabeça e <b>puxe o topo da orelha</b>;</li><li>Insira no canal auditivo com cuidado, com a <b>boca aberta</b>;</li><li>Para melhor ajuste, pelo menos <b>1/2 a 3/4</b> do protetor deve estar dentro do canal auditivo.</li></ol></div>
+        <div class="bx o"><h4>4 passos: respirador PFF2 + vedação</h4><ol><li>Segure na palma da mão, tiras elásticas soltas para baixo;</li><li>Cubra boca e nariz; elástico superior <b>acima das orelhas</b> (alto da cabeça) e inferior <b>abaixo das orelhas</b> (pescoço);</li><li>Ajuste o clipe nasal metálico com <b>AS DUAS MÃOS</b> do centro para as extremidades;</li><li>Teste de vedação: <b>pressão positiva</b> (exalar suavemente) e <b>negativa</b> (inalar suavemente).</li></ol></div>
+      </div>
+      <div class="grade g2">
+        <div class="bx"><h4>Famílias de riscos respiratórios</h4><p><b>Particulados:</b> poeiras, névoas, fumos e partículas tóxicas.</p><p><b>Químicos:</b> gases e vapores.</p></div>
+        <div class="bx"><h4>Olhos e rosto</h4><p><b>Óculos de segurança:</b> partículas sólidas projetadas e/ou em suspensão.</p><p><b>Protetor facial:</b> perigos térmicos (anteparo transparente).</p><p><b>Kits combinados:</b> capacete + protetor auditivo + facial.</p></div>
+      </div>`,
+    4: `
+      <div class="grade g2">
+        <div class="bx"><h4>Proteção para as mãos (luvas)</h4><p>Protegem contra: abrasão, ácidos e corrosivos, bactérias, cortes, choque elétrico, fungos, queimaduras, parasitas, perfurações, produtos de limpeza, protozoários e vírus.</p></div>
+        <div class="bx o"><h4>Proteção para os pés (calçados)</h4><p><b>2º lugar</b> no ranking de partes mais atingidas! Segundo o <b>AEAT 2017</b>, foram <b>35.656 casos</b>. Protegem contra riscos biológicos, químicos, físicos (temperaturas extremas/radiação), ergonômicos e mecânicos (choques/pesos).</p></div>
+        <div class="bx"><h4>Proteção para a cabeça (capacetes)</h4><p><b>Tipos:</b> Tipo I (aba total) • Tipo II (aba frontal) • Tipo III (sem aba).</p><p><b>Classes:</b> Classe A (impacto de objetos) • Classe B (impacto de objetos + <b>choques elétricos</b>).</p></div>
+        <div class="bx"><h4>Vestimenta de proteção</h4><p>Diferente de uniforme, é um <b>EPI regulamentado</b>. Protege tronco e membros contra riscos biológicos, químicos, físicos e mecânicos (sinalização e choque elétrico).</p></div>
+      </div>
+      <div class="bx o"><h4>Cinto de segurança tipo paraquedista (trabalho em altura)</h4>
+        <ul><li>Etiqueta de engate: letra <b>“A”</b> (ponto único) ou <b>“A/2”</b> (dois pontos simultâneos).</li><li>Sempre conectado em ponto seguro e <b>ACIMA da cabeça</b>.</li><li>Ao se locomover, sempre conectado: <b>nunca solto</b>.</li><li>Em caso de queda ou acidente, o cinturão fica <b>INUTILIZADO</b> para outros usos.</li></ul>
+        <p><b>Passos de colocação:</b> 1) Segurar pela argola dorsal (sem torcer fitas) → 2) Vestir como colete → 3) Puxar fitas das pernas e fechar fivelas → 4) Ajustar confortável → 5) Fechar fivela peitoral na altura do peito.</p></div>`,
+    5: `
+      <div class="bx"><h4>Vantagens da higienização e conservação</h4>
+        <div class="grade g2" style="margin-top:6px"><div class="bx">🦠 Reduz riscos de contaminação dos colaboradores</div><div class="bx">⏳ Aumenta a vida útil dos EPIs</div><div class="bx">💰 Grande economia e redução de custos</div><div class="bx">🌱 Alternativa mais sustentável (menos resíduos sólidos industriais)</div><div class="bx" style="grid-column:1/-1">😊 Proporciona maior conforto e bem-estar à equipe</div></div>
+        <p style="margin-top:10px">A <b>empresa</b> é responsável por substituir EPIs desgastados ou com mau funcionamento. Porém, cabe ao <b>funcionário</b> relatar essas condições aos gestores e realizar a limpeza conforme orientações dos fabricantes e manutenção.</p></div>
+      <blockquote>“A sorte não pode decidir pelo seu bem-estar no trabalho. Escolha a segurança e tenha a tranquilidade de saber que a sua saúde está protegida!”<footer>— ARPOL Conforto Térmico</footer></blockquote>`,
+  };
+  // Vamos praticar: exercícios de fixação (não valem nota; a nota vem da avaliação final)
+  const PRATICAS = {
+    1: [
+      { id: '1a', nome: 'EPI ou EPC?', tipo: 'classificar', escolhas: ['EPI', 'EPC'], titulo: 'Classificador rápido: EPI ou EPC?', itens: [
+        ['Guarda-corpo em beirada de edifício', 'EPC', 'Protege todos os trabalhadores e terceiros que transitam no local.'],
+        ['Capacete de segurança Classe B', 'EPI', 'Uso individual destinado à proteção da cabeça do trabalhador.'],
+        ['Sistema de exaustão para espaço confinado', 'EPC', 'Atua no ambiente coletivo renovando o ar e neutralizando contaminantes.'],
+        ['Protetor auricular tipo plug', 'EPI', 'Dispositivo de uso individual inserido no canal auditivo.'],
+        ['Detectores de gás fixos no ambiente', 'EPC', 'Monitora a atmosfera de forma coletiva para toda a equipe.'],
+        ['Sensor de segurança em máquina', 'EPC', 'Interrompe o risco coletivo automaticamente na fonte.'],
+        ['Óculos de segurança contra partículas', 'EPI', 'Proteção individual básica para os olhos contra projeção de partículas.'],
+        ['Iluminação de emergência e barreiras acrílicas', 'EPC', 'Equipamentos coletivos que protegem todos no posto de trabalho.']] },
+      { id: '1b', nome: 'Mito ou Verdade', tipo: 'classificar', escolhas: ['MITO', 'VERDADE'], titulo: 'Mito ou Verdade: finalidade do EPI e do EPC', itens: [
+        ['O EPI, quando usado corretamente, elimina 100% as chances de ocorrer um acidente de trabalho.', 'MITO', 'MITO! O EPI NÃO elimina o acidente; ele atua no controle do risco (minimiza, reduz, neutraliza e protege contra lesões).'],
+        ['O EPC age sobre o AMBIENTE para eliminar ou neutralizar o RISCO.', 'VERDADE', 'VERDADE! Enquanto o EPI age no homem para diminuir a lesão, o EPC age no ambiente para eliminar/neutralizar o risco.'],
+        ['Empresas que não disponibilizam ou não mantêm EPCs podem sofrer multas, embargos e responsabilidade criminal.', 'VERDADE', 'VERDADE! O uso e manutenção dos EPCs são exigências legais obrigatórias.'],
+        ['Segundo a NR-09, o EPI é sempre a primeira prioridade, antes mesmo de tentar eliminar o risco ou usar EPC.', 'MITO', 'MITO! A prioridade é: 1. Eliminar o risco; 2. Neutralizar/isolar com EPC; 3. Proteger com EPI (quando EPC for inviável ou insuficiente).'],
+        ['O EPC tem baixo custo a longo prazo porque não precisa ser trocado com frequência, exigindo manutenção periódica.', 'VERDADE', 'VERDADE! Além disso, aumenta a produtividade e a comodidade coletiva.']] },
+    ],
+    2: [
+      { id: '2a', nome: 'Pirâmide Invertida', tipo: 'ordenar', titulo: 'Monte a pirâmide invertida (do mais prioritário ao último recurso)', itens: [
+        'Eliminação (eliminar a fonte de risco do local)', 'Redução ou Substituição (trocar por material seguro)', 'Controle de Engenharia (medida física para amenizar)', 'Controle Administrativo / Sinalização', 'EPI (último recurso quando o risco não pôde ser eliminado)'] },
+      { id: '2b', nome: 'Tribunal NR-06', tipo: 'classificar', escolhas: ['Organização', 'Trabalhador', 'Ilegal'], titulo: 'Tribunal NR-06: de quem é a responsabilidade (ou é ilegal)?', itens: [
+        ['Adquirir somente EPI com aprovação do órgão nacional competente e CA.', 'Organização', 'Item 6.5.1 alínea (a) da NR-06.'],
+        ['Comunicar imediatamente quando o EPI for extraviado, danificado ou alterado.', 'Trabalhador', 'Item 6.6.1 alínea (d) da NR-06.'],
+        ['Registrar a entrega com motivo, data, assinatura (física ou biometria) e código CA.', 'Organização', 'Item 6.5.1 alínea (d) da NR-06.'],
+        ['Utilizar o EPI apenas para a finalidade a que se destina.', 'Trabalhador', 'Item 6.6.1 alínea (b) da NR-06.'],
+        ['Substituir imediatamente o equipamento quando danificado ou extraviado.', 'Organização', 'Item 6.5.1 alínea (g) da NR-06.'],
+        ['Descontar o valor da bota de segurança na folha de pagamento no ato da entrega.', 'Ilegal', 'ILEGAL! O fornecimento é obrigatório e GRATUITO; proibido descontar na folha.']] },
+    ],
+    3: [
+      { id: '3a', nome: 'Passos do Plug e PFF2', tipo: 'ordenar', titulo: 'Ordene os 4 passos de colocação da PFF2 e teste de vedação', itens: [
+        'Segurar na palma da mão com tiras elásticas soltas para baixo', 'Cobrir boca e nariz; elástico superior acima e inferior abaixo das orelhas', 'Ajustar clipe nasal metálico com AS DUAS MÃOS do centro para as extremidades', 'Realizar teste de vedação de pressão positiva (exalar) e negativa (inalar)'] },
+      { id: '3b', nome: 'Particulado vs Químico', tipo: 'classificar', escolhas: ['Particulado', 'Químico'], titulo: 'Scanner respiratório: particulado ou químico?', itens: [
+        ['Poeiras em suspensão na obra', 'Particulado', 'Poeiras fazem parte da família dos particulados.'],
+        ['Gases refrigerantes / tóxicos', 'Químico', 'Gases e vapores são agentes químicos.'],
+        ['Fumos metálicos de solda', 'Particulado', 'Fumos são partículas sólidas geradas por condensação.'],
+        ['Vapores de solventes', 'Químico', 'Vapores pertencem à família dos riscos químicos.'],
+        ['Névoas e partículas tóxicas', 'Particulado', 'Névoas e partículas tóxicas são particulados.']] },
+    ],
+    4: [
+      { id: '4a', nome: 'Desafio do Especialista', tipo: 'quiz', titulo: 'Desafio do especialista: monte o kit', itens: [
+        { q: 'Cenário 1: técnico vai atuar próximo a painéis energizados com risco de queda de objetos e choque elétrico. Qual Classe de capacete escolher?', o: ['Classe A (impacto)', 'Classe B (impacto + choque elétrico)', 'Tipo III sem aba sem classe'], c: 1, e: 'Correto! Capacetes Classe B protegem contra impacto de objetos E também contra choques elétricos.' },
+        { q: 'Cenário 2: na inspeção do cinto paraquedista, você vê duas alças que devem ser conectadas juntas para proteção contra queda. Qual etiqueta identifica esses dois pontos simultâneos?', o: ['Letra "A"', 'Letras "A/2"', 'Letra "P"'], c: 1, e: 'Correto! A etiqueta "A" indica ponto único e "A/2" indica dois pontos simultâneos de engate.' },
+        { q: 'Cenário 3: um colaborador sofreu uma queda e foi salvo pelo cinto paraquedista, que aparentemente não rasgou. O que fazer com o cinto?', o: ['Continuar usando normalmente', 'Lavar e guardar', 'Inutilizar o cinto para outros usos'], c: 2, e: 'Correto! Em caso de queda ou acidente, o cinturão absorve grande impacto e fica INUTILIZADO.' },
+        { q: 'Cenário 4: segundo o AEAT 2017, qual a posição dos pés no ranking de partes do corpo mais atingidas por acidentes?', o: ['1º lugar', '2º lugar (35.656 casos)', '5º lugar'], c: 1, e: 'Correto! Os pés ocupam o 2º lugar, com 35.656 casos registrados em 2017.' }] },
+    ],
+    5: [
+      { id: '5a', nome: 'Check-list de Conservação', tipo: 'classificar', escolhas: ['Correto', 'Incorreto'], titulo: 'Check-list de conservação', itens: [
+        ['Realizar limpeza periódica seguindo as orientações do fabricante.', 'Correto', 'Garante pleno funcionamento e maior vida útil.'],
+        ['Continuar usando EPI rasgado até o final do mês para economizar.', 'Incorreto', 'Condições de desgaste devem ser relatadas imediatamente para substituição.'],
+        ['Guardar o protetor auricular tipo plug sujo no bolso da calça.', 'Incorreto', 'Aumenta o risco de contaminação do canal auditivo.'],
+        ['Relatar ao gestor qualquer dano ou mau funcionamento do EPI.', 'Correto', 'Dever do trabalhador previsto na NR-06.']] },
+    ],
+  };
+
+  // ---------- estado ----------
+  const S = { nome: '', curso: null, feitos: new Set(), modulo: 1, aba: 'aula', tela: 'mapa', tempo: 0, resumo: null, prova: null, perguntas: null, ocupado: false };
+  const total = () => S.curso.modulos.length;
+  const progresso = () => Math.round((S.feitos.size + (S.resumo && S.resumo.estado === 'concluido' ? 1 : 0)) * 100 / (total() + 1));
+  function barra() { $('#prog').style.width = progresso() + '%'; }
+
+  // relógio: conta só enquanto a página está aberta e visível
+  let ultimo = Date.now(), sujo = false;
+  setInterval(() => {
+    const agora = Date.now(), dt = (agora - ultimo) / 1000; ultimo = agora;
+    if (document.hidden || !S.curso || dt > 5) return;
+    S.tempo += dt; sujo = true;
+    const s = Math.floor(S.tempo); $('#rel').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }, 1000);
+  setInterval(() => { if (sujo) salvar(); }, 20000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && sujo) salvar(); });
+
+  function salvar() {
+    if (!S.curso) return; sujo = false;
+    rpc('salvar', { curso: S.curso.id, modulo: S.modulo, aba: S.aba, feitos: [...S.feitos], tempo: Math.round(S.tempo), quando: Date.now() }).catch(() => {});
+  }
+
+  // ---------- telas ----------
+  const tela = h => { const m = $('#tela'); m.innerHTML = ''; m.append(typeof h === 'string' ? el(`<div>${h}</div>`) : h); scrollTo(0, 0); barra(); };
+  const ESTADO_ROT = { 'nao-iniciado': 'Não iniciado', andamento: 'Em andamento', reprovado: 'Refazer a avaliação', concluido: 'Concluído' };
+
+  function mapa() {
+    S.tela = 'mapa'; S.modulo = Math.min(S.modulo, total());
+    const c = S.curso, r = S.resumo, concluido = r.estado === 'concluido';
+    const livre = n => n === 1 || S.feitos.has(n - 1) || S.feitos.has(n);
+    const prox = [...Array(total())].map((_, i) => i + 1).find(n => !S.feitos.has(n));
+    const todos = S.feitos.size >= total();
+    const raiz = el(`<div></div>`);
+    raiz.append(el(`<div class="cartao ouro"><span class="etq ouro">Treinamento EAD interativo • ${c.cargaMin} min</span>
+      <h1>Missão NR-06: Equipamentos de Proteção Individual e Coletiva</h1>
+      <p class="suave" style="margin:4px 0 0"></p></div>`));
+    raiz.querySelector('p').textContent = `Bem-vindo(a), ${S.nome}. Complete os ${total()} módulos com aulas guiadas e o Vamos praticar, faça a avaliação final (nota mínima ${c.notaMinima}%) e receba o seu certificado. Se parar por qualquer motivo, é só voltar: você continua de onde parou.`;
+    const acoes = el('<div class="acoes"></div>');
+    if (concluido) acoes.append(botao('🎓 Ver certificado', 'btn', certificado));
+    else if (todos) acoes.append(botao('📝 Fazer a avaliação final', 'btn', prova));
+    else acoes.append(botao(S.feitos.size || S.aba !== 'aula' ? '▶ Continuar de onde parei' : '▶ Começar o treinamento', 'btn', () => abrir(prox || 1, S.modulo === (prox || 1) ? S.aba : 'aula')));
+    raiz.firstElementChild.append(acoes);
+    const g = el('<div class="grade g2"></div>');
+    c.modulos.forEach((nome, i) => {
+      const n = i + 1, feito = S.feitos.has(n), ok = livre(n) || concluido, m = META[i];
+      const b = el(`<button class="cartao mod ${feito ? 'feito' : ''} ${ok ? '' : 'trava'}" ${ok ? '' : 'disabled'}><span class="ic">${feito ? '✅' : ok ? m.ic : '🔒'}</span>
+        <span><span class="etq ${feito ? 'ok' : ''}">Módulo ${String(n).padStart(2, '0')}</span><span class="suave pequeno">${m.t}</span><br><b></b><br><span class="suave pequeno"></span></span></button>`);
+      b.querySelector('b').textContent = nome; b.querySelectorAll('span.suave')[1].textContent = m.d;
+      if (ok) b.onclick = () => abrir(n, 'aula'); g.append(b);
+    });
+    const pronta = todos || concluido;
+    const f = el(`<button class="cartao mod ${concluido ? 'feito' : ''} ${pronta ? '' : 'trava'}" ${pronta ? '' : 'disabled'}><span class="ic">${concluido ? '🎓' : pronta ? '📝' : '🔒'}</span>
+      <span><span class="etq ouro">Avaliação final</span><span class="suave pequeno">10 questões</span><br><b>Avaliação certificadora NR-06</b><br><span class="suave pequeno">Nota mínima ${c.notaMinima}% para liberar o certificado em PDF.${concluido ? ` Concluído com ${r.aproveitamento}%.` : ''}</span></span></button>`);
+    if (pronta) f.onclick = concluido ? certificado : prova; g.append(f);
+    raiz.append(g); tela(raiz);
+  }
+  function botao(t, cls, fn) { const b = document.createElement('button'); b.className = cls; b.textContent = t; b.onclick = fn; return b; }
+
+  function abrir(n, aba) {
+    S.tela = 'modulo'; S.modulo = n; const pr = PRATICAS[n]; S.aba = aba === 'aula' || pr.some(p => p.id === aba) ? aba : 'aula'; salvar();
+    const raiz = el('<div></div>'), nome = S.curso.modulos[n - 1];
+    raiz.append(el(`<div class="cartao"><span class="etq">Módulo ${String(n).padStart(2, '0')}</span><span class="suave pequeno">${META[n - 1].t}</span><h2></h2></div>`));
+    raiz.querySelector('h2').textContent = nome;
+    const abas = el('<div class="abas"></div>');
+    [{ id: 'aula', t: '📘 Aula guiada' }, ...pr.map(p => ({ id: p.id, t: `🧩 Vamos praticar ${p.id.toUpperCase()}: ${p.nome}` }))].forEach(a => {
+      const b = botao(a.t, 'aba' + (a.id === S.aba ? ' ativa' : ''), () => abrir(n, a.id)); abas.append(b);
+    });
+    raiz.append(abas);
+    const area = el('<div id="area" class="grade"></div>'); raiz.append(area); tela(raiz);
+    if (S.aba === 'aula') {
+      area.innerHTML = AULA[n] + '<div class="acoes dir" id="ac"></div>';
+      $('#ac').append(botao(`Ir para o Vamos praticar ${pr[0].id.toUpperCase()} →`, 'btn c', () => abrir(n, pr[0].id)));
+    } else {
+      const i = pr.findIndex(p => p.id === S.aba), ult = i === pr.length - 1;
+      praticar(area, pr[i], ult ? (n < total() ? `Concluir módulo ${String(n).padStart(2, '0')} e avançar →` : 'Concluir módulo 05 e ir para a avaliação final →') : `Ir para o Vamos praticar ${pr[i + 1].id.toUpperCase()} →`,
+        () => ult ? concluirModulo(n) : abrir(n, pr[i + 1].id));
+    }
+  }
+  function concluirModulo(n) {
+    const novo = !S.feitos.has(n); S.feitos.add(n); salvar(); S.resumo.modulosFeitos = S.feitos.size;
+    if (novo) aviso(`Módulo ${String(n).padStart(2, '0')} concluído!`);
+    if (n < total()) abrir(n + 1, 'aula'); else mapa();
+  }
+
+  // ---------- Vamos praticar (motores dos exercícios) ----------
+  function praticar(area, p, rotuloFim, fim) {
+    area.innerHTML = '';
+    if (p.tipo === 'ordenar') return ordenar(area, p, rotuloFim, fim);
+    const itens = p.tipo === 'quiz' ? p.itens : p.itens.map(([nome, r, e]) => ({ nome, r, e }));
+    let i = 0, acertos = 0;
+    const desenhar = () => {
+      const it = itens[i]; area.innerHTML = '';
+      area.append(el(`<div class="linha"><span style="color:var(--ciano);font-size:14px"></span><span class="suave">${i + 1} / ${itens.length}</span></div>`));
+      area.firstElementChild.firstElementChild.textContent = p.titulo;
+      const q = el('<div class="pergunta"></div>'); q.textContent = p.tipo === 'quiz' ? it.q : it.nome; area.append(q);
+      const caixa = el(p.tipo === 'quiz' ? '<div class="opc"></div>' : '<div class="opcs"></div>'), fb = el('<div class="fb" style="display:none"></div>');
+      (p.tipo === 'quiz' ? it.o : p.escolhas).forEach((txt, k) => {
+        const b = botao(txt, p.tipo === 'quiz' ? 'opt' : 'btn c', () => {
+          const ok = p.tipo === 'quiz' ? k === it.c : txt === it.r; if (ok) acertos++;
+          caixa.querySelectorAll('button').forEach((x, j) => { x.disabled = true; if (p.tipo === 'quiz') { if (j === it.c) x.classList.add('certa'); else if (j === k) x.classList.add('errada'); } });
+          fb.className = 'fb ' + (ok ? 'ok' : 'no'); fb.style.display = 'block';
+          fb.innerHTML = `<b>${ok ? '✓ Acertou!' : p.tipo === 'quiz' ? '✗ Resposta incorreta.' : '✗ Resposta correta: ' + it.r + '.'}</b> `; fb.append(document.createTextNode(p.tipo === 'quiz' ? it.e : it.e));
+          const seg = botao(i < itens.length - 1 ? 'Próximo →' : rotuloFim, 'btn', () => { i++; if (i < itens.length) desenhar(); else fim(); });
+          seg.style.marginTop = '10px'; seg.style.display = 'block'; fb.append(seg);
+        }); caixa.append(b);
+      });
+      area.append(caixa, fb);
+    };
+    desenhar();
+  }
+  function ordenar(area, p, rotuloFim, fim) {
+    const cert = p.itens.map((t, i) => ({ id: i, t })); let emb = [...cert].sort(() => Math.random() - 0.5), esc = [];
+    // garante que o embaralhado não já venha na ordem certa
+    if (emb.every((x, i) => x.id === i)) emb.reverse();
+    const desenhar = () => {
+      area.innerHTML = ''; const pronto = esc.length === cert.length, ok = pronto && esc.every((x, i) => x.id === i);
+      area.append(el('<h3 style="color:var(--ciano);font-size:16px"></h3>')); area.firstElementChild.textContent = p.titulo;
+      area.append(el(`<p class="suave pequeno" style="margin:0">Toque nos itens na <b>ordem exata</b> (do 1º ao ${cert.length}º):</p>`));
+      esc.forEach((x, i) => { const d = el('<div class="seq"></div>'); d.textContent = `#${i + 1}  ${x.t}`; area.append(d); });
+      if (!pronto) { const g = el('<div class="opc"></div>'); emb.filter(x => !esc.includes(x)).forEach(x => g.append(botao(x.t, 'opt', () => { esc.push(x); desenhar(); }))); area.append(g); return; }
+      const fb = el(`<div class="fb ${ok ? 'ok' : 'no'}"><b>${ok ? '✓ Ordem perfeita!' : '✗ Ordem incorreta.'}</b> ${ok ? 'Excelente domínio técnico!' : 'Tente novamente para fixar a sequência correta.'}</div>`); area.append(fb);
+      const ac = el('<div class="acoes"></div>');
+      ac.append(ok ? botao(rotuloFim, 'btn', fim) : botao('Tentar novamente 🔄', 'btn c', () => { esc = []; desenhar(); })); area.append(ac);
+    };
+    desenhar();
+  }
+
+  // ---------- avaliação final (corrigida no servidor) ----------
+  async function prova() {
+    if (S.ocupado) return; S.ocupado = true;
+    try {
+      const d = await rpc('prova-iniciar', { curso: S.curso.id }); S.ocupado = false;
+      if (d.concluido) { S.resumo = d.resumo; return certificado(); }
+      S.perguntas = d.perguntas; S.prova = d.prova || { respondidas: [], acertos: 0 }; S.resumo = d.resumo; S.tela = 'prova'; S.aba = 'prova'; S.modulo = total() + 1; salvar();
+      questao();
+    } catch (e) { S.ocupado = false; aviso(e.rede ? 'Sem conexão: a avaliação precisa de internet. Reconecte e tente de novo.' : e.message, 6000); }
+  }
+  function questao() {
+    const idx = S.prova.respondidas.length, P = S.perguntas;
+    if (idx >= P.length) return resultadoSemDados();
+    const q = P[idx], acertos = S.prova.respondidas.filter(r => r.ok).length;
+    const raiz = el('<div></div>');
+    raiz.append(el(`<div class="linha"><span style="color:var(--ouro)">QUESTÃO ${idx + 1} DE ${P.length}</span><span style="color:var(--ciano)">Acertos: ${acertos}</span></div>`));
+    raiz.append(el(`<div class="barra" style="border-radius:9px;overflow:hidden"><i style="width:${idx * 100 / P.length}%"></i></div>`));
+    const pe = el('<div class="pergunta"></div>'); pe.textContent = `${idx + 1}. ${q.q}`; raiz.append(pe);
+    const caixa = el('<div class="opc"></div>'), fb = el('<div class="fb" style="display:none"></div>'); let envio = false;
+    q.o.forEach((txt, k) => caixa.append(botao(txt, 'opt', async () => {
+      if (envio) return; envio = true; caixa.querySelectorAll('button').forEach(x => { x.disabled = true; });
+      try {
+        const r = await rpc('responder', { curso: S.curso.id, q: idx, i: k });
+        S.prova.respondidas.push({ q: idx, i: k, ok: r.ok, certa: r.certa, e: r.e });
+        caixa.querySelectorAll('button').forEach((x, j) => { if (j === r.certa) x.classList.add('certa'); else if (j === k) x.classList.add('errada'); });
+        fb.className = 'fb ' + (r.ok ? 'ok' : 'no'); fb.style.display = 'block'; fb.innerHTML = `<b>${r.ok ? '✓ Correto!' : '✗ Incorreto.'}</b> `; fb.append(document.createTextNode(r.e));
+        const seg = botao(idx < P.length - 1 ? 'Próxima questão →' : 'Finalizar e ver resultado 🏁', 'btn', () => { if (r.resultado) resultado(r.resultado); else questao(); });
+        seg.style.cssText = 'margin-top:10px;display:block'; fb.append(seg);
+      } catch (e) {
+        envio = false; caixa.querySelectorAll('button').forEach(x => { x.disabled = false; });
+        fb.className = 'fb no'; fb.style.display = 'block';
+        fb.textContent = e.rede ? 'Sem conexão com o servidor: sua resposta ainda não foi enviada. Reconecte e toque na alternativa de novo. Seu progresso está salvo.' : e.message;
+      }
+    })));
+    raiz.append(caixa, fb); tela(raiz);
+  }
+  async function resultadoSemDados() {   // voltou depois de responder tudo (ex.: internet caiu na última questão)
+    try { const d = await rpc('andamento', { curso: S.curso.id }); S.resumo = d.resumo; const t = d.tentativas[d.tentativas.length - 1];
+      if (d.resumo.estado === 'concluido') return certificado();
+      resultado({ acertos: t.acertos, total: t.total, pct: t.pct, aprovado: t.aprovado, notaMinima: S.curso.notaMinima });
+    } catch (e) { aviso(e.message, 5000); mapa(); }
+  }
+  async function resultado(r) {
+    if (r.aprovado) { S.resumo = { ...S.resumo, estado: 'concluido', aproveitamento: Math.max(r.pct, S.resumo.aproveitamento || 0), codigo: r.codigo, concluiu: r.em }; return certificado(); }
+    S.resumo = { ...S.resumo, estado: 'reprovado' };
+    const raiz = el(`<div class="cartao centro"><div style="font-size:46px">📋</div><h2>Você obteve ${r.pct}% (${r.acertos}/${r.total})</h2>
+      <p class="suave">A nota mínima para aprovação e emissão do certificado é <b style="color:#fff">${r.notaMinima}%</b>. Revise os módulos se precisar e tente novamente!</p><div class="acoes cen"></div></div>`);
+    const ac = raiz.querySelector('.acoes'); ac.append(botao('Tentar novamente 🔄', 'btn', prova), botao('Rever os módulos', 'btn l', mapa)); tela(raiz);
+  }
+
+  // ---------- certificado ----------
+  async function certificado() {
+    S.tela = 'certificado';
+    tela('<div class="cartao centro suave">Gerando o seu certificado…</div>');
+    try {
+      const d = await rpc('certificado', { curso: S.curso.id }), cv = await TSTDoc.certificado(d);
+      const raiz = el(`<div><div class="cartao centro ouro"><div style="font-size:40px">🎓</div><h2></h2><p class="suave" style="margin:0">Treinamento concluído com <b style="color:#fff">${d.pct}%</b> na avaliação final.</p></div></div>`);
+      raiz.querySelector('h2').textContent = `Parabéns, ${d.nome.split(' ')[0]}!`;
+      const img = new Image(); img.className = 'cert'; img.alt = 'Certificado'; img.src = cv.toDataURL('image/jpeg', 0.85); raiz.append(img);
+      const arq = `Certificado TST NR-06 ${TSTDoc.nomeArq(d.nome)}`, ac = el('<div class="acoes cen"></div>');
+      ac.append(botao('⬇ Exportar PDF', 'btn', async () => TSTDoc.baixar(await TSTDoc.pdfDeCanvas([cv], true), arq + '.pdf')),
+        botao('⬇ Exportar imagem (PNG)', 'btn c', () => cv.toBlob(b => TSTDoc.baixar(b, arq + '.png'), 'image/png')),
+        botao('Voltar ao início', 'btn l', mapa)); raiz.append(ac); tela(raiz);
+    } catch (e) { aviso(e.rede ? 'Sem conexão: não consegui buscar o certificado. Reconecte e tente de novo.' : e.message, 6000); mapa(); }
+  }
+
+  $('#btn-mapa').onclick = () => { if (S.curso) { salvar(); mapa(); } };
+  addEventListener('pagehide', () => { if (S.curso) salvar(); });
+
+  // ---------- início ----------
+  (async function iniciar() {
+    try {
+      const id = (location.hash.match(/curso=([a-z0-9]+)/) || [])[1] || 'nr6';
+      const d = await rpc('iniciar', { curso: id });
+      S.curso = d.curso; S.nome = d.nome; S.resumo = d.resumo; S.tempo = (d.andamento && d.andamento.tempo) || 0;
+      if (d.andamento) { S.feitos = new Set(d.andamento.feitos || []); S.modulo = d.andamento.modulo || 1; S.aba = d.andamento.aba || 'aula'; }
+      barra();
+      if (d.resumo.estado === 'concluido') return mapa();
+      if (d.prova && d.prova.respondidas.length && d.prova.respondidas.length < d.curso.totalPerguntas && S.feitos.size >= total()) return prova();   // retoma a avaliação
+      if (d.andamento && S.feitos.size < total() && S.aba !== 'aula' && S.modulo >= 1 && S.modulo <= total()) return abrir(S.modulo, S.aba);   // retoma o exercício
+      mapa();
+    } catch (e) { tela(`<div class="cartao centro"><p>${e.message}</p></div>`); }
+  })();
+})();
+</script>
+</body>
+</html>

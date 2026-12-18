@@ -1,3 +1,3 @@
-CTA V.220
+CTA V.221
 
-Active Mind: o Game agora funciona dentro da aba Game (Survival Técnico e Avaliação de Elite, sem login) e os dois rankings aparecem no Dashboard, com botão para alternar entre eles.
+Novo módulo TST: treinamento NR-06 EAD com Vamos praticar, avaliação final, certificado e dashboard do moderador

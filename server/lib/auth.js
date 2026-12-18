@@ -216,7 +216,7 @@ function abasTeam(u) {
 const PARTES_IA = ['arquivos', 'impl', 'conhec', 'avisos', 'cracha'];
 const podeIA = (u, parte) => u && (u.nivel === 'admin' || (u.modulos || []).includes('*') || (u.modulos || []).includes('ia-' + parte));
 // Só o CTA Administrador mexe em "Editar com IA" (ia-*) e na Matriz de Eisenhower abaixo de Supervisor (team-matriz)
-const soAdmin = m => String(m).startsWith('ia-') || m === 'team-matriz';
+const soAdmin = m => String(m).startsWith('ia-') || m === 'team-matriz' || m === 'tst-moderador';
 const manterIA = (novos, antigos, souAdmin) => (souAdmin ? novos : [...novos.filter(m => !soAdmin(m)), ...(antigos || []).filter(soAdmin)]).filter(m => m !== 'team-matriz-off');
 const limparModulos = m => [...new Set((Array.isArray(m) ? m : []).map(x => String(x).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40)).filter(Boolean))];
 
