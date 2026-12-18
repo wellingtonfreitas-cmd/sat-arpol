@@ -1,3 +1,3 @@
-CTA V.224
+CTA V.225
 
-Cartão do CTA TST com as letras no padrão dos outros módulos
+Configurações reorganizadas em abas: Conta, Assistente, Atualizações, Backup e Transcrições

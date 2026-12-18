@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=224">
+  <link rel="stylesheet" href="style.css?v=225">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -573,8 +573,11 @@
         <div class="versao-grande cfg-versao" data-versao></div>
       </header>
       <div class="cfg-abas" role="tablist">
-        <button type="button" class="cfg-aba ativa" data-cfg="geral">⚙️ Geral</button>
-        <button type="button" class="cfg-aba" data-cfg="trans">📝 Transcrições</button>
+        <button type="button" class="cfg-aba ativa" data-cfg="conta">👤<span class="t"> Conta</span></button>
+        <button type="button" class="cfg-aba" data-cfg="assist">🤖<span class="t"> Assistente</span></button>
+        <button type="button" class="cfg-aba" data-cfg="atual">🔄<span class="t"> Atualizações</span></button>
+        <button type="button" class="cfg-aba" data-cfg="backup">💾<span class="t"> Backup</span></button>
+        <button type="button" class="cfg-aba" data-cfg="trans">📝<span class="t"> Transcrições</span></button>
       </div>
       <div id="cfg-trans" class="cfg-pn oculto">
         <button type="button" id="btn-novo-registro" class="btn-primario">🎙️ Novo registro por voz</button>
@@ -584,7 +587,28 @@
         <div class="tr-sec">Compartilhadas pela equipe</div>
         <div id="tr-equipe" class="tr-lista"></div>
       </div>
-      <div id="cfg-geral" class="cfg-pn">
+      <div id="cfg-conta" class="cfg-pn cfg-grade">
+        <section class="cfg-sec cfg-sec-conta">
+          <h4 class="cfg-sec-tit">👤 Minha conta</h4>
+          <div class="cfg-botoes">
+            <button id="btn-meu-nome" class="btn-sec">✏️ Como quero ser chamado</button>
+            <button id="btn-trocar-senha" class="btn-sec">🔑 Trocar minha senha</button>
+            <button id="btn-qr-acesso" class="btn-sec">📱 QR Code de acesso ao CTA</button>
+            <button id="btn-moderador" class="btn-sec destaque oculto">🛡️ Painel do CTA Administrador</button>
+            <button id="btn-sair" class="btn-sec cfg-sair">Sair da conta</button>
+          </div>
+        </section>
+        <section class="cfg-sec cfg-sec-aparencia escolha-tema">
+          <h4 class="cfg-sec-tit">🎨 Aparência</h4>
+          <div class="escolha-voz">
+            <div class="opcoes-voz">
+              <button type="button" class="opcao-voz" data-tema="escuro">🌙 Escuro</button>
+              <button type="button" class="opcao-voz" data-tema="claro">☀️ Claro</button>
+            </div>
+          </div>
+        </section>
+      </div>
+      <div id="cfg-assist" class="cfg-pn cfg-grade oculto">
         <section class="cfg-sec cfg-sec-bot">
           <h4 class="cfg-sec-tit">🤖 Assistente e voz</h4>
           <div class="escolha-voz">
@@ -599,27 +623,11 @@
           <label class="linha-opcao" title="Foca na voz de quem está perto do microfone e ignora ruído e conversas ao fundo"><input type="checkbox" id="chk-ruidoso"> 🔊 Ambiente barulhento (casa de máquinas, obra): focar só na minha voz</label>
           <div class="ia-prov oculto" id="ia-prov"><button type="button" class="opcao-voz" id="ia-testar">🔎 Testar a IA do servidor</button><div id="ia-prov-res" class="ia-prov-res"></div></div>
         </section>
-        <section class="cfg-sec cfg-sec-aparencia escolha-tema">
-          <h4 class="cfg-sec-tit">🎨 Aparência</h4>
-          <div class="escolha-voz">
-            <div class="opcoes-voz">
-              <button type="button" class="opcao-voz" data-tema="escuro">🌙 Escuro</button>
-              <button type="button" class="opcao-voz" data-tema="claro">☀️ Claro</button>
-            </div>
-          </div>
-        </section>
-        <section class="cfg-sec cfg-sec-conta">
-          <h4 class="cfg-sec-tit">👤 Minha conta</h4>
-          <div class="cfg-botoes">
-            <button id="btn-meu-nome" class="btn-sec">✏️ Como quero ser chamado</button>
-            <button id="btn-trocar-senha" class="btn-sec">🔑 Trocar minha senha</button>
-            <button id="btn-qr-acesso" class="btn-sec">📱 QR Code de acesso ao CTA</button>
-            <button id="btn-moderador" class="btn-sec destaque oculto">🛡️ Painel do CTA Administrador</button>
-            <button id="btn-sair" class="btn-sec cfg-sair">Sair da conta</button>
-          </div>
-        </section>
+      </div>
+      <div id="cfg-atual" class="cfg-pn cfg-grade oculto">
         <section class="cfg-sec cfg-sec-atualizar">
           <h4 class="cfg-sec-tit">🔄 Atualizações</h4>
+          <div class="cfg-ver-linha">Versão instalada: <b data-versao></b></div>
           <div id="area-atualizacao" class="area-atualizacao">
             <div id="atualizacao-msg">Toque em verificar para procurar novas versões.</div>
             <div id="atualizacao-notas" class="notas oculto"></div>
@@ -647,6 +655,8 @@
         </div>
       </div>
         </section>
+      </div>
+      <div id="cfg-backup" class="cfg-pn cfg-grade oculto">
         <section class="cfg-sec cfg-sec-backup">
           <h4 class="cfg-sec-tit">💾 Backup neste aparelho</h4>
           <div class="escolha-voz bkp-cfg" id="bkp-cfg">
@@ -860,10 +870,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=224"></script>
+  <script src="versao.js?v=225"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=224"></script>
+  <script src="app.js?v=225"></script>
 </body>
 </html>

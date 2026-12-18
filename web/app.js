@@ -2067,7 +2067,7 @@
       && ['#tela-painel', '#tela-supply', '#tela-modulo', '#tela-team', '#tela-feedback', '#tela-activemind', '#tela-tst'].every(id => $(id).classList.contains('oculto'));
     $('#btn-moderador').classList.toggle('oculto', !(souGerencia && naPrincipal));
   }
-  $('#btn-menu').addEventListener('click', () => { ajustarBotaoModerador(); $('#modal-sobre').classList.remove('oculto'); if (!novaVersao) verificarAtualizacao(true); });
+  $('#btn-menu').addEventListener('click', () => { ajustarBotaoModerador(); $('#modal-sobre').classList.remove('oculto'); abaCfg('conta'); if (!novaVersao) verificarAtualizacao(true); });
   $('#btn-verificar').addEventListener('click', () => verificarAtualizacao(true));
   $('#btn-atualizar').addEventListener('click', atualizar);
   $('#btn-sair').addEventListener('click', () => sair());
@@ -3524,7 +3524,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     // tela principal = "CTA"; "CTA HUB" / "HUB" é o módulo HUB (painel com Visão geral e Implantação)
     if (['', 'inicio', 'principal', 'tela principal', 'tela inicial', 'home', 'voltar', 'fechar', 'cta'].includes(d)) { fecharTudo(); abrirHub(); return { ok: true, aberto: 'tela principal do CTA' }; }
     if (['configuracoes', 'configuracao', 'ajustes'].includes(d) || d === 'transcricoes') {
-      fecharTudo(); ajustarBotaoModerador(); $('#modal-sobre').classList.remove('oculto'); abaCfg(d === 'transcricoes' ? 'trans' : 'geral');
+      fecharTudo(); ajustarBotaoModerador(); $('#modal-sobre').classList.remove('oculto'); abaCfg(d === 'transcricoes' ? 'trans' : 'conta');
       return { ok: true, aberto: d === 'transcricoes' ? 'Configurações, aba Transcrições' : 'Configurações' };
     }
     if (['hub', 'painel', 'implantacao', 'dashboard', 'visao geral', 'modulo hub'].includes(d)) {
@@ -3838,8 +3838,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   // Abas da configuração
   function abaCfg(aba) {
     document.querySelectorAll('#modal-sobre .cfg-aba').forEach(b => b.classList.toggle('ativa', b.dataset.cfg === aba));
-    $('#cfg-geral').classList.toggle('oculto', aba !== 'geral');
-    $('#cfg-trans').classList.toggle('oculto', aba !== 'trans');
+    ['conta', 'assist', 'atual', 'backup', 'trans'].forEach(n => $('#cfg-' + n).classList.toggle('oculto', n !== aba));
     if (aba === 'trans') { desenharTranscricoes(); sincronizarTranscricoes(); }
   }
   document.querySelectorAll('#modal-sobre .cfg-aba').forEach(b => b.addEventListener('click', () => abaCfg(b.dataset.cfg)));

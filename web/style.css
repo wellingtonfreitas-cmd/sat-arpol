@@ -933,7 +933,7 @@ body.perfil-cliente #fab-bot, body.perfil-cliente .linha-opcao:has(#chk-ativar-v
 .chip-mod.chip-aba { font-size: 11.5px; padding: 3px 8px; }
 /* V.87 — Cliente: nas Configurações só aparece "Aparência" (e o botão de sair da conta) */
 body.perfil-cliente #modal-sobre .cfg-abas, body.perfil-cliente #modal-sobre #cfg-trans,
-body.perfil-cliente #modal-sobre #cfg-geral > .cfg-sec:not(.cfg-sec-aparencia):not(.cfg-sec-conta),
+body.perfil-cliente #modal-sobre #cfg-assist, body.perfil-cliente #modal-sobre #cfg-atual, body.perfil-cliente #modal-sobre #cfg-backup,
 body.perfil-cliente #modal-sobre .cfg-sec-conta .cfg-botoes > :not(#btn-sair),
 body.perfil-cliente #selo-atualizacao, body.perfil-cliente #selo-atualizacao-hub { display: none !important; }
 body.perfil-cliente #modal-sobre #cfg-trans { display: none !important; }
@@ -1557,9 +1557,13 @@ html.tema-claro .amd-kpi, html.tema-claro .amd-card { background: #fff; }
 #modal-sobre .cfg-titulo { margin: 0; font-size: 20px; font-weight: 700; color: var(--texto); }
 #modal-sobre .usuario-logado { margin-top: 2px; font-size: 13px; }
 #modal-sobre .cfg-versao { font-size: 15px; letter-spacing: 1px; white-space: nowrap; }
-#modal-sobre .cfg-abas { width: auto; margin: 0 24px; align-self: flex-start; min-width: 320px; }
+#modal-sobre .cfg-abas { width: auto; margin: 0 24px; align-self: stretch; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+#modal-sobre .cfg-abas::-webkit-scrollbar { display: none; }
+#modal-sobre .cfg-aba { flex: 1 0 auto; white-space: nowrap; padding: 10px 14px; position: relative; }
+#modal-sobre .cfg-ver-linha { font-size: 12.5px; color: var(--suave); } #modal-sobre .cfg-ver-linha b { color: var(--texto); }
+body:has(#selo-atualizacao:not(.oculto)) #modal-sobre .cfg-aba[data-cfg="atual"]::after { content: ''; position: absolute; top: 6px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--laranja); box-shadow: 0 0 6px var(--laranja); }
 #modal-sobre .cfg-pn { margin: 0 24px; width: auto; }
-#modal-sobre #cfg-geral.cfg-pn:not(.oculto) { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; align-items: start; }
+#modal-sobre .cfg-pn.cfg-grade:not(.oculto) { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; align-items: start; }
 #modal-sobre .cfg-sec { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; border: 1px solid var(--borda); background: var(--painel); min-width: 0; }
 #modal-sobre .cfg-sec-tit { margin: 0 0 2px; font-size: 13px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--azul-esc); }
 #modal-sobre .cfg-sec .rotulo-voz { text-align: left; }
@@ -1576,7 +1580,9 @@ html.tema-claro .amd-kpi, html.tema-claro .amd-card { background: #fff; }
 @media (max-width: 720px) {
   #modal-sobre .cfg-cab { padding: 14px 60px 14px 16px; flex-wrap: wrap; }
   #modal-sobre .cfg-abas, #modal-sobre .cfg-pn { margin: 0 14px; } #modal-sobre .cfg-abas { min-width: 0; align-self: stretch; }
-  #modal-sobre #cfg-geral.cfg-pn:not(.oculto) { grid-template-columns: 1fr; }
+  #modal-sobre .cfg-pn.cfg-grade:not(.oculto) { grid-template-columns: 1fr; }
+  #modal-sobre .cfg-aba { padding: 10px 12px; font-size: 13px; }
+  #modal-sobre .cfg-aba:not(.ativa) .t { display: none; } #modal-sobre .cfg-aba:not(.ativa) { flex: 0 0 auto; font-size: 16px; }
   #modal-sobre .cfg-botoes { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) { #modal-sobre .cfg-versao { order: 3; width: 100%; font-size: 13px; } }
