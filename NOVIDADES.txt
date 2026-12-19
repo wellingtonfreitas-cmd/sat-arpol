@@ -1,3 +1,3 @@
-CTA V.236
+CTA V.237
 
-CTA Screen: novos temas (29, 42, 48, 67, 85, 101, 104, 106, 171), fundos originais de volta, claro/escuro por slide, seleção por arraste, prévia com Usar aqui e layout para celular
+Active Mind Game: banco com as 993 perguntas do HVAC Master e nota da Avaliação de Elite por pontos (fácil 10, médio 15, difícil 20)

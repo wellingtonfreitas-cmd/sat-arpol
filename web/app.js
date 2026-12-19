@@ -5601,7 +5601,7 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
     if (!fr || e.source !== fr.contentWindow || !e.data || e.data.tipo !== 'am-game-resultado') return;
     const d = e.data, responder = r => { try { fr.contentWindow.postMessage({ tipo: 'am-game-posicao', id: d.id, ...r }, '*'); } catch {} };
     try {
-      const r = await api('/api/activemind', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'pontuar', modo: d.modo, valor: d.valor, acertos: d.acertos, total: d.total, segundos: d.segundos }) });
+      const r = await api('/api/activemind', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'pontuar', modo: d.modo, valor: d.valor, acertos: d.acertos, total: d.total, segundos: d.segundos, porNivel: d.porNivel }) });
       responder(r);
       AM.rank = d.modo === 'avaliacao' ? 'avaliacao' : 'survival';
       api('/api/activemind').then(n => { AM.dados = n; }).catch(() => {});

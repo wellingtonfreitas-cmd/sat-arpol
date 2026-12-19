@@ -47,6 +47,7 @@ async function painel(usuario) {
 }
 
 // Grava o resultado de uma partida do Game. Só vale o melhor de cada modo. Confere se os números são possíveis.
+const PESO_NIVEL = { facil: 10, medio: 15, dificil: 20 };
 const PTS_MIN = 10, PTS_MAX = 25;   // pontos por acerto no Survival: 10/15/20 + bônus de velocidade (até 5)
 async function pontuar(dados, usuario) {
   const modo = dados.modo === 'avaliacao' ? 'avaliacao' : dados.modo === 'survival' ? 'survival' : '';
@@ -60,7 +61,18 @@ async function pontuar(dados, usuario) {
     if (valor < acertos * PTS_MIN || valor > acertos * PTS_MAX) throw new Error('Pontuação incompatível com os acertos.');
   } else {
     if (total < 5) throw new Error('Avaliação curta demais para entrar no ranking.');
-    valor = Math.round(acertos / total * 1000) / 100;      // nota calculada aqui, não vem do aparelho
+    // Nota calculada aqui, não vem do aparelho: soma dos pontos das respostas certas (fácil 10, médio 15, difícil 20)
+    // dividida pelo máximo possível da prova, de 0 a 10 com duas casas (ex.: 9,35)
+    const pn = dados.porNivel;
+    if (pn && typeof pn === 'object') {
+      let pts = 0, max = 0, ac = 0, tt = 0;
+      for (const [n, peso] of Object.entries(PESO_NIVEL)) {
+        const par = Array.isArray(pn[n]) ? pn[n] : [0, 0], t = inteiro(par[1], 500), a = inteiro(par[0], t);
+        pts += a * peso; max += t * peso; ac += a; tt += t;
+      }
+      if (ac !== acertos || tt !== total || max < 1) throw new Error('Resultado do game inválido.');
+      valor = Math.round(pts / max * 1000) / 100;
+    } else valor = Math.round(acertos / total * 1000) / 100;      // aparelho antigo, sem os níveis
   }
   if (acertos > 0 && segundos < acertos) throw new Error('Tempo incompatível com os acertos.');
   const login = k(usuario.usuario);

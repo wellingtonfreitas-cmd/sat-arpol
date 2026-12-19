@@ -40,6 +40,15 @@ test('avaliação: a nota é calculada no servidor e empate vence quem fez em me
   assert.equal(p.rankingAvaliacao[0].valor, 7);
 });
 
+test('avaliação: nota pela soma dos pontos (fácil 10, médio 15, difícil 20), de 0 a 10 com duas casas', async () => {
+  const pn = { facil: [3, 3], medio: [4, 4], dificil: [1, 3] };      // 30 + 60 + 20 = 110 de 150
+  let r = await pontuar(ana, { modo: 'avaliacao', acertos: 8, total: 10, segundos: 100, porNivel: pn });
+  assert.equal(r.valor, 7.33);
+  r = await pontuar(ana, { modo: 'avaliacao', acertos: 10, total: 10, segundos: 100, porNivel: { facil: [3, 3], medio: [4, 4], dificil: [3, 3] } });
+  assert.equal(r.valor, 10);
+  await assert.rejects(() => pontuar(ana, { modo: 'avaliacao', acertos: 9, total: 10, segundos: 100, porNivel: pn }), /inválido/);   // níveis não batem com os acertos
+});
+
 test('rejeita resultados impossíveis', async () => {
   const falha = d => assert.rejects(() => pontuar(ana, d), /inválido|incompat|curta|desconhecido/);
   await falha({ modo: 'xpto', acertos: 1, total: 10, segundos: 10 });

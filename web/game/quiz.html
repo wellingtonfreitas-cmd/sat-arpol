@@ -419,9 +419,9 @@ function formatarTempo(s) {
   return `${h}:${m}:${c}`;
 }
 function contar(el, ate, ms = 1100, casas = 0) {
-  if (!el) return; if (REDUZIDO) { el.textContent = ate.toFixed(casas); return; }
+  if (!el) return; if (REDUZIDO) { el.textContent = ate.toFixed(casas).replace('.', ','); return; }
   const t0 = performance.now();
-  (function f(t) { const p = clamp((t - t0) / ms, 0, 1), e = 1 - Math.pow(1 - p, 3); el.textContent = (ate * e).toFixed(casas); if (p < 1) requestAnimationFrame(f); })(t0);
+  (function f(t) { const p = clamp((t - t0) / ms, 0, 1), e = 1 - Math.pow(1 - p, 3); el.textContent = (ate * e).toFixed(casas).replace('.', ','); if (p < 1) requestAnimationFrame(f); })(t0);
 }
 const NIVEIS = { facil: 'Aprendiz', medio: 'Técnico', dificil: 'Especialista' };
 const PESOS = { facil: 10, medio: 15, dificil: 20 };
@@ -703,7 +703,7 @@ ENTRAR.menu = () => {
     <div class="bar" ${ST(0)} style="justify-content:center"><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><span class="chip"><span class="dot"></span>${esc(NOME)}</span><span class="chip">Banco <b>${BANK.length}</b></span></div></div>
     <div class="grid" id="grid-menu" style="max-width:760px">${[
       tile('quiz', 'bolt', 'Survival Técnico', 'Acerte sem errar. Um erro encerra a missão e cada resposta vale pontos.', '', 1),
-      tile('teste', 'clip', 'Avaliação de Elite', 'Prova de 10 questões com nota de 0 a 10. A melhor nota vai para o ranking.', 'teal', 2)].join('')}</div>
+      tile('teste', 'clip', 'Avaliação de Elite', 'Prova de 10 questões: fácil vale 10 pontos, médio 15 e difícil 20. A soma vira uma nota de 0 a 10 (ex.: 9,35) e a melhor vai para o ranking.', 'teal', 2)].join('')}</div>
     <p class="sub" style="font-size:.78rem;opacity:.7" ${ST(3)}>Os rankings ficam no Dashboard do Active Mind.</p></div>`;
   if (!$('#s-menu .cycle-art')) $('#s-menu').insertAdjacentHTML('afterbegin', cicloSVG());
 };
@@ -812,17 +812,24 @@ function responderProva(idx, btn) {
   g.respostas.push({ pergunta: q.t, cat: q.c, nivel: q.n, respostaDada: g.opcoes[idx].t, correta: q.a[q.r], isAcerto: certa, exp: q.e || '' }); if (certa) g.acertos++;
   const sess = g.sessao; setTimeout(() => { if (G === g && g.sessao === sess) { g.i++; questaoProva(); } }, 420);
 }
+// Nota da Avaliação de Elite: soma dos pontos das respostas certas (fácil 10, médio 15, difícil 20) dividida pelo máximo possível da prova, de 0 a 10 com duas casas
+function notaProva(fila, respostas) {
+  const porNivel = { facil: [0, 0], medio: [0, 0], dificil: [0, 0] }; let pontos = 0, maximo = 0;
+  fila.forEach(q => { porNivel[q.n][1]++; maximo += PESOS[q.n]; });
+  respostas.forEach(r => { if (r.isAcerto) { porNivel[r.nivel][0]++; pontos += PESOS[r.nivel]; } });
+  return { porNivel, pontos, maximo, nota: maximo ? Math.round(pontos / maximo * 1000) / 100 : 0 };
+}
 function concluirProva() {
-  const g = G; if (!g) return; clearInterval(g.timer); g.tempo = (performance.now() - g.t0) / 1000; const total = g.fila.length, nota = (g.acertos / total * 10);
-  ULTIMA = { tipo: 'teste', nome: g.nome, respostas: g.respostas, nota: nota.toFixed(2), acertos: g.acertos, total, tempo: g.tempo }; G = null;
+  const g = G; if (!g) return; clearInterval(g.timer); g.tempo = (performance.now() - g.t0) / 1000; const total = g.fila.length, A = notaProva(g.fila, g.respostas), nota = A.nota;
+  ULTIMA = { tipo: 'teste', nome: g.nome, respostas: g.respostas, nota: nota.toFixed(2).replace('.', ','), acertos: g.acertos, total, tempo: g.tempo, pontos: A.pontos, maximo: A.maximo }; G = null;
   const est = Math.round(nota / 2);
   $('#s-resultado').innerHTML = `<div class="inner"><div class="glass panel wide" ${ST(0)}><div class="eyebrow">Avaliação concluída</div><h2 class="title">Resultado final</h2>
     <div class="big"><span id="cnt">0.00</span><small>/ 10</small></div>${estrelasHTML(est)}<div class="rankname">${tituloDe(nota / 10)}</div>
     <p class="sub" style="font-size:1.15rem;font-weight:800;color:#fff;letter-spacing:.14em;text-transform:uppercase">${esc(ULTIMA.nome)}</p>
-    <div class="stats"><div class="stat"><small>Acertos</small><b>${ULTIMA.acertos}/${total}</b></div><div class="stat"><small>Tempo</small><b>${formatarTempo(ULTIMA.tempo)}</b></div><div class="stat"><small>Posição</small><b id="pos-valor">…</b></div></div><div class="salvo" id="salvo">Salvando no ranking…</div>
+    <div class="stats"><div class="stat"><small>Acertos</small><b>${ULTIMA.acertos}/${total}</b></div><div class="stat"><small>Pontos</small><b>${ULTIMA.pontos}/${ULTIMA.maximo}</b></div><div class="stat"><small>Tempo</small><b>${formatarTempo(ULTIMA.tempo)}</b></div><div class="stat"><small>Posição</small><b id="pos-valor">…</b></div></div><div class="salvo" id="salvo">Salvando no ranking…</div>
     <div class="row"><button class="btn" data-r="rel">Gerar relatório técnico</button><button class="btn gold" data-r="menu">Menu principal</button></div></div></div>`;
   go('resultado').then(() => { contar($('#cnt'), nota, 1300, 2); if (nota >= 6) FXT.confete(nota >= 9 ? 170 : 80); });
-  enviarResultado({ modo: 'avaliacao', acertos: ULTIMA.acertos, total, segundos: Math.round(ULTIMA.tempo) }).then(r => { mostrarPosicao(r); if (r.ok && r.posicao === 1 && r.novoRecorde && nota > 0) setTimeout(() => celebrar('Nova melhor nota do ranking Avaliação', ULTIMA.nome), 900); });
+  enviarResultado({ modo: 'avaliacao', acertos: ULTIMA.acertos, total, segundos: Math.round(ULTIMA.tempo), porNivel: A.porNivel }).then(r => { mostrarPosicao(r); if (r.ok && r.posicao === 1 && r.novoRecorde && nota > 0) setTimeout(() => celebrar('Nova melhor nota do ranking Avaliação', ULTIMA.nome), 900); });
 }
 $('#s-resultado').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; Sfx.play('click'); const r = b.dataset.r; if (r === 'rel') go('revisao'); else if (r === 'again') iniciarSurvival(); else go('menu'); });
 
