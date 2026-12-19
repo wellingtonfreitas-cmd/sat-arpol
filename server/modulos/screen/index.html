@@ -209,22 +209,8 @@ kbd{background:var(--panel3);border:1px solid var(--line);border-radius:4px;padd
 #ctx button:disabled{opacity:.35;cursor:default}
 #ctx .cs{height:1px;background:var(--line);margin:4px 6px}
 /* botão CTA HUB */
-.hubwrap{border-left:1px solid var(--line);padding:0 8px}
-#bHub{display:flex;align-items:center;gap:8px;padding:4px 12px 4px 5px;border-radius:12px;border:1px solid rgba(76,157,255,.55);cursor:pointer;color:#e9f2ff;font-weight:700;letter-spacing:.12em;font-size:11.5px;
   background:linear-gradient(180deg,#0f2a63,#081738);box-shadow:0 0 0 1px rgba(76,157,255,.15) inset,0 0 18px rgba(46,130,255,.35);transition:.2s;position:relative}
-#bHub img{height:36px;width:auto;border-radius:9px;filter:drop-shadow(0 0 6px rgba(70,150,255,.7))}
-#bHub small{display:block;font-size:8.5px;letter-spacing:.18em;color:var(--cyan);font-weight:500}
-#bHub:hover{transform:translateY(-1px);box-shadow:0 0 0 1px rgba(76,157,255,.4) inset,0 0 26px rgba(46,130,255,.6);border-color:#7fb8ff}
-#bHub .dot{position:absolute;top:5px;right:6px;width:7px;height:7px;border-radius:50%;background:#e8b84a;box-shadow:0 0 8px #e8b84a}
-#hub{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;background:rgba(3,6,15,.78)}
-#hub .box{width:min(520px,92vw);background:linear-gradient(180deg,#0c1834,#081127);border:1px solid #3c7bd8;border-radius:18px;padding:24px 26px;box-shadow:0 0 60px rgba(46,130,255,.35),0 30px 80px rgba(0,0,0,.7);text-align:center}
-#hub .box img{height:120px;border-radius:24px;filter:drop-shadow(0 0 22px rgba(70,150,255,.6))}
-#hub h2{margin:12px 0 4px;letter-spacing:.24em;font-size:18px}#hub h2 b{color:var(--gold)}
-#hub p{color:var(--mut);margin:6px 0 14px;font-size:12.5px}
-#hub .st{display:inline-flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.12em;color:var(--gold2);background:rgba(232,184,74,.1);border:1px solid rgba(232,184,74,.4);border-radius:20px;padding:4px 12px}
-#hub .st i{width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px var(--gold);animation:pl 1.6s infinite}
 @keyframes pl{50%{opacity:.3}}
-#hub .row{text-align:left}
 #rt{position:absolute;z-index:9;display:none;align-items:center;gap:6px;padding:6px 8px;background:rgba(10,19,41,.97);border:1px solid var(--gold);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.55);white-space:nowrap;font-size:12px}
 #rt.on{display:flex}
 #rt .grp{display:flex;border:1px solid var(--line);border-radius:8px;overflow:visible;position:relative}
@@ -297,7 +283,6 @@ html,body{height:100dvh}
     <button class="tbtn" id="bFrame" title="Caixa de imagem com “Importar imagem”"><span class="ic">⬚</span>Caixa imagem</button>
     <button class="tbtn" id="bLogos" title="Logos CTA e ARPOL (símbolo, letras e texto separados)"><span class="ic">✦</span>Logos ▾</button>
   </div>
-  <div class="tb hubwrap"><button id="bHub" title="CTA HUB · integração com a plataforma"><img id="hubIcon" alt=""><span>CTA HUB<small>INTEGRAÇÃO</small></span><i class="dot"></i></button></div>
   <div class="sp"></div>
   <button class="tbtn big" id="bShow" title="Apresentar (F5)"><span class="ic">▶</span>Apresentar</button>
 </div>
@@ -377,15 +362,6 @@ html,body{height:100dvh}
       <ol><li>Capa</li><li>Objetivo</li><li>Preventivas do mês · 15 fotos</li><li>Slide com título (gráficos)</li><li>Slide com título (gráficos)</li><li>Slide com título (gráficos)</li><li>Faltas do mês</li><li>Recomendações para o próximo mês</li><li>Obrigado!</li></ol><span class="go">Criar Relatório Mensal →</span></div></button>
   </div>
   <div id="stCont"><button class="b" id="stContinue"></button><button class="b" id="stOpen">📂 Abrir apresentação (PowerPoint .pptx)</button></div>
-</div></div>
-<div id="hub"><div class="box">
-  <img id="hubBig" alt="CTA HUB">
-  <h2>CTA <b>HUB</b></h2>
-  <div class="st"><i></i>PLATAFORMA EM DESENVOLVIMENTO</div>
-  <p>O CTA HUB vai conectar o CTA SCREEN aos demais sistemas da Central Técnica: apresentações, relatórios e imagens sincronizados em um só lugar.</p>
-  <div class="row"><label>Endereço do HUB</label><div class="ctl"><input type="text" id="hubUrl" placeholder="https://hub.seudominio.com.br"></div></div>
-  <div class="note" style="text-align:left">Quando a plataforma estiver no ar, informe o endereço aqui. O HUB poderá ler e enviar apresentações para este editor.</div>
-  <div class="g3" style="margin-top:14px"><button class="b" id="hubSave">Salvar endereço</button><button class="pri" id="hubOpen">Abrir CTA HUB</button><button class="b" id="hubClose">Fechar</button></div>
 </div></div>
 <div id="busy"><div class="spn"></div><div id="busyTxt">Gerando…</div></div>
 <div id="toast"></div>
@@ -2019,12 +1995,6 @@ $('#bShow').onclick=()=>startShow(cur);
 
 /* ================= CTA HUB · integração ================= */
 const hubUrl=()=>{try{return localStorage.getItem('cta-hub-url')||''}catch(e){return''}};
-$('#hubIcon').src=ASSET.hub;$('#hubBig').src=ASSET.hub;
-$('#bHub').onclick=()=>{$('#hubUrl').value=hubUrl();$('#hubOpen').disabled=!hubUrl();$('#hub').style.display='flex'};
-$('#hubClose').onclick=()=>$('#hub').style.display='none';$('#hub').addEventListener('mousedown',ev=>{if(ev.target.id==='hub')$('#hub').style.display='none'});
-$('#hubUrl').addEventListener('keydown',ev=>ev.stopPropagation());
-$('#hubSave').onclick=()=>{let v=$('#hubUrl').value.trim();if(v&&!/^https?:\/\//i.test(v))v='https://'+v;try{if(v)new URL(v);localStorage.setItem('cta-hub-url',v)}catch(e){toast('Endereço inválido.');return}$('#hubUrl').value=v;$('#hubOpen').disabled=!v;toast(v?'Endereço do CTA HUB salvo.':'Endereço removido.')};
-$('#hubOpen').onclick=()=>{const u=hubUrl();if(!u){toast('Informe e salve o endereço do CTA HUB primeiro.');return}window.open(u,'cta-hub')};
 async function loadProjectObj(o){if(!o||!o.DOC)throw new Error('Projeto inválido');DOC=o.DOC;UP=o.UP||{};UPdirty=true;await loadUploads();if(typeof migrateDoc==='function')migrateDoc();cur=Math.max(0,Math.min((o.cur|0),DOC.slides.length-1));selId=null;$('#p-doc')._built=false;afterLoad();hist=[snap()]}
 // API para a futura plataforma (somente o endereço salvo no HUB pode conversar com o editor)
 window.CTA_SCREEN=window.CTA_NEXUS={version:'5',getProject:()=>JSON.parse(JSON.stringify({app:'CTA SCREEN',v:2,DOC,UP})),loadProject:loadProjectObj,
