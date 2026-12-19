@@ -1503,6 +1503,8 @@
   function desenharKpisMod() {
     const vis = usuariosMod.filter(u => souAdmin || u.usuario === meuUsuario || podeMexer(u));
     const k = [['cadastros', '👥', vis.filter(u => u.ativo && !u.bloqueado).length, 'Ativos'],
+      ['cadastros', '🟢', vis.filter(u => u.ativo && u.online).length, 'Online agora'],
+      ['cadastros', '✅', vis.filter(u => u.ativo && u.acessou).length, 'Cadastro validado'],
       ['desativados', '⏸️', vis.filter(u => !u.ativo).length, 'Desativados'],
       ['bloqueados', '🔒', vis.filter(u => u.bloqueado || u.pedido).length, 'Bloqueados / senha'],
       ['cadastros', '🏢', new Set(vis.filter(u => u.ativo).map(u => u.nivel)).size, 'Níveis em uso']];
