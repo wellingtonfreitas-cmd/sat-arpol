@@ -90,6 +90,24 @@ main > div { animation: surge .4s ease both; }
 #lb div { background: #fff; border-radius: 16px; padding: 14px; max-width: 96vw; max-height: 92vh; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 #lb img { max-width: 100%; max-height: 78vh; object-fit: contain; } #lb span { color: #33415c; font-weight: 600; font-size: 13px; text-align: center; }
 @media (max-width: 520px) { .lado { grid-template-columns: 1fr; } .hero { flex-direction: column-reverse; align-items: flex-start; } .hero-img { width: 110px; align-self: center; } }
+
+/* passo a passo numerado e partes clicáveis */
+.chips { display: flex; gap: 6px; } .pchip { width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); background: rgba(2,10,28,.6); color: var(--suave); font-weight: 800; cursor: pointer; font-size: 13px; }
+.pchip.on { background: #e5322d; border-color: #ff8a86; color: #fff; box-shadow: 0 0 0 4px rgba(229,50,45,.25); } .pchip.ok { background: var(--ok); border-color: var(--ok); color: #03231a; }
+.pts { display: none; }
+.pass-t { display: flex; gap: 10px; align-items: flex-start; } .pn { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #e5322d; color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+.pf.n1 { grid-template-columns: minmax(150px, 340px); } .pf.n1 .fig img { max-height: 300px; } .pf.n2 { grid-template-columns: repeat(2, minmax(130px, 260px)); }
+.vz { margin: 4px 0 8px; } .vz .bx { font-size: 13px; }
+.hot { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.hot-img { position: relative; background: #fff; border-radius: 14px; padding: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.28); } .hot-img img { width: 100%; display: block; border-radius: 8px; }
+.spot { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 2px solid transparent; background: transparent; cursor: pointer; padding: 0; }
+.spot:hover { border-color: rgba(229,50,45,.6); } .spot.on { border-color: #e5322d; background: rgba(229,50,45,.18); animation: pulsa 1.2s ease-in-out infinite; }
+@keyframes pulsa { 50% { box-shadow: 0 0 0 9px rgba(229,50,45,.0); transform: scale(1.12); } 0% { box-shadow: 0 0 0 0 rgba(229,50,45,.5); } }
+.hot-leg { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; } .hot-leg li { display: flex; gap: 9px; align-items: flex-start; padding: 6px 8px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; font-size: 12.5px; line-height: 1.35; }
+.hot-leg li b { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #f5b942; color: #1b1405; display: grid; place-items: center; font-size: 12px; } .hot-leg li:hover { background: rgba(255,255,255,.05); }
+.hot-leg li.on { background: rgba(229,50,45,.16); border-color: #e5322d; } .hot-leg li.on b { background: #e5322d; color: #fff; }
+.hot-fonte { font-size: 11px; color: var(--suave); margin: 6px 0 0; }
+@media (max-width: 640px) { .hot { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -156,9 +174,23 @@ main > div { animation: surge .4s ease both; }
       { i: [['pff2-1', 'Respirador na palma da mão']], t: 'Segure o respirador na <b>palma da mão</b>, com o corpo filtrante em direção das pontas dos dedos. As tiras elásticas devem ficar <b>soltas e para baixo</b>.' },
       { i: [['pff2-2b', 'Elástico superior'], ['pff2-2a', 'Elástico inferior']], t: 'Leve o respirador ao rosto cobrindo <b>boca e nariz</b>. Puxe o elástico superior, passando-o <b>acima das orelhas</b> e ajustando-o bem no alto da cabeça. Puxe o elástico inferior, ajustando-o <b>atrás do pescoço e abaixo das orelhas</b>.' },
       { i: [['pff2-3', 'Ajuste do clipe nasal']], t: 'Coloque as pontas dos dedos de <b>ambas as mãos</b> na parte superior do clipe nasal (peça metálica). Molde-o por toda a extensão, <b>do centro para as extremidades</b>, de acordo com o formato do nariz. O uso de apenas uma das mãos pode causar um ajuste inadequado e prejudicar a vedação e o desempenho do respirador.' },
-      { i: [['pff2-4', 'Teste de vedação']], t: 'Antes de cada uso, faça o <b>teste de vedação</b>: cubra o respirador com as duas mãos, sem alterar sua posição. Pressão <b>positiva</b>: exale suavemente. Pressão <b>negativa</b>: inale suavemente. Se houver vazamento de ar em volta do nariz ou nas bordas, reajuste.' },
+      { i: [['pff2-4', 'Teste de vedação']], t: 'Antes de cada uso, faça o <b>teste de vedação</b>: cubra o respirador com as duas mãos, <b>sem alterar sua posição</b>, e confira as duas pressões. Se houver vazamento de ar em volta do nariz ou nas bordas, reajuste conforme as instruções de uso.',
+        x: '<div class="grade g2 vz"><div class="bx"><b>➕ Pressão positiva</b><br>Cubra o respirador com as duas mãos e <b>exale suavemente</b>.</div><div class="bx"><b>➖ Pressão negativa</b><br>Cubra o respirador com as duas mãos e <b>inale suavemente</b>.</div></div>' },
+    ],
+    cinto: [
+      { i: [['cinto-p1', 'Segurando o cinto pela argola dorsal']], t: 'Segure o cinto pela <b>argola dorsal</b>, verificando as fitas de forma que <b>não fiquem torcidas</b>.' },
+      { i: [['cinto-p2', 'Vestindo o cinto como um colete']], t: 'Vista o cinto, posicionando a <b>argola nas costas</b>, colocando <b>um braço de cada vez</b>, como vestir um colete.' },
+      { i: [['cinto-p3', 'Fechando a fivela da perna']], t: 'Puxe <b>cada fita da perna</b> e feche sua fivela.' },
+      { i: [['cinto-p4', 'Ajustando a fita da perna']], t: 'Ajuste a fita da perna de forma que você se sinta <b>confortável</b>.' },
+      { i: [['cinto-p5', 'Fechando a fivela peitoral']], t: 'Conecte a fivela de fechamento <b>peitoral</b>, posicionando-a na <b>altura do peito</b>.' },
     ],
   };
+  const PARTES_CINTO = [
+    [1, 'Fitas primárias superiores', 9.9, 20.2], [2, 'Fitas secundárias', 23.6, 26.7], [3, 'Fita primária subpélvica', 82.8, 91],
+    [4, 'Fita primária da coxa', 17.5, 91.7], [5, 'Apoio dorsal para posicionamento', 74.9, 52.1], [6, 'Fivela de ajuste', 17.2, 44.8],
+    [7, 'Elemento de engate dorsal para proteção contra queda', 75.7, 8.3], [8, 'Fivela de engate', 20.2, 65], [9, 'Elemento de engate para posicionamento', 33.4, 66.3],
+    [10, 'Etiqueta de identificação', 88.6, 26.7], [11, 'Etiqueta de indicação de engate para proteção contra queda, com letra “A” maiúscula para ponto único ou letras “A/2”, quando existirem dois pontos simultâneos de engate.', 63.8, 27.1],
+  ];
   const AULA = {
     1: `
       <div class="bx o lado"><div><h4>O que é EPI? (definição NR-06)</h4>
@@ -206,7 +238,9 @@ main > div { animation: surge .4s ease both; }
       <div class="bx o"><h4>4 passos: colocação do plug pré-moldado</h4>
         ${F('plug-passos', 'Colocação do plug pré-moldado, passos 1 a 4', 'livre grande')}
         <ol><li>Com as <b>mãos limpas</b>, segure o protetor com polegar e indicador;</li><li>Passe a outra mão ao redor da cabeça e <b>puxe o topo da orelha</b>;</li><li>Insira no canal auditivo com cuidado, com a <b>boca aberta</b>;</li><li>Para melhor ajuste, pelo menos <b>1/2 a 3/4</b> do protetor deve estar dentro do canal auditivo.</li></ol></div>
-      <div class="bx o"><h4>4 passos: respirador PFF2 + vedação</h4><div data-passos="pff2"></div></div>
+      <div class="bx o"><h4>Respirador facial PFF2: instruções de colocação</h4>
+        <p>Conforme determina a NR-06, a empresa deve treinar o colaborador para o uso adequado dos seus equipamentos de proteção. Com a máscara não é diferente: para estar devidamente protegido, o usuário deve realizar o <b>ensaio de vedação</b>, seguindo os 4 passos abaixo.</p>
+        <div data-passos="pff2"></div></div>
       <div class="grade g2">
         <div class="bx"><h4>Famílias de riscos respiratórios</h4>${F('pff2', 'Respirador PFF2', 'livre')}<p><b>Particulados:</b> poeiras, névoas, fumos e partículas tóxicas.</p><p><b>Químicos:</b> gases e vapores.</p></div>
         <div class="bx"><h4>Olhos e rosto</h4>${FS([['oculos1', 'Óculos de segurança'], ['oculos2', 'Óculos de ampla visão'], ['oculos3', 'Óculos para sobrepor'], ['facial', 'Protetor facial']])}
@@ -223,11 +257,15 @@ main > div { animation: surge .4s ease both; }
         <div class="bx"><h4>Vestimenta de proteção</h4>${FS([['vest1', 'Vestimenta sinalizada'], ['vest2', 'Avental de proteção'], ['vest3', 'Macacão de proteção']])}<p>Diferente de uniforme, é um <b>EPI regulamentado</b>. Protege tronco e membros contra riscos biológicos, químicos, físicos e mecânicos (sinalização e choque elétrico).</p></div>
       </div>
       <div class="bx o"><h4>Cinto de segurança tipo paraquedista (trabalho em altura)</h4>
-        ${FS([['cinto', 'Cinto tipo paraquedista'], ['talabarte', 'Talabarte com absorvedor']])}
-        <ul><li>Etiqueta de engate: letra <b>“A”</b> (ponto único) ou <b>“A/2”</b> (dois pontos simultâneos).</li><li>Sempre conectado em ponto seguro e <b>ACIMA da cabeça</b>.</li><li>Ao se locomover, sempre conectado: <b>nunca solto</b>.</li><li>Em caso de queda ou acidente, o cinturão fica <b>INUTILIZADO</b> para outros usos.</li></ul>
-        ${F('cinto-diagrama', 'Pontos de engate e etiquetas do cinto', 'livre grande')}
-        <p><b>Passos de colocação:</b> 1) Segurar pela argola dorsal (sem torcer fitas) → 2) Vestir como colete → 3) Puxar fitas das pernas e fechar fivelas → 4) Ajustar confortável → 5) Fechar fivela peitoral na altura do peito.</p>
-        ${F('cinto-passos', 'Colocando o cinto de segurança, passo a passo', 'livre grande')}</div>`,
+        <div class="lado">
+          <div><ul><li>Etiqueta de engate: letra <b>“A”</b> (ponto único) ou <b>“A/2”</b> (dois pontos simultâneos).</li><li>Sempre conectado em ponto seguro e <b>ACIMA da cabeça</b>.</li><li>Ao se locomover, sempre conectado: <b>nunca solto</b>.</li><li>Em caso de queda ou acidente, o cinturão fica <b>INUTILIZADO</b> para outros usos.</li></ul></div>
+          ${F('cinto-fig1', 'Trabalho em altura realizado de maneira segura (fonte: Altiseg, 2011)', 'grande')}</div>
+        ${FS([['cinto', 'Cinto tipo paraquedista'], ['talabarte', 'Talabarte com absorvedor']])}</div>
+      <div class="bx o"><h4>Conheça as partes do cinto</h4>
+        <p class="suave">Toque num número da figura (ou da lista) para destacar a parte correspondente.</p>
+        <div data-hot="cinto"></div></div>
+      <div class="bx o"><h4>Colocando o cinto de segurança, passo a passo</h4><div data-passos="cinto"></div>
+      </div>`,
     5: `
       <div class="bx lado"><div><h4>Vantagens da higienização e conservação</h4>
         <div class="grade g2" style="margin-top:6px"><div class="bx">🦠 Reduz riscos de contaminação dos colaboradores</div><div class="bx">⏳ Aumenta a vida útil dos EPIs</div><div class="bx">💰 Grande economia e redução de custos</div><div class="bx">🌱 Alternativa mais sustentável (menos resíduos sólidos industriais)</div><div class="bx" style="grid-column:1/-1">😊 Proporciona maior conforto e bem-estar à equipe</div></div>
@@ -374,13 +412,21 @@ main > div { animation: surge .4s ease both; }
     raiz.querySelectorAll('[data-passos]').forEach(el0 => {
       const L = PASSOS[el0.dataset.passos]; let k = 0;
       const d = () => {
-        el0.innerHTML = `<div class="pass-top"><b>Passo ${k + 1} de ${L.length}</b><span class="pts">${L.map((_, j) => `<i class="${j === k ? 'on' : j < k ? 'ok' : ''}"></i>`).join('')}</span></div>
-          <div class="figs pf">${L[k].i.map(([n, t]) => F(n, t)).join('')}</div><p class="pass-t">${L[k].t}</p><div class="acoes"></div>`;
+        el0.innerHTML = `<div class="pass-top"><b>Passo ${k + 1} de ${L.length}</b><span class="chips"></span></div>
+          <div class="figs pf n${L[k].i.length}">${L[k].i.map(([n, t]) => F(n, t)).join('')}</div><p class="pass-t"><span class="pn">${k + 1}</span><span>${L[k].t}</span></p>${L[k].x || ''}<div class="acoes"></div>`;
+        const ch = el0.querySelector('.chips');
+        L.forEach((_, j) => { const c = document.createElement('button'); c.className = 'pchip' + (j === k ? ' on' : j < k ? ' ok' : ''); c.textContent = j + 1; c.setAttribute('aria-label', 'Ir para o passo ' + (j + 1)); c.onclick = () => { k = j; d(); }; ch.append(c); });
         const ac = el0.querySelector('.acoes');
         if (k > 0) ac.append(botao('← Anterior', 'btn l', () => { k--; d(); }));
         if (k < L.length - 1) ac.append(botao('Próximo passo →', 'btn c', () => { k++; d(); }));
       };
       d();
+    });
+    raiz.querySelectorAll('[data-hot]').forEach(el0 => {
+      el0.innerHTML = `<div class="hot"><div class="hot-img"><img src="img/cinto-fig2.webp" alt="Cinto tipo paraquedista, frente e costas" loading="lazy">${PARTES_CINTO.map(([n, t, x, y]) => `<button class="spot" data-n="${n}" style="left:${x}%;top:${y}%" aria-label="${n}. ${t.replace(/"/g, '')}"></button>`).join('')}</div>
+        <ol class="hot-leg">${PARTES_CINTO.map(([n, t]) => `<li data-n="${n}"><b>${n}</b><span>${t}</span></li>`).join('')}</ol></div><p class="hot-fonte">Fonte: Altiseg, 2011.</p>`;
+      const marcar = n => el0.querySelectorAll('[data-n]').forEach(e => e.classList.toggle('on', e.dataset.n === String(n) && !e.classList.contains('on') ? true : false));
+      el0.querySelectorAll('[data-n]').forEach(e => e.addEventListener('click', () => marcar(e.dataset.n)));
     });
   }
   function concluirModulo(n) {
