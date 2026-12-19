@@ -5565,7 +5565,7 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
         <div class="am-curso-rod"><span>${new Date(x.publicadoEm).toLocaleDateString('pt-BR')} · ${esc(x.publicadoPor || '')}</span>
           ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener" class="btn-mini">▶ Abrir curso</a>` : ''}
           ${d.podePublicar ? `<button type="button" class="btn-mini perigo" data-am-apagar="${esc(x.id)}">Apagar</button>` : ''}</div></div>`).join('')}</div>`
-      : `<div class="am-card am-vazio"><div class="am-ic">🎓</div><b>Cursos em breve</b><p>Aqui vão ficar os cursos e trilhas de capacitação. Cada curso concluído também vai somar pontos no ranking.</p></div>`;
+      : '';
     return htmlAmArpol() + `<div class="am-sep">🎓 Cursos publicados</div>` + form + lista;
   }
   // publicar / apagar curso
