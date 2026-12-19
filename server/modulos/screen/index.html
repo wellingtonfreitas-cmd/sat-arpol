@@ -1258,7 +1258,7 @@ function paletteEls(sl,dark){const els=JSON.parse(JSON.stringify(sl.elements));c
     if(e.type==='box'){e.tcolor=palMap(e.tcolor,'text',dark);if(e.paras)e.paras.forEach(p=>p.r.forEach(r=>{if(r.c)r.c=palMap(r.c,'text',dark)}));e.tShadow=false;e.bulletColor=PAL.orange;
       if(e.fillType!=='none'){const w1=warm(e.fill),w2=warm(e.fill2);e.fill=palMap(e.fill,'fill',dark);e.fill2=palMap(e.fill2,'fill',dark);if(!w1&&!w2)e.fillAlpha=Math.min(e.fillAlpha??1,dark?.12:.07)}
       e.stroke=palMap(e.stroke,'stroke',dark);if(e.strokeW>0&&!warm(sl.elements[els.indexOf(e)].stroke))e.strokeAlpha=Math.min(e.strokeAlpha??1,dark?.5:.35)}
-    if(e.type==='image'){if(e.src==='arpolLogo'||e.src==='arpolLogoW')e.src=dark?'arpolLogoW':'arpolLogo';else if(e.src==='letters'&&!dark){e.tint=PAL.navy;e.tintA=1}
+    if(e.type==='image'){if(e.src==='arpolLogo'||e.src==='arpolLogoW')e.src=dark?'arpolLogoW':'arpolLogo';else if(e.src==='letters'){e.tintA=0}
       if(e.frame&&e.borderColor)e.borderColor=palMap(e.borderColor,'stroke',dark);if(e.tintA>0&&e.src!=='letters')e.tint=palMap(e.tint,'text',dark)}}
   return els}
 // troca o par de logos antigo (triângulo + letras CTA) pelo logo padrão ARPOL, mantendo posição e tamanho
