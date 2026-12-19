@@ -1269,9 +1269,13 @@ function logoArpol(cx,cy,s,ex={}){return I(Object.assign({name:'Logo ARPOL',src:
 function temaCru(id){DOC.tema=id;DOC.slides.forEach(s=>{s.bg=id;s.bgUpload=null;swapLogo(s);if(TEMAS[id])s.elements=s.elements.filter(semCT);if(ORIGINAIS[id])delete s.theme});if(ORIGINAIS[id])DOC.theme='dark';updTheme()}
 function startPreview(label,fn,id){if(EDIT)endEdit();if(!PREVIEW)PREVIEW={s:snap(),label};PREVIEW.label=label;PREVIEW.id=id||null;fn();bgKey='';buildThumbs();redraw(true);showPrevBar();$$('#p-slide .tema').forEach(b=>b.classList.toggle('prev',b.dataset.id===PREVIEW.id))}
 function showPrevBar(){let d=$('#prevBar');if(!d){d=document.createElement('div');d.id='prevBar';document.body.appendChild(d)}
-  d.innerHTML='<span></span><button class="b ok">Usar aqui</button><button class="b">Cancelar</button>';d.firstChild.textContent='Pré-visualização: '+PREVIEW.label;const [ok,no]=d.querySelectorAll('button');ok.onclick=confirmPreview;no.onclick=cancelPreview;d.classList.add('on')}
+  const tm=!!PREVIEW.id;d.innerHTML='<span></span>'+(tm?'<button class="b ok">Usar em todos os slides</button><button class="b">Só neste slide</button>':'<button class="b ok">Usar aqui</button>')+'<button class="b">Cancelar</button>';d.firstChild.textContent='Pré-visualização: '+PREVIEW.label;const bs=d.querySelectorAll('button'),no=bs[bs.length-1];
+  if(tm){bs[0].onclick=()=>confirmPreview();bs[1].onclick=()=>confirmPreview(true)}else bs[0].onclick=()=>confirmPreview();no.onclick=cancelPreview;d.classList.add('on')}
 function endPrevBar(){PREVIEW=null;const d=$('#prevBar');if(d)d.classList.remove('on')}
-function confirmPreview(){if(!PREVIEW)return;const l=PREVIEW.label;endPrevBar();commit();tplBuilt=false;buildAllPanes();toast(l+' aplicado.')}
+function temaSlide(id,sl){sl.bg=id;sl.bgUpload=null;swapLogo(sl);if(TEMAS[id])sl.elements=sl.elements.filter(semCT);if(ORIGINAIS[id])delete sl.theme}
+function confirmPreview(soEste){if(!PREVIEW)return;const l=PREVIEW.label,id=PREVIEW.id;
+  if(soEste&&id){const o=JSON.parse(PREVIEW.s);endPrevBar();DOC=o.DOC;cur=Math.min(o.cur,DOC.slides.length-1);temaSlide(id,slide());bgKey='';afterLoad();commit();tplBuilt=false;buildAllPanes();toast(l+' aplicado só neste slide.');return}
+  endPrevBar();commit();tplBuilt=false;buildAllPanes();toast(l+' aplicado a todos os slides.')}
 function cancelPreview(){if(!PREVIEW)return;const o=JSON.parse(PREVIEW.s);endPrevBar();DOC=o.DOC;cur=Math.min(o.cur,DOC.slides.length-1);afterLoad();toast('Pré-visualização cancelada.')}
 function previewTema(id){startPreview('Tema '+(TEMAS[id]?id.slice(4)+' · '+TEMAS[id]:ORIGINAIS[id]),()=>temaCru(id),id)}
 function aplicarTema(id){if(EDIT)endEdit();DOC.tema=id;DOC.slides.forEach(s=>{s.bg=id;s.bgUpload=null;swapLogo(s)});bgKey='';buildSlidePane();buildThumbs();redraw(true);commit();toast(`Tema ${(TEMAS[id]||ORIGINAIS[id])} aplicado a todos os slides.`)}
@@ -1799,12 +1803,12 @@ function del(e){slide().elements=slide().elements.filter(x=>x!==e);selId=null;bu
 /* ---------- aba slide ---------- */
 function buildSlidePane(){const p=$('#p-slide');p.innerHTML='';const sl=slide(),P=sl.bgp;
   const sT=document.createElement('section');sT.innerHTML=`<h3>Tema ARPOL · ${Object.keys(TEMAS).length+Object.keys(ORIGINAIS).length} modelos</h3>`;const gT=document.createElement('div');gT.className='temas';
-  const mkT=(id,num,nome,orig)=>{const b=document.createElement('button');b.className='tema'+(DOC.tema===id&&sl.bg===id?' on':'')+(PREVIEW&&PREVIEW.id===id?' prev':'');b.dataset.id=id;b.title=`Ver o tema ${nome} no slide (só vale ao clicar em Usar aqui)`;b.innerHTML=`<canvas width="192" height="108"></canvas><span>${num} · ${nome}</span>`;
+  const mkT=(id,num,nome,orig)=>{const b=document.createElement('button');b.className='tema'+(sl.bg===id?' on':'')+(PREVIEW&&PREVIEW.id===id?' prev':'');b.dataset.id=id;b.title=`Ver o tema ${nome} no slide (só vale ao clicar em Usar aqui)`;b.innerHTML=`<canvas width="192" height="108"></canvas><span>${num} · ${nome}</span>`;
     const c=b.querySelector('canvas').getContext('2d');if(orig)drawBackground(c,192,108,{bg:id,bgp:BGP(),elements:[]});else drawTema(c,192,108,{bg:id,bgp:BGP(),elements:[]},!isLight());
     b.onclick=()=>previewTema(id);gT.appendChild(b)};
   Object.keys(ORIGINAIS).forEach((id,i)=>mkT(id,'Original',ORIGINAIS[id].replace(/^Original · /,''),true));Object.keys(TEMAS).forEach(id=>mkT(id,id.slice(4),TEMAS[id]));
   sT.appendChild(gT);sT.appendChild(BTN([['☀ Claro neste slide',()=>setSlideTheme('light'),'Muda só o slide selecionado para Claro'],['🌙 Escuro neste slide',()=>setSlideTheme('dark'),'Muda só o slide selecionado para Escuro']]));
-  sT.appendChild(Object.assign(document.createElement('div'),{className:'note',textContent:(sl.theme?'Este slide tem o próprio tema ('+(sl.theme==='light'?'Claro':'Escuro')+'). ':'')+'Os botões acima mudam só o slide selecionado; o ☀/🌙 acima da lista de slides muda todos. Clique num tema para ver no slide; ele só vale para todos depois de Usar aqui.'}));p.appendChild(sT);
+  sT.appendChild(Object.assign(document.createElement('div'),{className:'note',innerHTML:(sl.theme?'Este slide tem o próprio tema ('+(sl.theme==='light'?'Claro':'Escuro')+'). ':'')+'Os botões acima mudam só o slide selecionado; o ☀/🌙 acima da lista de slides muda todos. Clique num tema para ver no slide; por padrão vale para <b>todos os slides</b>; se preferir, use <b>Só neste slide</b>. Assim cada slide pode ter um tema diferente (capa de um modelo, introdução de outro).'}));p.appendChild(sT);
   const s1=document.createElement('section');s1.innerHTML='<h3>Fundo do slide</h3>';const ss=Sx('Estilo',sl,'bg',Object.entries(STYLES),()=>buildSlidePane());s1.appendChild(ss);
   s1.appendChild(BTN([['🎲 Nova variação',()=>{P.seed=Math.floor(Math.random()*9999);redraw(true);commit()},'Gera outro desenho de circuitos, rede, partículas e estrelas'],['🖼 Foto própria',()=>{openPicker($('#fBg'))}]]));
   if(sl.bgUpload)s1.appendChild(BTN([['Remover foto de fundo',()=>{sl.bgUpload=null;buildSlidePane();redraw(true);commit()}]]));
