@@ -211,6 +211,7 @@ kbd{background:var(--panel3);border:1px solid var(--line);border-radius:4px;padd
 /* botão CTA HUB */
   background:linear-gradient(180deg,#0f2a63,#081738);box-shadow:0 0 0 1px rgba(76,157,255,.15) inset,0 0 18px rgba(46,130,255,.35);transition:.2s;position:relative}
 @keyframes pl{50%{opacity:.3}}
+#props .rstw{display:flex;justify-content:flex-end;margin-top:8px}#props .rst{font-size:11px;padding:4px 10px;color:var(--gold2)}
 #rt{position:absolute;z-index:9;display:none;align-items:center;gap:6px;padding:6px 8px;background:rgba(10,19,41,.97);border:1px solid var(--gold);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.55);white-space:nowrap;font-size:12px}
 #rt.on{display:flex}
 #rt .grp{display:flex;border:1px solid var(--line);border-radius:8px;overflow:visible;position:relative}
@@ -792,7 +793,15 @@ function placeholder(x,w,h,u,missing){const s=Math.min(w,h),LT=isLight(),C1=LT?'
   x.beginPath();x.moveTo(cx-ic*.42,cy+ic*.3);x.lineTo(cx-ic*.12,cy-ic*.02);x.lineTo(cx+ic*.08,cy+ic*.16);x.lineTo(cx+ic*.22,cy+ic*.05);x.lineTo(cx+ic*.42,cy+ic*.3);x.closePath();x.fill();x.restore();
   const f=Math.max(9*u,Math.min(s*.075,30*u));x.textAlign='center';x.fillStyle=C2;x.font=`600 ${f}px PoppinsCTA`;x.fillText(missing?'Imagem não encontrada':'Importar imagem',cx,cy+ic*.62+f);
   x.fillStyle=C3;x.font=`400 ${f*.62}px PoppinsCTA`;x.fillText(missing?'clique para importar de novo':'clique ou arraste uma foto aqui',cx,cy+ic*.62+f*2)}
-function imgContent(e,b,u){const c=off(b.w,b.h),x=c.getContext('2d'),w=c.width,h=c.height;const img=e.src?imgOf(e):null;
+// perspectiva: inclina a imagem como se um dos lados estivesse mais longe (cortes de 1 a 3 px, lado a lado)
+function persp(c,e){const pH=+e.perH||0,pV=+e.perV||0;if(!pH&&!pV)return c;let src=c;
+  for(const [p,horiz] of [[pH,true],[pV,false]]){if(!p)continue;const w=src.width,h=src.height,o=off(w,h),x=o.getContext('2d');x.imageSmoothingQuality='high';
+    const n=horiz?w:h,st=Math.max(1,Math.round(n/700)),k=Math.min(.9,Math.abs(p)*.9);
+    for(let i=0;i<n;i+=st){const t=(i+st/2)/n,f=1-k*(p>0?t:1-t),d=Math.min(st,n-i);
+      if(horiz){const dh=h*f;x.drawImage(src,i,0,d,h,i,(h-dh)/2,d+.6,dh)}else{const dw=w*f;x.drawImage(src,0,i,w,d,(w-dw)/2,i,dw,d+.6)}}
+    src=o}return src}
+function imgContent(e,b,u){return persp(imgContent0(e,b,u),e)}
+function imgContent0(e,b,u){const c=off(b.w,b.h),x=c.getContext('2d'),w=c.width,h=c.height;const img=e.src?imgOf(e):null;
   if(!img){if(EDITMODE&&(e.frame||e.src))placeholder(x,w,h,u,!!e.src);return c}
   const bw=e.border*u,mt=e.matte*u,r=e.mRadius*u,kind=e.mask==='none'?'rect':e.mask;x.imageSmoothingQuality='high';
   x.save();x.beginPath();shapePath(x,kind,0,0,w,h,r);x.clip();if(mt>0||bw>0){x.fillStyle=mt>0?e.matteColor:e.borderColor;x.fill()}
@@ -1652,7 +1661,7 @@ $('#slides').addEventListener('pointerdown',()=>{AREA='slides'});
 
 
 /* ================= controles de painel ================= */
-function R(label,obj,key,min,max,step,fmt,onch){const r=document.createElement('div');r.className='row';r.innerHTML=`<label>${label}</label><div class="ctl"><input type="range" min="${min}" max="${max}" step="${step}"><span class="val" title="Clique para digitar o valor"></span></div>`;
+function R(label,obj,key,min,max,step,fmt,onch){const r=document.createElement('div');r.className='row';r._k=key;r._o=obj;r.innerHTML=`<label>${label}</label><div class="ctl"><input type="range" min="${min}" max="${max}" step="${step}"><span class="val" title="Clique para digitar o valor"></span></div>`;
   const i=r.querySelector('input'),v=r.querySelector('.val');const f=fmt||(x=>(+x).toFixed(2));const probe=String(f(2)),k=(parseFloat(probe)||2)/2,suf=(probe.match(/[^\d.\-\s]+$/)||[''])[0];
   const show=()=>{if(!v.querySelector('input'))v.textContent=f(obj[key])};i.value=obj[key];show();
   const setV=(n,final)=>{obj[key]=n;i.value=n;onch&&onch();redraw();final?commit():commitSoon()};
@@ -1665,19 +1674,25 @@ function R(label,obj,key,min,max,step,fmt,onch){const r=document.createElement('
       else if(ev.key==='ArrowUp'||ev.key==='ArrowDown'){ev.preventDefault();const st=(+step||.01)*(ev.shiftKey?10:1)*(ev.key==='ArrowUp'?1:-1);setV(Math.round((obj[key]+st)/(+step||.01))*(+step||.01));inp.value=disp(obj[key])}});
     inp.addEventListener('input',()=>apply(false));inp.addEventListener('blur',()=>close(true))});
   r._sync=()=>{i.value=obj[key];show()};return r}
-function C(label,obj,key,onch){const r=document.createElement('div');r.className='row';r.innerHTML=`<label>${label}</label><div class="ctl"><input type="color"><input type="text" style="width:88px"></div>`;
+function C(label,obj,key,onch){const r=document.createElement('div');r.className='row';r._k=key;r._o=obj;r.innerHTML=`<label>${label}</label><div class="ctl"><input type="color"><input type="text" style="width:88px"></div>`;
   const [c,t]=r.querySelectorAll('input');c.value=obj[key];t.value=obj[key];c.addEventListener('input',()=>{obj[key]=c.value;t.value=c.value;onch&&onch();redraw();commitSoon()});
   t.addEventListener('change',()=>{if(/^#[0-9a-f]{6}$/i.test(t.value)){obj[key]=t.value.toLowerCase();c.value=obj[key];onch&&onch();redraw();commit()}});return r}
-function K(label,obj,key,onch){const r=document.createElement('div');r.className='row';r.innerHTML=`<label>${label}</label><div class="ctl"><input type="checkbox"></div>`;const c=r.querySelector('input');c.checked=!!obj[key];
+function K(label,obj,key,onch){const r=document.createElement('div');r.className='row';r._k=key;r._o=obj;r.innerHTML=`<label>${label}</label><div class="ctl"><input type="checkbox"></div>`;const c=r.querySelector('input');c.checked=!!obj[key];
   c.addEventListener('change',()=>{obj[key]=c.checked;onch&&onch();redraw(true);commit()});return r}
-function Sx(label,obj,key,opts,onch){const r=document.createElement('div');r.className='row';r.innerHTML=`<label>${label}</label><div class="ctl"><select></select></div>`;const s=r.querySelector('select');
+function Sx(label,obj,key,opts,onch){const r=document.createElement('div');r.className='row';r._k=key;r._o=obj;r.innerHTML=`<label>${label}</label><div class="ctl"><select></select></div>`;const s=r.querySelector('select');
   for(const [v,t] of opts){const o=document.createElement('option');o.value=v;o.textContent=t;s.appendChild(o)}s.value=String(obj[key]);
   s.addEventListener('change',()=>{const v=s.value;obj[key]=(v!==''&&!isNaN(+v)&&typeof obj[key]==='number')?+v:v;onch&&onch();redraw(true);commit()});return r}
-function SEG(label,obj,key,opts,onch){const r=document.createElement('div');r.className='row';r.innerHTML=`<label>${label}</label><div class="ctl"><div class="seg" style="flex:1"></div></div>`;const sg=r.querySelector('.seg');
+function SEG(label,obj,key,opts,onch){const r=document.createElement('div');r.className='row';r._k=key;r._o=obj;r.innerHTML=`<label>${label}</label><div class="ctl"><div class="seg" style="flex:1"></div></div>`;const sg=r.querySelector('.seg');
   for(const [v,t,tt] of opts){const b=document.createElement('button');b.textContent=t;b.title=tt||'';if(obj[key]===v)b.className='on';b.onclick=()=>{obj[key]=v;[...sg.children].forEach(x=>x.classList.remove('on'));b.classList.add('on');onch&&onch();redraw();commit()};sg.appendChild(b)}return r}
 function H4(t){const h=document.createElement('div');h.className='note';h.style.cssText='margin:10px 0 2px;color:#e8b84a;letter-spacing:.1em;text-transform:uppercase;font-size:10px';h.textContent=t;return h}
 function BTN(items){const d=document.createElement('div');d.className='btns';for(const [t,fn,tt] of items){const b=document.createElement('button');b.className='b';b.textContent=t;if(tt)b.title=tt;b.onclick=fn;d.appendChild(b)}return d}
 function DET(title,open,kids){const d=document.createElement('details');if(open)d.open=true;d.innerHTML=`<summary>${title}</summary><div class="in"></div>`;const i=d.querySelector('.in');kids.flat().filter(Boolean).forEach(k=>i.appendChild(k));
+  // “↺ Restaurar” de cada grupo: volta só os campos deste grupo ao padrão do objeto, sem mexer nos outros grupos
+  {const e=sel(),ks=kids.flat().filter(k=>k&&k._k&&k._o===e).map(k=>k._k).filter(k=>title==='Posição e tamanho'?(k==='rot'||k==='perH'||k==='perV'):true);
+   if(e&&ks.length){const rb=document.createElement('button');rb.className='b rst';rb.type='button';rb.textContent='↺ Restaurar';rb.title=title==='Posição e tamanho'?'Zera rotação, perspectiva e esticamento; mantém posição e tamanho':'Volta só as opções deste grupo ao padrão';
+    rb.onclick=()=>{const df=e.type==='text'?T():e.type==='box'?B():e.frame?F():I();for(const k of ks){if(k in df)e[k]=df[k];else if(k==='perH'||k==='perV')e[k]=0}
+     if(title==='Posição e tamanho'&&e.str)e.str=1;buildProps();buildList();redraw(true);commit()};
+    const w=document.createElement('div');w.className='rstw';w.appendChild(rb);i.appendChild(w)}}
   d.addEventListener('toggle',()=>{OPEN[title]=d.open});if(OPEN[title]!==undefined)d.open=OPEN[title];return d}
 const OPEN={};const pct=v=>Math.round(v*100)+'%',pct1=v=>(v*100).toFixed(1)+'%',deg=v=>Math.round(v)+'°',px=v=>(+v).toFixed(v<10?1:0);
 let propRows=[];
@@ -1719,7 +1734,9 @@ function buildProps(){const box=$('#props');box.innerHTML='';propRows=[];const e
   if(e.type==='image'&&!e.frame&&e.str&&Math.abs(e.str-1)>.001)pos.push(BTN([['↺ Proporção original',()=>{e.str=1;redraw(true);commit();buildProps()},'Desfaz o esticamento e volta à proporção da imagem']]));
   if(e.type==='text')pos.push(A(R('Tamanho',e,'cap',.002,.3,.0005,v=>(v*1000).toFixed(1))));
   if(e.type==='box'||e.frame){pos.push(A(R('Largura',e,'w',.002,1.5,.001,pct1)),A(R('Altura',e,'h',.001,1.5,.001,pct1)))}
-  pos.push(A(R('Rotação',e,'rot',-180,180,.5,deg)));box.appendChild(DET('Posição e tamanho',true,pos));
+  pos.push(A(R('Rotação',e,'rot',-180,180,.5,deg)));
+  if(e.type==='image')pos.push(A(R('Perspectiva horizontal',e,'perH',-1,1,.01,v=>Math.round(v*100)+'%')),A(R('Perspectiva vertical',e,'perV',-1,1,.01,v=>Math.round(v*100)+'%')),Object.assign(document.createElement('div'),{className:'note',textContent:'Perspectiva: inclina a imagem (um lado fica mais longe). Para achatar, arraste as alças do meio dos lados.'}));
+  box.appendChild(DET('Posição e tamanho',true,pos));
   // transparência
   box.appendChild(DET('Transparência',true,[A(R('Opacidade',e,'opacity',0,1,.005,pct,rl)),Object.assign(document.createElement('div'),{className:'note',textContent:'0% = invisível · 100% = totalmente opaco. Cada objeto tem a sua.'})]));
   if(e.type==='text'){

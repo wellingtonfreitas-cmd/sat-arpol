@@ -1,3 +1,3 @@
-CTA V.242
+CTA V.243
 
-CTA Administrador: seta Recolher todos ao lado da busca
+CTA Screen: Restaurar em cada seção do painel e perspectiva da imagem
