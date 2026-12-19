@@ -2154,5 +2154,10 @@ html.tema-claro .tst-curso { background: #fff; }
 .tst-lib-n { flex: 1; min-width: 0; display: grid; } .tst-lib-n small { color: var(--suave); font-size: 11.5px; }
 .tst-lib-nota { font-size: 12px; color: var(--suave); margin: 10px 0 0; }
 
-.cad-barra { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 8px; font-size: 12px; color: var(--suave); }
-.cad-barra button:disabled { opacity: .45; cursor: default; }
+.cad-topo { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.cad-topo .cad-busca { flex: 1; min-width: 0; margin-bottom: 0; }
+.cad-recolher { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--borda); background: transparent; color: var(--suave); display: grid; place-items: center; cursor: pointer; padding: 0; flex: none; margin-right: 12px; }
+.cad-recolher svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transform: rotate(180deg); transition: transform .2s; }
+.cad-recolher:not(:disabled) { color: var(--azul-esc); border-color: var(--azul-esc); }
+.cad-recolher:disabled { opacity: .45; cursor: default; }
+.cad-barra { margin: 0 2px 8px; font-size: 12px; color: var(--suave); }
