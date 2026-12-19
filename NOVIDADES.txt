@@ -1,3 +1,3 @@
-CTA V.247
+CTA V.248
 
-CTA Screen: botões Slide claro/escuro visíveis na lateral, por slide
+CTA Screen: ajustar a foto dentro do quadro sem mudar o tamanho do quadro

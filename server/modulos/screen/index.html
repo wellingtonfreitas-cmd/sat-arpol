@@ -437,7 +437,7 @@ const B=o=>Object.assign(FX(),{id:uid(),type:'box',name:'Caixa de texto',kind:'r
   stroke:'#e8b84a',strokeAlpha:1,strokeW:0,dash:'solid',radius:16,text:'',ph:'',font:'PoppinsCTA',fsize:36,weight:400,italic:false,underline:false,tcolor:'#ffffff',align:'left',valign:'top',
   lineH:1.3,letter:0,pad:20,bullets:'none',bulletColor:'#e8b84a',tOutline:0,tOutlineColor:'#000000',tShadow:false,tShadowColor:'#000000',autoGrow:true,strike:false},o);
 const I=o=>Object.assign(FX(),{id:uid(),type:'image',name:'Imagem',src:'symbol',x:.5,y:.5,size:.4,ar:0,flip:false,flipV:false,desat:false,mask:'none',mRadius:0,border:0,borderColor:'#ffffff',
-  matte:0,matteColor:'#ffffff',bright:1,contrast:1,sat:1,gray:0,sepia:0,hue:0,blur:0,invert:0,tint:'#ffffff',tintA:0,frame:false,w:.3,h:.3,fit:'cover',zoom:1,ox:0,oy:0},o);
+  matte:0,matteColor:'#ffffff',bright:1,contrast:1,sat:1,gray:0,sepia:0,hue:0,blur:0,invert:0,tint:'#ffffff',tintA:0,frame:false,w:.3,h:.3,fit:'cover',zoom:1,ox:0,oy:0,zx:1,zy:1,fx:0,fy:0,perH:0,perV:0},o);
 // caixa de imagem (moldura com “Importar imagem”)
 const F=o=>I(Object.assign({name:'Caixa de imagem',frame:true,src:null,border:3,borderColor:'#3c7bd8',mRadius:14,shadow:true,shBlur:24,shDist:10,shadowAlpha:.45},o));
 // cabeçalho padrão dos slides de conteúdo
@@ -808,8 +808,8 @@ function imgContent0(e,b,u){const c=off(b.w,b.h),x=c.getContext('2d'),w=c.width,
   x.save();x.beginPath();shapePath(x,kind,0,0,w,h,r);x.clip();if(mt>0||bw>0){x.fillStyle=mt>0?e.matteColor:e.borderColor;x.fill()}
   const ins=bw+mt,iw=w-2*ins,ih=h-2*ins;x.save();if(ins>0){x.beginPath();shapePath(x,kind,ins,ins,iw,ih,Math.max(0,r-ins));x.clip()}
   if('filter' in x)x.filter=filterStr(e,u);if(e.flip||e.flipV){x.translate(e.flip?w:0,e.flipV?h:0);x.scale(e.flip?-1:1,e.flipV?-1:1)}
-  if(e.frame){const sc=(e.fit==='contain'?Math.min(iw/img.width,ih/img.height):Math.max(iw/img.width,ih/img.height))*(e.zoom||1),dw=img.width*sc,dh=img.height*sc;
-    x.drawImage(tinted(img,dw,dh,e),ins+(iw-dw)*(1+(e.ox||0))/2,ins+(ih-dh)*(1+(e.oy||0))/2,dw,dh)}
+  if(e.frame){const sc=(e.fit==='contain'?Math.min(iw/img.width,ih/img.height):Math.max(iw/img.width,ih/img.height))*(e.zoom||1),dw=img.width*sc*(e.zx||1),dh=img.height*sc*(e.zy||1);
+    x.drawImage(tinted(img,dw,dh,e),ins+(iw-dw)*(1+(e.ox||0))/2+(e.fx||0)*w,ins+(ih-dh)*(1+(e.oy||0))/2+(e.fy||0)*h,dw,dh)}
   else if(e.ar>0){const sc=Math.max(iw/img.width,ih/img.height),dw=img.width*sc,dh=img.height*sc;x.drawImage(tinted(img,dw,dh,e),ins+(iw-dw)/2,ins+(ih-dh)/2,dw,dh)}
   else x.drawImage(tinted(img,iw,ih,e),ins,ins,iw,ih);x.restore();x.restore();
   if(bw>0){x.lineWidth=bw;x.strokeStyle=e.borderColor;x.beginPath();shapePath(x,kind,bw/2,bw/2,w-bw,h-bw,Math.max(0,r-bw/2));x.stroke()}return c}
@@ -1301,10 +1301,26 @@ function paint0(){const [W,H]=dims(),st=$('#stage');const bw=st.clientWidth-48,b
   if(MARQ){const m=MARQ;ctx.save();ctx.fillStyle='rgba(251,168,47,.14)';ctx.strokeStyle='#FBA82F';ctx.lineWidth=1.5*DPR;ctx.setLineDash([6*DPR,4*DPR]);const rx=Math.min(m.p0.x,m.p1.x),ry=Math.min(m.p0.y,m.p1.y),rw=Math.abs(m.p1.x-m.p0.x),rh=Math.abs(m.p1.y-m.p0.y);ctx.fillRect(rx,ry,rw,rh);ctx.strokeRect(rx,ry,rw,rh);ctx.restore()}
   if(MSEL.length>1){ctx.save();ctx.strokeStyle='#FBA82F';ctx.lineWidth=1.6*DPR;ctx.setLineDash([6*DPR,4*DPR]);for(const o of slide().elements)if(MSEL.includes(o.id)){const b=bodyBox(o,pw,ph);ctx.save();rotAbout(ctx,o,b);ctx.strokeRect(b.x,b.y,b.w,b.h);ctx.restore()}ctx.restore()}
   const e=sel();if(e&&e.visible){const b=bodyBox(e,pw,ph),hs=handles(e,b);ctx.save();rotAbout(ctx,e,b);ctx.strokeStyle='#e8b84a';ctx.lineWidth=1.4*DPR;ctx.setLineDash([6*DPR,4*DPR]);ctx.strokeRect(b.x,b.y,b.w,b.h);ctx.setLineDash([]);
+    if(FIT===e.id){const g=photoGeo(e,b);if(g){ctx.strokeStyle='#7fe0ff';ctx.strokeRect(g.x,g.y,g.w,g.h);ctx.strokeStyle='#e8b84a'}}
     if(!e.locked&&!EDIT){ctx.fillStyle='#e8b84a';ctx.strokeStyle='#1a1205';for(const h of hs){if(h.k==='rot'){ctx.beginPath();ctx.moveTo(b.x+b.w/2,b.y);ctx.lineTo(h.x,h.y);ctx.stroke();ctx.beginPath();ctx.arc(h.x,h.y,6*DPR,0,7);ctx.fill();ctx.stroke()}else{ctx.fillRect(h.x-5*DPR,h.y-5*DPR,10*DPR,10*DPR);ctx.strokeRect(h.x-5*DPR,h.y-5*DPR,10*DPR,10*DPR)}}}ctx.restore()}
   $('#dimLabel').textContent=`Slide ${cur+1} de ${DOC.slides.length} · ${W}×${H}px`;$('#cvwrap').classList.toggle('checker',(slide().bgp.op.all??1)<1)}
 function rotAbout(ctx,e,b){if(e.rot){const cx=b.x+b.w/2,cy=b.y+b.h/2;ctx.translate(cx,cy);ctx.rotate(e.rot*Math.PI/180);ctx.translate(-cx,-cy)}}
-function handles(e,b){const hs=[{k:'br',x:b.x+b.w,y:b.y+b.h},{k:'rot',x:b.x+b.w/2,y:b.y-26*DPR}];
+// Ajuste da foto dentro da caixa de imagem (como “Cortar” do PowerPoint): a moldura não muda, só a foto
+let FIT=null;
+function photoGeo(e,b){const img=e.src?imgOf(e):null;if(!img)return null;const u=U(PW,PH),ins=(e.border+e.matte)*u,iw=b.w-2*ins,ih=b.h-2*ins;
+  const sc=(e.fit==='contain'?Math.min(iw/img.width,ih/img.height):Math.max(iw/img.width,ih/img.height))*(e.zoom||1),w=img.width*sc*(e.zx||1),h=img.height*sc*(e.zy||1);
+  const cx0=b.x+ins+(iw-w)*(1+(e.ox||0))/2+w/2,cy0=b.y+ins+(ih-h)*(1+(e.oy||0))/2+h/2;
+  return{x:cx0-w/2+(e.fx||0)*b.w,y:cy0-h/2+(e.fy||0)*b.h,w,h,cx0,cy0,sc,img}}
+function setFit(on){const e=sel();if(on&&e&&e.frame&&e.src){FIT=e.id;toast('Ajuste da foto: arraste as alças para esticar a foto e arraste a foto para mover. Esc ou duplo clique para sair.')}else FIT=null;buildProps();redraw()}
+function fitResize(e,d,p,ev){const b=d.b0,pb=d.pb0,l=toLocal(p,e,b),m=d.mode,L=m.includes('l'),R=m.includes('r'),T=m.includes('t'),B=m.includes('b'),MIN=8*DPR;
+  let x0=pb.x,x1=pb.x+pb.w,y0=pb.y,y1=pb.y+pb.h;
+  if(L)x0=Math.min(l.x,x1-MIN);if(R)x1=Math.max(l.x,x0+MIN);if(T)y0=Math.min(l.y,y1-MIN);if(B)y1=Math.max(l.y,y0+MIN);
+  if((L||R)&&(T||B)&&!ev.shiftKey){const k=Math.max((x1-x0)/pb.w,(y1-y0)/pb.h),nw=pb.w*k,nh=pb.h*k;if(L)x0=x1-nw;else x1=x0+nw;if(T)y0=y1-nh;else y1=y0+nh}
+  const nw=x1-x0,nh=y1-y0,ins=(e.border+e.matte)*U(PW,PH),iw=b.w-2*ins,ih=b.h-2*ins,ox=e.ox||0,oy=e.oy||0;
+  e.zx=nw/(pb.img.width*pb.sc);e.zy=nh/(pb.img.height*pb.sc);
+  const bx=b.x+ins+(iw-nw)*(1+ox)/2+nw/2,by=b.y+ins+(ih-nh)*(1+oy)/2+nh/2;e.fx=((x0+x1)/2-bx)/b.w;e.fy=((y0+y1)/2-by)/b.h}
+function handles(e,b){if(FIT===e.id&&e.frame&&e.src){const g=photoGeo(e,b);if(g)return[{k:'tl',x:g.x,y:g.y},{k:'tr',x:g.x+g.w,y:g.y},{k:'bl',x:g.x,y:g.y+g.h},{k:'br',x:g.x+g.w,y:g.y+g.h},{k:'l',x:g.x,y:g.y+g.h/2},{k:'r',x:g.x+g.w,y:g.y+g.h/2},{k:'t',x:g.x+g.w/2,y:g.y},{k:'b',x:g.x+g.w/2,y:g.y+g.h}]}
+  const hs=[{k:'br',x:b.x+b.w,y:b.y+b.h},{k:'rot',x:b.x+b.w/2,y:b.y-26*DPR}];
   if(e.type==='box'||e.type==='image'){hs.push({k:'tl',x:b.x,y:b.y},{k:'tr',x:b.x+b.w,y:b.y},{k:'bl',x:b.x,y:b.y+b.h},{k:'r',x:b.x+b.w,y:b.y+b.h/2},{k:'l',x:b.x,y:b.y+b.h/2},{k:'t',x:b.x+b.w/2,y:b.y},{k:'b',x:b.x+b.w/2,y:b.y+b.h})}return hs}
 const RESM=['tl','tr','bl','br','l','r','t','b'];
 // Redimensiona pelas 8 alças como no PowerPoint: laterais esticam; cantos mantêm a proporção da imagem (Shift inverte); o lado oposto fica parado
@@ -1338,12 +1354,13 @@ function smartSnap(e){const th=7*DPR,b=bodyBox(e,PW,PH),V=[{v:0,a:0,b:PH,s:1},{v
 let drag=null,PENDPICK=null;
 cv.addEventListener('click',()=>{if(PENDPICK){const e=PENDPICK;PENDPICK=null;pickImageFor(e)}});
 cv.addEventListener('pointerdown',ev=>{hideCtx();if(ev.button!==0)return;AREA='canvas';if(EDIT)endEdit();const p=ptr(ev);const hh=hitHandle(p);
-  if(hh){const {h,e,b}=hh;drag={mode:h.k,e,b0:b,x0:e.x,y0:e.y,w0:e.w,h0:e.h,size0:e.size,cap0:e.cap,rot0:e.rot,p0:p};cv.setPointerCapture(ev.pointerId);return}
+  if(hh){const {h,e,b}=hh;drag={mode:h.k,e,b0:b,x0:e.x,y0:e.y,w0:e.w,h0:e.h,size0:e.size,cap0:e.cap,rot0:e.rot,p0:p};if(FIT===e.id)drag.pb0=photoGeo(e,b),drag.fit=true;cv.setPointerCapture(ev.pointerId);return}
   const e=hit(p);
+  if(e&&FIT===e.id&&e.frame&&e.src){drag={mode:'fmove',e,b0:bodyBox(e,PW,PH),p0:p,fx0:e.fx||0,fy0:e.fy||0};cv.setPointerCapture(ev.pointerId);return}
   if(e&&MSEL.length>1&&MSEL.includes(e.id)){drag={mode:'gmove',p0:p,cx:ev.clientX,cy:ev.clientY,moved:false,st:slide().elements.filter(o=>MSEL.includes(o.id)).map(o=>({o,x:o.x,y:o.y}))};cv.setPointerCapture(ev.pointerId);return}
   if(e){const was=e.id===selId;if(!was)select(e.id);drag={mode:'move',e,p0:p,x0:e.x,y0:e.y,was,cx:ev.clientX,cy:ev.clientY,moved:false};cv.setPointerCapture(ev.pointerId)}
   else{if(MSEL.length)MSEL=[];MARQ={p0:p,p1:p,cx:ev.clientX,cy:ev.clientY};drag={mode:'marq'};cv.setPointerCapture(ev.pointerId)}});
-cv.addEventListener('dblclick',ev=>{const e=hit(ptr(ev));if(!e)return;if(isTextEl(e))startEdit(e,{point:{x:ev.clientX,y:ev.clientY}});else if(e.type==='image')pickImageFor(e)});
+cv.addEventListener('dblclick',ev=>{const e=hit(ptr(ev));if(!e)return;if(isTextEl(e))startEdit(e,{point:{x:ev.clientX,y:ev.clientY}});else if(e.type==='image'){if(e.frame&&e.src){select(e.id);setFit(FIT!==e.id)}else pickImageFor(e)}});
 cv.addEventListener('pointermove',ev=>{const p=ptr(ev);
   if(!drag){const hh=hitHandle(p);cv.style.cursor=hh?(hh.h.k==='rot'?'grab':{l:'ew-resize',r:'ew-resize',t:'ns-resize',b:'ns-resize',tl:'nwse-resize',br:'nwse-resize',tr:'nesw-resize',bl:'nesw-resize'}[hh.h.k]||'nwse-resize'):hit(p)?'move':'default';return}
   if(drag.mode==='marq'){MARQ.p1=p;redraw();return}
@@ -1351,6 +1368,8 @@ cv.addEventListener('pointermove',ev=>{const p=ptr(ev);
   const e=drag.e,b=drag.b0;
   if(drag.mode==='move'){if(!drag.moved&&Math.hypot(ev.clientX-drag.cx,ev.clientY-drag.cy)<4)return;drag.moved=true;e.x=drag.x0+(p.x-drag.p0.x)/PW;e.y=drag.y0+(p.y-drag.p0.y)/PH;guides=[];
     if($('#optGuides').checked&&!ev.altKey)smartSnap(e)}
+  else if(drag.mode==='fmove'){const l0=toLocal(drag.p0,e,b),l=toLocal(p,e,b);e.fx=drag.fx0+(l.x-l0.x)/b.w;e.fy=drag.fy0+(l.y-l0.y)/b.h}
+  else if(drag.fit&&RESM.includes(drag.mode)){fitResize(e,drag,p,ev)}
   else if(RESM.includes(drag.mode)&&(e.type==='box'||e.type==='image')){resizeEl(e,drag,p,ev)}
   else if(drag.mode==='rot'){const cx=b.x+b.w/2,cy=b.y+b.h/2;let a=Math.atan2(p.y-cy,p.x-cx)*180/Math.PI+90;if(ev.shiftKey)a=Math.round(a/15)*15;else{for(const s of[0,90,180,-90,270])if(Math.abs(a-s)<3)a=s}if(a>180)a-=360;e.rot=Math.round(a*10)/10}
   else{const l=toLocal(p,e,b),cx=b.x+b.w/2,cy=b.y+b.h/2,lx=l.x-cx,ly=l.y-cy,hw=b.w/2,hh=b.h/2;
@@ -1696,6 +1715,7 @@ function DET(title,open,kids){const d=document.createElement('details');if(open)
   {const e=sel(),ks=kids.flat().filter(k=>k&&k._k&&k._o===e).map(k=>k._k).filter(k=>title==='Posição e tamanho'?(k==='rot'||k==='perH'||k==='perV'):true);
    if(e&&ks.length){const rb=document.createElement('button');rb.className='b rst';rb.type='button';rb.textContent='↺ Restaurar';rb.title=title==='Posição e tamanho'?'Zera rotação, perspectiva e esticamento; mantém posição e tamanho':'Volta só as opções deste grupo ao padrão';
     rb.onclick=()=>{const df=e.type==='text'?T():e.type==='box'?B():e.frame?F():I();for(const k of ks){if(k in df)e[k]=df[k];else if(k==='perH'||k==='perV')e[k]=0}
+     if(ks.includes('zoom')){e.zx=1;e.zy=1;e.fx=0;e.fy=0}
      if(title==='Posição e tamanho'&&e.str)e.str=1;buildProps();buildList();redraw(true);commit()};
     const w=document.createElement('div');w.className='rstw';w.appendChild(rb);i.appendChild(w)}}
   d.addEventListener('toggle',()=>{OPEN[title]=d.open});if(OPEN[title]!==undefined)d.open=OPEN[title];return d}
@@ -1713,7 +1733,7 @@ function buildList(){const box=$('#elList');box.innerHTML='';const els=slide().e
   const [eye,up,dn,lk]=d.querySelectorAll('button');eye.onclick=ev=>{ev.stopPropagation();e.visible=!e.visible;buildList();redraw(true);commit()};
   up.onclick=ev=>{ev.stopPropagation();zMove(e,1)};dn.onclick=ev=>{ev.stopPropagation();zMove(e,-1)};lk.onclick=ev=>{ev.stopPropagation();e.locked=!e.locked;buildList();redraw();commit()};d.onclick=()=>select(e.id);box.appendChild(d)})}
 function zMove(e,d,toEnd){const a=slide().elements,i=a.indexOf(e);a.splice(i,1);const j=toEnd?(d>0?a.length:0):Math.max(0,Math.min(a.length,i+d));a.splice(j,0,e);buildList();redraw(true);commit()}
-function select(id){selId=id;MSEL=[];buildList();buildProps();redraw()}
+function select(id){if(FIT&&FIT!==id)FIT=null;selId=id;MSEL=[];buildList();buildProps();redraw()}
 function syncProps(){propRows.forEach(r=>r._sync&&r._sync())}
 
 /* ---------- propriedades ---------- */
@@ -1740,6 +1760,7 @@ function buildProps(){const box=$('#props');box.innerHTML='';propRows=[];const e
   if(e.type==='text')pos.push(A(R('Tamanho',e,'cap',.002,.3,.0005,v=>(v*1000).toFixed(1))));
   if(e.type==='box'||e.frame){pos.push(A(R('Largura',e,'w',.002,1.5,.001,pct1)),A(R('Altura',e,'h',.001,1.5,.001,pct1)))}
   pos.push(A(R('Rotação',e,'rot',-180,180,.5,deg)));
+  if(e.type==='image'){e.perH=e.perH||0;e.perV=e.perV||0}
   if(e.type==='image')pos.push(A(R('Perspectiva horizontal',e,'perH',-1,1,.01,v=>Math.round(v*100)+'%')),A(R('Perspectiva vertical',e,'perV',-1,1,.01,v=>Math.round(v*100)+'%')),Object.assign(document.createElement('div'),{className:'note',textContent:'Perspectiva: inclina a imagem (um lado fica mais longe). Para achatar, arraste as alças do meio dos lados.'}));
   box.appendChild(DET('Posição e tamanho',true,pos));
   // transparência
@@ -1783,7 +1804,7 @@ function buildProps(){const box=$('#props');box.innerHTML='';propRows=[];const e
     box.appendChild(DET('Cor da imagem (recolorir)',!!e.tintA||e.src==='arpolWord',[BTN(tc.map(([n,a,c])=>[n,()=>{e.tintA=a;e.tint=c;buildProps();redraw(true);commit()}])),C('Cor',e,'tint'),A(R('Intensidade',e,'tintA',0,1,.01,pct)),
       Object.assign(document.createElement('div'),{className:'note',textContent:'Útil para deixar a palavra ARPOL ou outro logo branco em fundos escuros.'})]));
     box.appendChild(DET(e.frame?'Imagem da caixa':'Trocar imagem',e.frame,[BTN([['📂 '+(e.frame&&!e.src?'Importar imagem…':'Escolher outra imagem…'),()=>pickImageFor(e)],...(e.frame&&e.src?[['✕ Remover imagem',()=>{e.src=null;buildProps();redraw(true);commit()}]]:[])]),
-      ...(e.frame?[SEG('Ajuste',e,'fit',[['cover','Preencher'],['contain','Encaixar inteira']]),A(R('Zoom',e,'zoom',.3,4,.01,pct)),A(R('Mover na horizontal',e,'ox',-1,1,.01,v=>Math.round(v*100))),A(R('Mover na vertical',e,'oy',-1,1,.01,v=>Math.round(v*100))),
+      ...(e.frame?[...(e.src?[BTN([[FIT===e.id?'✔ Terminar ajuste da foto':'✋ Ajustar a foto dentro do quadro',()=>setFit(FIT!==e.id),'Estica e move só a foto; o tamanho do quadro não muda (também: duplo clique na imagem)']])]:[]),SEG('Ajuste',e,'fit',[['cover','Preencher'],['contain','Encaixar inteira']]),A(R('Zoom',e,'zoom',.3,4,.01,pct)),A(R('Esticar na largura',e,'zx',.2,4,.01,pct)),A(R('Esticar na altura',e,'zy',.2,4,.01,pct)),A(R('Mover na horizontal',e,'ox',-1,1,.01,v=>Math.round(v*100))),A(R('Mover na vertical',e,'oy',-1,1,.01,v=>Math.round(v*100))),
         Object.assign(document.createElement('div'),{className:'note',textContent:'Dica: arraste uma foto do computador direto para a caixa.'})]:[]),
       ...(!e.frame?[BTN([['△ Símbolo CTA',()=>{e.src='symbol';redraw(true);commit()}],['Ⓐ Letras CTA',()=>{e.src='letters';redraw(true);commit()}],['ARPOL símbolo',()=>{e.src='arpolSym';redraw(true);commit()}],['ARPOL palavra',()=>{e.src='arpolWord';redraw(true);commit()}]])]:[])]));
   }
@@ -1967,6 +1988,7 @@ $('#docName').oninput=()=>{DOC.name=$('#docName').value;commitSoon()};$('#docNam
 $('#bUndo').onclick=undo;$('#bRedo').onclick=redo;
 
 /* ================= teclado ================= */
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&FIT&&!EDIT){FIT=null;buildProps();redraw()}},true);
 document.addEventListener('keydown',ev=>{if($('#show').style.display==='block')return showKey(ev);if($('#start').classList.contains('on')){if(ev.key==='Escape'&&$('#stClose').style.display!=='none')hideStart();return}
   const tag=(ev.target.tagName||'').toLowerCase(),typing=ev.target.isContentEditable||(tag==='textarea'||tag==='select'||(tag==='input'&&!['range','checkbox','color'].includes(ev.target.type)));const ctrl=ev.ctrlKey||ev.metaKey,k=ev.key.toLowerCase();
   if(ev.key==='F5'){ev.preventDefault();startShow(ev.shiftKey?cur:0);return}
