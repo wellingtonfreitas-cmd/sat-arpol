@@ -290,6 +290,7 @@ html,body{height:100dvh}
 <div id="app">
   <aside id="slides">
     <div class="theme" id="themeSw" title="Alterna todo o design entre fundo azul e fundo branco"><button data-t="dark">Versão Escuro</button><button data-t="light">Versão Claro</button></div>
+    <div class="theme" id="slSw" title="Muda só o slide selecionado entre claro e escuro"><button data-t="light">☀ Slide claro</button><button data-t="dark">🌙 Slide escuro</button></div>
     <div class="hd"><button class="b" id="sAdd" title="Novo slide">＋ Novo</button><button class="b" id="sDup" title="Duplicar slide">⧉</button><button class="b" id="sDel" title="Excluir slide">🗑</button></div>
     <div id="thumbs"></div>
   </aside>
@@ -1579,7 +1580,7 @@ function thumbDown(ev,i,d){if(ev.button!==0)return;AREA='slides';const sx=ev.cli
     ghost.remove();d.classList.remove('dragging');$$('#thumbs .gap.drop').forEach(g=>g.classList.remove('drop'));
     if(target>=0&&target!==i&&target!==i+1){const a=DOC.slides,[sl]=a.splice(i,1),to=target>i?target-1:target;a.splice(to,0,sl);cur=to;selId=null;buildThumbs();buildAllPanes();redraw(true);commit();toast(`Slide movido para a posição ${to+1}.`)}};
   addEventListener('pointermove',move);addEventListener('pointerup',up)}
-function goSlide(i){cur=Math.max(0,Math.min(DOC.slides.length-1,i));selId=null;$$('.thumb').forEach((t,k)=>t.classList.toggle('cur',k===cur));buildAllPanes();redraw(true);$$('.thumb')[cur]?.scrollIntoView({block:'nearest'})}
+function goSlide(i){cur=Math.max(0,Math.min(DOC.slides.length-1,i));selId=null;if(typeof updTheme==='function')updTheme();$$('.thumb').forEach((t,k)=>t.classList.toggle('cur',k===cur));buildAllPanes();redraw(true);$$('.thumb')[cur]?.scrollIntoView({block:'nearest'})}
 function addSlide(s){insertSlideAt(cur+1,s)}
 function insertSlideAt(i,s){i=Math.max(0,Math.min(DOC.slides.length,i));DOC.slides.splice(i,0,s);cur=i;selId=null;GAP=-1;buildThumbs();buildAllPanes();redraw(true);commit();$$('.thumb')[cur]?.scrollIntoView({block:'nearest'})}
 function deleteSlide(i){if(DOC.slides.length<2){toast('A apresentação precisa ter pelo menos um slide.');return}DOC.slides.splice(i,1);cur=Math.min(cur>=i&&cur>0?cur-1:cur,DOC.slides.length-1);selId=null;buildThumbs();buildAllPanes();redraw(true);commit()}
@@ -2154,11 +2155,13 @@ async function printWhite(){if(EDIT)endEdit();busy(true,'Preparando impressão�
 
 
 /* ================= Versão Escuro / Versão Claro ================= */
-function updTheme(){$$('#themeSw button').forEach(b=>b.classList.toggle('on',(b.dataset.t==='light')===gLight()))}
+function updTheme(){$$('#themeSw button').forEach(b=>b.classList.toggle('on',(b.dataset.t==='light')===gLight()));
+  try{const sl=slide(),ef=sl&&sl.theme?sl.theme==='light':gLight();$$('#slSw button').forEach(b=>b.classList.toggle('on',(b.dataset.t==='light')===ef))}catch(e){}}
 function setTheme(t){if(EDIT)endEdit();DOC.theme=t==='light'?'light':'dark';DOC.slides.forEach(s=>{delete s.theme});updTheme();bgKey='';redraw(true);buildThumbs();tplBuilt=false;if($('#p-tpl').classList.contains('on'))buildTplPane();commit();
   toast(gLight()?'Versão Claro em todos os slides.':'Versão Escuro em todos os slides.')}
-function setSlideTheme(t){if(EDIT)endEdit();const sl=slide();sl.theme=t;bgKey='';buildSlidePane();buildThumbs();redraw(true);commit();toast(t==='light'?'Só este slide ficou Claro.':'Só este slide ficou Escuro.')}
+function setSlideTheme(t){if(EDIT)endEdit();const sl=slide();sl.theme=t;bgKey='';updTheme();buildSlidePane();buildThumbs();redraw(true);commit();toast(t==='light'?'Só este slide ficou Claro.':'Só este slide ficou Escuro.')}
 $$('#themeSw button').forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
+$$('#slSw button').forEach(b=>b.onclick=()=>setSlideTheme(b.dataset.t));
 
 
 /* abrir .ctas arrastando para a janela e pelo duplo clique (instalador do Windows) */

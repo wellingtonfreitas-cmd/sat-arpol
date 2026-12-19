@@ -1,3 +1,3 @@
-CTA V.246
+CTA V.247
 
-CTA Screen: letras CTA iguais à versão escura também na versão clara
+CTA Screen: botões Slide claro/escuro visíveis na lateral, por slide
