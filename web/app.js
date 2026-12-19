@@ -2079,7 +2079,11 @@
   // ---------- CTA HUB: tela inicial com os módulos ----------
   let projetoAberto = null;
   const ROTULO_STATUS = { ativo: 'Ativo', desenvolvimento: 'Em desenvolvimento', oculto: 'Oculto' };
-  const imagemDe = p => p.chave === 'cyberbot' && !p.imagem ? 'assets/projeto-cyberbot.jpg' : p.imagem;
+  const imagemDe = p => {
+    const i = p.chave === 'cyberbot' && !p.imagem ? 'assets/projeto-cyberbot.jpg' : p.imagem;
+    // imagens do próprio app levam a versão, para o aparelho trocar a arte quando ela mudar
+    return /^assets\//.test(i || '') ? i + '?v=' + (window.SAT_VERSAO || '') : i;
+  };
 
   function capaHtml(p) {
     const img = imagemDe(p);
