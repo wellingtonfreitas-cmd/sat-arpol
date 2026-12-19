@@ -1658,8 +1658,15 @@ document.addEventListener('mousedown',ev=>{if(!ev.target.closest('#ctx'))hideCtx
 addEventListener('blur',hideCtx);addEventListener('resize',hideCtx);document.addEventListener('wheel',hideCtx,{passive:true});
 const TOP_CLIP=(cut,copy,paste,pdis,dupf,delf)=>[{i:'✂',l:'Recortar',k:'Ctrl+X',fn:cut},{i:'⧉',l:'Copiar',k:'Ctrl+C',fn:copy},{i:'📋',l:'Colar',k:'Ctrl+V',fn:paste,dis:pdis},
   ...(dupf?[{i:'⊕',l:'Duplicar',k:'Ctrl+D',fn:dupf}]:[]),...(delf?[{i:'🗑',l:'Excluir',k:'Del',fn:delf}]:[])];
+// imagem solta vira “caixa de imagem” do mesmo tamanho (sem mudar o que se vê), para poder cortar/ajustar a foto dentro do quadro
+function viraQuadro(e){if(e.frame||e.type!=='image'||!e.src||!IMG[e.src])return;const b=bodyBox(e,PW,PH),img=IMG[e.src],u=U(PW,PH),ins=(e.border+e.matte)*u,iw=b.w-2*ins,ih=b.h-2*ins;
+  e.frame=true;e.w=b.w/PW;e.h=b.h/PH;e.zoom=1;e.ox=0;e.oy=0;e.fx=0;e.fy=0;
+  if(e.ar>0){e.fit='cover';e.zx=1;e.zy=1}else{e.fit='contain';const sc=Math.min(iw/img.width,ih/img.height);e.zx=iw/(img.width*sc);e.zy=ih/(img.height*sc)}e.str=1}
+function cortarFoto(e){if(FIT===e.id){setFit(false);return}viraQuadro(e);select(e.id);setFit(true);commit()}
 function elMenu(e){const img=e.type==='image';return{title:typeName(e).replace(/^./,c=>c.toUpperCase()),top:TOP_CLIP(()=>cutEl(e),()=>copyEl(e),pasteEl,!CLIP,()=>dup(e),()=>del(e)),
-  items:[isTextEl(e)?{i:'✎',l:'Editar texto',k:'Enter',fn:()=>startEdit(e)}:null,img?{i:'🖼',l:e.frame&&!(e.src&&IMG[e.src])?'Importar imagem…':'Trocar imagem…',fn:()=>pickImageFor(e)}:null,'-',
+  items:[isTextEl(e)?{i:'✎',l:'Editar texto',k:'Enter',fn:()=>startEdit(e)}:null,img?{i:'🖼',l:e.frame&&!(e.src&&IMG[e.src])?'Importar imagem…':'Trocar imagem…',fn:()=>pickImageFor(e)}:null,
+    img&&e.src&&IMG[e.src]?{i:'⛶',l:FIT===e.id?'Terminar o corte da foto':'Cortar / ajustar a foto no quadro',fn:()=>cortarFoto(e)}:null,
+    img&&e.frame&&e.src&&((e.zx||1)!==1||(e.zy||1)!==1||(e.zoom||1)!==1||e.fx||e.fy||e.ox||e.oy)?{i:'↺',l:'Restaurar a foto no quadro',fn:()=>{Object.assign(e,{zoom:1,zx:1,zy:1,fx:0,fy:0,ox:0,oy:0});buildProps();redraw(true);commit()}}:null,'-',
     {i:'🖌',l:'Copiar formatação',k:'Ctrl+Shift+C',fn:()=>copyFmt(e)},{i:'🎨',l:'Colar formatação',k:'Ctrl+Shift+V',fn:()=>pasteFmt(e),dis:!FMT},'-',
     {i:'⤒',l:'Trazer para a frente',fn:()=>zMove(e,1,true)},{i:'⤓',l:'Enviar para trás',fn:()=>zMove(e,-1,true)},
     {i:e.locked?'🔓':'🔒',l:e.locked?'Destravar':'Travar posição',fn:()=>{e.locked=!e.locked;buildList();redraw();commit()}}]}}
