@@ -72,7 +72,7 @@ main > div { animation: surge .4s ease both; }
 .fig img { max-width: 100%; max-height: 200px; object-fit: contain; display: block; }
 .fig figcaption { font-size: 11.5px; line-height: 1.3; color: #33415c; text-align: center; font-weight: 600; }
 .figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 8px 0; }
-.fig.livre { padding: 12px; }
+.fig.livre { background: transparent; box-shadow: none; padding: 0; } .fig.livre figcaption { color: var(--suave); } .fig.livre img { filter: drop-shadow(0 8px 14px rgba(0,0,0,.45)); }
 .fig.livre.grande img, .fig.grande img { max-height: 420px; } .figs .fig.alta img { max-height: 340px; }
 .fig.item { max-width: 260px; margin: 10px auto 0; cursor: default; } .fig.item img { max-height: 170px; }
 .lado { display: grid; grid-template-columns: 1fr minmax(150px, 34%); gap: 14px; align-items: center; }
@@ -197,7 +197,7 @@ main > div { animation: surge .4s ease both; }
       <div class="bx o lado"><div><h4>O que é EPI? (definição NR-06)</h4>
         <p>“Todo dispositivo ou produto, de uso individual utilizado pelo trabalhador, destinado à proteção de riscos suscetíveis de ameaçar a segurança e a saúde no trabalho.”</p>
         <p><b>Atenção:</b> mesmo utilizando o EPI de forma correta, ele <b>NÃO elimina 100%</b> as chances de ocorrer o acidente! Sua finalidade é atuar no controle do risco: minimizar, reduzir, controlar, neutralizar e proteger contra os riscos.</p></div>
-        ${F('epi-pessoa', 'EPI: proteção individual', 'livre')}</div>
+        ${F('epi-pessoa', 'EPI: proteção individual')}</div>
       <div class="bx"><h4>O que é EPC?</h4>
         <p>Equipamento de Proteção Coletiva fornecido pela empresa para proteger trabalhadores e terceiros de forma coletiva. Podem ser fixos ou móveis.</p>
         ${FS([['epc-sensor', 'Sensor de segurança'], ['epc-exaustor', 'Sistema de exaustão/ventilação (espaço confinado)'], ['epc-detector', 'Detector de gás'], ['epc-iluminacao', 'Iluminação de emergência'], ['epc-barreiras', 'Barreiras físicas']])}

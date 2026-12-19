@@ -1,3 +1,3 @@
-CTA V.233
+CTA V.234
 
-CTA TST: figuras do treinamento com fundo branco
+CTA TST: só a imagem do EPI com fundo branco; demais figuras como antes
