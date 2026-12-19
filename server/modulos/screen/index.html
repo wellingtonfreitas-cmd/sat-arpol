@@ -798,7 +798,7 @@ function textM(e,W,H){const m=Math.min(W,H),cap=e.cap*m,font=e.font||'PoppinsCTA
     for(const ch of [...r.t])items.push({ch,font:f,w:mctx.measureText(ch).width,c:r.c||e.color,u:r.u??e.underline,s:r.s??e.strike})}
   const chars=items.map(i=>i.ch),ws=items.map(i=>i.w),w=ws.reduce((a,b)=>a+b,0)+tr*Math.max(0,items.length-1);
   let x0=e.x*W;if(e.align==='center')x0-=w/2;else if(e.align==='right')x0-=w;return{cap,fs,tr,chars,ws,items,w,x0,yb:e.y*H}}
-function imgAR(e){const img=IMG[e.src];return e.ar>0?e.ar:img?img.width/img.height:1}
+function imgAR(e){const img=IMG[e.src];return (e.ar>0?e.ar:img?img.width/img.height:1)*(e.str||1)}
 function bodyBox(e,W,H){
   if(e.type==='image'&&!e.frame){const h=e.size*Math.min(W,H),w=h*imgAR(e);return{x:e.x*W-w/2,y:e.y*H-h/2,w,h}}
   if(e.type==='box'||e.frame){const w=Math.max(1,e.w*W),h=Math.max(1,e.h*H);return{x:e.x*W-w/2,y:e.y*H-h/2,w,h}}
@@ -1314,7 +1314,18 @@ function paint0(){const [W,H]=dims(),st=$('#stage');const bw=st.clientWidth-48,b
     if(!e.locked&&!EDIT){ctx.fillStyle='#e8b84a';ctx.strokeStyle='#1a1205';for(const h of hs){if(h.k==='rot'){ctx.beginPath();ctx.moveTo(b.x+b.w/2,b.y);ctx.lineTo(h.x,h.y);ctx.stroke();ctx.beginPath();ctx.arc(h.x,h.y,6*DPR,0,7);ctx.fill();ctx.stroke()}else{ctx.fillRect(h.x-5*DPR,h.y-5*DPR,10*DPR,10*DPR);ctx.strokeRect(h.x-5*DPR,h.y-5*DPR,10*DPR,10*DPR)}}}ctx.restore()}
   $('#dimLabel').textContent=`Slide ${cur+1} de ${DOC.slides.length} · ${W}×${H}px`;$('#cvwrap').classList.toggle('checker',(slide().bgp.op.all??1)<1)}
 function rotAbout(ctx,e,b){if(e.rot){const cx=b.x+b.w/2,cy=b.y+b.h/2;ctx.translate(cx,cy);ctx.rotate(e.rot*Math.PI/180);ctx.translate(-cx,-cy)}}
-function handles(e,b){const hs=[{k:'br',x:b.x+b.w,y:b.y+b.h},{k:'rot',x:b.x+b.w/2,y:b.y-26*DPR}];if(e.type==='box'||e.frame){hs.push({k:'r',x:b.x+b.w,y:b.y+b.h/2},{k:'b',x:b.x+b.w/2,y:b.y+b.h})}return hs}
+function handles(e,b){const hs=[{k:'br',x:b.x+b.w,y:b.y+b.h},{k:'rot',x:b.x+b.w/2,y:b.y-26*DPR}];
+  if(e.type==='box'||e.type==='image'){hs.push({k:'tl',x:b.x,y:b.y},{k:'tr',x:b.x+b.w,y:b.y},{k:'bl',x:b.x,y:b.y+b.h},{k:'r',x:b.x+b.w,y:b.y+b.h/2},{k:'l',x:b.x,y:b.y+b.h/2},{k:'t',x:b.x+b.w/2,y:b.y},{k:'b',x:b.x+b.w/2,y:b.y+b.h})}return hs}
+const RESM=['tl','tr','bl','br','l','r','t','b'];
+// Redimensiona pelas 8 alças como no PowerPoint: laterais esticam; cantos mantêm a proporção da imagem (Shift inverte); o lado oposto fica parado
+function resizeEl(e,d,p,ev){const b=d.b0,l=toLocal(p,e,b),m=d.mode,L=m.includes('l'),R=m.includes('r'),T=m.includes('t'),B=m.includes('b'),MIN=8*DPR;
+  let x0=b.x,x1=b.x+b.w,y0=b.y,y1=b.y+b.h;
+  if(L)x0=Math.min(l.x,x1-MIN);if(R)x1=Math.max(l.x,x0+MIN);if(T)y0=Math.min(l.y,y1-MIN);if(B)y1=Math.max(l.y,y0+MIN);
+  const corner=(L||R)&&(T||B),foto=e.type==='image'&&!e.frame;
+  if(corner&&(foto!==!!ev.shiftKey)){const k=Math.max((x1-x0)/b.w,(y1-y0)/b.h),nw=b.w*k,nh=b.h*k;if(L)x0=x1-nw;else x1=x0+nw;if(T)y0=y1-nh;else y1=y0+nh}
+  const nw=x1-x0,nh=y1-y0,dcx=(x0+x1)/2-(b.x+b.w/2),dcy=(y0+y1)/2-(b.y+b.h/2),a=(e.rot||0)*Math.PI/180;
+  if(foto){const base=imgAR(e)/(e.str||1);e.size=nh/Math.min(PW,PH);e.str=nw/(nh*base)}else{e.w=nw/PW;e.h=nh/PH}
+  e.x=d.x0+(dcx*Math.cos(a)-dcy*Math.sin(a))/PW;e.y=d.y0+(dcx*Math.sin(a)+dcy*Math.cos(a))/PH}
 function toLocal(p,e,b){if(!e.rot)return p;const cx=b.x+b.w/2,cy=b.y+b.h/2,a=-e.rot*Math.PI/180,dx=p.x-cx,dy=p.y-cy;return{x:cx+dx*Math.cos(a)-dy*Math.sin(a),y:cy+dx*Math.sin(a)+dy*Math.cos(a)}}
 function ptr(ev){const r=cv.getBoundingClientRect();return{x:(ev.clientX-r.left)/r.width*PW,y:(ev.clientY-r.top)/r.height*PH}}
 const sel=()=>slide().elements.find(x=>x.id===selId);
@@ -1344,12 +1355,13 @@ cv.addEventListener('pointerdown',ev=>{hideCtx();if(ev.button!==0)return;AREA='c
   else{if(MSEL.length)MSEL=[];MARQ={p0:p,p1:p,cx:ev.clientX,cy:ev.clientY};drag={mode:'marq'};cv.setPointerCapture(ev.pointerId)}});
 cv.addEventListener('dblclick',ev=>{const e=hit(ptr(ev));if(!e)return;if(isTextEl(e))startEdit(e,{point:{x:ev.clientX,y:ev.clientY}});else if(e.type==='image')pickImageFor(e)});
 cv.addEventListener('pointermove',ev=>{const p=ptr(ev);
-  if(!drag){const hh=hitHandle(p);cv.style.cursor=hh?(hh.h.k==='rot'?'grab':hh.h.k==='r'?'ew-resize':hh.h.k==='b'?'ns-resize':'nwse-resize'):hit(p)?'move':'default';return}
+  if(!drag){const hh=hitHandle(p);cv.style.cursor=hh?(hh.h.k==='rot'?'grab':{l:'ew-resize',r:'ew-resize',t:'ns-resize',b:'ns-resize',tl:'nwse-resize',br:'nwse-resize',tr:'nesw-resize',bl:'nesw-resize'}[hh.h.k]||'nwse-resize'):hit(p)?'move':'default';return}
   if(drag.mode==='marq'){MARQ.p1=p;redraw();return}
   if(drag.mode==='gmove'){if(!drag.moved&&Math.hypot(ev.clientX-drag.cx,ev.clientY-drag.cy)<4)return;drag.moved=true;for(const q of drag.st){q.o.x=q.x+(p.x-drag.p0.x)/PW;q.o.y=q.y+(p.y-drag.p0.y)/PH}redraw();return}
   const e=drag.e,b=drag.b0;
   if(drag.mode==='move'){if(!drag.moved&&Math.hypot(ev.clientX-drag.cx,ev.clientY-drag.cy)<4)return;drag.moved=true;e.x=drag.x0+(p.x-drag.p0.x)/PW;e.y=drag.y0+(p.y-drag.p0.y)/PH;guides=[];
     if($('#optGuides').checked&&!ev.altKey)smartSnap(e)}
+  else if(RESM.includes(drag.mode)&&(e.type==='box'||e.type==='image')){resizeEl(e,drag,p,ev)}
   else if(drag.mode==='rot'){const cx=b.x+b.w/2,cy=b.y+b.h/2;let a=Math.atan2(p.y-cy,p.x-cx)*180/Math.PI+90;if(ev.shiftKey)a=Math.round(a/15)*15;else{for(const s of[0,90,180,-90,270])if(Math.abs(a-s)<3)a=s}if(a>180)a-=360;e.rot=Math.round(a*10)/10}
   else{const l=toLocal(p,e,b),cx=b.x+b.w/2,cy=b.y+b.h/2,lx=l.x-cx,ly=l.y-cy,hw=b.w/2,hh=b.h/2;
     if(e.type==='box'||e.frame){let nw=drag.mode==='b'?b.w:Math.max(4,lx+hw),nh=drag.mode==='r'?b.h:Math.max(2,ly+hh);if(ev.shiftKey&&drag.mode==='br'){const k=Math.max(nw/b.w,nh/b.h);nw=b.w*k;nh=b.h*k}
@@ -1728,6 +1740,7 @@ function buildProps(){const box=$('#props');box.innerHTML='';propRows=[];const e
   // posição
   const pos=[A(R('Horizontal (X)',e,'x',-.3,1.3,.0005,pct1)),A(R('Vertical (Y)',e,'y',-.3,1.3,.0005,pct1))];
   if(e.type==='image'&&!e.frame)pos.push(A(R('Tamanho',e,'size',.01,2,.001,v=>(v*100).toFixed(1))));
+  if(e.type==='image'&&!e.frame&&e.str&&Math.abs(e.str-1)>.001)pos.push(BTN([['↺ Proporção original',()=>{e.str=1;redraw(true);commit();buildProps()},'Desfaz o esticamento e volta à proporção da imagem']]));
   if(e.type==='text')pos.push(A(R('Tamanho',e,'cap',.002,.3,.0005,v=>(v*1000).toFixed(1))));
   if(e.type==='box'||e.frame){pos.push(A(R('Largura',e,'w',.002,1.5,.001,pct1)),A(R('Altura',e,'h',.001,1.5,.001,pct1)))}
   pos.push(A(R('Rotação',e,'rot',-180,180,.5,deg)));box.appendChild(DET('Posição e tamanho',true,pos));
