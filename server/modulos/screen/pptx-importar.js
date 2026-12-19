@@ -448,7 +448,7 @@
       const av = [];
       if (r.avisos.graficos) av.push(`${r.avisos.graficos} gráfico(s)/objeto(s) especial(is)`);
       if (r.avisos.imagens) av.push(`${r.avisos.imagens} imagem(ns) em formato não suportado`);
-      toast(`PowerPoint aberto: ${r.DOC.slides.length} slides editáveis.` + (av.length ? ` Ficaram de fora: ${av.join(' e ')}.` : '') + ' Salve para gerar o .ctas.');
+      toast(`PowerPoint aberto: ${r.DOC.slides.length} slides editáveis.` + (av.length ? ` Ficaram de fora: ${av.join(' e ')}.` : '') + ' Salve para guardar como .pptx.');
     } catch (e) {
       DOC = antes.DOC; UP = antes.UP;
       console.error(e); alert('Não foi possível abrir o PowerPoint: ' + (e.message || e));
