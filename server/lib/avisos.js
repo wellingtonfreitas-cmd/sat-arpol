@@ -14,7 +14,7 @@ const loja = perfis.criarLoja('avisos', () => ({ itens: [] }));
 const k = s => String(s || '').toLowerCase();
 const limpo = (v, n) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);
 const FORCA = { verde: 1, amarelo: 2, vermelho: 3, extremo: 4 };
-const MODULO = { reuniao: 'field', chamado: 'field', curso: 'activemind' };
+const MODULO = { reuniao: 'field', chamado: 'field', curso: 'activemind', tst: 'tst' };
 const CRITICIDADE = {
   '2': { nivel: 'verde', nome: 'Mínimo', texto: 'Programação e intervenção a médio prazo. Pequenos prejuízos à estética ou atividade programável, sem risco crítico; baixo ou nenhum comprometimento do equipamento ou sistema.' },
   '1': { nivel: 'amarelo', nome: 'Regular', texto: 'Programação e intervenção a curto prazo. Pode provocar perda de funcionalidade sem prejuízo à operação direta, perda pontual de desempenho (recuperável) e deterioração precoce; médio risco.' },
@@ -176,4 +176,16 @@ async function acao(dados, u) {
   return { ok: true, aviso: publico(novo, u) };
 }
 
-module.exports = { listar, pendentes, acao, CRITICIDADE, podeCriar, loja };
+// Aviso automático de um módulo (ex.: CTA TST): vai só para as pessoas indicadas e fica pendente até dar "Ciente"
+async function notificar(tipo, { titulo, texto, para, de }) {
+  const todos = await pessoas();
+  const destino = [...new Set((para || []).map(k))].map(x => todos.find(p => k(p.usuario) === x)).filter(Boolean);
+  if (!destino.length) return 0;
+  const nomes = Object.fromEntries(destino.map(p => [k(p.usuario), p.nome]));
+  const novo = { id: crypto.randomUUID(), tipo, modulo: MODULO[tipo], nivel: 'amarelo', criticidade: null, criticidadeNome: '', titulo: limpo(titulo, 120), texto: limpo(texto, 600),
+    local: '', quando: '', organizador: '', de: { usuario: de?.usuario || '', nome: de?.nome || de?.usuario || 'CTA', nivel: de?.nivel || '' }, para: destino.map(p => p.usuario), nomes, ciente: {}, criadoEm: new Date().toISOString() };
+  await loja.alterar(d => { d.itens = [...(d.itens || []), novo].slice(-500); });
+  return destino.length;
+}
+
+module.exports = { listar, pendentes, acao, notificar, CRITICIDADE, podeCriar, loja };

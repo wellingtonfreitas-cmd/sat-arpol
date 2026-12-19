@@ -4,12 +4,26 @@
 const crypto = require('crypto');
 const perfis = require('./perfis');
 const auth = require('./auth');
+const avisos = require('./avisos');
 
 const CURSOS = { nr6: require('../tst/nr6') };
-const loja = perfis.criarLoja('tst', () => ({ prog: {}, tentativas: [], cert: {} }));
+const loja = perfis.criarLoja('tst', () => ({ prog: {}, tentativas: [], cert: {}, lib: {} }));
 const k = s => String(s || '').toLowerCase();
 const erro = (msg, status = 400) => { const e = new Error(msg); e.status = status; return e; };
 const ehModerador = u => u.papel === 'admin' || u.nivel === 'admin' || (u.modulos || []).includes('*') || (u.modulos || []).includes('tst-moderador');
+// O que cada pessoa vê no TST (o CTA Administrador marca no cadastro): treinamentos, meus certificados, dashboard de todos,
+// relatórios/certificados de todos e liberar cursos. Moderador tem tudo. Cadastro antigo (sem nenhuma marca) vê treinamentos e certificados.
+const SUBS = ['treinamentos', 'certificados', 'dashboard', 'relatorios', 'liberar'];
+function permissoes(u) {
+  const m = u.modulos || [];
+  if (ehModerador(u)) return { treinamentos: true, certificados: true, dashboard: true, relatorios: true, liberar: true, moderador: true };
+  const definidas = SUBS.some(x => m.includes('tst-' + x));
+  return { ...Object.fromEntries(SUBS.map(x => [x, definidas ? m.includes('tst-' + x) : (x === 'treinamentos' || x === 'certificados')])), moderador: false };
+}
+// Liberação de cursos: sem lista (padrão) todos que têm o módulo veem o curso; com "somente selecionados", só quem o moderador marcou.
+const regra = (d, c) => (d.lib || {})[c.id] || { restrito: false, usuarios: {} };
+const liberadoPara = (d, c, login) => !regra(d, c).restrito || !!regra(d, c).usuarios[k(login)];
+const semAcesso = () => erro('Este treinamento não está liberado para você. Fale com o moderador do TST.', 403);
 const curso = id => CURSOS[String(id || '')] || (() => { throw erro('Treinamento não encontrado.', 404); })();
 const publicoCurso = c => ({ id: c.id, titulo: c.titulo, subtitulo: c.subtitulo, empresa: c.empresa, cargaMin: c.cargaMin, notaMinima: c.notaMinima, modulos: c.modulos, totalPerguntas: c.prova.length });
 const agora = () => new Date().toISOString();
@@ -42,31 +56,50 @@ function andamento(d, usuario, c) {
     prova, resumo: resumo(c, p, tent), tentativas: tent.map(({ login: _l, ...t }) => t) };
 }
 
-async function pessoas() {
-  return (await auth.listarPublico()).filter(u => u.ativo !== false && u.nivel !== 'cliente' && ((u.modulos || []).includes('*') || (u.modulos || []).includes('tst')));
+const elegiveis = async () => (await auth.listarPublico()).filter(u => u.ativo !== false && u.nivel !== 'cliente');
+// Quem aparece no dashboard: sem restrição, quem tem o módulo; com restrição, quem foi liberado (ou já tinha começado).
+async function pessoas(d, c) {
+  const r = regra(d, c);
+  return (await elegiveis()).filter(u => r.restrito ? !!r.usuarios[k(u.usuario)] : ((u.modulos || []).includes('*') || (u.modulos || []).includes('tst')));
+}
+// Quem recebe o aviso de conclusão: só os moderadores do TST (marca "tst-moderador"); sem nenhum, o administrador
+async function moderadores() {
+  const todos = (await auth.listarPublico()).filter(u => u.ativo !== false);
+  const marcados = todos.filter(u => (u.modulos || []).includes('tst-moderador'));
+  return (marcados.length ? marcados : todos.filter(u => u.nivel === 'admin')).map(u => u.usuario);
 }
 const rotulo = u => perfis.ROTULO[u.nivel] || u.nivel || '';
 
 async function linhasModerador(d, c) {
-  return (await pessoas()).map(u => {
+  return (await pessoas(d, c)).map(u => {
     const login = k(u.usuario), p = (d.prog[login] || {})[c.id] || null, r = resumo(c, p, tentDe(d, login, c.id));
     return { login: u.usuario, nome: u.nome || u.usuario, funcao: rotulo(u), ...r };
   });
 }
 
 async function consultar(q, usuario) {
-  const d = await loja.ler(), mod = ehModerador(usuario), visao = String(q.visao || '');
+  const d = await loja.ler(), P = permissoes(usuario), visao = String(q.visao || '');
+  if (visao === 'liberacao') {
+    if (!P.liberar) throw erro('Você não tem permissão para liberar cursos.', 403);
+    const c = curso(q.curso || 'nr6'), r = regra(d, c);
+    const pessoas = (await elegiveis()).map(u => { const login = k(u.usuario), p = (d.prog[login] || {})[c.id] || null;
+      return { login: u.usuario, nome: u.nome || u.usuario, funcao: rotulo(u), liberado: !!r.usuarios[login], temModulo: (u.modulos || []).includes('*') || (u.modulos || []).includes('tst'), estado: estadoDe(c, p, tentDe(d, login, c.id)) }; })
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    return { curso: publicoCurso(c), restrito: !!r.restrito, atualizadoEm: r.atualizadoEm || null, atualizadoPor: r.atualizadoPor || '', pessoas };
+  }
   if (visao === 'moderador' || visao === 'usuario' || visao === 'certificado') {
     const c = curso(q.curso || 'nr6');
-    const alvo = k(q.login || usuario.usuario);
-    if (visao !== 'certificado' || alvo !== k(usuario.usuario)) { if (!mod) throw erro('Somente o moderador do TST vê os treinamentos dos colegas.', 403); }
+    const alvo = k(q.login || usuario.usuario), meu = alvo === k(usuario.usuario);
+    if (visao === 'moderador' && !P.dashboard) throw erro('Você não tem permissão para ver o dashboard do TST.', 403);
+    if (visao === 'usuario' && !P.relatorios) throw erro('Você não tem permissão para ver os relatórios do TST.', 403);
+    if (visao === 'certificado' && (meu ? !(P.certificados || P.treinamentos) : !P.relatorios)) throw erro('Você não tem permissão para ver este certificado.', 403);
     if (visao === 'moderador') {
       const linhas = await linhasModerador(d, c);
       const kpi = { pessoas: linhas.length, concluidos: linhas.filter(l => l.estado === 'concluido').length, andamento: linhas.filter(l => l.estado === 'andamento').length,
         reprovados: linhas.filter(l => l.estado === 'reprovado').length, naoIniciados: linhas.filter(l => l.estado === 'nao-iniciado').length };
       const notas = linhas.filter(l => l.estado === 'concluido').map(l => l.aproveitamento);
       kpi.media = notas.length ? Math.round(notas.reduce((a, b) => a + b, 0) / notas.length) : null;
-      return { curso: publicoCurso(c), kpi, linhas };
+      return { curso: publicoCurso(c), kpi, linhas, restrito: !!regra(d, c).restrito };
     }
     const pessoa = (await auth.listarPublico()).find(u => k(u.usuario) === alvo);
     if (!pessoa) throw erro('Usuário não encontrado.', 404);
@@ -78,13 +111,43 @@ async function consultar(q, usuario) {
     return { curso: publicoCurso(c), nome: pessoa.nome || pessoa.usuario, funcao: rotulo(pessoa), pct: p.pct, acertos: ap ? ap.acertos : null, total: ap ? ap.total : c.prova.length, em: p.concluidoEm, codigo: p.codigo };
   }
   const id = String(q.curso || '');
-  if (id) return andamento(d, usuario, curso(id));
-  const meus = Object.values(CURSOS).map(c => { const login = k(usuario.usuario), p = (d.prog[login] || {})[c.id] || null; return { ...publicoCurso(c), ...resumo(c, p, tentDe(d, login, c.id)) }; });
-  return { cursos: meus, moderador: mod };
+  if (id) { const c = curso(id); if (!P.treinamentos) throw erro('Você não tem permissão para fazer treinamentos.', 403); if (!liberadoPara(d, c, usuario.usuario)) throw semAcesso(); return andamento(d, usuario, c); }
+  // lista: treinamentos liberados para a pessoa; quem só tem "Meus certificados" vê apenas os concluídos
+  const meus = Object.values(CURSOS).map(c => { const login = k(usuario.usuario), p = (d.prog[login] || {})[c.id] || null; return { ...publicoCurso(c), ...resumo(c, p, tentDe(d, login, c.id)) }; })
+    .filter(c => (P.treinamentos && liberadoPara(d, CURSOS[c.id], usuario.usuario)) || (P.certificados && c.estado === 'concluido'));
+  return { cursos: meus, moderador: P.moderador, perm: P };
+}
+
+// Moderador libera o curso: todos com acesso ao módulo, ou só as pessoas marcadas. Quem é marcado ganha o módulo TST automaticamente.
+async function liberarCurso(dados, c, usuario) {
+  if (!permissoes(usuario).liberar) throw erro('Você não tem permissão para liberar cursos.', 403);
+  const restrito = !!dados.restrito;
+  const validos = new Map((await elegiveis()).map(u => [k(u.usuario), u]));
+  const marcados = [...new Set((Array.isArray(dados.usuarios) ? dados.usuarios : []).map(k))].filter(l => validos.has(l)).slice(0, 2000);
+  const novos = []; let mantidos = 0;
+  await loja.alterar(d => {
+    d.lib = d.lib || {};
+    const ant = d.lib[c.id], ja = (ant && ant.usuarios) || {}, mapa = {};
+    for (const l of marcados) { mapa[l] = ja[l] || { por: usuario.usuario, em: agora() }; if (!ja[l]) novos.push(l); }
+    // ao passar de "todos" para "somente selecionados", quem já começou o curso não perde o acesso no meio
+    if (restrito && !(ant && ant.restrito)) for (const l of Object.keys(d.prog || {})) if ((d.prog[l] || {})[c.id] && !mapa[l] && validos.has(l)) { mapa[l] = { por: '(já tinha começado)', em: agora() }; mantidos++; }
+    d.lib[c.id] = { restrito, usuarios: mapa, atualizadoPor: usuario.usuario, atualizadoEm: agora() };
+  });
+  let acessos = 0;
+  if (restrito) for (const l of marcados) {
+    const u = validos.get(l), m = u.modulos || [], add = [];
+    if (!m.includes('*') && !m.includes('tst')) add.push('tst');
+    if (!m.includes('*') && SUBS.some(x => m.includes('tst-' + x)) && !m.includes('tst-treinamentos') && !m.includes('tst-moderador')) add.push('tst-treinamentos');
+    if (add.length && await auth.acrescentarModulos(u.usuario, add)) acessos++;
+  }
+  if (restrito && novos.length) await avisos.notificar('tst', { titulo: `Treinamento liberado: ${c.titulo}`, texto: `${usuario.nome || usuario.usuario} liberou este treinamento para você. Abra o CTA TST, aba Treinamentos, e faça no seu ritmo (${c.cargaMin} min). Nota mínima ${c.notaMinima}%.`, para: novos, de: usuario }).catch(() => {});
+  return { ok: true, restrito, liberados: marcados.length, novos: novos.length, mantidos, acessosCriados: acessos };
 }
 
 async function acao(dados, usuario) {
   const a = String(dados.acao || ''), c = curso(dados.curso || 'nr6'), login = k(usuario.usuario);
+  if (a === 'liberar') return liberarCurso(dados, c, usuario);
+  { const P = permissoes(usuario); if (!P.treinamentos) throw erro('Você não tem permissão para fazer treinamentos.', 403); if (!liberadoPara(await loja.ler(), c, login)) throw semAcesso(); }
   const minha = d => ((d.prog[login] = d.prog[login] || {})[c.id] = (d.prog[login][c.id] || novoProg()));
   if (a === 'salvar') {
     const modulo = Math.min(Math.max(parseInt(dados.modulo, 10) || 1, 1), c.modulos.length + 1);
@@ -113,7 +176,8 @@ async function acao(dados, usuario) {
   if (a === 'responder') {
     const q = parseInt(dados.q, 10), i = parseInt(dados.i, 10);
     if (!Number.isInteger(q) || q < 0 || q >= c.prova.length || !Number.isInteger(i) || i < 0 || i >= c.prova[q].o.length) throw erro('Resposta inválida.');
-    return loja.alterar(d => {
+    let concluiu = false;
+    const saidaR = await loja.alterar(d => {
       const p = minha(d);
       if (!p.prova || p.concluidoEm) throw erro('Inicie a avaliação final.', 409);
       const rs = p.prova.respostas, item = c.prova[q];
@@ -124,7 +188,7 @@ async function acao(dados, usuario) {
         const acertos = rs.filter(r => r.ok).length, pct = pctDe(acertos, c.prova.length), aprovado = pct >= c.notaMinima, em = agora();
         p.prova.fim = em;
         (d.tentativas = d.tentativas || []).push({ login, curso: c.id, em, acertos, total: c.prova.length, pct, aprovado, segundos: Math.max(1, Math.round((Date.parse(em) - Date.parse(p.prova.inicio)) / 1000)) });
-        if (aprovado) { p.concluidoEm = em; p.pct = pct; p.codigo = codigoDe(login, c.id, em); d.cert[`${login}:${c.id}`] = { codigo: p.codigo, em, pct }; }
+        if (aprovado) { concluiu = true; p.concluidoEm = em; p.pct = pct; p.codigo = codigoDe(login, c.id, em); d.cert[`${login}:${c.id}`] = { codigo: p.codigo, em, pct }; }
         else p.prova = { ...p.prova, falhou: true };
       }
       if (rs.length === c.prova.length) {
@@ -133,8 +197,13 @@ async function acao(dados, usuario) {
       }
       return saida;
     });
+    if (concluiu) {
+      const r = saidaR.resultado || {};
+      avisos.notificar('tst', { titulo: `${usuario.nome || usuario.usuario} concluiu: ${c.titulo}`, texto: `Aproveitamento ${r.pct}% (${r.acertos}/${r.total}). Veja no Dashboard do CTA TST e baixe o certificado.`, para: await moderadores(), de: usuario }).catch(() => {});
+    }
+    return saidaR;
   }
   throw erro('Ação desconhecida.');
 }
 
-module.exports = { consultar, acao, ehModerador, CURSOS };
+module.exports = { consultar, acao, ehModerador, permissoes, CURSOS };

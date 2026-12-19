@@ -98,5 +98,55 @@ test('só o moderador vê o dashboard, os relatórios e os certificados dos outr
 
 test('só o CTA Administrador concede a permissão de moderador do TST', async () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'auth.js'), 'utf8');
-  assert.match(src, /soAdmin = m => .*tst-moderador/);
+  assert.match(src, /soAdmin = m => .*startsWith\('tst-'\)/);   // todas as marcas "tst-..." só o administrador concede
+});
+
+test('permissões por área: cadastro antigo vê treinamentos e certificados; marcas específicas limitam', async () => {
+  assert.deepEqual(tst.permissoes(ana), { treinamentos: true, certificados: true, dashboard: false, relatorios: false, liberar: false, moderador: false });
+  const so = tst.permissoes(U('x', 'X', ['tst', 'tst-dashboard']));
+  assert.equal(so.dashboard, true); assert.equal(so.treinamentos, false); assert.equal(so.certificados, false);
+  assert.equal(tst.permissoes(carla).liberar, true);
+  const semTrein = U('y', 'Y', ['tst', 'tst-certificados']);
+  await assert.rejects(() => tst.consultar({ curso: 'nr6' }, semTrein), /permissão/);
+  await assert.rejects(() => tst.consultar({ visao: 'moderador', curso: 'nr6' }, ana), /permissão/);
+  const d = await tst.consultar({}, semTrein); assert.equal(d.cursos.length, 0);   // sem certificado concluído, não há o que listar
+});
+
+test('liberar curso: só quem tem a permissão; marcados ganham o módulo e quem não foi marcado perde o curso', async () => {
+  await assert.rejects(() => tst.acao({ acao: 'liberar', curso: 'nr6', restrito: true, usuarios: ['dora'] }, ana), /permissão/);
+  const r = await tst.acao({ acao: 'liberar', curso: 'nr6', restrito: true, usuarios: ['dora', 'fantasma'] }, carla);
+  assert.equal(r.liberados, 1); assert.equal(r.novos, 1);
+  assert.ok(r.mantidos >= 1);   // Ana e Beto já tinham começado: não perdem o acesso no meio
+  const dora = (await auth.listarPublico()).find(u => u.usuario === 'dora');
+  assert.ok(dora.modulos.includes('tst'), 'Dora ganha o módulo TST automaticamente');
+  const doraU = U('dora', 'Dora', dora.modulos);
+  assert.equal((await tst.consultar({}, doraU)).cursos.length, 1);
+  const lib = await tst.consultar({ visao: 'liberacao', curso: 'nr6' }, carla);
+  assert.equal(lib.restrito, true); assert.equal(lib.pessoas.find(p => p.login === 'dora').liberado, true);
+  const dash = await tst.consultar({ visao: 'moderador', curso: 'nr6' }, carla);
+  assert.ok(dash.linhas.some(l => l.login === 'dora'));
+  const novo = U('erik', 'Erik', ['tst']);
+  assert.equal((await tst.consultar({}, novo)).cursos.length, 0);
+  await assert.rejects(() => tst.consultar({ curso: 'nr6' }, novo), /liberado/);
+  await assert.rejects(() => tst.acao({ acao: 'salvar', curso: 'nr6', modulo: 1, feitos: [1] }, novo), /liberado/);
+  await tst.acao({ acao: 'liberar', curso: 'nr6', restrito: false, usuarios: [] }, carla);
+  assert.equal((await tst.consultar({}, novo)).cursos.length, 1);
+});
+
+test('avisos: quem recebe o curso é avisado; ao concluir o aviso vai só ao moderador', async () => {
+  const avisos = require('../lib/avisos');
+  const pend = async u => (await avisos.pendentes(u)).itens.filter(a => a.tipo === 'tst');
+  // Dora foi liberada no teste anterior: tem o alerta do curso e ele aponta o módulo tst
+  const dora = (await auth.listarPublico()).find(u => u.usuario === 'dora');
+  const a = await pend(U('dora', 'Dora', dora.modulos));
+  assert.equal(a.length, 1); assert.equal(a[0].modulo, 'tst'); assert.match(a[0].titulo, /liberado/i);
+  assert.equal((await pend(ana)).length, 0, 'quem não foi marcado não recebe aviso');
+  // Dora conclui: o aviso de conclusão vai só para Carla (moderadora)
+  const doraU = U('dora', 'Dora', dora.modulos);
+  await salvar(doraU, { modulo: 5, aba: 'aula', feitos: [1, 2, 3, 4, 5], tempo: 600, quando: Date.now() });
+  await tst.acao({ acao: 'prova-iniciar', curso: 'nr6' }, doraU);
+  for (let q = 0; q < nr6.prova.length; q++) await tst.acao({ acao: 'responder', curso: 'nr6', q, i: nr6.prova[q].c }, doraU);
+  await new Promise(r => setTimeout(r, 50));
+  const m = await pend(carla); assert.ok(m.some(x => /concluiu/.test(x.titulo) && /Dora/.test(x.titulo)));
+  assert.equal((await pend(ana)).some(x => /concluiu/.test(x.titulo)), false);
 });

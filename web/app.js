@@ -1381,7 +1381,12 @@
     if (souAdmin && !opc.cliente && linha.querySelector('input[value="tst"]')) {
       subTst = document.createElement('div'); subTst.className = 'acessos-sub';
       subTst.innerHTML = '<span class="rot-sub">🦺 TST:</span>';
-      subTst.appendChild(chip('tst-moderador', '📊 Moderador (dashboard, relatórios e certificados de todos)', 'chip-todos'));
+      subTst.appendChild(chip('tst-treinamentos', '📚 Treinamentos (fazer os cursos liberados)'));
+      subTst.appendChild(chip('tst-certificados', '🎓 Meus certificados'));
+      subTst.appendChild(chip('tst-dashboard', '📊 Dashboard (ver todos)'));
+      subTst.appendChild(chip('tst-relatorios', '📄 Relatórios e certificados de todos'));
+      subTst.appendChild(chip('tst-liberar', '🔓 Liberar curso para pessoas'));
+      subTst.appendChild(chip('tst-moderador', '⭐ Moderador do CTA TST (só neste módulo: tudo isso + avisos de conclusão)', 'chip-todos'));
       raiz.appendChild(subTst);
     }
     let subTeam = null;
@@ -1418,7 +1423,7 @@
       raiz.querySelectorAll('.chip-mod').forEach(c => c.classList.toggle('marcado', c.querySelector('input').checked));
       sub.classList.toggle('oculto', !cb('hub').checked);
       if (subTeam) subTeam.classList.toggle('oculto', !cb('field').checked);
-      if (subTst) { const t = cb('tst'); subTst.classList.toggle('oculto', !t.checked); if (!t.checked) cb('tst-moderador').checked = false; }
+      if (subTst) { const t = cb('tst'); subTst.classList.toggle('oculto', !t.checked); if (!t.checked) ['moderador', 'treinamentos', 'certificados', 'dashboard', 'relatorios', 'liberar'].forEach(x => { cb('tst-' + x).checked = false; }); }
       if (subFb) { const fb = cb('feedback'); subFb.classList.toggle('oculto', !(fb && fb.checked)); if (fb && !fb.checked) cb('feedback-gestao').checked = false; }
       sub2.classList.toggle('oculto', !cb('hub').checked || !cb('hub-impl').checked);
       const todos = cb('impl-todos').checked;
@@ -5692,7 +5697,10 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
     try { TS.dados = await tsGet({}); tsGravar('lista', TS.dados); }
     catch (e) { TS.dados = e.status ? null : tsLer('lista', null); if (!TS.dados) tsMsg(e.message, true); else tsMsg('Sem conexão: mostrando o que está guardado neste aparelho.'); }
     TS.mod = !!(TS.dados && TS.dados.moderador);
-    $('#tst-abas [data-tst="dashboard"]').classList.toggle('oculto', !TS.mod);
+    const P = TS.perm = (TS.dados && TS.dados.perm) || { treinamentos: true, certificados: true };
+    const vis = { treinamentos: !!P.treinamentos, certificados: !!P.certificados || !!P.treinamentos, dashboard: !!P.dashboard, liberar: !!P.liberar };
+    Object.entries(vis).forEach(([a, v]) => $(`#tst-abas [data-tst="${a}"]`).classList.toggle('oculto', !v));
+    if (!vis[TS.aba]) TS.aba = Object.keys(vis).find(a => vis[a]) || 'treinamentos';
     abaTST(TS.aba);
   }
   async function abaTST(aba) {
@@ -5700,7 +5708,40 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
     document.querySelectorAll('#tst-abas .tst-aba').forEach(b => b.classList.toggle('ativa', b.dataset.tst === aba));
     const c = $('#tst-conteudo'); if (!TS.dados) { c.innerHTML = '<div class="tm-nada">Carregando…</div>'; return; }
     if (aba === 'dashboard') { c.innerHTML = '<div class="tm-nada">Carregando o dashboard…</div>'; try { TS.dash = await tsGet({ visao: 'moderador', curso: 'nr6' }); tsMsg(''); } catch (e) { tsMsg(e.message, true); return; } c.innerHTML = htmlTstDash(); return; }
+    if (aba === 'liberar') { c.innerHTML = '<div class="tm-nada">Carregando a lista de pessoas…</div>'; try { TS.lib = await tsGet({ visao: 'liberacao', curso: 'nr6' }); TS.libSel = new Set(TS.lib.pessoas.filter(x => x.liberado).map(x => x.login)); TS.libBusca = ''; TS.libRestrito = TS.lib.atualizadoEm ? !!TS.lib.restrito : true; tsMsg(''); } catch (e) { tsMsg(e.message, true); return; } c.innerHTML = htmlTstLiberar(); return; }
     c.innerHTML = aba === 'certificados' ? htmlTstCerts() : htmlTstLista();
+  }
+  // Liberar curso: o moderador marca quem precisa fazer; a pessoa recebe o alerta e o curso aparece na aba Treinamentos
+  function tsPessoasLib() {
+    const q = (TS.libBusca || '').trim().toLowerCase();
+    return TS.lib.pessoas.filter(x => !q || (x.nome + ' ' + x.login + ' ' + x.funcao).toLowerCase().includes(q));
+  }
+  function tsListaLib() {
+    const l = tsPessoasLib();
+    if (!l.length) return '<div class="tm-nada">Ninguém encontrado com essa busca.</div>';
+    return l.map(x => `<label class="tst-lib-p${TS.libSel.has(x.login) ? ' marcado' : ''}"><input type="checkbox" data-tst-lib="${esc(x.login)}" ${TS.libSel.has(x.login) ? 'checked' : ''}>
+      <span class="tst-lib-n"><b>${esc(x.nome)}</b><small>${esc(x.funcao)} · ${esc(x.login)}</small></span>${x.estado !== 'nao-iniciado' ? tsEtq(x.estado) : x.liberado ? '<span class="tst-etq ou">Liberado</span>' : ''}</label>`).join('');
+  }
+  function htmlTstLiberar() {
+    const L = TS.lib, c = L.curso;
+    return `<div class="tst-dash"><div class="tst-tit2">🔓 Liberar curso para: <small>${esc(c.titulo)}</small></div>
+      <div class="tst-lib-modo"><label><input type="radio" name="tst-modo" value="1" ${TS.libRestrito ? 'checked' : ''}> <b>Somente as pessoas que eu marcar</b></label>
+        <label><input type="radio" name="tst-modo" value="0" ${TS.libRestrito ? '' : 'checked'}> Todos que têm o módulo CTA TST</label></div>
+      <div id="tst-lib-area" class="${TS.libRestrito ? '' : 'oculto'}">
+        <div class="tst-barra"><input id="tst-lib-busca" type="search" placeholder="Buscar por nome, login ou função" value="${esc(TS.libBusca || '')}">
+          <button type="button" class="btn-hub tst-btn sec" data-tst-libacao="todos">Marcar os da lista</button><button type="button" class="btn-hub tst-btn sec" data-tst-libacao="limpar">Limpar</button></div>
+        <div class="tst-lib-cont"><b id="tst-lib-n">${TS.libSel.size}</b> pessoa(s) marcada(s)</div>
+        <div id="tst-lib-lista" class="tst-lib-lista">${tsListaLib()}</div></div>
+      <div class="tst-acoes" style="margin-top:12px"><button type="button" class="btn-hub tst-btn" data-tst-libacao="confirmar">✅ Confirmar liberação</button></div>
+      <p class="tst-lib-nota">Quem for marcado recebe um alerta e já fica com o curso liberado na aba Treinamentos (o acesso ao módulo é dado automaticamente). Ao concluir, o aviso vai só para o moderador. Desmarcar uma pessoa tira o curso dela.${L.atualizadoEm ? ` Última liberação: ${tsData(L.atualizadoEm)}.` : ''}</p></div>`;
+  }
+  async function tsConfirmarLiberacao() {
+    const btn = document.querySelector('[data-tst-libacao="confirmar"]'); if (btn) btn.disabled = true;
+    try {
+      const r = await tsPost({ acao: 'liberar', curso: 'nr6', restrito: !!TS.libRestrito, usuarios: [...TS.libSel] });
+      tsMsg(r.restrito ? `Liberado para ${r.liberados} pessoa(s). ${r.novos} receberam o alerta agora${r.mantidos ? `; ${r.mantidos} que já tinham começado continuam com acesso` : ''}.` : 'Curso liberado para todos que têm o módulo CTA TST.');
+      TS.lib = await tsGet({ visao: 'liberacao', curso: 'nr6' }); TS.libSel = new Set(TS.lib.pessoas.filter(x => x.liberado).map(x => x.login)); $('#tst-conteudo').innerHTML = htmlTstLiberar();
+    } catch (e) { tsMsg(e.message, true); if (btn) btn.disabled = false; }
   }
   const tsData = iso => iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
   const tsEtq = est => { const [t, k] = TS_ST[est] || [est, 'cinza']; return `<span class="tst-etq ${k}">${t}</span>`; };
@@ -5749,8 +5790,8 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
       <div class="tst-barra">
         <select id="tst-filtro" aria-label="Situação"><option value="">Todas as situações</option>${Object.entries(TS_ST).map(([v, [t]]) => `<option value="${v}"${TS.filtro === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
         <input id="tst-busca" type="search" placeholder="Buscar por nome ou função" value="${esc(TS.busca)}">
-        <button type="button" class="btn-hub tst-btn sec" data-tst-exp="geral">📄 Relatório geral (PDF)</button>
-        <button type="button" class="btn-hub tst-btn sec" data-tst-exp="csv">📊 Planilha (CSV)</button></div>
+        ${TS.perm && TS.perm.relatorios ? `<button type="button" class="btn-hub tst-btn sec" data-tst-exp="geral">📄 Relatório geral (PDF)</button>
+        <button type="button" class="btn-hub tst-btn sec" data-tst-exp="csv">📊 Planilha (CSV)</button>` : ''}</div>
       <div class="tst-tabela-r"><table class="tst-tabela"><thead><tr><th>Colaborador</th><th>Função</th><th>Situação</th><th>Módulos</th><th>Aproveitamento</th><th>Tent.</th><th>Conclusão</th><th></th></tr></thead><tbody id="tst-corpo">${tsCorpo()}</tbody></table></div></div>`;
   }
   function tsCorpo() {
@@ -5793,6 +5834,19 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
     else if (b.dataset.tstCertpng) tsBaixarCert(b.dataset.tstCertpng, 'nr6', 'png');
     else if (b.dataset.tstExp) tsExportar(b.dataset.tstExp);
     else if (b.hasAttribute('data-tst-voltar')) abaTST('dashboard');
+  });
+  document.addEventListener('input', e => { if (e.target.id === 'tst-lib-busca') { TS.libBusca = e.target.value; $('#tst-lib-lista').innerHTML = tsListaLib(); } });
+  document.addEventListener('change', e => {
+    const c = e.target.closest('#tela-tst [data-tst-lib]');
+    if (c) { c.checked ? TS.libSel.add(c.dataset.tstLib) : TS.libSel.delete(c.dataset.tstLib); c.closest('.tst-lib-p').classList.toggle('marcado', c.checked); $('#tst-lib-n').textContent = TS.libSel.size; }
+    if (e.target.name === 'tst-modo') { TS.libRestrito = e.target.value === '1'; $('#tst-lib-area').classList.toggle('oculto', !TS.libRestrito); }
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#tela-tst [data-tst-libacao]'); if (!b) return;
+    const a = b.dataset.tstLibacao;
+    if (a === 'todos') { tsPessoasLib().forEach(x => TS.libSel.add(x.login)); $('#tst-lib-lista').innerHTML = tsListaLib(); $('#tst-lib-n').textContent = TS.libSel.size; }
+    else if (a === 'limpar') { TS.libSel.clear(); $('#tst-lib-lista').innerHTML = tsListaLib(); $('#tst-lib-n').textContent = 0; }
+    else if (a === 'confirmar') tsConfirmarLiberacao();
   });
   document.addEventListener('input', e => { if (e.target.id === 'tst-busca') { TS.busca = e.target.value; const c = $('#tst-corpo'); if (c) c.innerHTML = tsCorpo(); } });
   document.addEventListener('change', e => { if (e.target.id === 'tst-filtro') { TS.filtro = e.target.value; const c = $('#tst-corpo'); if (c) c.innerHTML = tsCorpo(); } });

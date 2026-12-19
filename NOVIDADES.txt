@@ -1,3 +1,3 @@
-CTA V.230
+CTA V.231
 
-Novos níveis Gestor, Gestor TST e Auxiliar administrativo; cartão do Técnico igual ao do Líder; CTA TST sem subtítulo
+CTA TST: permissões por área, liberar curso para pessoas com alerta e moderador só do módulo
