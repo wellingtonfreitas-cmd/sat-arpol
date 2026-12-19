@@ -2153,3 +2153,6 @@ html.tema-claro .tst-curso { background: #fff; }
 .tst-lib-p.marcado { border-color: #1d8ae8; background: rgba(29,138,232,.08); } .tst-lib-p input { width: 18px; height: 18px; flex: none; }
 .tst-lib-n { flex: 1; min-width: 0; display: grid; } .tst-lib-n small { color: var(--suave); font-size: 11.5px; }
 .tst-lib-nota { font-size: 12px; color: var(--suave); margin: 10px 0 0; }
+
+.cad-barra { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 8px; font-size: 12px; color: var(--suave); }
+.cad-barra button:disabled { opacity: .45; cursor: default; }

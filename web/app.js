@@ -1521,7 +1521,7 @@
     try { desenharKpisMod(); } catch {}
     const q = semAcentoMod($('#cad-busca').value);
     const box = $('#lista-usuarios'); box.innerHTML = '';
-    const ordem = [...usuariosMod].sort((a, b) => ORDEM_NIVEL.indexOf(a.nivel) - ORDEM_NIVEL.indexOf(b.nivel) || String(a.nome || a.usuario).localeCompare(String(b.nome || b.usuario), 'pt-BR'));
+    const ordem = [...usuariosMod].sort((a, b) => String(a.nome || a.usuario).localeCompare(String(b.nome || b.usuario), 'pt-BR', { sensitivity: 'base' }) || String(a.usuario).localeCompare(String(b.usuario), 'pt-BR'));
     let n = 0, totalAtivos = 0;
     for (const u of ordem) {
       if (u.ativo && !u.bloqueado && (souAdmin || podeMexer(u) || u.usuario === meuUsuario)) totalAtivos++;
@@ -1638,7 +1638,7 @@
         const meta = document.createElement('span'); meta.className = 'cad-meta';
         meta.innerHTML = `<span class="cad-nivel nv-${esc(u.nivel)}">${esc(nomeNivel(u.nivel))}</span>${chefe ? `<span class="cad-chefe">Gestor: ${esc(chefe.nome || chefe.usuario)}</span>` : ''}`;
         cab.append(meta, tg); l.append(cab, det);
-        const abrir = on => { l.classList.toggle('aberto', on); tg.title = on ? 'Recolher opções' : 'Mostrar opções'; if (on) CAD_ABERTOS.add(u.usuario); else CAD_ABERTOS.delete(u.usuario); };
+        const abrir = on => { l.classList.toggle('aberto', on); tg.title = on ? 'Recolher opções' : 'Mostrar opções'; if (on) CAD_ABERTOS.add(u.usuario); else CAD_ABERTOS.delete(u.usuario); const rb = $('#cad-recolher'); if (rb) rb.disabled = !CAD_ABERTOS.size; };
         abrir(CAD_ABERTOS.has(u.usuario));
         cab.addEventListener('click', () => abrir(!l.classList.contains('aberto'))); }
       box.appendChild(l);
@@ -1651,6 +1651,7 @@
       if (q) { info.innerHTML = `Mostrando ${n} de ${totalAtivos} cadastros ativos · filtro “${esc($('#cad-busca').value)}” <button type="button">Limpar filtro</button>`;
         info.querySelector('button').onclick = () => { $('#cad-busca').value = ''; desenharUsuarios(); }; }
     }
+    { const ct = $('#cad-contagem'); if (ct) ct.textContent = `${n} cadastro${n === 1 ? '' : 's'} · ordem alfabética`; const rb = $('#cad-recolher'); if (rb) rb.disabled = !CAD_ABERTOS.size; }
     desenharDesativados();
     desenharBloqueados();
     preencherNovo();
@@ -1670,6 +1671,7 @@
   }, 30_000);
   const semAcentoMod = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
   $('#cad-busca').addEventListener('input', () => desenharUsuarios());
+  $('#cad-recolher').addEventListener('click', () => { CAD_ABERTOS.clear(); desenharUsuarios(); });
 
   // Aba "Bloqueados": contas bloqueadas por senha errada e pedidos de "Esqueci minha senha"
   function desenharBloqueados() {
