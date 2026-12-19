@@ -66,7 +66,7 @@
       texto(x, r, bx + cw / 2, y + 40, { tam: 20, peso: '700', cor: CINZA, alinhar: 'center', espaco: 2 });
       texto(x, v, bx + cw / 2, y + 90, { tam: i === 2 ? 34 : 44, peso: '800', cor: AZUL, alinhar: 'center' });
     });
-    texto(x, 'ARPOL Conforto Térmico', W / 2, H - 100, { tam: 22, cor: CINZA, alinhar: 'center', espaco: 3 });
+    texto(x, 'ARPOL', W / 2, H - 100, { tam: 22, cor: CINZA, alinhar: 'center', espaco: 3 });
     return c;
   }
 
@@ -125,7 +125,7 @@
         texto(x, minutos(t.segundos), 740, y, { tam: 24 }); texto(x, t.aprovado ? 'Aprovado' : 'Reprovado', 940, y, { tam: 24, peso: '700', cor: t.aprovado ? '#16a34a' : '#c0392b' }); y += 46;
       });
     }
-    texto(x, 'ARPOL Conforto Térmico • TST', W / 2, H - 60, { tam: 20, cor: CINZA, alinhar: 'center', espaco: 2 });
+    texto(x, 'ARPOL • TST', W / 2, H - 60, { tam: 20, cor: CINZA, alinhar: 'center', espaco: 2 });
     return c;
   }
 
@@ -157,7 +157,7 @@
         texto(x, String(l.tentativas), 1040, y, { tam: 21 }); texto(x, l.concluiu ? dataBR(l.concluiu) : '—', 1110, y, { tam: 21 });
         x.fillStyle = '#e3e9f3'; x.fillRect(60, y + 14, W - 120, 1.5); y += 52;
       }
-      texto(x, 'ARPOL Conforto Térmico • TST', W / 2, H - 50, { tam: 18, cor: CINZA, alinhar: 'center', espaco: 2 });
+      texto(x, 'ARPOL • TST', W / 2, H - 50, { tam: 18, cor: CINZA, alinhar: 'center', espaco: 2 });
       paginas.push(c);
     }
     return paginas;

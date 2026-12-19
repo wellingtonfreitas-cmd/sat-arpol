@@ -1,11 +1,11 @@
-// Treinamento NR-06 EAD (EPI e EPC) — ARPOL Conforto Térmico.
+// Treinamento NR-06 EAD (EPI e EPC) — ARPOL.
 // Conteúdo das aulas e do "Vamos praticar": web/tst/treinamento.html (o gabarito de lá é só de treino).
 // A AVALIAÇÃO FINAL fica aqui: as respostas certas nunca vão para o navegador antes de a pessoa responder.
 module.exports = {
   id: 'nr6',
   titulo: 'Treinamento NR-06 EAD',
   subtitulo: 'Equipamento de Proteção Individual e Coletiva (EPI/EPC)',
-  empresa: 'ARPOL Conforto Térmico',
+  empresa: 'ARPOL',
   cargaMin: 30,          // carga horária planejada, como no curso original
   notaMinima: 70,        // % para aprovação e emissão do certificado
   modulos: ['Fundamentos: EPI, EPC e Normas', 'Hierarquia de Controle e Obrigações Legais', 'Auditiva, Respiratória e Olhos/Rosto', 'Mãos, Pés, Cabeça, Vestimenta e Cinto', 'Higienização, Conservação e Cultura'],
