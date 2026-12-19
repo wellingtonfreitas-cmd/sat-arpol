@@ -7,11 +7,11 @@ const db = require('./db');
 
 const DATA = process.env.SAT_DATA_DIR || path.join(__dirname, '..', 'data');
 // Equipe de campo: técnico e as funções abaixo têm o mesmo acesso (não gerenciam cadastros)
-const CAMPO = ['lider', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente', 'auxiliar'];
+const CAMPO = ['gestor', 'gestor-tst', 'lider', 'tecnico', 'mecanico-especialista', 'mecanico', 'meio-oficial', 'assistente', 'auxiliar', 'auxiliar-administrativo'];
 // Cliente: só visualiza o que for liberado; não altera nada e não usa o CyberBot
 const NIVEIS = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor', ...CAMPO, 'cliente'];
-const ROTULO = { admin: 'CTA Administrador', diretor: 'Diretor', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', lider: 'Líder', tecnico: 'Técnico',
-  'mecanico-especialista': 'Mecânico Especialista', mecanico: 'Mecânico de Ref.', 'meio-oficial': '1/2 Oficial de Ref.', assistente: 'Assistente', auxiliar: 'Auxiliar', cliente: 'Cliente' };
+const ROTULO = { admin: 'CTA Administrador', diretor: 'Diretor', gerente: 'Gerente', coordenador: 'Coordenador', supervisor: 'Supervisor', gestor: 'Gestor', 'gestor-tst': 'Gestor TST', lider: 'Líder', tecnico: 'Técnico',
+  'mecanico-especialista': 'Mecânico Especialista', mecanico: 'Mecânico de Ref.', 'meio-oficial': '1/2 Oficial de Ref.', assistente: 'Assistente', auxiliar: 'Auxiliar', 'auxiliar-administrativo': 'Auxiliar administrativo', cliente: 'Cliente' };
 
 // Onde guardar: 1) tabela "conexoes"; 2) se ela não existir, uma linha da tabela "implantacoes" (sempre existe);
 // 3) sem banco, arquivo local. O arquivo do servidor do Render é apagado a cada publicação, então só serve sem banco.
