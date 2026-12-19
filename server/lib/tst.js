@@ -22,7 +22,8 @@ function permissoes(u) {
 }
 // Liberação de cursos: sem lista (padrão) todos que têm o módulo veem o curso; com "somente selecionados", só quem o moderador marcou.
 const regra = (d, c) => (d.lib || {})[c.id] || { restrito: false, usuarios: {} };
-const liberadoPara = (d, c, login) => !regra(d, c).restrito || !!regra(d, c).usuarios[k(login)];
+// o moderador do TST sempre pode abrir o curso (para conferir), mesmo quando ele está liberado só para algumas pessoas
+const liberadoPara = (d, c, u) => ehModerador(u) || !regra(d, c).restrito || !!regra(d, c).usuarios[k(u.usuario)];
 const semAcesso = () => erro('Este treinamento não está liberado para você. Fale com o moderador do TST.', 403);
 const curso = id => CURSOS[String(id || '')] || (() => { throw erro('Treinamento não encontrado.', 404); })();
 const publicoCurso = c => ({ id: c.id, titulo: c.titulo, subtitulo: c.subtitulo, empresa: c.empresa, cargaMin: c.cargaMin, notaMinima: c.notaMinima, modulos: c.modulos, totalPerguntas: c.prova.length });
@@ -111,10 +112,10 @@ async function consultar(q, usuario) {
     return { curso: publicoCurso(c), nome: pessoa.nome || pessoa.usuario, funcao: rotulo(pessoa), pct: p.pct, acertos: ap ? ap.acertos : null, total: ap ? ap.total : c.prova.length, em: p.concluidoEm, codigo: p.codigo };
   }
   const id = String(q.curso || '');
-  if (id) { const c = curso(id); if (!P.treinamentos) throw erro('Você não tem permissão para fazer treinamentos.', 403); if (!liberadoPara(d, c, usuario.usuario)) throw semAcesso(); return andamento(d, usuario, c); }
+  if (id) { const c = curso(id); if (!P.treinamentos) throw erro('Você não tem permissão para fazer treinamentos.', 403); if (!liberadoPara(d, c, usuario)) throw semAcesso(); return andamento(d, usuario, c); }
   // lista: treinamentos liberados para a pessoa; quem só tem "Meus certificados" vê apenas os concluídos
   const meus = Object.values(CURSOS).map(c => { const login = k(usuario.usuario), p = (d.prog[login] || {})[c.id] || null; return { ...publicoCurso(c), ...resumo(c, p, tentDe(d, login, c.id)) }; })
-    .filter(c => (P.treinamentos && liberadoPara(d, CURSOS[c.id], usuario.usuario)) || (P.certificados && c.estado === 'concluido'));
+    .filter(c => (P.treinamentos && liberadoPara(d, CURSOS[c.id], usuario)) || (P.certificados && c.estado === 'concluido'));
   return { cursos: meus, moderador: P.moderador, perm: P };
 }
 
@@ -147,7 +148,7 @@ async function liberarCurso(dados, c, usuario) {
 async function acao(dados, usuario) {
   const a = String(dados.acao || ''), c = curso(dados.curso || 'nr6'), login = k(usuario.usuario);
   if (a === 'liberar') return liberarCurso(dados, c, usuario);
-  { const P = permissoes(usuario); if (!P.treinamentos) throw erro('Você não tem permissão para fazer treinamentos.', 403); if (!liberadoPara(await loja.ler(), c, login)) throw semAcesso(); }
+  { const P = permissoes(usuario); if (!P.treinamentos) throw erro('Você não tem permissão para fazer treinamentos.', 403); if (!liberadoPara(await loja.ler(), c, usuario)) throw semAcesso(); }
   const minha = d => ((d.prog[login] = d.prog[login] || {})[c.id] = (d.prog[login][c.id] || novoProg()));
   if (a === 'salvar') {
     const modulo = Math.min(Math.max(parseInt(dados.modulo, 10) || 1, 1), c.modulos.length + 1);

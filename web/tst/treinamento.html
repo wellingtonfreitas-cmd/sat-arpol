@@ -108,6 +108,7 @@ main > div { animation: surge .4s ease both; }
 .hot-leg li.on { background: rgba(229,50,45,.16); border-color: #e5322d; } .hot-leg li.on b { background: #e5322d; color: #fff; }
 .hot-fonte { font-size: 11px; color: var(--suave); margin: 6px 0 0; }
 @media (max-width: 640px) { .hot { grid-template-columns: 1fr; } }
+.bx.v { margin: 12px 0; border-color: rgba(52,211,153,.55); background: rgba(52,211,153,.1); }
 </style>
 </head>
 <body>
@@ -366,6 +367,7 @@ main > div { animation: surge .4s ease both; }
       <h1>Missão NR-06: Equipamentos de Proteção Individual e Coletiva</h1>
       <p class="suave" style="margin:4px 0 0"></p></div><img class="hero-img" src="img/nr6-placa.webp" alt="NR 6"></div>`));
     raiz.querySelector('p').textContent = `Bem-vindo(a), ${S.nome}. Complete os ${total()} módulos com aulas guiadas e o Vamos praticar, faça a avaliação final (nota mínima ${c.notaMinima}%) e receba o seu certificado. Se parar por qualquer motivo, é só voltar: você continua de onde parou.`;
+    if (concluido) raiz.append(el(`<div class="bx v"><b>✅ Treinamento concluído e aprovado.</b> Ele fica aberto para consulta: você pode rever as aulas e refazer o Vamos praticar quando quiser. A avaliação final não pode ser refeita, e o seu certificado continua disponível.</div>`));
     const acoes = el('<div class="acoes"></div>');
     if (concluido) acoes.append(botao('🎓 Ver certificado', 'btn', certificado));
     else if (todos) acoes.append(botao('📝 Fazer a avaliação final', 'btn', prova));
@@ -381,7 +383,7 @@ main > div { animation: surge .4s ease both; }
     });
     const pronta = todos || concluido;
     const f = el(`<button class="cartao mod ${concluido ? 'feito' : ''} ${pronta ? '' : 'trava'}" ${pronta ? '' : 'disabled'}><span class="ic">${concluido ? '🎓' : pronta ? '📝' : '🔒'}</span>
-      <span><span class="etq ouro">Avaliação final</span><span class="suave pequeno">10 questões</span><br><b>Avaliação certificadora NR-06</b><br><span class="suave pequeno">Nota mínima ${c.notaMinima}% para liberar o certificado em PDF.${concluido ? ` Concluído com ${r.aproveitamento}%.` : ''}</span></span></button>`);
+      <span><span class="etq ouro">Avaliação final</span><span class="suave pequeno">10 questões</span><br><b>Avaliação certificadora NR-06</b><br><span class="suave pequeno">${concluido ? `Aprovado com ${r.aproveitamento}%. A avaliação não pode ser refeita; toque para ver o certificado.` : `Nota mínima ${c.notaMinima}% para liberar o certificado em PDF.`}</span></span></button>`);
     if (pronta) f.onclick = concluido ? certificado : prova; g.append(f);
     raiz.append(g); tela(raiz);
   }

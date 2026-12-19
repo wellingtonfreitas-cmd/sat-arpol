@@ -66,6 +66,18 @@ test('reprovado não ganha certificado e pode refazer; aprovado conclui com cód
   assert.equal(c.nome, 'Ana Souza'); assert.equal(c.pct, 70); assert.equal(c.codigo, fim.resultado.codigo);
 });
 
+test('depois de aprovado a pessoa não refaz a avaliação, mas continua vendo o curso e salvando as atividades', async () => {
+  const antes = await tst.consultar({ curso: 'nr6' }, ana);
+  assert.equal(antes.resumo.estado, 'concluido');
+  const r = await tst.acao({ acao: 'prova-iniciar', curso: 'nr6' }, ana);
+  assert.equal(r.concluido, true);
+  await assert.rejects(() => tst.acao({ acao: 'responder', curso: 'nr6', q: 0, i: 0 }, ana), /Inicie a avaliação/);
+  await tst.acao({ acao: 'salvar', curso: 'nr6', modulo: 2, aba: '2a', feitos: [1, 2], tempo: 5, quando: Date.now() }, ana);
+  const depois = await tst.consultar({ curso: 'nr6' }, ana);
+  assert.equal(depois.resumo.estado, 'concluido'); assert.equal(depois.resumo.tentativas, antes.resumo.tentativas); assert.equal(depois.resumo.aproveitamento, antes.resumo.aproveitamento);
+  assert.equal(depois.resumo.codigo, antes.resumo.codigo);
+});
+
 test('responder duas vezes a mesma questão não muda o resultado (reenvio após queda de internet)', async () => {
   await todosModulos(beto);
   await tst.acao({ acao: 'prova-iniciar', curso: 'nr6' }, beto);
