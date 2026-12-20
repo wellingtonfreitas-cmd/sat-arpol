@@ -50,6 +50,8 @@ aside::-webkit-scrollbar{width:8px}aside::-webkit-scrollbar-thumb{background:#1f
 .thumb .ops{position:absolute;right:4px;top:4px;display:none;gap:3px;line-height:1}
 .thumb:hover .ops{display:flex}
 .thumb .ops button{padding:2px 5px;font-size:11px;border-radius:5px;background:rgba(5,10,24,.85)}
+#fUndoBox{display:none;position:absolute;top:8px;right:8px;z-index:30;gap:8px}#fUndoBox button{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:rgba(10,18,40,.88);color:var(--gold2);font-size:22px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4);touch-action:manipulation}#fUndoBox button:disabled{opacity:.35}
+@media(max-width:900px),(pointer:coarse){#fUndoBox{display:flex}}
 #stage{position:relative;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#0d1938 0,#050a18 70%);overflow:hidden}
 #cvwrap{position:relative;box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 0 1px #24345f}
 #cvwrap.checker{background:repeating-conic-gradient(#2a2f3d 0 25%,#1c2030 0 50%) 0 0/20px 20px}
@@ -296,6 +298,7 @@ html,body{height:100dvh}
     <div id="thumbs"></div>
   </aside>
   <div id="stage">
+    <div id="fUndoBox"><button id="fUndo" type="button" title="Desfazer" aria-label="Desfazer">↶</button><button id="fRedo" type="button" title="Refazer" aria-label="Refazer">↷</button></div>
     <div id="cvwrap"><canvas id="cv"></canvas><div id="ed"><div id="edi" contenteditable="true" spellcheck="true"></div></div>
       <div id="rt">
         <select id="rtFont" title="Fonte"></select>
@@ -618,13 +621,14 @@ function layoutPhotos(sl,W,H){const L=sl.photo;if(!L)return;if(!W){[W,H]=dims()}
 function relayoutAll(){const [W,H]=dims();DOC.slides.forEach(s=>s.photo&&layoutPhotos(s,W,H))}
 function dims(){if(DOC.format==='custom')return[Math.max(200,+DOC.cw||3840),Math.max(200,+DOC.ch||2160)];const f=FORMATS[DOC.format];return[f.w,f.h]}
 const snap=()=>JSON.stringify({DOC,cur});
-function commit(){const s=snap();if(hist[hist.length-1]!==s){hist.push(s);if(hist.length>100)hist.shift();fut=[]}saveLocal();thumbSoon();if(typeof updSave==='function')updSave()}
+function commit(){const s=snap();if(hist[hist.length-1]!==s){hist.push(s);if(hist.length>100)hist.shift();fut=[]}saveLocal();thumbSoon();updUndo();if(typeof updSave==='function')updSave()}
 let cT=null;function commitSoon(){clearTimeout(cT);cT=setTimeout(commit,350)}
 let UPdirty=false,svT=null;
 function saveLocal(){clearTimeout(svT);svT=setTimeout(async()=>{const d=JSON.stringify(DOC);try{localStorage.setItem('cta-nexus-doc',d)}catch(e){}await IDB.set('doc',d);
   if(UPdirty){const ok=await IDB.set('up',UP);if(ok)UPdirty=false}},400)}
-function undo(){if(hist.length<2)return;fut.push(hist.pop());const o=JSON.parse(hist[hist.length-1]);DOC=o.DOC;cur=Math.min(o.cur,DOC.slides.length-1);afterLoad()}
-function redo(){if(!fut.length)return;const s=fut.pop();hist.push(s);const o=JSON.parse(s);DOC=o.DOC;cur=Math.min(o.cur,DOC.slides.length-1);afterLoad()}
+function updUndo(){const u=document.getElementById('fUndo'),r=document.getElementById('fRedo');if(u)u.disabled=hist.length<2;if(r)r.disabled=!fut.length}
+function undo(){if(cT){clearTimeout(cT);cT=null;commit()}if(hist.length<2)return;fut.push(hist.pop());const o=JSON.parse(hist[hist.length-1]);DOC=o.DOC;cur=Math.min(o.cur,DOC.slides.length-1);afterLoad();updUndo()}
+function redo(){if(!fut.length)return;const s=fut.pop();hist.push(s);const o=JSON.parse(s);DOC=o.DOC;cur=Math.min(o.cur,DOC.slides.length-1);afterLoad();updUndo()}
 function afterLoad(){tplBuilt=false;if(typeof updTheme==='function')updTheme();if(!slide().elements.find(e=>e.id===selId))selId=null;$('#docName').value=DOC.name||'';buildThumbs();buildAllPanes();redraw(true);saveLocal()}
 
 /* ================= utilidades ================= */
@@ -2021,7 +2025,7 @@ $('#bShapes').onclick=ev=>{const p=$('#shapePop'),r=ev.currentTarget.getBounding
 document.addEventListener('pointerdown',ev=>{if(!ev.target.closest('#shapePop')&&!ev.target.closest('#bShapes'))$('#shapePop').classList.remove('on')});
 document.addEventListener('pointerdown',ev=>{if(!ev.target.closest('#logoPop')&&!ev.target.closest('#bLogos'))$('#logoPop').classList.remove('on')});
 $('#docName').oninput=()=>{DOC.name=$('#docName').value;commitSoon()};$('#docName').addEventListener('keydown',ev=>{if(ev.key==='Enter')ev.target.blur()});
-$('#bUndo').onclick=undo;$('#bRedo').onclick=redo;
+$('#bUndo').onclick=undo;$('#bRedo').onclick=redo;$('#fUndo').onclick=undo;$('#fRedo').onclick=redo;updUndo();
 
 /* ================= teclado ================= */
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&FIT&&!EDIT){FIT=null;buildProps();redraw()}},true);
