@@ -10,7 +10,9 @@ process.env.SAT_SEGREDO = 'segredo-de-teste-com-mais-de-24-caracteres';
 delete process.env.SUPABASE_URL; delete process.env.SUPABASE_KEY;
 const ari = require('../lib/arinspec');
 
-const adm = { usuario: 'sup', nome: 'Sup', nivel: 'supervisor', papel: 'tecnico' };
+const adm = { usuario: 'coord', nome: 'Coord', nivel: 'coordenador', papel: 'tecnico' };
+const supA = { usuario: 'supa', nome: 'Sup A', nivel: 'supervisor', papel: 'tecnico' };
+const supB = { usuario: 'supb', nome: 'Sup B', nivel: 'supervisor', papel: 'tecnico' };
 const tec = { usuario: 'tec', nome: 'Téc', nivel: 'tecnico', papel: 'tecnico' };
 const tec2 = { usuario: 'tec2', nome: 'Téc 2', nivel: 'tecnico', papel: 'tecnico' };
 const cli = { usuario: 'cli', nome: 'Cliente', nivel: 'cliente', papel: 'tecnico' };
@@ -20,8 +22,10 @@ test('modos: supervisor edita, técnico preenche, cliente só consulta', () => {
 });
 
 test('contrato de exemplo vem pronto e só o modo edição salva cadastros', async () => {
-  const d = await ari.carregar(tec);
+  const d = await ari.carregar(adm);
   assert.equal(d.contratos.length, 1); assert.equal(d.ativos.length, 8); assert.ok(d.planos.length > 20);
+  assert.ok(d.planos.some(i => i.cod === 'V.R-S' && i.ref === '380,00' && i.un === 'V'));
+  assert.equal((await ari.carregar(tec)).contratos.length, 0); // sem supervisor nem lista: só quem está acima vê
   await assert.rejects(() => ari.salvarCadastros(tec, { contratos: [], ativos: [], planos: [] }), e => e.status === 403);
 });
 
@@ -55,4 +59,39 @@ test('visita: numera o lote, só o dono altera e finalizada trava para técnico'
 test('o cliente só vê visitas finalizadas', async () => {
   const { visita } = await ari.salvarVisita(tec, { contrato: 'n1', visita: { mes: 1, ano: 2027 } });
   await assert.rejects(() => ari.obterVisita(cli, 'n1', visita.id), e => e.status === 403);
+});
+
+test('supervisor e equipe: cada supervisor vê e edita só os seus contratos; planos só coordenador', async () => {
+  const perfis = require('../lib/perfis');
+  await perfis.mudarPerfil('tecx', p => { p.superior = 'supa'; });
+  await perfis.mudarPerfil('supa', p => { p.superior = 'coord'; });
+  const tx = { usuario: 'tecx', nome: 'Téc X', nivel: 'tecnico', papel: 'tecnico' };
+  const antes = (await ari.carregar(adm)).contratos.length;
+  await ari.salvarCadastros(supA, { contratos: [{ id: 'sa1', cliente: 'Prédio SA', contrato: 'SA-1' }], ativos: [{ contrato: 'sa1', tag: 'X-1', plano: 'Chiller' }], planos: [{ plano: 'Z', cod: 'z', nome: 'z' }] });
+  await ari.salvarCadastros(supB, { contratos: [{ id: 'sb1', cliente: 'Prédio SB', contrato: 'SB-1' }], ativos: [{ contrato: 'sb1', tag: 'Y-1' }] });
+  assert.deepEqual((await ari.carregar(supA)).contratos.map(c => c.id), ['sa1']);
+  assert.deepEqual((await ari.carregar(supB)).contratos.map(c => c.id), ['sb1']);
+  assert.deepEqual((await ari.carregar(tx)).contratos.map(c => c.id), ['sa1']); // equipe do supervisor A
+  assert.equal((await ari.carregar(adm)).contratos.length, antes + 2);
+  assert.equal((await ari.carregar(adm)).planos.some(i => i.plano === 'Z'), false);
+  // B tenta mexer no contrato de A: ignorado, e o que ele não vê continua intacto
+  await ari.salvarCadastros(supB, { contratos: [{ id: 'sa1', cliente: 'SEQUESTRADO' }, { id: 'sb1', cliente: 'Prédio SB', contrato: 'SB-1' }], ativos: [] });
+  const a = (await ari.carregar(adm)).contratos.find(c => c.id === 'sa1');
+  assert.equal(a.cliente, 'Prédio SA'); assert.equal((await ari.carregar(adm)).ativos.filter(x => x.contrato === 'sa1').length, 1);
+  await assert.rejects(() => ari.salvarVisita(supB, { contrato: 'sa1', visita: { mes: 1, ano: 2026 } }), e => e.status === 403);
+});
+
+test('importar projeto do CTA HUB: cria contrato do supervisor, mapeia plano e não duplica', async () => {
+  const proj = { id: 'uace', nome: 'UACE', dados: { at: [
+    { t: 'MCHIL-1', d: 'CHILLER N1', p: 'COBERTURA', l: 'Chillers', te: 'Chiller', s: '123' }, { t: 'VE-1', d: 'Ventilador', p: '1º', l: 'Sala', te: 'Ventilador' },
+    { t: '', d: 'K7 4 VIAS', p: '12º', l: 'Salão', te: 'K7' }, { t: 'MF-1', d: 'MONOBLOCO (NÃO INSTALADO)', te: 'Monobloco Frigorífico' }] } };
+  await assert.rejects(() => ari.importarProjeto(tec, proj), e => e.status === 403);
+  const r = await ari.importarProjeto(supA, proj);
+  assert.equal(r.novos, 4); assert.equal(r.semTag, 1); assert.equal(r.semPlano, 1); assert.equal(r.inativos, 1);
+  assert.equal((await ari.importarProjeto(supA, proj)).novos, 0);
+  const d = await ari.carregar(supA);
+  assert.ok(d.contratos.find(c => c.id === 'impl-uace' && c.supervisor === 'supa'));
+  assert.equal(d.ativos.find(x => x.tag === 'MCHIL-1').plano, 'Chiller');
+  assert.equal((await ari.carregar(supB)).contratos.some(c => c.id === 'impl-uace'), false);
+  await assert.rejects(() => ari.importarProjeto(supB, proj), e => e.status === 403);
 });

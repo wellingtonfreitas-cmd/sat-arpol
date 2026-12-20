@@ -171,6 +171,17 @@ const servidor = http.createServer(async (req, res) => {
       try {
         const sub = rota.slice('/arinspec/api/'.length);
         if (sub === 'dados' && req.method === 'GET') return enviar(res, 200, await arinspec.carregar(quem));
+        if (sub === 'projetos' && req.method === 'GET') {
+          if (arinspec.modoDe(quem) !== 'edicao') return enviar(res, 403, { erro: 'Só o modo edição importa projetos.' });
+          return enviar(res, 200, { projetos: (await implantacao.listar()).filter(p => auth.podeProjetoImpl(quem, p.id)).map(p => ({ id: p.id, nome: p.nome, ativos: (p.resumo && (p.resumo.ativos ?? p.resumo.equipamentos)) ?? null })) });
+        }
+        if (sub === 'importar' && req.method === 'POST') {
+          const b = await lerJson(req, 10_000);
+          if (!auth.podeProjetoImpl(quem, b.projeto)) return enviar(res, 403, { erro: 'Você não tem acesso a este projeto.' });
+          const proj = await implantacao.obter(String(b.projeto || ''));
+          if (!proj) return enviar(res, 404, { erro: 'Projeto não encontrado.' });
+          return enviar(res, 200, await arinspec.importarProjeto(quem, proj, b.supervisor));
+        }
         if (sub === 'cadastros' && req.method === 'POST') return enviar(res, 200, await arinspec.salvarCadastros(quem, await lerJson(req, 8_000_000)));
         if (sub === 'visita' && req.method === 'GET') return enviar(res, 200, await arinspec.obterVisita(quem, url.searchParams.get('contrato'), url.searchParams.get('id')));
         if (sub === 'visita' && req.method === 'POST') return enviar(res, 200, await arinspec.salvarVisita(quem, await lerJson(req, 25_000_000)));

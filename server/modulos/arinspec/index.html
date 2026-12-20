@@ -27,7 +27,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-of
 nav{display:flex;gap:6px;padding:8px 12px;overflow-x:auto;background:var(--bg)}
 nav button{flex:none;border:1px solid var(--line);background:transparent;border-radius:999px;padding:7px 14px;color:var(--mut);font-weight:600}
 nav button.on{background:var(--gold);color:#1a1205;border-color:var(--gold)}
-main{padding:12px;max-width:1100px;margin:0 auto}
+main{padding:12px;max-width:1280px;margin:0 auto}
 h2{margin:6px 0 10px;font-size:17px}h3{margin:14px 0 8px;font-size:14px;color:var(--gold2)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
 .lin{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.lin.sp{justify-content:space-between}
@@ -71,7 +71,32 @@ table.pl tr:hover td{background:#12214a}
 /* relatório (tela) */
 #relWrap{background:#2a3350;padding:10px;border-radius:12px;overflow:auto}
 #relPag{transform-origin:top left}
-@media(max-width:640px){.ind{grid-template-columns:repeat(2,1fr)}.cn button{min-width:46px}.item{grid-template-columns:1fr}.cn{justify-content:flex-start}}
+.item:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:8px}
+.item .nm small.ref{display:block;margin-top:2px}.item.med{grid-template-columns:1fr auto}.item .num input{width:130px;font-size:16px}
+.item.fora .num input{border-color:var(--nc);background:#2a1019}.ok-faixa{color:var(--ok)}.fora-faixa{color:#ff9ea1;font-weight:700}
+.filtros{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;position:sticky;top:58px;z-index:10;background:var(--bg);padding:6px 0}
+.filtros input{flex:1;min-width:180px}.filtros .btn.on{background:var(--gold);color:#1a1205;border-color:var(--gold)}
+.lista-at{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}.lista-at .card{min-width:0}
+.lista-at .ativo{margin:0}
+.barra{position:sticky;bottom:0;z-index:15;display:flex;gap:8px;padding:8px 0 calc(8px + env(safe-area-inset-bottom));background:linear-gradient(0deg,var(--bg) 70%,transparent);margin-top:6px}
+.barra .btn{flex:1;min-height:46px}.barra .btn.pri{flex:2}
+.prog-at{height:6px;margin-top:8px}
+.dois{display:flex;flex-direction:column}.dois .col-a{display:contents}.dois .col-a>.card:first-child{order:0}.dois .col-b{order:1}.dois .col-a>.card:not(:first-child){order:2}
+@media(min-width:760px){.lista-at{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1100px){.lista-at{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:900px){
+  .dois{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:14px;align-items:start}
+  .dois .col-a{display:block;position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:auto}
+  .item{padding:12px 6px}.item:hover{background:#12214a}
+  .cn button{min-width:74px;height:44px}
+  .barra{justify-content:flex-end}.barra .btn{flex:none;min-width:150px}.barra .btn.pri{flex:none}
+}
+@media(max-width:640px){.ind{grid-template-columns:repeat(2,1fr)}.item,.item.med{grid-template-columns:1fr}
+  .cn{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cn button{min-width:0;height:50px;font-size:16px}
+  .item .num{width:100%}.item .num input{flex:1;width:auto;text-align:left;height:46px}
+  main{padding:10px 10px 4px}.card{padding:10px}.btn{padding:11px 14px}.btn.peq{padding:8px 11px}
+  textarea{font-size:16px;min-height:76px}input,select{font-size:16px}
+  #salva{bottom:70px}.ativo .tag{min-width:0;max-width:42%;overflow:hidden;text-overflow:ellipsis}}
 </style>
 </head>
 <body>
@@ -148,9 +173,17 @@ async function acaoVisita(a,id){
     tela=a==='rel'?'relatorio':'visita';desenhar()}catch(e){toast(e.message,true)}}
 
 /* ===================== VISITA: lista de ativos ===================== */
+const f2=n=>Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const nn=v=>{const n=parseFloat(String(v??'').replace(',','.'));return Number.isFinite(n)?n:null};
+/* valor de referência: o do plano; a tensão e a corrente nominais do próprio ativo (cadastro) têm preferência */
+function refDe(i,a){let v=i.ref;if(i.un==='V'&&a.tensao)v=a.tensao;if(i.un==='A'&&a.corrente)v=a.corrente;return nn(v)}
+function faixa(i,a){const r=refDe(i,a),t=nn(i.tol);return r===null||t===null?null:{ref:r,tol:t,lo:r*(1-t/100),hi:r*(1+t/100)}}
+function foraDaFaixa(i,a,val){const f=faixa(i,a),n=nn(val);if(!f||n===null)return null;return n<f.lo||n>f.hi}
+const MSG_FORA='Medição fora da referência';
 function statusAtivo(a){
   const its=itensDe(a),r=V.resp[a.id]||{};let nc=false,falta=0,resp=0;
   for(const i of its){if(i.tipo!=='cn'||!devido(i,V.mes))continue;const v=r[i.cod];if(v==='NC')nc=true;if(!v)falta++;else resp++}
+  if(V.nc.some(n=>n.ativo===a.id))nc=true;
   if(V.obs[a.id]==='__nao')return 'nao';
   if(nc)return 'nc';if(!its.some(i=>i.tipo==='cn'))return Object.keys(r).length?'ok':'pend';
   if(falta===0)return 'ok';return resp?'parc':'pend'}
@@ -158,15 +191,19 @@ function indicadores(){
   const as=ativosDe(V.contrato),st=as.map(statusAtivo);
   return{previstos:as.length,insp:st.filter(s=>s==='ok'||s==='nc').length,ok:st.filter(s=>s==='ok').length,nc:st.filter(s=>s==='nc').length}}
 const ROT_ST={ok:['OK','ok'],nc:['NC','nc'],pend:['Pendente','pend'],parc:['Incompleto','pend'],nao:['Não inspecionado','nc']};
+const FB={q:'',s:'todos'};
 function telaVisita(){
   const c=contr(V.contrato),as=ativosDe(V.contrato),ind=indicadores(),fin=V.status==='finalizada'&&D.modo!=='edicao';
   $('#main').innerHTML=`<div class="card"><div class="lin sp"><div><b>${esc(V.lote)}</b> • ${MESES[V.mes-1]}/${V.ano}<div class="mut">${esc(c.cliente)} — ${esc(c.contrato)}</div></div><span class="chip ${V.status==='finalizada'?'fin':'pend'}">${V.status==='finalizada'?'Finalizada':'Em andamento'}</span></div>
   <div class="ind" style="margin-top:10px"><div><b>${ind.previstos}</b><span>PREVISTOS</span></div><div><b style="color:var(--ok)">${ind.insp}</b><span>INSPECIONADOS</span></div><div><b style="color:var(--ok)">${ind.ok}</b><span>100% CONFORMES</span></div><div><b style="color:var(--nc)">${ind.nc}</b><span>COM PENDÊNCIA (NC)</span></div></div>
   <div class="prog" style="margin-top:10px"><i style="width:${ind.previstos?Math.round(ind.insp/ind.previstos*100):0}%"></i></div></div>
   ${fin?'<div class="msg">Visita finalizada: somente leitura. Peça ao modo edição para reabrir.</div>':''}
-  ${as.map(a=>{const s=statusAtivo(a),[rt,cl]=ROT_ST[s];return`<div class="card ativo" data-a="${esc(a.id)}"><div class="tag">${esc(a.tag)}</div><div class="info"><div>${esc(a.ambiente)}</div><div class="mut">${esc(a.tipo)} ${esc(a.capacidade)} • ${esc(a.plano||'sem plano')}</div></div><span class="chip ${cl}">${rt}</span></div>`}).join('')}
+  <div class="filtros"><input id="vBusca" type="search" placeholder="Buscar TAG, ambiente ou tipo…" value="${esc(FB.q)}">${[['todos','Todos'],['pend','Pendentes'],['nc','Com NC'],['ok','OK']].map(([k,t])=>`<button class="btn peq ${FB.s===k?'on':''}" data-f="${k}">${t}</button>`).join('')}<span class="mut" id="vCont"></span></div>
+  <div class="lista-at">${as.map(a=>{const s=statusAtivo(a),[rt,cl]=ROT_ST[s];return`<div class="card ativo" data-s="${s}" data-b="${esc((a.tag+' '+a.ambiente+' '+a.tipo+' '+a.plano).toLowerCase())}" data-a="${esc(a.id)}"><div class="tag">${esc(a.tag)}</div><div class="info"><div>${esc(a.ambiente)}</div><div class="mut">${esc(a.tipo)} ${esc(a.capacidade)} • ${esc(a.plano||'sem plano')}</div></div><span class="chip ${cl}">${rt}</span></div>`}).join('')}</div>
   <div class="lin" style="margin-top:12px"><button class="btn" id="vInicio">← Visitas</button><button class="btn" id="vRel">📄 Pré-visualizar relatório</button>${fin?'':'<button class="btn pri" id="vFechar">Concluir visita →</button>'}</div>`;
-  $$('.ativo').forEach(e=>e.onclick=()=>{AT=D.ativos.find(x=>x.id===e.dataset.a);tela='ativo';desenhar()});
+  $$('.ativo').forEach(e=>e.onclick=()=>{AT=D.ativos.find(x=>x.id===e.dataset.a);tela='ativo';desenhar();scrollTo(0,0)});
+  const filtra=()=>{let n=0;$$('.ativo').forEach(e=>{const ok=(!FB.q||e.dataset.b.includes(FB.q.toLowerCase()))&&(FB.s==='todos'||(FB.s==='pend'?['pend','parc'].includes(e.dataset.s):e.dataset.s===FB.s));e.classList.toggle('oculto',!ok);if(ok)n++});$('#vCont').textContent=n+' de '+as.length};
+  $('#vBusca').oninput=e=>{FB.q=e.target.value;filtra()};$$('[data-f]').forEach(b=>b.onclick=()=>{FB.s=b.dataset.f;$$('[data-f]').forEach(x=>x.classList.toggle('on',x===b));filtra()});filtra();
   $('#vInicio').onclick=()=>ir('inicio');$('#vRel').onclick=()=>ir('relatorio');const f=$('#vFechar');if(f)f.onclick=()=>ir('fechar')}
 
 /* ===================== CHECKLIST de um ativo ===================== */
@@ -179,26 +216,44 @@ async function salvarVisita(forcar){
 function telaAtivo(){
   const a=AT,its=itensDe(a),r=V.resp[a.id]=V.resp[a.id]||{},lock=bloqueada();
   const cn=its.filter(i=>i.tipo==='cn'),num=its.filter(i=>i.tipo==='num'),fotos=V.fotos.map((f,i)=>({f,i})).filter(x=>x.f.ativo===a.id);
+  const linhaNum=i=>{const v=r[i.cod]||'',f=faixa(i,a),fora=foraDaFaixa(i,a,v)===true,nc=V.nc.find(n=>n.ativo===a.id&&n.cod===i.cod);
+    const ref=f?`Ref.: ${f2(f.ref)}${i.un?' '+esc(i.un):''} (±${f2(f.tol).replace(/,00$/,'')}% → ${f2(f.lo)} a ${f2(f.hi)})`:(i.un==='A'?'Sem corrente nominal cadastrada para este ativo (aba Ativos › Corrente nominal)':i.un==='V'?'Sem valor de referência':'');
+    return`<div class="item med ${fora?'fora isnc':''}" data-c="${esc(i.cod)}"><div class="nm">${esc(i.cod)} • ${esc(i.nome)}<small class="ref ${fora?'fora-faixa':''}" data-ref>${ref}${fora?' — FORA DA FAIXA':''}</small></div>
+    <div class="num"><input inputmode="decimal" data-m="${esc(i.cod)}" value="${esc(String(v).replace('.',','))}" placeholder="${f?f2(f.ref):''}" ${lock?'disabled':''}><span class="mut">${esc(i.un||'')}</span></div>
+    ${fora?`<div class="ext"><label>Descrição da anomalia encontrada *</label><textarea data-n="desc" ${lock?'disabled':''}>${esc(nc?.desc||'')}</textarea><label>Ação corretiva recomendada *</label><textarea data-n="acao" ${lock?'disabled':''}>${esc(nc?.acao||'')}</textarea><label>Prioridade</label><select data-n="prio" ${lock?'disabled':''}>${['BAIXA','MÉDIA','ALTA'].map(p=>`<option ${nc?.prio===p?'selected':''}>${p}</option>`).join('')}</select></div>`:''}</div>`};
   const linhaCN=i=>{const v=r[i.cod]||'',dv=devido(i,V.mes),nc=V.nc.find(n=>n.ativo===a.id&&n.cod===i.cod);
-    return`<div class="item ${v==='NC'?'isnc':''}" data-c="${esc(i.cod)}"><div class="nm">${esc(i.cod)} • ${esc(i.nome)} ${FREQ_CURTO[i.freq]?`<small>(${FREQ_CURTO[i.freq]}${dv?'':' — fora do mês'})</small>`:''}</div>
+    return`<div class="item ${v==='NC'?'isnc':''}" data-c="${esc(i.cod)}" tabindex="0"><div class="nm">${esc(i.cod)} • ${esc(i.nome)} ${FREQ_CURTO[i.freq]?`<small>(${FREQ_CURTO[i.freq]}${dv?'':' — fora do mês'})</small>`:''}</div>
     <div class="cn">${['C','NC','NA'].map(k=>`<button class="${k} ${v===k?'on':''}" data-v="${k}" ${lock?'disabled':''}>${k==='NA'?'N/A':k}</button>`).join('')}</div>
     <div class="ext"><label>Descrição da anomalia encontrada *</label><textarea data-n="desc" ${lock?'disabled':''}>${esc(nc?.desc||'')}</textarea><label>Ação corretiva recomendada *</label><textarea data-n="acao" ${lock?'disabled':''}>${esc(nc?.acao||'')}</textarea>
     <label>Prioridade</label><select data-n="prio" ${lock?'disabled':''}>${['BAIXA','MÉDIA','ALTA'].map(p=>`<option ${nc?.prio===p?'selected':''}>${p}</option>`).join('')}</select></div></div>`};
-  $('#main').innerHTML=`<div class="lin sp"><button class="btn peq" id="aVoltar">← Ativos</button><span class="mut">${esc(V.lote)}</span></div>
-  <div class="card"><b style="font-size:17px">${esc(a.tag)}</b><div>${esc(a.ambiente)}</div><div class="mut">${esc(a.tipo)} ${esc(a.capacidade)} • Plano: ${esc(a.plano||'—')}</div>${its.length?'':'<div class="msg erro">Este ativo não tem plano de checklist. Peça ao modo edição para cadastrar (aba Cadastros › Planos).</div>'}</div>
-  ${num.length?`<div class="card"><h3 style="margin-top:0">Medições</h3><div class="lin">${num.map(i=>`<label style="display:grid;gap:3px;font-size:12px;color:var(--mut)">${esc(i.cod)} — ${esc(i.nome)}${i.un?' ('+esc(i.un)+')':''}<input inputmode="decimal" data-m="${esc(i.cod)}" value="${esc(r[i.cod]||'')}" style="width:130px;text-align:right" ${lock?'disabled':''}></label>`).join('')}</div></div>`:''}
-  ${cn.length?`<div class="card"><div class="lin sp"><h3 style="margin:0">Checklist</h3>${lock?'':'<button class="btn peq ok" id="aTodos">Marcar o que falta como Conforme</button>'}</div>${cn.map(linhaCN).join('')}</div>`:''}
+  const lista=ativosDe(V.contrato),pos=lista.findIndex(x=>x.id===a.id),ant=lista[pos-1],prox=lista[pos+1];
+  const dev=cn.filter(i=>devido(i,V.mes)),feitos=dev.filter(i=>r[i.cod]).length;
+  $('#main').innerHTML=`<div class="lin sp"><button class="btn peq" id="aVoltar">← Ativos</button><span class="mut">${esc(V.lote)} • ${pos+1} de ${lista.length}</span></div>
+  <div class="dois"><div class="col-a">
+  <div class="card"><b style="font-size:17px">${esc(a.tag)}</b><div>${esc(a.ambiente)}</div><div class="mut">${esc(a.tipo)} ${esc(a.capacidade)} • Plano: ${esc(a.plano||'—')}${a.serie?' • Série '+esc(a.serie):''}</div>${a.tensao||a.corrente?`<div class="mut">Nominal: ${a.tensao?esc(a.tensao)+' V':''} ${a.corrente?esc(a.corrente)+' A':''}</div>`:''}${dev.length?`<div class="prog prog-at"><i style="width:${Math.round(feitos/dev.length*100)}%"></i></div><div class="mut">${feitos} de ${dev.length} itens do mês respondidos</div>`:''}${its.length?'':'<div class="msg erro">Este ativo não tem plano de checklist. Peça ao modo edição para cadastrar (aba Cadastros › Planos).</div>'}</div>
   <div class="card"><h3 style="margin-top:0">Observações do ativo</h3><textarea id="aObs" ${lock?'disabled':''}>${esc(V.obs[a.id]==='__nao'?'':V.obs[a.id]||'')}</textarea>
   <label class="lin" style="margin-top:8px"><input type="checkbox" id="aNao" ${V.obs[a.id]==='__nao'?'checked':''} ${lock?'disabled':''}> Não foi possível inspecionar este ativo (informe o motivo acima)</label></div>
   <div class="card"><div class="lin sp"><h3 style="margin:0">Fotos</h3>${lock?'':`<label class="btn peq">📷 Tirar / escolher foto<input id="aFoto" type="file" accept="image/*" capture="environment" hidden multiple></label>`}</div>
   <div class="fotos" style="margin-top:8px">${fotos.map(({f,i})=>`<div class="foto"><img src="${f.img}" alt=""><small>${esc(f.legenda||f.cod||'')}</small>${lock?'':`<button data-fx="${i}">×</button>`}</div>`).join('')||'<span class="mut">Sem fotos.</span>'}</div></div>
-  <div class="lin"><button class="btn pri" id="aOk">Concluído ✓</button></div>`;
+  </div><div class="col-b">  ${num.length?`<div class="card"><h3 style="margin-top:0">Medições</h3>${num.map(linhaNum).join('')}</div>`:''}
+  ${cn.length?`<div class="card"><div class="lin sp"><h3 style="margin:0">Checklist</h3>${lock?'':'<button class="btn peq ok" id="aTodos">Marcar o que falta como Conforme</button>'}</div>${cn.map(linhaCN).join('')}</div>`:''}</div></div>
+  <div class="barra">${ant?'<button class="btn" id="aAnt">← Anterior</button>':''}<button class="btn pri" id="aOk">Concluído ✓</button>${prox?'<button class="btn" id="aProx">Próximo →</button>':''}</div>`;
   const voltar=()=>{tela='visita';desenhar()};$('#aVoltar').onclick=voltar;$('#aOk').onclick=async()=>{const f=ncIncompleta(a);if(f)return toast(f,true);await salvarVisita(true).catch(()=>{});voltar()};
+  const vai=async x=>{const f=ncIncompleta(a);if(f)return toast(f,true);await salvarVisita(true).catch(()=>{});AT=x;telaAtivo();scrollTo(0,0)};
+  if($('#aAnt'))$('#aAnt').onclick=()=>vai(ant);if($('#aProx'))$('#aProx').onclick=()=>vai(prox);
   if(lock)return;
   $$('.item').forEach(row=>{const cod=row.dataset.c;
     $$('.cn button',row).forEach(b=>b.onclick=()=>{const novo=r[cod]===b.dataset.v?'':b.dataset.v;marcar(a,cod,novo);telaAtivo()});
     $$('[data-n]',row).forEach(el=>el.oninput=()=>{const n=V.nc.find(x=>x.ativo===a.id&&x.cod===cod);if(n){n[el.dataset.n]=el.value;agendar()}})});
-  $$('[data-m]').forEach(el=>el.oninput=()=>{r[el.dataset.m]=el.value.replace(',','.');agendar()});
+  $$('[data-m]').forEach(el=>{const cod=el.dataset.m,it=num.find(i=>i.cod===cod);
+    el.oninput=()=>{r[cod]=el.value.replace(',','.');agendar()};
+    el.onchange=()=>{ /* fora da referência: abre a não conformidade já descrita; voltando à faixa, tira a automática */
+      const fora=foraDaFaixa(it,a,r[cod]),n=V.nc.find(x=>x.ativo===a.id&&x.cod===cod),f=faixa(it,a);
+      if(fora===true&&!n)V.nc.push({ativo:a.id,cod,desc:`${MSG_FORA}: ${f2(nn(r[cod]))} ${it.un} (ref. ${f2(f.ref)} ±${String(f.tol).replace('.',',')}%).`,acao:'',prio:'MÉDIA'});
+      else if(fora!==true&&n&&n.desc.startsWith(MSG_FORA)&&!n.acao.trim())V.nc=V.nc.filter(x=>x!==n);
+      agendar();telaAtivo()}});
+  /* teclado no computador: com o item selecionado, 1 = C, 2 = NC, 3 = N/A */
+  $$('.item[tabindex]').forEach(row=>row.onkeydown=e=>{if(e.target!==row)return;const k={'1':'C','2':'NC','3':'NA'}[e.key];if(!k)return;e.preventDefault();const cod=row.dataset.c;marcar(a,cod,r[cod]===k?'':k);telaAtivo();const x=$(`.item[data-c="${CSS.escape(cod)}"]`);if(x)x.focus()});
   const t=$('#aTodos');if(t)t.onclick=()=>{for(const i of cn)if(!r[i.cod]&&devido(i,V.mes))r[i.cod]='C';for(const i of cn)if(!r[i.cod])r[i.cod]='NA';agendar();telaAtivo()};
   $('#aObs').oninput=e=>{if(V.obs[a.id]==='__nao'){V.obs[a.id]='__nao'}else V.obs[a.id]=e.target.value;agendar()};
   $('#aNao').onchange=e=>{if(e.target.checked){V.obs[a.id]='__nao';V.resp[a.id]={}}else delete V.obs[a.id];agendar();telaAtivo()};
@@ -378,10 +433,10 @@ const FREQS=[['M','Mensal'],['B','Bimestral'],['T','Trimestral'],['S','Semestral
 function iniciarPlanilhas(){
   S={contratos:D.contratos.map(c=>({...c,ativo:c.ativo!==false})),ativos:D.ativos.map(a=>({...a})),planos:D.planos.map(i=>({...i}))}}
 const COLS={
-  contratos:[{k:'cliente',t:'Cliente / Razão social'},{k:'cnpj',t:'CNPJ'},{k:'contrato',t:'Nº contrato'},{k:'art',t:'ART'},{k:'endereco',t:'Endereço da instalação'},{k:'gestor',t:'Gestor / acompanhante'},{k:'engResp',t:'Eng. responsável PMOC'},{k:'crea',t:'CREA'},{k:'tecnicos',t:'Técnicos (logins, vazio = todos)'},{k:'ativo',t:'Ativo?',tipo:'sn'}],
-  ativos:[{k:'contrato',t:'Contrato',tipo:'contrato'},{k:'tag',t:'TAG / QR'},{k:'ambiente',t:'Ambiente / setor'},{k:'tipo',t:'Tipo'},{k:'capacidade',t:'Capacidade'},{k:'plano',t:'Plano de checklist',tipo:'plano'},{k:'ativo',t:'Ativo?',tipo:'sn'}],
-  planos:[{k:'plano',t:'Plano'},{k:'cod',t:'Código'},{k:'nome',t:'Item / medição'},{k:'freq',t:'Frequência',tipo:'freq'},{k:'tipo',t:'Tipo',tipo:'tipo'},{k:'un',t:'Unidade'}]};
-const NOVA={contratos:()=>({id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ativo:true,cliente:'',cnpj:'',contrato:'',art:'',endereco:'',gestor:'',engResp:'',crea:'',tecnicos:''}),ativos:()=>({id:'',contrato:S.contratos[0]?.id||'',tag:'',ambiente:'',tipo:'',capacidade:'',plano:'',ativo:true}),planos:()=>({plano:S.planos.at(-1)?.plano||'',cod:'',nome:'',freq:'M',tipo:'cn',un:''})};
+  contratos:[{k:'cliente',t:'Cliente / Razão social'},{k:'cnpj',t:'CNPJ'},{k:'contrato',t:'Nº contrato'},{k:'art',t:'ART'},{k:'endereco',t:'Endereço da instalação'},{k:'gestor',t:'Gestor / acompanhante'},{k:'engResp',t:'Eng. responsável PMOC'},{k:'crea',t:'CREA'},{k:'supervisor',t:'Supervisor responsável (login)'},{k:'tecnicos',t:'Técnicos extras (logins)'},{k:'clientes',t:'Clientes (logins, só leitura)'},{k:'ativo',t:'Ativo?',tipo:'sn'}],
+  ativos:[{k:'contrato',t:'Contrato',tipo:'contrato'},{k:'tag',t:'TAG / QR'},{k:'ambiente',t:'Ambiente / setor'},{k:'tipo',t:'Tipo'},{k:'capacidade',t:'Capacidade'},{k:'serie',t:'Nº de série'},{k:'tensao',t:'Tensão nominal (V)'},{k:'corrente',t:'Corrente nominal (A)'},{k:'plano',t:'Plano de checklist',tipo:'plano'},{k:'ativo',t:'Ativo?',tipo:'sn'}],
+  planos:[{k:'plano',t:'Plano'},{k:'cod',t:'Código'},{k:'nome',t:'Item / medição'},{k:'freq',t:'Frequência',tipo:'freq'},{k:'tipo',t:'Tipo',tipo:'tipo'},{k:'un',t:'Unidade'},{k:'ref',t:'Valor de referência'},{k:'tol',t:'Tolerância (±%)'}]};
+const NOVA={contratos:()=>({id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ativo:true,cliente:'',cnpj:'',contrato:'',art:'',endereco:'',gestor:'',engResp:'',crea:'',tecnicos:'',supervisor:D.modo==='edicao'&&!D.editaTodos?D.usuario.login:'',clientes:''}),ativos:()=>({id:'',contrato:S.contratos[0]?.id||'',tag:'',ambiente:'',tipo:'',capacidade:'',serie:'',tensao:'',corrente:'',plano:'',ativo:true}),planos:()=>({plano:S.planos.at(-1)?.plano||'',cod:'',nome:'',freq:'M',tipo:'cn',un:'',ref:'',tol:''})};
 const rotContrato=c=>`${c.contrato||'(sem nº)'} — ${c.cliente||''}`.slice(0,70);
 function valCel(c,r){const v=r[c.k];return c.tipo==='sn'?(v===false?'Não':'Sim'):c.tipo==='tipo'?(v==='num'?'Medição':'Checklist'):v??''}
 function setCel(c,r,txt){
@@ -395,14 +450,14 @@ function telaCadastros(){
   if(!S)iniciarPlanilhas();
   const m=$('#main');
   m.innerHTML=`<h2>Cadastros por planilha</h2><div class="lin" style="margin-bottom:8px">${[['contratos','Contratos / prédios'],['ativos','Ativos'],['planos','Planos de checklist']].map(([k,t])=>`<button class="btn peq ${aba===k?'pri':''}" data-aba="${k}">${t} (${S[k].length})</button>`).join('')}</div>
-  <div class="dica">${{contratos:'Um contrato por linha (prédio/cliente). “Técnicos” limita quem vê o contrato; vazio libera para todos os técnicos.',ativos:'Um equipamento por linha. A TAG é o código/QR do equipamento; o plano define o checklist.',planos:'Cada linha é um item de um plano. Tipo “Checklist” = Conforme / NC / N/A; “Medição” = valor digitado. A frequência define em que meses o item vale.'}[aba]} Você pode colar linhas copiadas do Excel direto na tabela.</div>
-  <div class="lin" style="margin-bottom:8px"><button class="btn peq" id="pAdd">＋ Linha</button><button class="btn peq" id="pColar">📋 Colar do Excel</button><label class="btn peq">⬆ Importar CSV<input id="pImp" type="file" accept=".csv,.txt" hidden></label><button class="btn peq" id="pExp">⬇ Exportar CSV</button><span class="sp" style="flex:1"></span><button class="btn pri" id="pSalvar">💾 Salvar cadastros</button></div>
+  <div class="dica">${{contratos:'Um contrato por linha (prédio/cliente). O supervisor responsável e a equipe dele (quem tem esse supervisor como chefe imediato) enxergam o contrato; outros supervisores não. “Técnicos extras” libera técnicos de fora da equipe.',ativos:'Um equipamento por linha. A TAG é o código/QR do equipamento; o plano define o checklist.',planos:'Cada linha é um item de um plano. Em medições, “Valor de referência” e “Tolerância” definem a faixa aceita (ex.: 380,00 V ±5%); fora dela o app abre a não conformidade. Tensão e corrente nominais do ativo têm preferência. Tipo “Checklist” = Conforme / NC / N/A; “Medição” = valor digitado. A frequência define em que meses o item vale.'}[aba]} Você pode colar linhas copiadas do Excel direto na tabela.</div>
+  <div class="lin" style="margin-bottom:8px"><button class="btn peq" id="pAdd">＋ Linha</button><button class="btn peq" id="pColar">📋 Colar do Excel</button><label class="btn peq">⬆ Importar CSV<input id="pImp" type="file" accept=".csv,.txt" hidden></label><button class="btn peq" id="pExp">⬇ Exportar CSV</button><button class="btn peq" id="pHub">🏢 Importar projeto do CTA HUB</button><span class="sp" style="flex:1"></span><button class="btn pri" id="pSalvar">💾 Salvar cadastros</button></div>
   <div class="tabela-esc"><table class="pl" id="pl"></table></div><datalist id="dlPlanos">${[...new Set(S.planos.map(i=>i.plano))].map(p=>`<option value="${esc(p)}">`).join('')}</datalist><div id="pMsg"></div>`;
   $$('[data-aba]').forEach(b=>b.onclick=()=>{aba=b.dataset.aba;telaCadastros()});
   desenharGrade();
   $('#pAdd').onclick=()=>{S[aba].push(NOVA[aba]());desenharGrade(true)};
   $('#pColar').onclick=async()=>{try{colarTexto(await navigator.clipboard.readText(),0,0)}catch{const t=prompt('Cole aqui as linhas copiadas do Excel:');if(t)colarTexto(t,0,0)}};
-  $('#pExp').onclick=exportarCSV;$('#pImp').onchange=importarCSV;$('#pSalvar').onclick=salvarCadastros}
+  $('#pHub').onclick=importarHub;$('#pExp').onclick=exportarCSV;$('#pImp').onchange=importarCSV;$('#pSalvar').onclick=salvarCadastros}
 function desenharGrade(foco){
   const cols=COLS[aba],rows=S[aba];
   $('#pl').innerHTML=`<thead><tr><th>#</th>${cols.map(c=>`<th>${c.t}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map((r,i)=>`<tr data-i="${i}"><td>${i+1}</td>${cols.map((c,j)=>`<td>${celHTML(c,r,i,j)}</td>`).join('')}<td class="x"><button title="Excluir linha" data-x="${i}">✕</button></td></tr>`).join('')}</tbody>`;
@@ -437,6 +492,17 @@ async function importarCSV(e){const f=e.target.files[0];if(!f)return;const L=ler
   const cab=L[0].map(x=>x.trim().toLowerCase()),map=cols.map(c=>cab.indexOf(c.t.toLowerCase()));const temCab=map.some(x=>x>=0);
   const dados=temCab?L.slice(1):L;let n=0;for(const l of dados){const r=NOVA[aba]();cols.forEach((c,j)=>{const idx=temCab?map[j]:j;if(idx>=0&&l[idx]!==undefined)setCel(c,r,l[idx])});S[aba].push(r);n++}
   desenharGrade();toast(`${n} linha(s) importadas. Lembre de salvar.`);e.target.value=''}
+async function importarHub(){
+  const m=$('#pMsg');m.innerHTML='<div class="msg">Buscando projetos…</div>';
+  try{const {projetos}=await api('projetos');
+    if(!projetos.length){m.innerHTML='<div class="msg erro">Nenhum projeto do CTA HUB liberado para você.</div>';return}
+    m.innerHTML=`<div class="card"><h3 style="margin-top:0">Importar equipamentos de um projeto do CTA HUB</h3><div class="lin"><select id="hProj">${projetos.map(p=>`<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('')}</select>
+      ${D.editaTodos?'<input id="hSup" placeholder="Login do supervisor responsável">':''}<button class="btn pri" id="hGo">Importar</button></div>
+      <div class="dica">Cria (ou completa) o contrato do projeto e traz TAG, local, tipo e série. Só acrescenta: o que já está no contrato não é alterado. O plano de checklist é sugerido pelo tipo do equipamento; confira na aba Ativos.</div></div>`;
+    $('#hGo').onclick=async()=>{const b=$('#hGo');b.disabled=true;try{const r=await api('importar',{projeto:$('#hProj').value,supervisor:$('#hSup')?.value||''});
+      S=null;D=await api('dados');iniciarPlanilhas();aba='ativos';telaCadastros();
+      $('#pMsg').innerHTML=`<div class="msg">Importado: ${r.novos} equipamento(s) novos de ${r.total}.${r.semPlano?`<br>⚠ ${r.semPlano} sem plano de checklist (defina na aba Ativos).`:''}${r.semTag?`<br>⚠ ${r.semTag} sem TAG no projeto: receberam um nome provisório.`:''}${r.inativos?`<br>ℹ ${r.inativos} marcado(s) como inativos (não instalados/inexistentes).`:''}</div>`}catch(e){b.disabled=false;$('#pMsg').innerHTML=`<div class="msg erro">${esc(e.message)}</div>`}}
+  }catch(e){m.innerHTML=`<div class="msg erro">${esc(e.message)}</div>`}}
 async function salvarCadastros(){
   const msg=$('#pMsg');msg.innerHTML='<div class="msg">Salvando…</div>';
   try{const r=await api('cadastros',{contratos:S.contratos,ativos:S.ativos,planos:S.planos});
