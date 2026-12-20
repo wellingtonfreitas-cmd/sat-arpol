@@ -166,7 +166,7 @@ const servidor = http.createServer(async (req, res) => {
       let p = null; try { p = auth.lerToken(req.headers['x-passe']); } catch {}
       if (!p || p.t !== 'ari') return enviar(res, 401, { erro: 'Acesso expirado. Feche e abra o CTA ARInspec de novo.' });
       const quem = await auth.usuarioPorLogin(p.u);
-      if (!quem || !auth.podeAbrir(quem, 'arinspec')) return enviar(res, 403, { erro: 'Seu acesso ao CTA ARInspec foi encerrado. Fale com o administrador.' });
+      if (!quem || !auth.podeAbrir(quem, 'arinspec') || !(await projetos.podeAbrirOculto(quem, 'arinspec'))) return enviar(res, 403, { erro: 'O CTA ARInspec ainda não está liberado para o seu acesso. Fale com o administrador.' });
       vistos.set(quem.usuario.toLowerCase(), Date.now());
       try {
         const sub = rota.slice('/arinspec/api/'.length);
@@ -513,6 +513,7 @@ const servidor = http.createServer(async (req, res) => {
       if (rota === '/api/hub/abrir' && req.method === 'POST') {
         const { chave } = await lerJson(req, 1000);
         if (!auth.podeAbrir(usuario, chave)) return enviar(res, 403, { erro: 'Você ainda não tem acesso a este módulo. Peça a liberação ao moderador.' });
+        if (!(await projetos.podeAbrirOculto(usuario, chave))) return enviar(res, 403, { erro: 'Este módulo ainda não foi liberado. Aguarde o aviso do administrador.' });
         if (!modulos.temApp(chave)) return enviar(res, 404, { erro: 'Este módulo ainda não tem aplicativo.' });
         const passe = auth.criarToken({ t: 'modulo', m: chave, u: usuario.usuario }, 10 * 60);
         return enviar(res, 200, { url: `/modulo/${chave}?passe=${encodeURIComponent(passe)}` });

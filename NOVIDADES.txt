@@ -1,3 +1,3 @@
-CTA V.256
+CTA V.257
 
-CTA ARInspec: ícone do app dentro do módulo
+CTA ARInspec fica oculto: só o administrador moderador vê até liberar
