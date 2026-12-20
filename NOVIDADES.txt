@@ -1,3 +1,3 @@
-CTA V.250
+CTA V.251
 
-CTA Screen: cores e bordas escolhidas à mão não são mais trocadas pelo tema
+TST: certificados e relatórios baixam no celular (app Android salva em Documentos/CTA/TST e abre o Compartilhar); CTA Screen no celular: toque seleciona, arrastar move só o item selecionado, dois dedos ou gesto cancelado devolvem ao lugar e slides se movem pelo menu

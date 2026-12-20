@@ -169,9 +169,28 @@
     const lin = linhas.map(l => [l.nome, l.funcao, ESTADO[l.estado], `${l.modulosFeitos}/${l.totalModulos}`, l.aproveitamento ?? '', l.ultimaNota ?? '', l.tentativas, l.iniciou ? dataHoraBR(l.iniciou) : '', l.concluiu ? dataHoraBR(l.concluiu) : '', l.codigo, Math.round((l.tempo || 0) / 60)].map(q).join(';'));
     return new Blob(['\uFEFF' + [cab.map(q).join(';'), ...lin].join('\r\n')], { type: 'text/csv;charset=utf-8' });
   }
-  function baixar(blob, nome) {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome.replace(/[^\p{L}\p{N} ._-]/gu, '').trim(); document.body.appendChild(a); a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  // Baixar: no computador e no navegador do celular, download normal. No app Android (Capacitor) o WebView não
+  // faz download de blob: grava em Documentos/CTA/TST e abre o "Compartilhar" para abrir, salvar ou enviar o arquivo.
+  const emBase64 = blob => new Promise((ok, falha) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => falha(r.error); r.readAsDataURL(blob); });
+  async function baixar(blob, nome) {
+    nome = nome.replace(/[^\p{L}\p{N} ._-]/gu, '').trim();
+    let cap = window.Capacitor; try { if (!cap?.isNativePlatform?.() && window.parent !== window) cap = window.parent.Capacitor || cap; } catch { /* outra origem */ }
+    const fs = cap?.Plugins?.Filesystem, sh = cap?.Plugins?.Share;
+    if (cap?.isNativePlatform?.() && fs) {
+      const data = await emBase64(blob);
+      let salvo = '';
+      try { await fs.writeFile({ path: 'CTA/TST/' + nome, data, directory: 'DOCUMENTS', recursive: true }); salvo = `Salvo em Documentos/CTA/TST/${nome}.`; }
+      catch (e) { console.warn('[TST] Documentos indisponível:', e.message); }
+      if (sh) {
+        try { const w = await fs.writeFile({ path: nome, data, directory: 'CACHE' }); await sh.share({ title: nome, files: [w.uri], dialogTitle: 'Abrir, salvar ou enviar' }); }
+        catch (e) { if (!/cancel/i.test(e.message || '')) console.warn('[TST] compartilhar:', e.message); }
+      }
+      if (salvo) return salvo;
+      if (sh) return 'Arquivo pronto: escolha onde salvar ou com quem compartilhar.';
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
+    return `Arquivo baixado: ${nome}`;
   }
   const nomeArq = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ]/g, '').trim().replace(/\s+/g, ' ');
   window.TSTDoc = { certificado, pdfDeCanvas, relatorioPessoa, relatorioGeral, csv, baixar, nomeArq, blobJpeg, dataBR, dataHoraBR, minutos, ESTADO,

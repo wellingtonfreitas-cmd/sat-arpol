@@ -5774,8 +5774,8 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
     try {
       tsMsg('Gerando o certificado…'); await tsCarregarDocs();
       const d = await tsGet({ visao: 'certificado', curso, ...(login ? { login } : {}) }), nome = `Certificado TST NR-06 ${TSTDoc.nomeArq(d.nome)}`;
-      if (formato === 'png') TSTDoc.baixar(await TSTDoc.certificadoPNG(d), nome + '.png'); else TSTDoc.baixar(await TSTDoc.certificadoPDF(d), nome + '.pdf');
-      tsMsg('Certificado gerado.');
+      const r = formato === 'png' ? await TSTDoc.baixar(await TSTDoc.certificadoPNG(d), nome + '.png') : await TSTDoc.baixar(await TSTDoc.certificadoPDF(d), nome + '.pdf');
+      tsMsg('Certificado gerado. ' + (r || ''));
     } catch (e) { tsMsg(e.message, true); }
   }
 
@@ -5821,9 +5821,9 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
   async function tsExportar(tipo) {
     try {
       tsMsg('Gerando…'); await tsCarregarDocs();
-      if (tipo === 'csv') TSTDoc.baixar(TSTDoc.csv(tsLinhasFiltradas()), 'Dashboard TST NR-06.csv');
-      else if (tipo === 'geral') TSTDoc.baixar(await TSTDoc.pdfDeCanvas(await TSTDoc.relatorioGeral({ ...TS.dash, linhas: tsLinhasFiltradas() }), false), 'Relatorio geral TST NR-06.pdf');
-      else if (tipo === 'pessoa') TSTDoc.baixar(await TSTDoc.pdfDeCanvas([await TSTDoc.relatorioPessoa(TS.det)], false), `Relatorio TST NR-06 ${TSTDoc.nomeArq(TS.det.pessoa.nome)}.pdf`);
+      if (tipo === 'csv') await TSTDoc.baixar(TSTDoc.csv(tsLinhasFiltradas()), 'Dashboard TST NR-06.csv');
+      else if (tipo === 'geral') await TSTDoc.baixar(await TSTDoc.pdfDeCanvas(await TSTDoc.relatorioGeral({ ...TS.dash, linhas: tsLinhasFiltradas() }), false), 'Relatorio geral TST NR-06.pdf');
+      else if (tipo === 'pessoa') await TSTDoc.baixar(await TSTDoc.pdfDeCanvas([await TSTDoc.relatorioPessoa(TS.det)], false), `Relatorio TST NR-06 ${TSTDoc.nomeArq(TS.det.pessoa.nome)}.pdf`);
       tsMsg('Arquivo gerado.');
     } catch (e) { tsMsg(e.message, true); }
   }

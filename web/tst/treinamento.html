@@ -542,8 +542,9 @@ main > div { animation: surge .4s ease both; }
       raiz.querySelector('h2').textContent = `Parabéns, ${d.nome.split(' ')[0]}!`;
       const img = new Image(); img.className = 'cert'; img.alt = 'Certificado'; img.src = cv.toDataURL('image/jpeg', 0.85); raiz.append(img);
       const arq = `Certificado TST NR-06 ${TSTDoc.nomeArq(d.nome)}`, ac = el('<div class="acoes cen"></div>');
-      ac.append(botao('⬇ Exportar PDF', 'btn', async () => TSTDoc.baixar(await TSTDoc.pdfDeCanvas([cv], true), arq + '.pdf')),
-        botao('⬇ Exportar imagem (PNG)', 'btn c', () => cv.toBlob(b => TSTDoc.baixar(b, arq + '.png'), 'image/png')),
+      const exportar = async (blob, nome) => { try { aviso(await TSTDoc.baixar(blob, nome), 6000); } catch (e) { aviso('Não consegui salvar: ' + e.message, 6000); } };
+      ac.append(botao('⬇ Exportar PDF', 'btn', async () => exportar(await TSTDoc.pdfDeCanvas([cv], true), arq + '.pdf')),
+        botao('⬇ Exportar imagem (PNG)', 'btn c', () => cv.toBlob(b => exportar(b, arq + '.png'), 'image/png')),
         botao('Voltar ao início', 'btn l', mapa)); raiz.append(ac); tela(raiz);
     } catch (e) { aviso(e.rede ? 'Sem conexão: não consegui buscar o certificado. Reconecte e tente de novo.' : e.message, 6000); mapa(); }
   }
