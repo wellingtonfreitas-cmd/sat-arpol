@@ -1261,6 +1261,8 @@ function paletteEls(sl,dark){const els=JSON.parse(JSON.stringify(sl.elements));c
       e.stroke=palMap(e.stroke,'stroke',dark);if(e.strokeW>0&&!warm(sl.elements[els.indexOf(e)].stroke))e.strokeAlpha=Math.min(e.strokeAlpha??1,dark?.5:.35)}
     if(e.type==='image'){if(e.src==='arpolLogo'||e.src==='arpolLogoW')e.src=dark?'arpolLogoW':'arpolLogo';else if(e.src==='letters'){e.tintA=0}
       if(e.frame&&e.borderColor)e.borderColor=palMap(e.borderColor,'stroke',dark);if(e.tintA>0&&e.src!=='letters')e.tint=palMap(e.tint,'text',dark)}}
+  // o que o usuário mudou à mão vale: o tema não sobrescreve essas opções
+  els.forEach((e,i)=>{const o=sl.elements[i];if(o&&o._u)for(const k in o._u)if(k in o)e[k]=o[k]});
   return els}
 // troca o par de logos antigo (triângulo + letras CTA) pelo logo padrão ARPOL, mantendo posição e tamanho
 function swapLogo(sl){const [W,H]=dims(),m=Math.min(W,H),sym=sl.elements.find(e=>e.type==='image'&&e.src==='symbol'),let_=sl.elements.find(e=>e.type==='image'&&e.src==='letters');if(!sym||!let_)return;
@@ -1692,10 +1694,11 @@ $('#slides').addEventListener('pointerdown',()=>{AREA='slides'});
 
 
 /* ================= controles de painel ================= */
+function UM(o,k){if(o&&o.type&&k){(o._u||(o._u={}))[k]=1}}
 function R(label,obj,key,min,max,step,fmt,onch){const r=document.createElement('div');r.className='row';r._k=key;r._o=obj;r.innerHTML=`<label>${label}</label><div class="ctl"><input type="range" min="${min}" max="${max}" step="${step}"><span class="val" title="Clique para digitar o valor"></span></div>`;
   const i=r.querySelector('input'),v=r.querySelector('.val');const f=fmt||(x=>(+x).toFixed(2));const probe=String(f(2)),k=(parseFloat(probe)||2)/2,suf=(probe.match(/[^\d.\-\s]+$/)||[''])[0];
   const show=()=>{if(!v.querySelector('input'))v.textContent=f(obj[key])};i.value=obj[key];show();
-  const setV=(n,final)=>{obj[key]=n;i.value=n;onch&&onch();redraw();final?commit():commitSoon()};
+  const setV=(n,final)=>{obj[key]=n;UM(obj,key);i.value=n;onch&&onch();redraw();final?commit():commitSoon()};
   i.addEventListener('input',()=>{setV(+i.value);show()});
   v.addEventListener('click',()=>{if(v.querySelector('input'))return;const inp=document.createElement('input');inp.className='valin';inp.type='text';inp.inputMode='decimal';
     const disp=n=>String(Math.round(n*k*100)/100).replace('.',',');inp.value=disp(obj[key]);v.textContent='';v.appendChild(inp);if(suf){const sp=document.createElement('em');sp.textContent=suf;v.appendChild(sp)}inp.focus();inp.select();
@@ -1706,22 +1709,22 @@ function R(label,obj,key,min,max,step,fmt,onch){const r=document.createElement('
     inp.addEventListener('input',()=>apply(false));inp.addEventListener('blur',()=>close(true))});
   r._sync=()=>{i.value=obj[key];show()};return r}
 function C(label,obj,key,onch){const r=document.createElement('div');r.className='row';r._k=key;r._o=obj;r.innerHTML=`<label>${label}</label><div class="ctl"><input type="color"><input type="text" style="width:88px"></div>`;
-  const [c,t]=r.querySelectorAll('input');c.value=obj[key];t.value=obj[key];c.addEventListener('input',()=>{obj[key]=c.value;t.value=c.value;onch&&onch();redraw();commitSoon()});
-  t.addEventListener('change',()=>{if(/^#[0-9a-f]{6}$/i.test(t.value)){obj[key]=t.value.toLowerCase();c.value=obj[key];onch&&onch();redraw();commit()}});return r}
+  const [c,t]=r.querySelectorAll('input');c.value=obj[key];t.value=obj[key];c.addEventListener('input',()=>{obj[key]=c.value;UM(obj,key);t.value=c.value;onch&&onch();redraw();commitSoon()});
+  t.addEventListener('change',()=>{if(/^#[0-9a-f]{6}$/i.test(t.value)){obj[key]=t.value.toLowerCase();UM(obj,key);c.value=obj[key];onch&&onch();redraw();commit()}});return r}
 function K(label,obj,key,onch){const r=document.createElement('div');r.className='row';r._k=key;r._o=obj;r.innerHTML=`<label>${label}</label><div class="ctl"><input type="checkbox"></div>`;const c=r.querySelector('input');c.checked=!!obj[key];
-  c.addEventListener('change',()=>{obj[key]=c.checked;onch&&onch();redraw(true);commit()});return r}
+  c.addEventListener('change',()=>{obj[key]=c.checked;UM(obj,key);onch&&onch();redraw(true);commit()});return r}
 function Sx(label,obj,key,opts,onch){const r=document.createElement('div');r.className='row';r._k=key;r._o=obj;r.innerHTML=`<label>${label}</label><div class="ctl"><select></select></div>`;const s=r.querySelector('select');
   for(const [v,t] of opts){const o=document.createElement('option');o.value=v;o.textContent=t;s.appendChild(o)}s.value=String(obj[key]);
-  s.addEventListener('change',()=>{const v=s.value;obj[key]=(v!==''&&!isNaN(+v)&&typeof obj[key]==='number')?+v:v;onch&&onch();redraw(true);commit()});return r}
+  s.addEventListener('change',()=>{const v=s.value;UM(obj,key);obj[key]=(v!==''&&!isNaN(+v)&&typeof obj[key]==='number')?+v:v;onch&&onch();redraw(true);commit()});return r}
 function SEG(label,obj,key,opts,onch){const r=document.createElement('div');r.className='row';r._k=key;r._o=obj;r.innerHTML=`<label>${label}</label><div class="ctl"><div class="seg" style="flex:1"></div></div>`;const sg=r.querySelector('.seg');
-  for(const [v,t,tt] of opts){const b=document.createElement('button');b.textContent=t;b.title=tt||'';if(obj[key]===v)b.className='on';b.onclick=()=>{obj[key]=v;[...sg.children].forEach(x=>x.classList.remove('on'));b.classList.add('on');onch&&onch();redraw();commit()};sg.appendChild(b)}return r}
+  for(const [v,t,tt] of opts){const b=document.createElement('button');b.textContent=t;b.title=tt||'';if(obj[key]===v)b.className='on';b.onclick=()=>{obj[key]=v;UM(obj,key);[...sg.children].forEach(x=>x.classList.remove('on'));b.classList.add('on');onch&&onch();redraw();commit()};sg.appendChild(b)}return r}
 function H4(t){const h=document.createElement('div');h.className='note';h.style.cssText='margin:10px 0 2px;color:#e8b84a;letter-spacing:.1em;text-transform:uppercase;font-size:10px';h.textContent=t;return h}
 function BTN(items){const d=document.createElement('div');d.className='btns';for(const [t,fn,tt] of items){const b=document.createElement('button');b.className='b';b.textContent=t;if(tt)b.title=tt;b.onclick=fn;d.appendChild(b)}return d}
 function DET(title,open,kids){const d=document.createElement('details');if(open)d.open=true;d.innerHTML=`<summary>${title}</summary><div class="in"></div>`;const i=d.querySelector('.in');kids.flat().filter(Boolean).forEach(k=>i.appendChild(k));
   // “↺ Restaurar” de cada grupo: volta só os campos deste grupo ao padrão do objeto, sem mexer nos outros grupos
   {const e=sel(),ks=kids.flat().filter(k=>k&&k._k&&k._o===e).map(k=>k._k).filter(k=>title==='Posição e tamanho'?(k==='rot'||k==='perH'||k==='perV'):true);
    if(e&&ks.length){const rb=document.createElement('button');rb.className='b rst';rb.type='button';rb.textContent='↺ Restaurar';rb.title=title==='Posição e tamanho'?'Zera rotação, perspectiva e esticamento; mantém posição e tamanho':'Volta só as opções deste grupo ao padrão';
-    rb.onclick=()=>{const df=e.type==='text'?T():e.type==='box'?B():e.frame?F():I();for(const k of ks){if(k in df)e[k]=df[k];else if(k==='perH'||k==='perV')e[k]=0}
+    rb.onclick=()=>{const df=e.type==='text'?T():e.type==='box'?B():e.frame?F():I();for(const k of ks){if(k in df)e[k]=df[k];else if(k==='perH'||k==='perV')e[k]=0;if(e._u)delete e._u[k]}
      if(ks.includes('zoom')){e.zx=1;e.zy=1;e.fx=0;e.fy=0}
      if(title==='Posição e tamanho'&&e.str)e.str=1;buildProps();buildList();redraw(true);commit()};
     const w=document.createElement('div');w.className='rstw';w.appendChild(rb);i.appendChild(w)}}
@@ -1800,7 +1803,7 @@ function buildProps(){const box=$('#props');box.innerHTML='';propRows=[];const e
       ['Círculo',{mask:'ellipse',ar:1,border:6,borderColor:'#ffffff'}],['Cantos arredondados',{mask:'none',mRadius:40}],['Hexágono',{mask:'hexagon',ar:1.12}],['Sombra suave',{shadow:true,shBlur:40,shDist:16,shadowAlpha:.55}],
       ['Reflexo',{refl:true,reflAlpha:.35}],['Extrusão 3D',{ext:16,extColor:'#6b4c12',extAngle:60}],['Brilho dourado',{glow:.6,glowColor:'#ffc85a',glowBlur:30}],['P&B',{gray:1,sepia:0}],['Sépia',{sepia:.8,gray:0}],
       ['Vintage',{sepia:.35,contrast:1.1,sat:.8,bright:1.05}],['Vívida',{sat:1.4,contrast:1.12}],['Restaurar',{border:0,matte:0,mask:'none',mRadius:0,ar:0,shadow:false,refl:false,ext:0,glow:0,bright:1,contrast:1,sat:1,gray:0,sepia:0,hue:0,blur:0,invert:0}]];
-    box.appendChild(DET('Efeitos rápidos',true,[BTN(q.map(([n,o])=>[n,()=>{Object.assign(e,o);buildProps();redraw(true);commit()}]))]));
+    box.appendChild(DET('Efeitos rápidos',true,[BTN(q.map(([n,o])=>[n,()=>{Object.assign(e,o);if(n==='Restaurar')e._u={};else Object.keys(o).forEach(k=>UM(e,k));buildProps();redraw(true);commit()}]))]));
     box.appendChild(DET('Moldura e recorte',false,[Sx('Recorte (máscara)',e,'mask',[['none','Retângulo'],...SHAPES.filter(s=>!['line','arrowLine','rect'].includes(s[0]))]),
       Sx('Proporção',e,'ar',[[0,'Original'],[1,'1:1 quadrado'],[1.3333,'4:3'],[1.7778,'16:9'],[.75,'3:4 retrato'],[.5625,'9:16'],[1.12,'Hexágono']]),A(R('Cantos arredondados',e,'mRadius',0,400,1,px)),
       A(R('Moldura (espessura)',e,'border',0,80,.5,px)),C('Cor da moldura',e,'borderColor'),A(R('Passe-partout',e,'matte',0,120,.5,px)),C('Cor do passe-partout',e,'matteColor'),K('Espelhar horizontal',e,'flip'),K('Espelhar vertical',e,'flipV')]));
@@ -2154,6 +2157,7 @@ function printCopy(sl){const s=JSON.parse(JSON.stringify(sl)),op=s.bgp.op;
       if(['solid','linear','radial'].includes(e.fillType)){e.fill=inkFill(e.fill);e.fill2=inkFill(e.fill2);if(e.fillAlpha<.15&&hexHsl(e.fill)[2]>.9){e.fill='#eef3fb';e.fillAlpha=.9}}
       if(e.strokeW>0&&isHex(e.stroke)&&hexHsl(e.stroke)[2]>.8){e.stroke='#9fb3d6';e.strokeAlpha=1}e.shadowAlpha*=.35}
     if(e.type==='image'){if(e.tintA>0&&isHex(e.tint)&&hexHsl(e.tint)[2]>.7)e.tintA=0;e.shadowAlpha*=.4}}
+  s.elements.forEach((e,i)=>{const o=sl.elements[i];if(o&&o._u)for(const k in o._u)if(k in o)e[k]=o[k]});
   return s}
 function inkify(cv,photo){const x=cv.getContext('2d'),d=x.getImageData(0,0,cv.width,cv.height),p=d.data;
   for(let i=0;i<p.length;i+=4){const A=p[i+3]/255;if(!A){p[i]=p[i+1]=p[i+2]=p[i+3]=255;continue}const r=p[i],g=p[i+1],b=p[i+2],mx=Math.max(r,g,b)/255;

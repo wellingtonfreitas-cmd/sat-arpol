@@ -1,3 +1,3 @@
-CTA V.249
+CTA V.250
 
-CTA Screen: clique direito na imagem tem Cortar / ajustar a foto no quadro
+CTA Screen: cores e bordas escolhidas à mão não são mais trocadas pelo tema
