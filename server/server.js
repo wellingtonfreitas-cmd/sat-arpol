@@ -44,6 +44,7 @@ const nuvem = require('./lib/nuvem');
 const projetos = require('./lib/projetos');
 const modulos = require('./lib/modulos');
 const implantacao = require('./lib/implantacao');
+const arinspec = require('./lib/arinspec');
 const supply = require('./lib/supply');
 const team = require('./lib/team');
 const feedback = require('./lib/feedback');
@@ -160,12 +161,34 @@ const servidor = http.createServer(async (req, res) => {
         return enviar(res, 200, r);
       } catch (e) { return enviar(res, 400, { erro: e.message }); }
     }
+    // CTA ARInspec: API do app do módulo (passe "ari"); modo e acesso são conferidos aqui a cada chamada
+    if (rota.startsWith('/arinspec/api/')) {
+      let p = null; try { p = auth.lerToken(req.headers['x-passe']); } catch {}
+      if (!p || p.t !== 'ari') return enviar(res, 401, { erro: 'Acesso expirado. Feche e abra o CTA ARInspec de novo.' });
+      const quem = await auth.usuarioPorLogin(p.u);
+      if (!quem || !auth.podeAbrir(quem, 'arinspec')) return enviar(res, 403, { erro: 'Seu acesso ao CTA ARInspec foi encerrado. Fale com o administrador.' });
+      vistos.set(quem.usuario.toLowerCase(), Date.now());
+      try {
+        const sub = rota.slice('/arinspec/api/'.length);
+        if (sub === 'dados' && req.method === 'GET') return enviar(res, 200, await arinspec.carregar(quem));
+        if (sub === 'cadastros' && req.method === 'POST') return enviar(res, 200, await arinspec.salvarCadastros(quem, await lerJson(req, 8_000_000)));
+        if (sub === 'visita' && req.method === 'GET') return enviar(res, 200, await arinspec.obterVisita(quem, url.searchParams.get('contrato'), url.searchParams.get('id')));
+        if (sub === 'visita' && req.method === 'POST') return enviar(res, 200, await arinspec.salvarVisita(quem, await lerJson(req, 25_000_000)));
+        if (sub === 'visita/apagar' && req.method === 'POST') { const b = await lerJson(req, 2000); return enviar(res, 200, await arinspec.apagarVisita(quem, b.contrato, b.id)); }
+      } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
+      return enviar(res, 404, { erro: 'Rota não encontrada' });
+    }
     const mMod = rota.match(/^\/modulo\/([a-z0-9-]+)\/?$/);
     if (mMod) {
       let p = null; try { p = auth.lerToken(url.searchParams.get('passe')); } catch {}
       if (!p || p.t !== 'modulo' || p.m !== mMod[1]) {
         res.writeHead(403, { 'content-type': 'text/html; charset=utf-8' });
         return res.end('<body style="background:#050a18;color:#ccd;font-family:sans-serif;display:grid;place-items:center;height:100vh">Acesso expirado. Volte ao CTA e abra o módulo novamente.</body>');
+      }
+      if (mMod[1] === 'arinspec') {
+        // o app recebe um passe de 12 h para falar com /arinspec/api (a permissão é conferida a cada chamada no servidor)
+        const passeAri = auth.criarToken({ t: 'ari', u: p.u }, 12 * 3600);
+        return modulos.servir(req, res, 'arinspec', `<script>window.ARI_PASSE=${JSON.stringify(passeAri)};</script>`);
       }
       return modulos.servir(req, res, mMod[1]);
     }

@@ -1,3 +1,3 @@
-CTA V.253
+CTA V.254
 
-Apresentação: ao girar o celular a tela se ajusta sem esticar
+Novo módulo CTA ARInspec: checklist PMOC do técnico, planilhas do administrador e relatório com selo Arpol

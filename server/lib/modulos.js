@@ -35,7 +35,16 @@ function carregar(chave) {
 
 const temApp = chave => fs.existsSync(path.join(PASTA, String(chave).replace(/[^a-z0-9-]/g, ''), 'index.html'));
 
-function servir(req, res, chave) {
+// Com "extra" (script de configuração da sessão, ex.: passe do ARInspec) a página é montada na hora, sem cache.
+function servir(req, res, chave, extra) {
+  if (extra) {
+    const arq = path.join(PASTA, String(chave).replace(/[^a-z0-9-]/g, ''), 'index.html');
+    if (!fs.existsSync(arq)) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Módulo não encontrado.'); }
+    let html = fs.readFileSync(arq, 'utf8');
+    const i = html.indexOf('<script');
+    html = i >= 0 ? html.slice(0, i) + extra + html.slice(i) : html + extra;
+    return enviarHtml(req, res, comPonte(html));
+  }
   const m = carregar(chave);
   if (!m) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('Módulo não encontrado.'); }
   const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
