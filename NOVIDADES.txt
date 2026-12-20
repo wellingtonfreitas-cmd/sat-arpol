@@ -1,3 +1,3 @@
-CTA V.255
+CTA V.256
 
-CTA ARInspec: imagem do módulo no CTA HUB
+CTA ARInspec: ícone do app dentro do módulo
