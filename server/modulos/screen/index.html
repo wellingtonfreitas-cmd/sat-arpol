@@ -120,7 +120,7 @@ input[type=checkbox]{accent-color:var(--gold);width:16px;height:16px}
 .pop button:hover{border-color:var(--gold)}
 .pop h4{margin:0 0 8px;font-size:10.5px;letter-spacing:.14em;color:var(--gold);text-transform:uppercase}
 /* apresentação */
-#show{position:fixed;inset:0;background:#000;z-index:100;display:none;cursor:none}
+#show{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;background:#000;touch-action:manipulation;z-index:100;display:none;cursor:none}
 #show canvas{position:absolute;inset:0;width:100%;height:100%}
 #show .cnt{position:absolute;right:18px;bottom:14px;color:rgba(255,255,255,.45);font-size:12px;letter-spacing:.1em;transition:opacity .4s}
 #busy{position:fixed;inset:0;background:rgba(3,6,15,.8);display:none;align-items:center;justify-content:center;z-index:120;flex-direction:column;gap:14px;font-size:15px;letter-spacing:.05em}
@@ -2068,6 +2068,12 @@ function shGo(n,instant){n=Math.max(0,Math.min(DOC.slides.length-1,n));const pre
   setTimeout(()=>{if(n+1<DOC.slides.length)shSlide(n+1)},80)}
 function startShow(from){const s=$('#show');s.style.display='block';const cvs=$('#showcv');[cvs.width,cvs.height]=shSize();SH.cache={};SH.i=from;
   try{s.requestFullscreen&&s.requestFullscreen().catch(()=>{})}catch(e){}setTimeout(()=>{[cvs.width,cvs.height]=shSize();SH.cache={};shGo(from,true)},150)}
+/* girar o celular / mudar o tamanho da janela: refaz a tela da apresentação no novo formato, sem esticar */
+let shRT=0;function shRefit(){if($('#show').style.display!=='block')return;const cvs=$('#showcv'),[w,h]=shSize();if(cvs.width===w&&cvs.height===h)return;
+  cvs.width=w;cvs.height=h;SH.cache={};shGo(SH.i,true)}
+function shRefitSoon(){clearTimeout(shRT);shRT=setTimeout(()=>{shRefit();setTimeout(shRefit,350)},120)}
+addEventListener('resize',shRefitSoon);addEventListener('orientationchange',shRefitSoon);document.addEventListener('fullscreenchange',shRefitSoon);
+if(window.visualViewport)visualViewport.addEventListener('resize',shRefitSoon);
 function endShow(){$('#show').style.display='none';cancelAnimationFrame(SH.anim);SH.cache={};if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
 function showKey(ev){const k=ev.key;if(['ArrowRight','ArrowDown','PageDown',' ','Enter','n','N'].includes(k)){ev.preventDefault();if(SH.i<DOC.slides.length-1)shGo(SH.i+1)}
   else if(['ArrowLeft','ArrowUp','PageUp','Backspace','p','P'].includes(k)){ev.preventDefault();shGo(SH.i-1)}else if(k==='Home')shGo(0);else if(k==='End')shGo(DOC.slides.length-1);else if(k==='Escape')endShow()}
