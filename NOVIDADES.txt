@@ -1,3 +1,3 @@
-CTA V.263
+CTA V.264
 
-Ranking do Active Mind mostra a foto do usuário no lugar das iniciais
+CTA ARInspec visível só para o Administrador Wellington (moderador)

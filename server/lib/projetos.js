@@ -2,6 +2,7 @@
 // Ficam na tabela "projetos" do Supabase; sem a tabela, o HUB funciona com a lista padrão em memória.
 const db = require('./db');
 const { temApp } = require('./modulos');
+const { ehModerador } = require('./admin');
 
 const STATUS = ['ativo', 'desenvolvimento', 'oculto'];
 const AM_DESC = 'Ação, foco, inteligência e evolução constante.';
@@ -98,7 +99,8 @@ async function listar(usuario) {
     if (p.chave === 'tst' && p.nome === 'TST') p = { ...p, nome: 'CTA TST' };
     return { ...p, app: temApp(p.chave), liberado: usuario.modulos.includes('*') || usuario.modulos.includes(p.chave) };
   });
-  return usuario.papel === 'admin' ? lista : lista.filter(p => p.status !== 'oculto');
+  // oculto aparece só para o moderador (Administrador Wellington), não para qualquer CTA Administrador
+  return ehModerador(usuario) ? lista : lista.filter(p => p.status !== 'oculto');
 }
 
 function chaveDe(nome) {
@@ -143,7 +145,7 @@ async function apagar(chave) {
 
 // Módulo oculto (ex.: CTA ARInspec em desenvolvimento) só abre para o moderador, mesmo que alguém tenha a chave no cadastro.
 async function podeAbrirOculto(usuario, chave) {
-  if (usuario.papel === 'admin') return true;
+  if (ehModerador(usuario)) return true;
   const p = (await todos()).find(x => x.chave === chave);
   return !p || p.status !== 'oculto';
 }

@@ -95,3 +95,14 @@ test('importar projeto do CTA HUB: cria contrato do supervisor, mapeia plano e n
   assert.equal((await ari.carregar(supB)).contratos.some(c => c.id === 'impl-uace'), false);
   await assert.rejects(() => ari.importarProjeto(supB, proj), e => e.status === 403);
 });
+
+test('módulo oculto (ARInspec) só abre e aparece para o moderador Wellington, não para outro CTA Administrador', async () => {
+  const projetos = require('../lib/projetos');
+  const wel = { usuario: 'wellington', nome: 'Wellington Freitas', nivel: 'admin', papel: 'admin', modulos: ['*'] };
+  const outroAdm = { usuario: 'outro', nome: 'Outro Admin', nivel: 'admin', papel: 'admin', modulos: ['*'] };
+  assert.equal(await projetos.podeAbrirOculto(wel, 'arinspec'), true);
+  assert.equal(await projetos.podeAbrirOculto(outroAdm, 'arinspec'), false);
+  assert.equal(await projetos.podeAbrirOculto(tec, 'arinspec'), false);
+  assert.ok((await projetos.listar(wel)).some(p => p.chave === 'arinspec'));
+  assert.ok(!(await projetos.listar(outroAdm)).some(p => p.chave === 'arinspec'));
+});
