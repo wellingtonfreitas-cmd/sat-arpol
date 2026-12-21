@@ -66,3 +66,8 @@ test('cliente joga mas não entra no ranking', async () => {
   assert.equal(r.ok, true);
   assert.equal((await am.painel(ana)).ranking.length, antes);
 });
+
+test('survival: aceita partida com o banco inteiro (mais de 500 perguntas)', async () => {
+  const r = await pontuar(ana, { modo: 'survival', valor: 300, acertos: 20, total: 993, segundos: 120 });
+  assert.equal(r.ok, true);
+});

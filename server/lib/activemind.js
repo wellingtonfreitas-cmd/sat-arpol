@@ -48,16 +48,17 @@ async function painel(usuario) {
 
 // Grava o resultado de uma partida do Game. Só vale o melhor de cada modo. Confere se os números são possíveis.
 const PESO_NIVEL = { facil: 10, medio: 15, dificil: 20 };
+const MAX_PERGUNTAS = 5000;   // o Survival percorre o banco inteiro (hoje ~1000 perguntas); o limite antigo de 500 recusava toda partida
 const PTS_MIN = 10, PTS_MAX = 25;   // pontos por acerto no Survival: 10/15/20 + bônus de velocidade (até 5)
 async function pontuar(dados, usuario) {
   const modo = dados.modo === 'avaliacao' ? 'avaliacao' : dados.modo === 'survival' ? 'survival' : '';
   if (!modo) throw new Error('Modo do game desconhecido.');
   const inteiro = (v, max) => { const n = Number(v); if (!Number.isInteger(n) || n < 0 || n > max) throw new Error('Resultado do game inválido.'); return n; };
-  const total = inteiro(dados.total, 500), acertos = inteiro(dados.acertos, total), segundos = inteiro(dados.segundos, 86400);
+  const total = inteiro(dados.total, MAX_PERGUNTAS), acertos = inteiro(dados.acertos, total), segundos = inteiro(dados.segundos, 86400);
   if (total < 1) throw new Error('Resultado do game inválido.');
   let valor;
   if (modo === 'survival') {
-    valor = inteiro(dados.valor, 500 * PTS_MAX);
+    valor = inteiro(dados.valor, MAX_PERGUNTAS * PTS_MAX);
     if (valor < acertos * PTS_MIN || valor > acertos * PTS_MAX) throw new Error('Pontuação incompatível com os acertos.');
   } else {
     if (total < 5) throw new Error('Avaliação curta demais para entrar no ranking.');
@@ -67,7 +68,7 @@ async function pontuar(dados, usuario) {
     if (pn && typeof pn === 'object') {
       let pts = 0, max = 0, ac = 0, tt = 0;
       for (const [n, peso] of Object.entries(PESO_NIVEL)) {
-        const par = Array.isArray(pn[n]) ? pn[n] : [0, 0], t = inteiro(par[1], 500), a = inteiro(par[0], t);
+        const par = Array.isArray(pn[n]) ? pn[n] : [0, 0], t = inteiro(par[1], MAX_PERGUNTAS), a = inteiro(par[0], t);
         pts += a * peso; max += t * peso; ac += a; tt += t;
       }
       if (ac !== acertos || tt !== total || max < 1) throw new Error('Resultado do game inválido.');
