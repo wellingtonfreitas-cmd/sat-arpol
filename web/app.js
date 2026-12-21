@@ -5442,6 +5442,13 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     document.querySelectorAll('#am-abas .am-aba').forEach(b => b.classList.toggle('ativa', b.dataset.am === aba));
     const d = AM.dados;
     $('#am-conteudo').innerHTML = !d ? '<div class="tm-nada">Carregando…</div>' : aba === 'cursos' ? htmlAmCursos(d) : aba === 'game' ? htmlAmGame() : htmlAmRanking(d);
+    if (d && aba === 'dashboard') amFotos();
+  }
+  // quem tem foto cadastrada aparece com a foto no lugar do círculo de iniciais
+  async function amFotos() {
+    const els = [...document.querySelectorAll('#am-conteudo [data-foto]')]; if (!els.length) return;
+    if (!Object.keys(FOTOS).length) await carregarIndiceFotos();
+    for (const el of els) { const url = await fotoDe(el.dataset.foto); if (url && el.isConnected) { el.style.backgroundImage = `url("${url}")`; el.classList.add('com-foto'); } }
   }
   const amIniciais = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
   // Troféu realista (ouro, prata, bronze): taça de metal polido com reflexos, alças tubulares, haste com anel,
@@ -5486,13 +5493,13 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
     const podio = top.map((x, i) => { const pos = ordem[i];
       return `<div class="am-podio-col p${pos}${x && x.eu ? ' eu' : ''}">
         ${amTrofeu(pos)}
-        <div class="am-avatar">${x ? esc(amIniciais(x.nome)) : '?'}</div>
+        <div class="am-avatar" ${x ? `data-foto="${esc(x.login)}"` : ''}><span>${x ? esc(amIniciais(x.nome)) : '?'}</span></div>
         <div class="am-nome">${x ? esc(x.nome) : 'A conquistar'}</div>
         <div class="am-pts">${x ? amValor(modo, x.valor) : '—'}</div>${x && amTempo(x) ? `<div class="am-tempo">${amTempo(x)}</div>` : ''}
         <div class="am-degrau"><span>${pos}º</span></div></div>`; }).join('');
     const resto = Array.from({ length: 7 }, (_, i) => { const x = r[i + 3], pos = i + 4;
       return `<div class="am-linha${x && x.eu ? ' eu' : ''}${x ? '' : ' vazia'}"><span class="am-pos">${pos}º</span>
-        <span class="am-av-p">${x ? esc(amIniciais(x.nome)) : ''}</span><span class="am-nm">${x ? esc(x.nome) : 'Posição livre'}</span>
+        <span class="am-av-p" ${x ? `data-foto="${esc(x.login)}"` : ''}><span>${x ? esc(amIniciais(x.nome)) : ''}</span></span><span class="am-nm">${x ? esc(x.nome) : 'Posição livre'}</span>
         <span class="am-pt">${x ? amValor(modo, x.valor) : '—'}${x && amTempo(x) ? `<small class="am-tempo">${amTempo(x)}</small>` : ''}</span></div>`; }).join('');
     // ---- painel (esquerda): indicadores do módulo ----
     const cursos = d.cursos || [], arpol = amArpol();

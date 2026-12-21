@@ -33,7 +33,7 @@ function montarRanking(d, modo, pessoas, usuario) {
     .sort((a, b) => b.valor - a.valor || a.segundos - b.segundos || String(a.pessoa.nome).localeCompare(String(b.pessoa.nome), 'pt-BR'))
     .map((x, i) => ({ posicao: i + 1, login: x.login, nome: x.pessoa.nome || x.pessoa.usuario, cargo: x.pessoa.nivel || '', valor: x.valor, segundos: x.segundos, eu: k(x.login) === k(usuario.usuario) }));
 }
-const publico = ({ login, ...r }) => r;
+const publico = r => r;   // o login segue junto: a tela usa para buscar a foto (o índice de fotos já é aberto a todos)
 
 async function painel(usuario) {
   const d = await lerLimpo();

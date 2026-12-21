@@ -2175,3 +2175,7 @@ html.tema-claro .tst-curso { background: #fff; }
   .am-linha { min-width: 0; } .am-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .am-pt { white-space: nowrap; text-align: right; }
 }
+
+/* V.263: foto do usuário no lugar das iniciais (ranking do Active Mind) */
+.am-avatar.com-foto, .am-av-p.com-foto { background-size: cover; background-position: center top; }
+.com-foto > span { visibility: hidden; }
