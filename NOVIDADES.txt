@@ -1,3 +1,3 @@
-CTA V.268
+CTA V.269
 
-CTA Supply: caixas de seleção e botão Excluir selecionados nos itens de estoque
+Estoque HVAC: janela para selecionar vários itens de uma vez na movimentação

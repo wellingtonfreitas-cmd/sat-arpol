@@ -135,6 +135,15 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--chill);outline-o
 .linha-lista:first-child{border-top:0}
 a.linha-lista:hover{background:var(--surface-2)}
 .li-item{grid-template-columns:28px minmax(0,2.4fr) minmax(0,1fr) 110px}
+.sel-janela .modal-caixa{max-width:640px}
+.sj-lista{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px;margin:8px 0}
+.sj-item{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line);cursor:pointer}
+.sj-item:first-child{border-top:0}.sj-item:hover{background:var(--surface-2)}.sj-item.ja{opacity:.55;cursor:default}
+.sj-item input,.sj-so input{width:20px;height:20px;min-width:20px;padding:0;margin:0;flex:none;accent-color:var(--primary,#1f6feb);box-shadow:none}
+.sj-nm{display:flex;flex-direction:column;min-width:0}.sj-nm .cod{font-size:.8rem;color:var(--muted,#6b7a86)}.sj-q{text-align:right;font-weight:600}
+.sj-so{display:flex;gap:8px;align-items:center;margin:6px 0;cursor:pointer}
+.sel-janela .busca{display:grid;grid-template-columns:1fr auto;gap:8px}
+@media(max-width:560px){.sel-janela .busca{grid-template-columns:1fr}.sel-janela{padding:10px 8px}}
 .li-item .sel,.barra-sel input[type=checkbox]{width:20px;height:20px;min-width:20px;padding:0;margin:0;flex:none;cursor:pointer;accent-color:var(--primary,#1f6feb);box-shadow:none}
 .barra-sel{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 4px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface,#fff);z-index:5}
 .barra-sel label{display:flex;gap:8px;align-items:center;cursor:pointer;white-space:nowrap}
@@ -939,7 +948,7 @@ function montador(box, m, { aoConcluir } = {}) {
         <label class="campo">Data<input type="date" data-f="data" value="${esc(m.data)}"></label>
       </div>
       <div class="linhas">${m.linhas.map(l => linhaMontHTML(m, l, comValor)).join('')}</div>
-      <button type="button" class="btn pequeno" data-acao="add">Adicionar linha</button>
+      <button type="button" class="btn pequeno" data-acao="pick">Selecionar vários itens…</button> <button type="button" class="btn pequeno" data-acao="add">Adicionar linha</button>
       <label class="campo" style="margin-top:16px">Observação<textarea data-f="obs" rows="2">${esc(m.obs)}</textarea></label>
       <div class="rodape-mont"><span class="sutil peq">${m.linhas.length} ${m.linhas.length === 1 ? 'linha' : 'linhas'}${comValor && totalValor ? ' · total ' + fmtR(totalValor) : ''}</span>
         <button type="button" class="btn primario" data-acao="ok">Confirmar movimentação</button></div>`;
@@ -973,13 +982,60 @@ function montador(box, m, { aoConcluir } = {}) {
       if (m.tipo === 'devolucao') { if (!m.origem && m.destino?.startsWith('P:')) m.origem = m.destino; m.destino = A; }
       if (m.tipo === 'consumo' && !m.origem && ant !== 'consumo') m.origem = m.destino?.startsWith('P:') ? m.destino : A;
       desenhar();
-    } else if (b.dataset.acao === 'add') { m.linhas.push(novaLinha()); desenhar(); box.querySelector('.lin:last-child [data-l="texto"]')?.focus(); }
+    } else if (b.dataset.acao === 'pick') { abrirSeletorItens(m, () => { desenhar(); box.querySelector('.lin [data-l="quantidade"]:not([value])')?.focus(); }); }
+    else if (b.dataset.acao === 'add') { m.linhas.push(novaLinha()); desenhar(); box.querySelector('.lin:last-child [data-l="texto"]')?.focus(); }
     else if (b.dataset.acao === 'rem') { m.linhas = m.linhas.filter(x => x.k !== b.closest('[data-k]').dataset.k); if (!m.linhas.length) m.linhas.push(novaLinha()); desenhar(); }
     else if (b.dataset.acao === 'ok') {
       b.disabled = true;
       try { const r = await concluirMont(m); if (r && aoConcluir) aoConcluir(r); } finally { b.disabled = false; }
     }
   };
+}
+// Janela para escolher vários itens do cadastro de uma vez; cada item marcado vira uma linha da movimentação
+function abrirSeletorItens(m, aoAdicionar) {
+  const T = TIPOS[m.tipo], jaIds = new Set(m.linhas.map(l => l.item_id).filter(Boolean));
+  const marcados = new Set(), cats = [...new Set(Object.values(S.itens).map(i => i.categoria).filter(Boolean))].sort();
+  const fundo = document.createElement('div'); fundo.className = 'modal sel-janela'; fundo.style.zIndex = 70;
+  fundo.innerHTML = `<div class="modal-caixa" role="dialog" aria-modal="true" aria-label="Selecionar itens"><header><h2>Selecionar itens</h2><button class="icone" data-x aria-label="Fechar">×</button></header>
+    <div class="modal-corpo">
+      <div class="busca"><input type="search" id="sj-q" placeholder="Buscar por descrição, código ou fabricante"><select id="sj-cat"><option value="">Todas as categorias</option>${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></div>
+      ${T.origem && m.origem ? `<label class="sj-so"><input type="checkbox" id="sj-saldo" checked> Só itens com saldo em ${esc(nomeLocal(m.origem))}</label>` : ''}
+      <div class="barra-sel"><label><input type="checkbox" id="sj-todos"> Selecionar todos os exibidos</label><span class="sutil" id="sj-cont"></span></div>
+      <div class="sj-lista" id="sj-lista"></div>
+      <div class="modal-rodape"><button class="btn" data-x>Cancelar</button><button class="btn primario" id="sj-ok" disabled>Adicionar</button></div>
+    </div></div>`;
+  document.body.appendChild(fundo);
+  const fechar = () => { fundo.remove(); document.removeEventListener('keydown', esc2, true); };
+  const esc2 = e => { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } };
+  document.addEventListener('keydown', esc2, true);
+  fundo.onmousedown = e => { if (e.target === fundo) fechar(); };
+  fundo.querySelectorAll('[data-x]').forEach(b => b.onclick = fechar);
+  let vis = [];
+  const atualizar = () => {
+    const n = marcados.size, sel = vis.filter(i => !jaIds.has(i.id));
+    fundo.querySelector('#sj-cont').textContent = n ? `${n} ${n === 1 ? 'item marcado' : 'itens marcados'}` : `${vis.length} exibidos`;
+    const ok = fundo.querySelector('#sj-ok'); ok.disabled = !n; ok.textContent = n ? `Adicionar ${n} ${n === 1 ? 'item' : 'itens'}` : 'Adicionar';
+    const t = fundo.querySelector('#sj-todos'); t.checked = sel.length > 0 && sel.every(i => marcados.has(i.id)); t.indeterminate = !t.checked && sel.some(i => marcados.has(i.id));
+  };
+  const desenhar = () => {
+    const q = normal(fundo.querySelector('#sj-q').value), cat = fundo.querySelector('#sj-cat').value, soSaldo = fundo.querySelector('#sj-saldo')?.checked;
+    vis = Object.values(S.itens).filter(i => (!q || normal([i.descricao, i.codigo, i.fabricante, i.categoria].join(' ')).includes(q)) && (!cat || i.categoria === cat)
+      && (!soSaldo || saldoEm(i.id, m.origem) > 1e-9)).sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR'));
+    fundo.querySelector('#sj-lista').innerHTML = vis.map(i => { const ja = jaIds.has(i.id), saldo = T.origem && m.origem ? saldoEm(i.id, m.origem) : saldoTotal(i.id);
+      return `<label class="sj-item${ja ? ' ja' : ''}"><input type="checkbox" data-id="${i.id}"${ja ? ' disabled checked' : marcados.has(i.id) ? ' checked' : ''}>
+        <span class="sj-nm"><b>${esc(i.descricao)}</b><span class="cod">${[i.codigo, i.categoria].filter(Boolean).map(esc).join(' | ')}${ja ? ' | já na movimentação' : ''}</span></span>
+        <span class="sj-q">${fmtQ(saldo)} <span class="sutil peq">${esc(i.unidade)}</span></span></label>`; }).join('') || '<div class="vazio">Nenhum item encontrado.</div>';
+    fundo.querySelectorAll('#sj-lista input[data-id]').forEach(c => c.onchange = () => { c.checked ? marcados.add(c.dataset.id) : marcados.delete(c.dataset.id); atualizar(); });
+    atualizar();
+  };
+  fundo.querySelector('#sj-q').oninput = desenhar; fundo.querySelector('#sj-cat').onchange = desenhar; fundo.querySelector('#sj-saldo')?.addEventListener('change', desenhar);
+  fundo.querySelector('#sj-todos').onchange = e => { vis.filter(i => !jaIds.has(i.id)).forEach(i => e.target.checked ? marcados.add(i.id) : marcados.delete(i.id)); desenhar(); };
+  fundo.querySelector('#sj-ok').onclick = () => {
+    const novas = [...marcados].map(id => S.itens[id]).filter(Boolean).sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR')).map(i => novaLinha({ texto: rotuloItem(i), item_id: i.id, unidade: i.unidade || 'un' }));
+    m.linhas = [...m.linhas.filter(l => l.texto.trim() || num(l.quantidade)), ...novas]; if (!m.linhas.length) m.linhas.push(novaLinha());
+    fechar(); aoAdicionar();
+  };
+  desenhar(); fundo.querySelector('#sj-q').focus();
 }
 function infoLinha(m, l) {
   const partes = [];
