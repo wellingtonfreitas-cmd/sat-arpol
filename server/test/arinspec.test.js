@@ -101,6 +101,7 @@ test('módulo oculto (ARInspec) só abre e aparece para o moderador Wellington, 
   const wel = { usuario: 'wellington', nome: 'Wellington Freitas', nivel: 'admin', papel: 'admin', modulos: ['*'] };
   const outroAdm = { usuario: 'outro', nome: 'Outro Admin', nivel: 'admin', papel: 'admin', modulos: ['*'] };
   assert.equal(await projetos.podeAbrirOculto(wel, 'arinspec'), true);
+  assert.equal(await projetos.podeAbrirOculto({ ...wel, usuario: 'Administrador', nome: 'Administrador' }, 'arinspec'), true); // login do moderador
   assert.equal(await projetos.podeAbrirOculto(outroAdm, 'arinspec'), false);
   assert.equal(await projetos.podeAbrirOculto(tec, 'arinspec'), false);
   assert.ok((await projetos.listar(wel)).some(p => p.chave === 'arinspec'));

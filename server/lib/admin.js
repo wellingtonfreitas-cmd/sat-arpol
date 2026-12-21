@@ -9,8 +9,8 @@ const k = s => String(s || '').toLowerCase();
 const sa = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const limpo = (v, n) => String(v || '').replace(/[ \t]+/g, ' ').trim().slice(0, n);
 const ehAdmin = u => u && u.nivel === 'admin';
-// moderador: CTA_MODERADOR (login) no servidor; sem a variável, o administrador "Wellington"
-const ehModerador = u => ehAdmin(u) && (process.env.CTA_MODERADOR ? k(u.usuario) === k(process.env.CTA_MODERADOR) : /^wellington\b/.test(sa(u.nome)));
+// moderador: CTA_MODERADOR (login) no servidor; sem a variável, o login "Administrador" (ou o administrador de nome "Wellington")
+const ehModerador = u => ehAdmin(u) && (process.env.CTA_MODERADOR ? k(u.usuario) === k(process.env.CTA_MODERADOR) : (k(u.usuario) === 'administrador' || /^wellington\b/.test(sa(u.nome))));
 const quem = u => ({ usuario: u.usuario, nome: u.nome || u.usuario, nivel: u.nivel });
 const erro = (m, status = 400) => Object.assign(new Error(m), { status });
 
