@@ -2161,3 +2161,5 @@ html.tema-claro .tst-curso { background: #fff; }
 .cad-recolher:not(:disabled) { color: var(--azul-esc); border-color: var(--azul-esc); }
 .cad-recolher:disabled { opacity: .45; cursor: default; }
 .cad-barra { margin: 0 2px 8px; font-size: 12px; color: var(--suave); }
+
+.am-tempo{display:block;font-size:.72rem;opacity:.75;font-weight:600;margin-top:2px;white-space:nowrap}

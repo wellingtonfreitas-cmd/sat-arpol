@@ -5425,6 +5425,8 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   // ---------- ACTIVE MIND: Dashboard (ranking dos 10 primeiros), Cursos e Game ----------
   const AM = { aba: 'dashboard', dados: null, rank: 'survival' };
   const AM_MODOS = { survival: 'Survival Técnico', avaliacao: 'Avaliação de Elite' };
+  // tempo da partida (desempate); 86400 s marca lançamento manual, sem tempo conhecido
+  const amTempo = x => { const t = Number(x && x.segundos); if (!x || !(t > 0) || t >= 86400) return ''; const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), sg = Math.round(t % 60); return '⏱ ' + (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sg).padStart(2, '0'); };
   const amValor = (modo, v) => modo === 'avaliacao' ? Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Number(v).toLocaleString('pt-BR') + ' pts';
   async function abrirActiveMind() {
     $('#hub-msg').textContent = '';
@@ -5486,12 +5488,12 @@ ${amPenrose([m[5], m[5], m[5]], ex + 1.6, ey + 2, .6)}${amPenrose([m[0], m[0], m
         ${amTrofeu(pos)}
         <div class="am-avatar">${x ? esc(amIniciais(x.nome)) : '?'}</div>
         <div class="am-nome">${x ? esc(x.nome) : 'A conquistar'}</div>
-        <div class="am-pts">${x ? amValor(modo, x.valor) : '—'}</div>
+        <div class="am-pts">${x ? amValor(modo, x.valor) : '—'}</div>${x && amTempo(x) ? `<div class="am-tempo">${amTempo(x)}</div>` : ''}
         <div class="am-degrau"><span>${pos}º</span></div></div>`; }).join('');
     const resto = Array.from({ length: 7 }, (_, i) => { const x = r[i + 3], pos = i + 4;
       return `<div class="am-linha${x && x.eu ? ' eu' : ''}${x ? '' : ' vazia'}"><span class="am-pos">${pos}º</span>
         <span class="am-av-p">${x ? esc(amIniciais(x.nome)) : ''}</span><span class="am-nm">${x ? esc(x.nome) : 'Posição livre'}</span>
-        <span class="am-pt">${x ? amValor(modo, x.valor) : '—'}</span></div>`; }).join('');
+        <span class="am-pt">${x ? amValor(modo, x.valor) : '—'}${x && amTempo(x) ? `<small class="am-tempo">${amTempo(x)}</small>` : ''}</span></div>`; }).join('');
     // ---- painel (esquerda): indicadores do módulo ----
     const cursos = d.cursos || [], arpol = amArpol();
     const hoje = d.hoje || new Date().toISOString().slice(0, 10);
