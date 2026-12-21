@@ -71,3 +71,9 @@ test('survival: aceita partida com o banco inteiro (mais de 500 perguntas)', asy
   const r = await pontuar(ana, { modo: 'survival', valor: 300, acertos: 20, total: 993, segundos: 120 });
   assert.equal(r.ok, true);
 });
+
+test('lançamento manual: grava uma vez, não derruba recorde maior e fica atrás no empate', async () => {
+  await am.aplicarLancamentos(); await am.aplicarLancamentos();
+  const d = await am.loja.ler();
+  assert.equal(d.survival.lucas_f.melhor, 71); assert.equal(d.survival.lucas_f.manual, true); assert.equal(d.survival.lucas_f.partidas, 1);
+});

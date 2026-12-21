@@ -122,4 +122,24 @@ async function acao(dados, usuario) {
   throw new Error('Ação desconhecida.');
 }
 
-module.exports = { painel, alerta, acao, loja };
+// Lançamentos manuais pedidos pelo dono (partida que não foi salva por erro do servidor). Cada um roda uma única vez
+// e só vale se superar o recorde que a pessoa já tiver. Acertos e tempo não são conhecidos: ficam marcados como manual.
+const LANCAMENTOS = [
+  { chave: 'survival-lucas_f-71-2026-12-21', modo: 'survival', login: 'lucas_f', valor: 71 },
+];
+async function aplicarLancamentos() {
+  for (const l of LANCAMENTOS) {
+    const r = await loja.alterar(d => {
+      d.lancados = d.lancados || {};
+      if (d.lancados[l.chave]) return null;
+      d.lancados[l.chave] = new Date().toISOString();
+      d[l.modo] = d[l.modo] || {}; const ant = d[l.modo][l.login];
+      if (ant && Number(ant.melhor) >= l.valor) return 'ja-tinha';
+      d[l.modo][l.login] = { melhor: l.valor, segundos: 86400, quando: new Date().toISOString(), partidas: ((ant && ant.partidas) || 0) + 1, manual: true };
+      return 'lancado';
+    });
+    if (r) console.log(`[CTA] Active Mind: lançamento ${l.chave} → ${r}`);
+  }
+}
+
+module.exports = { painel, alerta, acao, loja, aplicarLancamentos };

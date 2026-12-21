@@ -921,6 +921,7 @@ base.carregar().then(async () => {
   servidor.listen(PORTA, () => {
   console.log(`[S.A.T] servidor no ar: http://localhost:${PORTA}`);
   setTimeout(() => { perfis.perfil('').catch(() => {}); perfis.team.ler().catch(() => {}); }, 1500);
+  setTimeout(() => activemind.aplicarLancamentos().catch(e => console.warn('[activemind] lançamento falhou:', e.message)), 3500);
   setTimeout(() => implantacao.aplicarImportacoes().catch(e => console.warn('[implantação] importação falhou:', e.message)), 3000);
 });
 }).catch(e => { console.error('[S.A.T] não iniciou:', e.message); process.exit(1); });
