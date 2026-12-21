@@ -134,7 +134,11 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--chill);outline-o
 .linha-lista{display:grid;align-items:center;gap:6px 16px;padding:12px 4px;border-top:1px solid var(--line);text-decoration:none;color:inherit}
 .linha-lista:first-child{border-top:0}
 a.linha-lista:hover{background:var(--surface-2)}
-.li-item{grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) 110px}
+.li-item{grid-template-columns:28px minmax(0,2.4fr) minmax(0,1fr) 110px}
+.li-item .sel,.barra-sel input[type=checkbox]{width:20px;height:20px;min-width:20px;padding:0;margin:0;flex:none;cursor:pointer;accent-color:var(--primary,#1f6feb);box-shadow:none}
+.barra-sel{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 4px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface,#fff);z-index:5}
+.barra-sel label{display:flex;gap:8px;align-items:center;cursor:pointer;white-space:nowrap}
+.barra-sel .btn[disabled]{opacity:.45;cursor:not-allowed}
 .li-pc{grid-template-columns:120px minmax(0,2fr) 150px 130px}
 .li-mov{grid-template-columns:86px 112px minmax(0,2fr) 96px minmax(0,1.6fr) 40px}
 .titulo-linha{font-weight:600;overflow-wrap:anywhere}
@@ -142,7 +146,7 @@ a.linha-lista:hover{background:var(--surface-2)}
 .direita{text-align:right}
 .lista{container-type:inline-size}
 @container (max-width:680px){
-  .li-item{grid-template-columns:minmax(0,1fr) auto}
+  .li-item{grid-template-columns:28px minmax(0,1fr) auto}
   .li-item .dist-cel{grid-column:1/-1;order:3}
   .li-pc{grid-template-columns:auto minmax(0,1fr)}
   .li-pc > :nth-child(n+3){grid-column:2}
@@ -1061,6 +1065,7 @@ async function estornar(id) {
 
 /* ===================== ITENS ===================== */
 let filtroItens = { q: '', cat: '', sit: '' };
+const selItens = new Set();
 function vItens(el) {
   const cats = [...new Set(Object.values(S.itens).map(i => i.categoria).filter(Boolean))].sort();
   el.innerHTML = `
@@ -1071,7 +1076,15 @@ function vItens(el) {
     <select id="f-cat"><option value="">Todas as categorias</option>${cats.map(c => `<option${c === filtroItens.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
     <select id="f-sit"><option value="">Qualquer saldo</option><option value="com"${filtroItens.sit === 'com' ? ' selected' : ''}>Com saldo</option><option value="min"${filtroItens.sit === 'min' ? ' selected' : ''}>Abaixo do mínimo</option><option value="pc"${filtroItens.sit === 'pc' ? ' selected' : ''}>Com saldo em PCs</option></select>
   </div>
-  <section class="bloco"><div class="lista" id="lista-itens"></div></section>`;
+  <section class="bloco"><div class="barra-sel" id="barra-sel"><label><input type="checkbox" id="sel-todos"> Selecionar todos</label><span class="sutil" id="sel-cont">Nenhum item selecionado</span><button class="btn perigo" id="sel-excluir" disabled>Excluir selecionados</button></div><div class="lista" id="lista-itens"></div></section>`;
+  const sel = selItens;
+  let visiveis = [];
+  const atualizarSel = () => {
+    const n = sel.size, todos = visiveis.length > 0 && visiveis.every(i => sel.has(i.id));
+    el.querySelector('#sel-cont').textContent = n ? `${n} ${n === 1 ? 'item selecionado' : 'itens selecionados'}` : 'Nenhum item selecionado';
+    el.querySelector('#sel-excluir').disabled = !n; el.querySelector('#sel-excluir').textContent = n ? `Excluir selecionados (${n})` : 'Excluir selecionados';
+    const t = el.querySelector('#sel-todos'); t.checked = todos; t.indeterminate = !todos && visiveis.some(i => sel.has(i.id));
+  };
   const desenhar = () => {
     const q = normal(filtroItens.q), minIds = new Set(abaixoMinimo().map(x => x.i.id));
     const lista = Object.values(S.itens).filter(i =>
@@ -1083,17 +1096,38 @@ function vItens(el) {
     ).sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR'));
     const box = el.querySelector('#lista-itens');
     if (!Object.keys(S.itens).length) { box.innerHTML = `<div class="vazio">Nenhum item cadastrado. Cadastre manualmente ou leia uma nota fiscal: os itens dela entram no cadastro ao confirmar.<br><button class="btn primario" data-acao="novo-item">Novo item</button> <a class="btn" href="#ler">Ler nota fiscal</a></div>`; ligarComum(box); return; }
-    if (!lista.length) { box.innerHTML = '<div class="vazio">Nenhum item com esses filtros.</div>'; return; }
+    visiveis = lista; for (const id of [...sel]) if (!S.itens[id]) sel.delete(id);
+    if (!lista.length) { box.innerHTML = '<div class="vazio">Nenhum item com esses filtros.</div>'; atualizarSel(); return; }
     box.innerHTML = lista.map(i => {
       const t = saldoTotal(i.id);
       return `<a class="linha-lista li-item" href="#item/${i.id}">
+        <input type="checkbox" class="sel" data-sel="${i.id}" aria-label="Selecionar ${esc(i.descricao)}"${sel.has(i.id) ? ' checked' : ''}>
         <span><span class="titulo-linha">${esc(i.descricao)}</span><br><span class="cod">${[i.codigo, i.categoria].filter(Boolean).map(esc).join(' | ')}</span></span>
         <span class="dist-cel">${barraDistrib(i.id)}</span>
         <span class="direita"><b class="num${minIds.has(i.id) ? ' neg' : ''}" style="font-size:1.15rem">${fmtQ(t)}</b> <span class="sutil peq">${esc(i.unidade)}</span></span>
       </a>`;
     }).join('');
+    box.querySelectorAll('.sel').forEach(c => {
+      c.onclick = e => e.stopPropagation();           // marcar não abre o item
+      c.onchange = () => { c.checked ? sel.add(c.dataset.sel) : sel.delete(c.dataset.sel); atualizarSel(); };
+    });
+    atualizarSel();
   };
   desenhar();
+  el.querySelector('#sel-todos').onchange = e => { visiveis.forEach(i => e.target.checked ? sel.add(i.id) : sel.delete(i.id)); desenhar(); };
+  el.querySelector('#sel-excluir').onclick = async () => {
+    const ids = [...sel].filter(id => S.itens[id]); if (!ids.length) return;
+    // item com movimentações não é excluído (mesma regra da exclusão individual): histórico e saldos ficariam órfãos
+    const comMov = new Set(Object.values(S.movimentos).map(m => m.item_id));
+    const podem = ids.filter(id => !comMov.has(id)), bloq = ids.filter(id => comMov.has(id));
+    if (!podem.length) { aviso(`Nenhum dos ${ids.length} itens pode ser excluído: todos têm movimentações. Estorne-as antes, ou mantenha o cadastro.`, true); return; }
+    const nomes = podem.slice(0, 5).map(id => '• ' + S.itens[id].descricao).join('\n') + (podem.length > 5 ? `\n… e mais ${podem.length - 5}` : '');
+    if (!confirm(`Excluir ${podem.length} ${podem.length === 1 ? 'item' : 'itens'} do cadastro?\n\n${nomes}${bloq.length ? `\n\n${bloq.length} com movimentações serão mantidos.` : ''}\n\nEsta ação não pode ser desfeita.`)) return;
+    let ok = 0;
+    for (const id of podem) { try { await apagar('itens', id); sel.delete(id); ok++; } catch { break; } }
+    if (ok) aviso(`${ok} ${ok === 1 ? 'item excluído' : 'itens excluídos'}${bloq.length ? `; ${bloq.length} mantido(s) por terem movimentações` : ''}.`, false);
+    desenhar();
+  };
   el.querySelector('#f-q').oninput = e => { filtroItens.q = e.target.value; desenhar(); };
   el.querySelector('#f-cat').onchange = e => { filtroItens.cat = e.target.value; desenhar(); };
   el.querySelector('#f-sit').onchange = e => { filtroItens.sit = e.target.value; desenhar(); };

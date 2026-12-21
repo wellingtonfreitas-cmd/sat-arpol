@@ -1,3 +1,3 @@
-CTA V.267
+CTA V.268
 
-Bot responde pressão em PSI e capacidade térmica em BTU/h
+CTA Supply: caixas de seleção e botão Excluir selecionados nos itens de estoque
