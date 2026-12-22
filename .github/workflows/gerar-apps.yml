@@ -19,7 +19,9 @@ jobs:
         with: { node-version: 22 }
       - name: Testes automáticos (se algum falhar, a versão não é publicada)
         working-directory: server
-        run: npm test
+        run: |
+          npm install --omit=dev --no-audit --no-fund
+          npm test
       - id: v
         run: echo "versao=$(grep -oE "'[0-9.]+'" web/versao.js | tr -d "'")" >> "$GITHUB_OUTPUT"
 
