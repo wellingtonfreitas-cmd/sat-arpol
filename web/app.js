@@ -70,7 +70,7 @@
     h += '<div id="et-corpo"></div></div>'; msg.innerHTML = h;
     const corpo = msg.querySelector('#et-corpo'), toast = t => { corpo.querySelector('.et-msg')?.remove(); corpo.insertAdjacentHTML('afterbegin', `<p class="et-msg">${esc(t)}</p>`); };
     const lista = (tit, itens) => itens.length ? `<h4>${tit}</h4><ul>${itens.join('')}</ul>` : '';
-    const comum = () => lista('📖 Manuais e normas do modelo', r.manuais.map(m => `<li>${esc(m.fonte)}${m.pagina ? ' · pág. ' + m.pagina : ''}</li>`))
+    const comum = () => (r.modeloBase ? `<h4>📦 Modelo na base HVAC</h4><p>${esc(r.modeloBase.marca)} ${esc(r.modeloBase.modelo)}${r.modeloBase.quantidade !== null && r.modeloBase.quantidade !== undefined && r.modeloBase.quantidade !== '' ? ' · ' + esc(r.modeloBase.quantidade) + ' ativo(s) nos contratos' : ''}${r.modeloBase.prioridade ? ' · prioridade de manual: ' + esc(r.modeloBase.prioridade) : ''}</p>` : '') + lista('📖 Manuais e normas do modelo', r.manuais.map(m => `<li>${esc(m.fonte)}${m.pagina ? ' · pág. ' + m.pagina : ''}</li>`))
       + lista('🛠️ Procedimentos do tipo de equipamento', (r.procedimentos || []).map(m => `<li>${esc(m.fonte)}${m.pagina ? ' · pág. ' + m.pagina : ''}</li>`))
       + lista('✅ Experiências de campo (casos aprovados)', r.experiencias.map(m => `<li>${esc(m.fonte)}</li>`))
       + lista('🧾 Últimas ocorrências do ativo', r.historico.map(o => `<li>#${o.numero} ${esc(o.titulo)} · ${esc(o.status)}</li>`));

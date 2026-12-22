@@ -69,6 +69,8 @@ async function cruzar(u, lido) {
   } else out.semAcesso = true;
   // base de conhecimento: manuais e normas do modelo/tipo; casos de campo aprovados (experiências)
   try {
+    const m = await require('./kbHvac').modeloDaBase(lido.campos.marca, lido.campos.modelo).catch(() => null);
+    if (m) out.modeloBase = { marca: m.marca, modelo: m.modelo, tipo: m.tipo, prioridade: m.prioridade, quantidade: out.semAcesso ? null : m.quantidade };
     const baseDados = require('./baseDados'), q = [lido.campos.marca, lido.campos.modelo].filter(Boolean).join(' ');
     if (q) {
       const t = await baseDados.buscar(q, 8), vistos = new Set();
@@ -108,7 +110,7 @@ async function processar(u, { imagem, canal = 'chat' }) {
   await loja.alterar(d => { if (status === 'identificado') d.metricas.identificadas++; else if (status === 'varios') d.metricas.varios++; else d.metricas.naoEncontradas++; });
   await registrar(u, id, canal, lido, status, fotoGuardada);
   return { ...base, status, confirmar: lido.confianca === 'baixa' || lido.varios || status === 'varios', variosNaFoto: lido.varios, semAcesso: x.semAcesso, candidatos: x.candidatos,
-    manuais: x.manuais, experiencias: x.experiencias, procedimentos: x.procedimentos || [], historico: x.historico };
+    modeloBase: x.modeloBase || null, manuais: x.manuais, experiencias: x.experiencias, procedimentos: x.procedimentos || [], historico: x.historico };
 }
 async function registrar(u, id, canal, lido, status, foto) {
   await loja.alterar(d => { d.registros.unshift({ id, em: new Date().toISOString(), usuario: String(u.usuario).toLowerCase(), canal, status, foto, lido: lido.campos, confianca: lido.confianca }); d.registros.length = Math.min(d.registros.length, 1000); });

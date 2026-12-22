@@ -169,14 +169,14 @@ function montarContexto(trechos, videos) {
   return `TRECHOS DOS MANUAIS:\n${t}\n\nVÍDEOS DISPONÍVEIS:\n${v}`;
 }
 
-async function responderUmaVez({ historico, pergunta, trechos, videos, voz, nome, dadosCta, tela, ficha, equipamento, calculos, imagem }) {
+async function responderUmaVez({ historico, pergunta, trechos, videos, voz, nome, dadosCta, tela, ficha, equipamento, calculos, imagem, baseHvac }) {
   const google = require('./google');
   const chave = process.env.ANTHROPIC_API_KEY;
   if (!chave && !google.usar()) throw new Error('A IA não está configurada no servidor.');
 
   const mensagens = [
     ...historico.slice(-10).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content).slice(0, 4000) })),
-    { role: 'user', content: comImagem(imagem, `${montarContexto(trechos, videos)}${dadosCta ? `\n\nDADOS DO CTA (conteúdo real do sistema, já filtrado pelo que esta pessoa pode ver; "12º pavimento" = "12º andar"):\n${JSON.stringify(dadosCta).slice(0, 14000)}` : ''}${blocoFicha(ficha, equipamento)}${calculos ? `\n\nRESULTADOS DOS CÁLCULOS (feitos pelo código do servidor; use EXATAMENTE estes números e não escreva novas linhas CALC):\n${calculos}` : ''}${tela && (tela.texto || tela.local) ? `\n\nTELA ABERTA NO APARELHO AGORA (o que a pessoa está vendo; use para "o que tem aqui", "lê isso", "o terceiro item" etc.).\nO "Local" abaixo é EXATO, lido do aparelho neste instante: é nessa tela que a pessoa está. Nunca diga que ela está em outra tela (ex.: "tela principal") se o Local for um módulo; não use o histórico da conversa para adivinhar onde ela está.\nLocal: ${String(tela.local || '').slice(0, 200)}${(tela.abas_ativas || []).length ? '\nAbas ativas: ' + tela.abas_ativas.slice(0, 8).join(', ') : ''}\nTexto visível:\n${String(tela.texto || '').slice(0, 9000)}\nBotões e abas clicáveis: ${(tela.opcoes || []).slice(0, 90).join(' | ')}` : ''}\n\nPERGUNTA DO TÉCNICO:\n${pergunta}`) },
+    { role: 'user', content: comImagem(imagem, `${baseHvac ? baseHvac + '\n\n' : ''}${montarContexto(trechos, videos)}${dadosCta ? `\n\nDADOS DO CTA (conteúdo real do sistema, já filtrado pelo que esta pessoa pode ver; "12º pavimento" = "12º andar"):\n${JSON.stringify(dadosCta).slice(0, 14000)}` : ''}${blocoFicha(ficha, equipamento)}${calculos ? `\n\nRESULTADOS DOS CÁLCULOS (feitos pelo código do servidor; use EXATAMENTE estes números e não escreva novas linhas CALC):\n${calculos}` : ''}${tela && (tela.texto || tela.local) ? `\n\nTELA ABERTA NO APARELHO AGORA (o que a pessoa está vendo; use para "o que tem aqui", "lê isso", "o terceiro item" etc.).\nO "Local" abaixo é EXATO, lido do aparelho neste instante: é nessa tela que a pessoa está. Nunca diga que ela está em outra tela (ex.: "tela principal") se o Local for um módulo; não use o histórico da conversa para adivinhar onde ela está.\nLocal: ${String(tela.local || '').slice(0, 200)}${(tela.abas_ativas || []).length ? '\nAbas ativas: ' + tela.abas_ativas.slice(0, 8).join(', ') : ''}\nTexto visível:\n${String(tela.texto || '').slice(0, 9000)}\nBotões e abas clicáveis: ${(tela.opcoes || []).slice(0, 90).join(' | ')}` : ''}\n\nPERGUNTA DO TÉCNICO:\n${pergunta}`) },
   ];
   // A API exige que a conversa comece pelo usuário
   while (mensagens.length && mensagens[0].role !== 'user') mensagens.shift();

@@ -809,7 +809,23 @@ const servidor = http.createServer(async (req, res) => {
           const r = await require('./lib/consultaCta').consultar(curta && anterior ? `${mensagem} ${anterior}` : mensagem, usuario).then(x => x.resultado).catch(() => null);
           if (r && typeof r === 'object' && (r.resultados || []).length) dadosCta = r;
         }
-        const pedidoIA = { historico, pergunta: mensagem, trechos, videos: candidatos, voz, nome: usuario.nome, dadosCta, tela: tela && typeof tela === 'object' ? tela : null, ficha: typeof ficha === 'string' ? ficha.slice(0, 900) : '', equipamento: eqp, imagem: imagem && typeof imagem.dados === 'string' && imagem.dados.length < 5500000 && /^[A-Za-z0-9+/=]+$/.test(imagem.dados.slice(0, 200)) ? { tipo: String(imagem.tipo || ''), dados: imagem.dados } : null };
+        // Base HVAC (kb_*): "teste base" (só admin), RE 9/2003 revogada, ficha de modelo, e pergunta técnica sem nada na base responde que não encontrou
+        const kbHvac = require('./lib/kbHvac');
+        const direto = async (texto, fontesTxt) => {
+          const fontes = (fontesTxt || []).map(f => ({ arquivo: f, tipo: 'nota' }));
+          const reg = await baseDados.registrarMensagens([
+            { usuario: usuario.usuario, papel: 'user', texto: mensagem, canal: canal === 'voz' ? 'voz' : 'texto', plataforma, fontes: null },
+            { usuario: usuario.usuario, papel: 'assistant', texto, canal: canal === 'voz' ? 'voz' : 'texto', plataforma, fontes }]);
+          return enviar(res, 200, { resposta: texto, videos: [], assistir: [], fontes, idMensagem: reg?.[1]?.id || null, ficha: typeof ficha === 'string' ? ficha.slice(0, 900) : '', confianca: 'com-fonte' });
+        };
+        if (usuario.nivel === 'admin' && /^teste base[.!?\s]*$/i.test(String(mensagem).trim())) return direto(await kbHvac.testeBase(), ['Base HVAC (kb_*)']);
+        const kb = await kbHvac.consultar(mensagem, anterior).catch(e => { console.warn('[CTA] base HVAC indisponível:', e.message); return { tecnica: false, hits: 0, fontes: [], contexto: '', direta: null }; });
+        if (kb.direta) { kbHvac.registrar(usuario.usuario, mensagem, kb.fontes, true); return direto(kb.direta, kb.fontes); }
+        if (kb.tecnica && !kb.hits && !trechos.length) {
+          kbHvac.registrar(usuario.usuario, mensagem, [], false); baseDados.registrarLacuna(usuario.usuario, mensagem);
+          return direto('Não encontrei isso na base de conhecimento, então não vou inventar procedimento, código de erro, peça ou valor. Se você já resolveu algo parecido em campo, registre a experiência (botão "Resolvi um problema") para entrar na base.', []);
+        }
+        const pedidoIA = { baseHvac: kb.contexto || '', historico, pergunta: mensagem, trechos, videos: candidatos, voz, nome: usuario.nome, dadosCta, tela: tela && typeof tela === 'object' ? tela : null, ficha: typeof ficha === 'string' ? ficha.slice(0, 900) : '', equipamento: eqp, imagem: imagem && typeof imagem.dados === 'string' && imagem.dados.length < 5500000 && /^[A-Za-z0-9+/=]+$/.test(imagem.dados.slice(0, 200)) ? { tipo: String(imagem.tipo || ''), dados: imagem.dados } : null };
         let ret;
         try {
           try { ret = await responder(pedidoIA); }
@@ -831,6 +847,7 @@ const servidor = http.createServer(async (req, res) => {
             link: /^https?:\/\//.test(t.origem || '') && !/youtu/.test(t.origem) ? t.origem : undefined }])).values()];
         fontes.push(...(web || []));
         if (!trechos.length) baseDados.registrarLacuna(usuario.usuario, mensagem);
+        if (kb.tecnica) kbHvac.registrar(usuario.usuario, mensagem, kb.fontes, kb.hits > 0 || trechos.length > 0);
         const reg = await baseDados.registrarMensagens([
           { usuario: usuario.usuario, papel: 'user', texto: mensagem, canal: canal === 'voz' ? 'voz' : 'texto', plataforma, fontes: null },   // mesmas chaves nas duas linhas (o banco recusa lote com chaves diferentes)
           { usuario: usuario.usuario, papel: 'assistant', texto, canal: canal === 'voz' ? 'voz' : 'texto', plataforma, fontes },
@@ -940,6 +957,10 @@ const servidor = http.createServer(async (req, res) => {
           if (rota === '/api/etiqueta/metricas' && req.method === 'GET') { if (usuario.nivel !== 'admin') return enviar(res, 403, { erro: 'Somente o administrador.' }); return enviar(res, 200, await et.metricas()); }
         } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
         return enviar(res, 404, { erro: 'Rota não encontrada' });
+      }
+      if (rota === '/api/kb/consultas' && req.method === 'GET') {
+        if (usuario.nivel !== 'admin') return enviar(res, 403, { erro: 'Só o CTA Administrador.' });
+        return enviar(res, 200, await require('./lib/kbHvac').consultas());
       }
       if (rota === '/api/casos' && req.method === 'POST') {
         if (!db.ativo) return enviar(res, 400, { erro: 'O banco de dados ainda não está configurado no servidor.' });
