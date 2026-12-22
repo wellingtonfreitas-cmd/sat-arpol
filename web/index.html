@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=271">
+  <link rel="stylesheet" href="style.css?v=272">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -42,6 +42,9 @@
         <span id="ouvindo-texto">Ouvindo…</span>
       </div>
 
+      <details class="equip-det"><summary>🔧 Equipamento em atendimento (opcional)</summary>
+        <div class="equip-bot"><input id="eq-marca" placeholder="Marca" maxlength="60"><input id="eq-modelo" placeholder="Modelo" maxlength="80"><input id="eq-serie" placeholder="Série" maxlength="60"></div>
+      </details>
       <form id="form" class="entrada" autocomplete="off">
         <button type="button" id="btn-conversa" class="btn-icone" title="Conversa por voz em tempo real">
           <svg viewBox="0 0 24 24"><path d="M4 12h2M8 8v8M12 5v14M16 8v8M20 12h-2"/></svg>
@@ -200,6 +203,8 @@
         <div id="resumo-lacunas" class="lista-simples"></div>
         <div class="rotulo-mod">Respostas avaliadas com 👎</div>
         <div id="resumo-negativas" class="lista-simples"></div>
+        <div class="rotulo-mod">Fila de revisão: corrija as respostas 👎 (a correção entra na base)</div>
+        <div id="resumo-revisao" class="lista-simples"></div>
       </section>
       </section>
       <div id="pn-msg" class="mod-msg"></div>
@@ -873,10 +878,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=271"></script>
+  <script src="versao.js?v=272"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=271"></script>
+  <script src="app.js?v=272"></script>
 </body>
 </html>

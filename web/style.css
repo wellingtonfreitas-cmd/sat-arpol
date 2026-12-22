@@ -2179,3 +2179,8 @@ html.tema-claro .tst-curso { background: #fff; }
 /* V.263: foto do usuário no lugar das iniciais (ranking do Active Mind) */
 .am-avatar.com-foto, .am-av-p.com-foto { background-size: cover; background-position: center top; }
 .com-foto > span { visibility: hidden; }
+
+.confianca{margin-top:6px;font-size:.72rem;font-weight:600;opacity:.85}.confianca.com-fonte{color:#1a8f4c}.confianca.geral{color:#b36b00}
+.equip-bot{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px}.equip-bot input{flex:1 1 90px;min-width:0;padding:6px 8px;font-size:.8rem}
+.equip-det{margin:0 8px 4px;font-size:.78rem;opacity:.9}.equip-det summary{cursor:pointer;padding:2px 0}
+.rev-item{border:1px solid var(--borda,#8884);border-radius:8px;padding:8px;margin:6px 0;display:grid;gap:6px;font-size:.82rem}.rev-item textarea,.rev-item input{width:100%;box-sizing:border-box}.rev-bt{display:flex;gap:6px;flex-wrap:wrap}

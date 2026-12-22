@@ -54,6 +54,7 @@ const avisos = require('./lib/avisos');
 const { antesDaApi } = require('./lib/pausa');
 const matriz = require('./lib/matriz');
 const perfis = require('./lib/perfis');
+const lojaRevisao = perfis.criarLoja('bot-revisao', () => ({ feitas: {} }));
 const crypto = require('crypto');
 
 const PORTA = Number(process.env.PORT || 8787);
@@ -593,6 +594,26 @@ const servidor = http.createServer(async (req, res) => {
           const negativas = await db.selecionar('mensagens', 'select=id,texto,comentario,usuario,criado_em&avaliacao=eq.-1&order=criado_em.desc&limit=10');
           return enviar(res, 200, { banco: true, resumo, lacunas, negativas });
         }
+        // Fila de revisão: respostas com 👎 ainda não revisadas, com a pergunta que originou cada uma
+        if (rota === '/api/moderador/revisao' && req.method === 'GET') {
+          if (!db.ativo) return semBanco();
+          const revisadas = new Set(Object.keys((await lojaRevisao.ler()).feitas || {}));
+          const neg = (await db.selecionar('mensagens', 'select=id,texto,comentario,usuario,criado_em,fontes&avaliacao=eq.-1&order=criado_em.desc&limit=60')).filter(m => !revisadas.has(String(m.id))).slice(0, 25);
+          const itens = [];
+          for (const m of neg) {
+            const [q] = await db.selecionar('mensagens', `select=texto&usuario=eq.${db.q(m.usuario)}&papel=eq.user&criado_em=lt.${db.q(m.criado_em)}&order=criado_em.desc&limit=1`).catch(() => []);
+            itens.push({ id: m.id, pergunta: q?.texto || '', resposta: m.texto, comentario: m.comentario || '', usuario: m.usuario, criado_em: m.criado_em, fontes: (m.fontes || []).map(f => f.arquivo + (f.pagina ? ' p.' + f.pagina : '')).slice(0, 6) });
+          }
+          return enviar(res, 200, { itens });
+        }
+        if (rota === '/api/moderador/revisao' && req.method === 'POST') {
+          if (!db.ativo) return semBanco();
+          const { id, acao, pergunta, correcao, fonte } = await lerJson(req, 20000);
+          if (acao === 'corrigir') await baseDados.gravarCorrecao({ pergunta, correcao, fonte, moderador: usuario.usuario });
+          else if (acao !== 'descartar') return enviar(res, 400, { erro: 'Ação inválida.' });
+          await lojaRevisao.alterar(x => { x.feitas = x.feitas || {}; x.feitas[String(id)] = { por: usuario.usuario, em: new Date().toISOString(), acao }; });
+          return enviar(res, 200, { ok: true });
+        }
         if (rota === '/api/moderador/nuvens') {
           const st = nuvem.status();
           st.dropbox.conectado = await nuvem.dropboxConectado().catch(() => false);
@@ -718,11 +739,13 @@ const servidor = http.createServer(async (req, res) => {
       }
 
       if (rota === '/api/chat' && req.method === 'POST') {
-        const { mensagem, historico = [], voz, canal, plataforma, tela } = await lerJson(req, 200000);
+        const { mensagem, historico = [], voz, canal, plataforma, tela, ficha, equipamento } = await lerJson(req, 200000);
         if (!mensagem || !String(mensagem).trim()) return enviar(res, 400, { erro: 'Mensagem vazia' });
         // Usa também a pergunta anterior para dar contexto a perguntas curtas ("e no VRV III?")
         const anterior = [...historico].reverse().find(m => m.role === 'user')?.content || '';
-        const consulta = `${mensagem} ${anterior}`;
+        // equipamento informado pelo técnico (marca, modelo, série) entra na busca para trazer o manual certo
+        const eqp = equipamento && typeof equipamento === 'object' ? { marca: String(equipamento.marca || '').slice(0, 60), modelo: String(equipamento.modelo || '').slice(0, 80), serie: String(equipamento.serie || '').slice(0, 60) } : null;
+        const consulta = `${mensagem} ${anterior} ${eqp ? `${eqp.marca} ${eqp.modelo}` : ''}`.trim();
         // Busca ampla em todos os manuais/conteúdos (mais trechos = respostas mais precisas)
         const doBanco = await baseDados.buscar(consulta, 10);
         const trechos = [...doBanco, ...base.buscarTrechos(consulta, doBanco.length ? 3 : 6)].slice(0, 12);
@@ -735,7 +758,7 @@ const servidor = http.createServer(async (req, res) => {
           const r = await require('./lib/consultaCta').consultar(curta && anterior ? `${mensagem} ${anterior}` : mensagem, usuario).then(x => x.resultado).catch(() => null);
           if (r && typeof r === 'object' && (r.resultados || []).length) dadosCta = r;
         }
-        const { texto, idsVideos, web } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos, voz, nome: usuario.nome, dadosCta, tela: tela && typeof tela === 'object' ? tela : null });
+        const { texto, idsVideos, web, ficha: fichaNova, confianca } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos, voz, nome: usuario.nome, dadosCta, tela: tela && typeof tela === 'object' ? tela : null, ficha: typeof ficha === 'string' ? ficha.slice(0, 900) : '', equipamento: eqp });
         const videos = idsVideos.map(id => candidatos.find(v => String(v.id) === id)).filter(Boolean).map(yt.publico);
         // vídeos/áudios da base que têm link (ex.: Google Drive): botão "Assistir" visível abaixo da resposta
         const assistir = [...new Map(trechos.filter(t => (t.tipo === 'video' || t.tipo === 'audio') && /^https?:\/\//.test(t.origem || ''))
@@ -749,7 +772,7 @@ const servidor = http.createServer(async (req, res) => {
           { usuario: usuario.usuario, papel: 'user', texto: mensagem, canal: canal === 'voz' ? 'voz' : 'texto', plataforma },
           { usuario: usuario.usuario, papel: 'assistant', texto, canal: canal === 'voz' ? 'voz' : 'texto', plataforma, fontes },
         ]);
-        return enviar(res, 200, { resposta: texto, videos, assistir, fontes, idMensagem: reg?.[1]?.id || null });
+        return enviar(res, 200, { resposta: texto, videos, assistir, fontes, idMensagem: reg?.[1]?.id || null, ficha: fichaNova || '', confianca });
       }
 
       if (rota === '/api/conversa/sessao' && req.method === 'POST') {

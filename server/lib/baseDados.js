@@ -401,6 +401,17 @@ async function aprovarCaso(caso, moderador) {
   await db.atualizar('casos', `id=eq.${caso.id}`, { status: 'aprovado', revisado_por: moderador, revisado_em: new Date().toISOString(), documento_id: doc.id });
 }
 
+// Correção do moderador para uma resposta que o técnico marcou com 👎: entra na base como nota aprovada e o bot passa a usá-la
+async function gravarCorrecao({ pergunta, correcao, fonte, moderador }) {
+  const p = String(pergunta || '').trim().slice(0, 500), c = String(correcao || '').trim().slice(0, 6000);
+  if (p.length < 3 || c.length < 10) throw new Error('Informe a pergunta e a correção (mínimo de 10 letras).');
+  const texto = `PERGUNTA: ${p}\nRESPOSTA CORRETA: ${c}${fonte ? `\nFONTE: ${String(fonte).slice(0, 300)}` : '\nFONTE: correção do moderador (a confirmar com o manual do fabricante)'}\n(Correção revisada por ${moderador}.)`;
+  const [doc] = await db.inserir('documentos', [{ tipo: 'caso', titulo: `Correção: ${p.slice(0, 90)}`, assunto: 'correção do moderador', origem: 'correcao', status: 'processando', criado_por: moderador }]);
+  await gravarTrechos(doc, picotar(texto));
+  await db.atualizar('documentos', `id=eq.${doc.id}`, { status: 'pronto' });
+  return doc.id;
+}
+
 // ---------------- transcrições de campo (CTA CyberBot) ----------------
 // Ficam na base de conhecimento como "caso" (o bot pesquisa nelas) e são sincronizadas para todos os usuários.
 // O texto é gravado em pedaços SEM sobreposição, para poder ser remontado inteiro na sincronização.
@@ -473,4 +484,4 @@ async function midiaConcluir(id, { duracao, erro } = {}) {
   return { ok: true, pronto: tem };
 }
 
-module.exports = { liberarVetores: () => { SEM_VETOR_ATE = 0; }, termosDe, enfileirar, retomarPendentes, completarVetores, ANDAMENTO, fila: () => NA_FILA, midiaIniciar, midiaParte, midiaConcluir, reindexarSeMudou, REIDX, ativo: () => db.ativo, gravarTrechos, cadastrar, buscar, registrarMensagens, registrarLacuna, aprovarCaso, extrairPdf, picotar, salvarTranscricao, listarTranscricoes };
+module.exports = { liberarVetores: () => { SEM_VETOR_ATE = 0; }, termosDe, enfileirar, retomarPendentes, completarVetores, ANDAMENTO, fila: () => NA_FILA, midiaIniciar, midiaParte, midiaConcluir, reindexarSeMudou, REIDX, ativo: () => db.ativo, gravarTrechos, cadastrar, buscar, registrarMensagens, registrarLacuna, aprovarCaso, gravarCorrecao, extrairPdf, picotar, salvarTranscricao, listarTranscricoes };

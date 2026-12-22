@@ -9,6 +9,16 @@
   const LOJA = window.SAT_LOJA || '';
   const LINK_LOJA = { play: 'https://play.google.com/store/apps/details?id=br.com.arpol.sat', msstore: 'ms-windows-store://pdp/?ProductId=' };
   const historico = [];
+  let fichaConversa = '';
+  setTimeout(() => {
+    const campos = { marca: '#eq-marca', modelo: '#eq-modelo', serie: '#eq-serie' };
+    let salvo = {}; try { salvo = JSON.parse(localStorage.getItem('cta_equip') || '{}'); } catch {}
+    for (const [k, sel] of Object.entries(campos)) {
+      const el = document.querySelector(sel); if (!el) continue; el.value = salvo[k] || '';
+      el.addEventListener('input', () => { const o = {}; for (const [k2, s2] of Object.entries(campos)) o[k2] = (document.querySelector(s2)?.value || '').trim(); try { localStorage.setItem('cta_equip', JSON.stringify(o)); } catch {} });
+    }
+  }, 0);
+  const lerEquip = () => { try { return JSON.parse(localStorage.getItem('cta_equip') || '{}'); } catch { return {}; } };
   let modoConversa = false, ocupado = false, iniciado = false;
 
   // ---------- sessão (login) ----------
@@ -441,13 +451,15 @@
       const r = await api('/api/chat', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ mensagem: texto, historico, voz: VOZ, canal: veioDaVoz ? 'voz' : 'texto', plataforma: plataforma(), tela: (() => { try { return lerTela(); } catch { return null; } })() }),
+        body: JSON.stringify({ mensagem: texto, historico, voz: VOZ, canal: veioDaVoz ? 'voz' : 'texto', plataforma: plataforma(), tela: (() => { try { return lerTela(); } catch { return null; } })(), ficha: fichaConversa, equipamento: lerEquip() }),
       });
       aguarde.remove();
       if (typeof r.resposta !== 'string') throw new Error('o servidor não enviou resposta.');
       // o bot pode navegar: linhas CLICAR:/ABRIR: no fim da resposta viram cliques na tela
       if (/^\s*(CLICAR|ABRIR)\s*:/im.test(r.resposta)) { const a = await executarAcoesBot(r.resposta); r.resposta = a.texto || (a.feitas.length ? 'Pronto.' : r.resposta); if (a.feitas.length && !a.texto) r.resposta = 'Pronto, abri ' + a.feitas.join(' › ') + '.'; }
+      if (typeof r.ficha === 'string') fichaConversa = r.ficha;
       const bolha = adicionar('sat', r.resposta, r);
+      if (r.confianca) { const sel = document.createElement('div'); sel.className = 'confianca ' + r.confianca; sel.textContent = r.confianca === 'com-fonte' ? '✔ Com fonte' : '⚠ Orientação geral: confirmar em campo'; bolha.appendChild(sel); }
       if (r.idMensagem) adicionarAvaliacao(bolha, r.idMensagem);
       historico.push({ role: 'user', content: texto }, { role: 'assistant', content: r.resposta });
       if (falarAtivo()) await falar(r.resposta + (r.videos?.length || r.assistir?.length ? ' O vídeo está no botão abaixo da resposta.' : ''));
@@ -2004,6 +2016,31 @@
     } catch (e) { box.innerHTML = ''; msgMod(e.message, true); }
   }
 
+  async function carregarRevisao() {
+    const box = $('#resumo-revisao'); if (!box) return;
+    try {
+      const { itens } = await api('/api/moderador/revisao');
+      box.innerHTML = '';
+      if (!itens.length) { box.innerHTML = '<div>Nada para revisar.</div>'; return; }
+      for (const it of itens) {
+        const d = document.createElement('div'); d.className = 'rev-item';
+        d.innerHTML = `<div><b>Pergunta:</b> ${esc(it.pergunta || '(não localizada)')}</div><div><b>Resposta do bot:</b> ${esc(it.resposta.slice(0, 500))}${it.resposta.length > 500 ? '…' : ''}</div>
+          ${it.comentario ? `<div><b>Comentário do técnico:</b> <i>${esc(it.comentario)}</i></div>` : ''}${it.fontes.length ? `<div><b>Fontes usadas:</b> ${it.fontes.map(esc).join('; ')}</div>` : '<div><b>Fontes usadas:</b> nenhuma</div>'}
+          <textarea rows="3" placeholder="Resposta correta (cite o manual e a página, se houver)"></textarea><input placeholder="Fonte (opcional): manual, página">
+          <div class="rev-bt"><button data-a="corrigir">Salvar correção na base</button><button data-a="descartar">Descartar</button></div>`;
+        d.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', async () => {
+          const correcao = d.querySelector('textarea').value, fonte = d.querySelector('input').value;
+          if (b.dataset.a === 'corrigir' && correcao.trim().length < 10) { msgMod('Escreva a resposta correta (mínimo de 10 letras).', true); return; }
+          b.disabled = true;
+          try { await api('/api/moderador/revisao', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: it.id, acao: b.dataset.a, pergunta: it.pergunta, correcao, fonte }) });
+            msgMod(b.dataset.a === 'corrigir' ? 'Correção salva: o bot já pode usá-la.' : 'Descartado.'); d.remove(); }
+          catch (e) { b.disabled = false; msgMod(e.message, true); }
+        }));
+        box.appendChild(d);
+      }
+    } catch (e) { box.innerHTML = ''; msgMod(e.message, true); }
+  }
+
   async function carregarResumo() {
     try {
       const r = await api('/api/moderador/resumo');
@@ -2013,6 +2050,7 @@
         ['Casos pendentes', n.casos_pendentes], ['Perguntas', n.perguntas], ['👍', n.avaliacoes_positivas], ['👎', n.avaliacoes_negativas], ['Sem resposta', n.perguntas_sem_resposta]];
       $('#resumo-numeros').innerHTML = itens.map(([t, v]) => `<div><b>${v ?? 0}</b>${t}</div>`).join('');
       $('#resumo-lacunas').innerHTML = (r.lacunas || []).map(l => `<div>${esc(l.pergunta)}</div>`).join('') || '<div>Nenhuma ainda.</div>';
+      carregarRevisao();
       $('#resumo-negativas').innerHTML = (r.negativas || []).map(l => `<div>${esc(l.texto.slice(0, 160))}…${l.comentario ? '<br><i>' + esc(l.comentario) + '</i>' : ''}</div>`).join('') || '<div>Nenhuma ainda.</div>';
     } catch (e) { msgMod(e.message, true); }
   }

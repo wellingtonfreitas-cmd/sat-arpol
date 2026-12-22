@@ -1,0 +1,412 @@
+[
+ {
+  "p": "Como medir se um fusível de placa está queimado?",
+  "arq": "01",
+  "k": [
+   "continuidade",
+   "ol"
+  ]
+ },
+ {
+  "p": "Qual o valor do fusível que devo colocar na placa?",
+  "arq": "01",
+  "k": [
+   "serigrafado",
+   "placa"
+  ]
+ },
+ {
+  "p": "Posso trocar o fusível por um de corrente maior?",
+  "arq": "01",
+  "k": [
+   "nunca",
+   "corrente maior"
+  ]
+ },
+ {
+  "p": "Quanto tempo esperar para descarregar o barramento DC da placa inverter?",
+  "arq": "01",
+  "k": [
+   "descarga",
+   "10 v cc"
+  ]
+ },
+ {
+  "p": "Fusível de vidro escurecido o que significa?",
+  "arq": "01",
+  "k": [
+   "curto"
+  ]
+ },
+ {
+  "p": "Varistor estourado indica o quê?",
+  "arq": "01",
+  "k": [
+   "surto"
+  ]
+ },
+ {
+  "p": "Como testar o módulo IPM com multímetro?",
+  "arq": "02",
+  "k": [
+   "escala de diodo",
+   "u, v, w"
+  ]
+ },
+ {
+  "p": "Qual megômetro usar no compressor inverter?",
+  "arq": "02",
+  "k": [
+   "500 v cc",
+   "1 mω"
+  ]
+ },
+ {
+  "p": "Resistência entre as fases do compressor inverter deve ser como?",
+  "arq": "02",
+  "k": [
+   "iguais"
+  ]
+ },
+ {
+  "p": "Compressor inverter pode ligar direto na rede?",
+  "arq": "02",
+  "k": [
+   "nunca",
+   "placa inverter"
+  ]
+ },
+ {
+  "p": "Como testar compressor monofásico C-R C-S R-S?",
+  "arq": "02",
+  "k": [
+   "r-s"
+  ]
+ },
+ {
+  "p": "Protetor térmico aberto no compressor quente, o que fazer?",
+  "arq": "02",
+  "k": [
+   "esfriar"
+  ]
+ },
+ {
+  "p": "Como testar capacitor de partida?",
+  "arq": "03",
+  "k": [
+   "capacímetro"
+  ]
+ },
+ {
+  "p": "Como testar termistor NTC?",
+  "arq": "03",
+  "k": [
+   "tabela",
+   "25 °c"
+  ]
+ },
+ {
+  "p": "Como medir a bobina da válvula de expansão eletrônica EEV?",
+  "arq": "03",
+  "k": [
+   "comum",
+   "fase"
+  ]
+ },
+ {
+  "p": "Bobina da válvula 4 vias não comuta, o que verificar?",
+  "arq": "03",
+  "k": [
+   "tensão",
+   "conector"
+  ]
+ },
+ {
+  "p": "Como testar o motor do ventilador DC?",
+  "arq": "03",
+  "k": [
+   "bldc",
+   "enrolamentos"
+  ]
+ },
+ {
+  "p": "Como avaliar um contator?",
+  "arq": "03",
+  "k": [
+   "bobina",
+   "contatos"
+  ]
+ },
+ {
+  "p": "VRF não parte no teste, qual roteiro geral?",
+  "arq": "04",
+  "k": [
+   "código de erro",
+   "pré-aquecimento"
+  ]
+ },
+ {
+  "p": "Quantas horas de pré-aquecimento do cárter no Daikin VRV?",
+  "arq": "04",
+  "k": [
+   "6 horas"
+  ]
+ },
+ {
+  "p": "Como iniciar a operação de teste no Daikin VRV III?",
+  "arq": "04",
+  "k": [
+   "bs4",
+   "5 segundos"
+  ]
+ },
+ {
+  "p": "O que significa o código U3 do Daikin?",
+  "arq": "04",
+  "k": [
+   "u3",
+   "operação de teste"
+  ]
+ },
+ {
+  "p": "O que significa o código UF do Daikin?",
+  "arq": "04",
+  "k": [
+   "uf",
+   "não configurado"
+  ]
+ },
+ {
+  "p": "O que significa U1 no Daikin?",
+  "arq": "04",
+  "k": [
+   "u1",
+   "fase"
+  ]
+ },
+ {
+  "p": "LED H3P aceso na placa Daikin, o que indica?",
+  "arq": "04",
+  "k": [
+   "h3p",
+   "normal"
+  ]
+ },
+ {
+  "p": "Qual a meta de vácuo em mícrons?",
+  "arq": "06",
+  "k": [
+   "500 mícrons"
+  ]
+ },
+ {
+  "p": "Para que serve o teste de decaimento do vácuo?",
+  "arq": "06",
+  "k": [
+   "decaimento",
+   "isole a bomba"
+  ]
+ },
+ {
+  "p": "Com qual gás fazer o teste de estanqueidade?",
+  "arq": "06",
+  "k": [
+   "nitrogênio"
+  ]
+ },
+ {
+  "p": "Como carregar fluido em sistema VRF inverter?",
+  "arq": "06",
+  "k": [
+   "peso",
+   "balança"
+  ]
+ },
+ {
+  "p": "Como calcular o superaquecimento?",
+  "arq": "06",
+  "k": [
+   "superaquecimento",
+   "sucção"
+  ]
+ },
+ {
+  "p": "Como calcular o sub-resfriamento?",
+  "arq": "06",
+  "k": [
+   "sub-resfriamento",
+   "líquido"
+  ]
+ },
+ {
+  "p": "Mistura R-410A sai do cilindro em qual fase?",
+  "arq": "06",
+  "k": [
+   "líquida"
+  ]
+ },
+ {
+  "p": "Qual o limite de enchimento do cilindro na recolha de fluido?",
+  "arq": "06",
+  "k": [
+   "80%",
+   "conama 340"
+  ]
+ },
+ {
+  "p": "Por que trocar o filtro secador quando o sistema é aberto?",
+  "arq": "06",
+  "k": [
+   "poe",
+   "filtro secador"
+  ]
+ },
+ {
+  "p": "O que significa classe A2L?",
+  "arq": "07",
+  "k": [
+   "a2l",
+   "2l"
+  ]
+ },
+ {
+  "p": "Qual a classe de segurança do R-32?",
+  "arq": "07",
+  "k": [
+   "r-32",
+   "a2l"
+  ]
+ },
+ {
+  "p": "Qual a classe do R-290 propano?",
+  "arq": "07",
+  "k": [
+   "a3",
+   "r-290"
+  ]
+ },
+ {
+  "p": "Posso soldar com fluido inflamável no sistema?",
+  "arq": "07",
+  "k": [
+   "nunca soldar",
+   "nitrogênio"
+  ]
+ },
+ {
+  "p": "Posso trocar o fluido de um equipamento por outro?",
+  "arq": "07",
+  "k": [
+   "retrofit",
+   "fabricante"
+  ]
+ },
+ {
+  "p": "A lei do PMOC é qual?",
+  "arq": "05",
+  "k": [
+   "13.589"
+  ]
+ },
+ {
+  "p": "A RE 09/2003 ainda vale?",
+  "arq": "05",
+  "k": [
+   "revogada",
+   "17037"
+  ]
+ },
+ {
+  "p": "Qual a renovação mínima de ar externo por pessoa?",
+  "arq": "05",
+  "k": [
+   "27 m³/h"
+  ]
+ },
+ {
+  "p": "Acima de quantos TR precisa de responsável técnico no PMOC?",
+  "arq": "05",
+  "k": [
+   "5 tr",
+   "art"
+  ]
+ },
+ {
+  "p": "Qual a classe mínima do filtro na tomada de ar externo?",
+  "arq": "05",
+  "k": [
+   "g1"
+  ]
+ },
+ {
+  "p": "Até quando vale a NR-10 atual?",
+  "arq": "08",
+  "k": [
+   "31/05/2027",
+   "598/2004"
+  ]
+ },
+ {
+  "p": "Quando entra em vigor a nova NR-10?",
+  "arq": "08",
+  "k": [
+   "01/06/2027",
+   "737"
+  ]
+ },
+ {
+  "p": "O que fazer antes de mexer em instalação elétrica pela NR-10?",
+  "arq": "08",
+  "k": [
+   "bloqueio",
+   "ausência de tensão"
+  ]
+ },
+ {
+  "p": "Em que temperatura a água a Legionella cresce?",
+  "arq": "09",
+  "k": [
+   "20 °c",
+   "50 °c"
+  ]
+ },
+ {
+  "p": "Quais os 4 fatores de crescimento da Legionella?",
+  "arq": "09",
+  "k": [
+   "biofilme",
+   "idade da água"
+  ]
+ },
+ {
+  "p": "Qual a distância mínima da torre às tomadas de ar?",
+  "arq": "09",
+  "k": [
+   "25 pés",
+   "7,6 m"
+  ]
+ },
+ {
+  "p": "Como fazer desinfecção de emergência em torre de resfriamento?",
+  "arq": "09",
+  "k": [
+   "20 ppm",
+   "10 ppm"
+  ]
+ },
+ {
+  "p": "Com que frequência dar descarga nos trechos mortos da torre?",
+  "arq": "09",
+  "k": [
+   "semanalmente"
+  ]
+ },
+ {
+  "p": "O que registrar no PMOC da torre de resfriamento?",
+  "arq": "09",
+  "k": [
+   "residual",
+   "eliminadores"
+  ]
+ }
+]

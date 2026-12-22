@@ -36,6 +36,8 @@ const FONTES_OFICIAIS = [
     urls: ['https://bvsms.saude.gov.br/bvs/saudelegis/gm/1998/prt3523_28_08_1998.html', 'https://www.normasbrasil.com.br/norma/portaria-3523-1998_181096.html'] },
   { chave: 'nr-10-vigente', titulo: 'NR-10 – texto em vigor até 31/05/2027 (Portaria 598/2004 e alterações) – texto oficial', assunto: 'segurança em eletricidade',
     urls: ['https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/arquivos/normas-regulamentadoras/nr-10-atualizada-2019-1.pdf'] },
+  { chave: 'nr-13-oficial', titulo: 'NR-13 (caldeiras, vasos de pressão, tubulações e tanques metálicos) – texto oficial do Ministério do Trabalho', assunto: 'segurança vasos de pressão',
+    urls: ['https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/arquivos/normas-regulamentadoras/nr-13.pdf', 'https://www.normaslegais.com.br/legislacao/trabalhista/nr/nr13.htm'] },
   { chave: 'cdc-legionella-torres', titulo: 'CDC – Controlling Legionella in Cooling Towers (original em inglês, domínio público EUA)', assunto: 'Legionella torre de resfriamento',
     urls: ['https://www.cdc.gov/control-legionella/media/pdfs/Control-Toolkit-Cooling-Towers.pdf'] },
   { chave: 'cdc-legionella-wmp', titulo: 'CDC – Developing a Legionella Water Management Program (original em inglês, domínio público EUA)', assunto: 'Legionella plano de gestão da água',

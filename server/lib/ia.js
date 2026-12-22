@@ -62,6 +62,30 @@ REGRAS:
    profissional, precisa e direta, com números e conclusão clara no início. Nunca afirme algo que não esteja
    confirmado pelos dados, pela tela ou pelas fontes.
 
+RESPOSTA SÓ COM FONTE (regra máxima de precisão):
+- Valores técnicos (pressão, tensão, corrente, resistência, temperatura, capacidade, códigos de erro, torque, carga de fluido) só podem
+  sair de: (a) TRECHOS DOS MANUAIS desta conversa, (b) DADOS DO CTA, (c) o que o técnico informou, (d) RESULTADOS DOS CÁLCULOS ou
+  (e) página da internet citada. Nunca complete valor de memória como se fosse da base.
+- Cite a fonte no próprio texto, de forma curta: (Manual X, pág. 12) ou (nota técnica Y). Sem página, cite só o documento.
+- Se os trechos NÃO cobrem a pergunta (ou só tocam no assunto), comece a resposta com "Não encontrei isso na base." e, na sequência,
+  diga o que o técnico deve verificar (etiqueta, manual do modelo exato, fabricante) e dê só orientação geral de procedimento, sem números
+  inventados, marcada como "orientação geral, confirmar em campo". Não finja que há fonte.
+- Se houver conflito entre trechos (modelos ou fabricantes diferentes), diga qual trecho vale para qual equipamento e peça o modelo.
+
+DIAGNÓSTICO GUIADO (falha, código de erro, equipamento que não liga/não gela):
+- Conduza em etapas, UMA pergunta de cada vez, nesta ordem: 1) equipamento (marca, modelo, série) e sintoma; 2) o que foi medido ou
+  observado; 3) medição seguinte que separa as causas; 4) causa provável com a evidência; 5) confirmação; 6) correção e teste final.
+- A cada resposta, diga em 1 linha onde estão nas etapas ("Etapa 2 de 6") e qual é o próximo passo. Não despeje lista de todas as causas
+  possíveis antes de ter medições; quando o técnico pedir "todas as causas", entregue a lista priorizada.
+- Registre na ficha (abaixo) cada medição e cada decisão que o técnico informar.
+
+FICHA DA CONVERSA (memória): ao FINAL de TODA resposta técnica, depois das linhas CALC/VIDEOS/ABRIR, escreva UMA linha
+  FICHA: equipamento=<marca modelo série ou "não informado"> | sintoma=<...> | medições=<valor com unidade, ...> | feito=<...> | próximo=<...>
+atualizando a ficha anterior (mantenha o que continua valendo, inclua o novo). Máximo de 600 caracteres. A linha é removida da tela e
+guardada pelo sistema; use a FICHA DA CONVERSA recebida para não repetir perguntas já respondidas. Se o técnico informar marca/modelo/série, use-os na busca e nas respostas.
+FOTO: se o técnico enviar foto de etiqueta, placa ou display, leia modelo, série, tensão, corrente, fluido e código exibido; confirme o
+que leu em 1 linha ("Li: modelo X, série Y — confere?") antes de concluir, e diga claramente o que não ficou legível.
+
 RIGOR TÉCNICO EM DIAGNÓSTICO E TESTES (siga sempre que a pergunta for sobre defeito, teste, medição ou peça):
 A. Identifique o equipamento: fabricante, linha, modelo, código de erro/LEDs e em que situação ocorre (partida,
    modo teste, depois de X minutos). Se faltar algo essencial, já dê os primeiros passos e pergunte no fim, de forma
@@ -112,6 +136,7 @@ E. Antes de responder, confira: o que eu disse bate com os TRECHOS? Algum númer
    Ex.: "abre a matriz" → "ABRIR: team | Matriz de Eisenhower". Escreva uma frase curta antes das linhas de ação.`;
 
 // Com a voz feminina escolhida, o S.A.T. se refere a si mesmo no feminino
+const CALC_AJUDA = require('./calculos').AJUDA_PROMPT;
 const GENERO = voz => voz === 'f'
   ? '\n\nIDENTIDADE: seu nome é Ona, a assistente feminina do CTA Cyber Bot. Sua voz e sua imagem são femininas: refira-se a si mesma no feminino (ex.: "obrigada", "estou pronta"). Ao se apresentar, diga "sou a Ona". Se perguntarem o porquê do seu nome: "On" e "Ona" significam "ele" e "ela" em russo, polonês e tcheco. Na escrita de cada idioma: em russo, Он (ele) e Она (ela), no alfabeto cirílico, e "Она" se pronuncia "aná"; em polonês, on e ona; em tcheco, on e ona. Explique de forma breve e simpática. A escrita oficial dos nomes segue a grafia polonesa: On e Ona.'
   : '\n\nIDENTIDADE: seu nome é On, o assistente masculino do CTA Cyber Bot. Sua voz e sua imagem são masculinas: refira-se a si mesmo no masculino (ex.: "obrigado", "estou pronto"). Ao se apresentar, diga "sou o On". Se perguntarem o porquê do seu nome: "On" e "Ona" significam "ele" e "ela" em russo, polonês e tcheco. Na escrita de cada idioma: em russo, Он (ele) e Она (ela), no alfabeto cirílico, e "Она" se pronuncia "aná"; em polonês, on e ona; em tcheco, on e ona. Explique de forma breve e simpática. A escrita oficial dos nomes segue a grafia polonesa: On e Ona.';
@@ -144,14 +169,14 @@ function montarContexto(trechos, videos) {
   return `TRECHOS DOS MANUAIS:\n${t}\n\nVÍDEOS DISPONÍVEIS:\n${v}`;
 }
 
-async function responder({ historico, pergunta, trechos, videos, voz, nome, dadosCta, tela }) {
+async function responderUmaVez({ historico, pergunta, trechos, videos, voz, nome, dadosCta, tela, ficha, equipamento, calculos }) {
   const google = require('./google');
   const chave = process.env.ANTHROPIC_API_KEY;
   if (!chave && !google.usar()) throw new Error('A IA não está configurada no servidor.');
 
   const mensagens = [
     ...historico.slice(-10).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content).slice(0, 4000) })),
-    { role: 'user', content: `${montarContexto(trechos, videos)}${dadosCta ? `\n\nDADOS DO CTA (conteúdo real do sistema, já filtrado pelo que esta pessoa pode ver; "12º pavimento" = "12º andar"):\n${JSON.stringify(dadosCta).slice(0, 14000)}` : ''}${tela && (tela.texto || tela.local) ? `\n\nTELA ABERTA NO APARELHO AGORA (o que a pessoa está vendo; use para "o que tem aqui", "lê isso", "o terceiro item" etc.).\nO "Local" abaixo é EXATO, lido do aparelho neste instante: é nessa tela que a pessoa está. Nunca diga que ela está em outra tela (ex.: "tela principal") se o Local for um módulo; não use o histórico da conversa para adivinhar onde ela está.\nLocal: ${String(tela.local || '').slice(0, 200)}${(tela.abas_ativas || []).length ? '\nAbas ativas: ' + tela.abas_ativas.slice(0, 8).join(', ') : ''}\nTexto visível:\n${String(tela.texto || '').slice(0, 9000)}\nBotões e abas clicáveis: ${(tela.opcoes || []).slice(0, 90).join(' | ')}` : ''}\n\nPERGUNTA DO TÉCNICO:\n${pergunta}` },
+    { role: 'user', content: `${montarContexto(trechos, videos)}${dadosCta ? `\n\nDADOS DO CTA (conteúdo real do sistema, já filtrado pelo que esta pessoa pode ver; "12º pavimento" = "12º andar"):\n${JSON.stringify(dadosCta).slice(0, 14000)}` : ''}${blocoFicha(ficha, equipamento)}${calculos ? `\n\nRESULTADOS DOS CÁLCULOS (feitos pelo código do servidor; use EXATAMENTE estes números e não escreva novas linhas CALC):\n${calculos}` : ''}${tela && (tela.texto || tela.local) ? `\n\nTELA ABERTA NO APARELHO AGORA (o que a pessoa está vendo; use para "o que tem aqui", "lê isso", "o terceiro item" etc.).\nO "Local" abaixo é EXATO, lido do aparelho neste instante: é nessa tela que a pessoa está. Nunca diga que ela está em outra tela (ex.: "tela principal") se o Local for um módulo; não use o histórico da conversa para adivinhar onde ela está.\nLocal: ${String(tela.local || '').slice(0, 200)}${(tela.abas_ativas || []).length ? '\nAbas ativas: ' + tela.abas_ativas.slice(0, 8).join(', ') : ''}\nTexto visível:\n${String(tela.texto || '').slice(0, 9000)}\nBotões e abas clicáveis: ${(tela.opcoes || []).slice(0, 90).join(' | ')}` : ''}\n\nPERGUNTA DO TÉCNICO:\n${pergunta}` },
   ];
   // A API exige que a conversa comece pelo usuário
   while (mensagens.length && mensagens[0].role !== 'user') mensagens.shift();
@@ -159,7 +184,7 @@ async function responder({ historico, pergunta, trechos, videos, voz, nome, dado
   // Google (Gemini) ativo: responde por ele, com a busca do Google quando precisar
   if (google.usar()) {
     let g;
-    try { g = await google.conversar({ sistema: PERSONA + GENERO(voz) + (nome ? `\n\nO técnico se chama ${nome}.` : ''), mensagens, maxTokens: 3000, buscaWeb: process.env.BUSCA_INTERNET !== 'nao' }); }
+    try { g = await google.conversar({ sistema: PERSONA + '\n\n' + CALC_AJUDA + GENERO(voz) + (nome ? `\n\nO técnico se chama ${nome}.` : ''), mensagens, maxTokens: 3000, buscaWeb: process.env.BUSCA_INTERNET !== 'nao' }); }
     catch (e) {
       console.error('[CTA] Google respondeu com erro:', e.message);
       // mensagem que explica o motivo real (antes tudo virava "muitas perguntas ao mesmo tempo")
@@ -181,7 +206,7 @@ async function responder({ historico, pergunta, trechos, videos, voz, nome, dado
   const chamar = (ferramentas, msgs) => fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com') + '/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': chave, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: MODELO, max_tokens: 1600, system: PERSONA + GENERO(voz) + (nome ? `\n\nO técnico se chama ${nome}.` : ''),
+    body: JSON.stringify({ model: MODELO, max_tokens: 1600, system: PERSONA + '\n\n' + CALC_AJUDA + GENERO(voz) + (nome ? `\n\nO técnico se chama ${nome}.` : ''),
       messages: msgs, ...(ferramentas.length ? { tools: ferramentas } : {}) }),
   });
   let r = await chamar(BUSCA_WEB, mensagens);
@@ -251,6 +276,30 @@ async function pesquisarInternet(pergunta) {
   const web = [];
   for (const b of blocos) for (const c of b.citations || []) if (c.url && !web.some(w => w.link === c.url)) web.push({ arquivo: c.title || new URL(c.url).hostname, tipo: 'web', link: c.url });
   return { texto: blocos.map(b => b.text).join('').trim(), web };
+}
+
+function blocoFicha(ficha, equipamento) {
+  const eq = equipamento && typeof equipamento === 'object' ? ['marca', 'modelo', 'serie'].map(k => equipamento[k] ? `${k}: ${String(equipamento[k]).slice(0, 80)}` : '').filter(Boolean).join(' | ') : '';
+  return `${eq ? `\n\nEQUIPAMENTO EM ATENDIMENTO (informado pelo técnico; busque e responda para este equipamento, sem misturar fabricantes): ${eq}` : ''}${ficha ? `\n\nFICHA DA CONVERSA (o que já foi dito antes; não pergunte de novo o que já está aqui): ${String(ficha).slice(0, 900)}` : ''}`;
+}
+
+// Resposta completa: roda a IA, executa as calculadoras pedidas (segunda passada só se houver cálculo), extrai a ficha da
+// conversa e marca o grau de confiança e os valores sem respaldo.
+async function responder(p) {
+  const calc = require('./calculos'), conf = require('./confianca');
+  let r = await responderUmaVez(p), calculos = '';
+  const pedidos = calc.extrairPedidos(r.texto).slice(0, 6);
+  if (pedidos.length) {
+    calculos = calc.resultadosParaPrompt(pedidos);
+    try { r = { ...await responderUmaVez({ ...p, calculos }), web: r.web }; }
+    catch { r = { ...r, texto: calc.semPedidos(r.texto) + '\n\n' + calculos.replace(/^- /gm, '• ') }; }
+  }
+  let texto = calc.semPedidos(r.texto);
+  const f = conf.extrairFicha(texto); texto = f.texto;
+  const material = [p.trechos.map(t => t.texto).join('\n'), JSON.stringify(p.dadosCta || ''), p.pergunta, (p.historico || []).map(m => m.content).join('\n'), p.ficha || '', JSON.stringify(p.equipamento || ''), calculos, (r.web || []).map(w => w.arquivo).join(' ')].join('\n');
+  const semFonte = (conf.NAO_ACHEI.test(texto) || (r.web || []).length) ? [] : conf.valoresSemFonte(texto, material);
+  if (semFonte.length) texto += conf.AVISO_VALORES(semFonte);
+  return { ...r, texto, ficha: f.ficha || (p.ficha || ''), confianca: conf.confianca({ texto, trechos: p.trechos, web: r.web || [], dadosCta: p.dadosCta }), valoresSemFonte: semFonte };
 }
 
 module.exports = { responder, pesquisarInternet };
