@@ -1,3 +1,3 @@
-CTA V.275
+CTA V.276
 
-Base do bot: valores de referência de QAI (a confirmar na NBR 17037)
+Base do bot: apostila de QAI (ventilação, filtragem, PMOC, gestão ISO 16000-40, tipologias)

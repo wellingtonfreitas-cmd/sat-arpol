@@ -468,5 +468,63 @@
   "k": [
    "750 ufc/m³"
   ]
+ },
+ {
+  "p": "Qual a fórmula da vazão eficaz de ar exterior Vez?",
+  "arq": "11",
+  "k": [
+   "vez = (fp × pz) + (fa × az)"
+  ]
+ },
+ {
+  "p": "Qual a classe de filtro mínima recomendada para ar externo em escritório?",
+  "arq": "11",
+  "k": [
+   "m5/m6",
+   "f7"
+  ]
+ },
+ {
+  "p": "Qual o limite de CO2 interno se o ar externo está a 430 ppm?",
+  "arq": "11",
+  "k": [
+   "1.130 ppm"
+  ]
+ },
+ {
+  "p": "Quais as faixas de multa da infração sanitária grave?",
+  "arq": "11",
+  "k": [
+   "r$ 75.000 a r$ 200.000"
+  ]
+ },
+ {
+  "p": "Qual a rotina semestral do PMOC?",
+  "arq": "11",
+  "k": [
+   "análise laboratorial"
+  ]
+ },
+ {
+  "p": "Quais os pilares da gestão ISO 16000-40?",
+  "arq": "11",
+  "k": [
+   "pdca",
+   "não conformidades"
+  ]
+ },
+ {
+  "p": "Qual solução de QAI para academia?",
+  "arq": "11",
+  "k": [
+   "desumidificar"
+  ]
+ },
+ {
+  "p": "PMOC é obrigatório para sistema pequeno abaixo de 5 TR?",
+  "arq": "11",
+  "k": [
+   "divergência"
+  ]
  }
 ]
