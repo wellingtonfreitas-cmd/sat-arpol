@@ -1,4 +1,4 @@
-// CTA ARInspec: permissões no servidor, cadastros por planilha e visitas
+// CTA ARInspec: ocorrências, ações individuais e em lote (permissões e regras no servidor)
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -10,99 +10,81 @@ process.env.SAT_SEGREDO = 'segredo-de-teste-com-mais-de-24-caracteres';
 delete process.env.SUPABASE_URL; delete process.env.SUPABASE_KEY;
 const ari = require('../lib/arinspec');
 
-const adm = { usuario: 'coord', nome: 'Coord', nivel: 'coordenador', papel: 'tecnico' };
-const supA = { usuario: 'supa', nome: 'Sup A', nivel: 'supervisor', papel: 'tecnico' };
-const supB = { usuario: 'supb', nome: 'Sup B', nivel: 'supervisor', papel: 'tecnico' };
+const coord = { usuario: 'coord', nome: 'Coord', nivel: 'coordenador', papel: 'tecnico' };
+const sup = { usuario: 'sup', nome: 'Sup', nivel: 'supervisor', papel: 'tecnico' };
 const tec = { usuario: 'tec', nome: 'Téc', nivel: 'tecnico', papel: 'tecnico' };
 const tec2 = { usuario: 'tec2', nome: 'Téc 2', nivel: 'tecnico', papel: 'tecnico' };
 const cli = { usuario: 'cli', nome: 'Cliente', nivel: 'cliente', papel: 'tecnico' };
 
-test('modos: supervisor edita, técnico preenche, cliente só consulta', () => {
-  assert.equal(ari.modoDe(adm), 'edicao'); assert.equal(ari.modoDe(tec), 'tecnico'); assert.equal(ari.modoDe(cli), 'leitura');
+const nova = (u, t) => ari.criar(u, { titulo: t, local: 'Sala 1', ativo: 'FC-01' });
+const achar = async (u, id) => (await ari.listar(u, { tam: 100 })).itens.find(i => i.id === id);
+
+test('criar: exige título e cliente não cria', async () => {
+  await assert.rejects(() => ari.criar(tec, { titulo: '  ' }), /título/);
+  await assert.rejects(() => ari.criar(cli, { titulo: 'x' }), /leitura/);
+  const o = await nova(tec, 'Vazamento no fan coil');
+  assert.equal(o.status, 'aberta'); assert.equal(o.prioridade, 'media'); assert.equal(o.criado_por, 'tec');
 });
 
-test('contrato de exemplo vem pronto e só o modo edição salva cadastros', async () => {
-  const d = await ari.carregar(adm);
-  assert.equal(d.contratos.length, 1); assert.equal(d.ativos.length, 8); assert.ok(d.planos.length > 20);
-  assert.ok(d.planos.some(i => i.cod === 'V.R-S' && i.ref === '380,00' && i.un === 'V'));
-  assert.equal((await ari.carregar(tec)).contratos.length, 0); // sem supervisor nem lista: só quem está acima vê
-  await assert.rejects(() => ari.salvarCadastros(tec, { contratos: [], ativos: [], planos: [] }), e => e.status === 403);
+test('lote: editar campo comum em várias; campo vazio não altera', async () => {
+  const a = await nova(sup, 'A'), b = await nova(sup, 'B');
+  const r = await ari.executar(sup, 'editar', [a.id, b.id], { responsavel: 'João', prioridade: '', previsao: '' }, { lote: true });
+  assert.equal(r.alterados, 2); assert.equal(r.falhas.length, 0);
+  const x = await achar(sup, a.id); assert.equal(x.responsavel, 'João'); assert.equal(x.prioridade, 'media');
+  await assert.rejects(() => ari.executar(sup, 'editar', [a.id], {}, { lote: true }), /ao menos um campo/);
+  await assert.rejects(() => ari.executar(sup, 'editar', [a.id], { prioridade: 'urgentissima' }, { lote: true }), /Prioridade/);
+  await assert.rejects(() => ari.executar(sup, 'editar', [a.id], { previsao: '31/02/2026' }, { lote: true }), /Previsão/);
 });
 
-test('cadastro por planilha: ativo amarra ao contrato, "técnicos" limita a visão e inativo some para o técnico', async () => {
-  const r = await ari.salvarCadastros(adm, {
-    contratos: [{ id: 'n1', cliente: 'Prédio A', contrato: 'CT-1', tecnicos: 'tec' }, { id: 'n2', cliente: 'Prédio B', contrato: 'CT-2', tecnicos: 'outro' }, { id: 'n3', cliente: 'Prédio C', contrato: 'CT-3', ativo: false }],
-    ativos: [{ contrato: 'n1', tag: 'AC-1', plano: 'P', ambiente: 'Hall' }, { contrato: 'n1', tag: 'AC-2', plano: 'Inexistente' }, { contrato: 'zzz', tag: 'SOLTO' }],
-    planos: [{ plano: 'P', cod: 'I1', nome: 'Filtros', freq: 'T', tipo: 'cn' }, { plano: 'P', cod: 'Corr.', nome: 'Corrente', tipo: 'Medição', un: 'A' }],
-  });
-  assert.equal(r.contratos, 3); assert.equal(r.ativos, 2); assert.equal(r.avisos.length, 1);
-  assert.deepEqual((await ari.carregar(tec)).contratos.map(c => c.id), ['n1']);
-  assert.deepEqual((await ari.carregar(tec2)).contratos.map(c => c.id), []);
-  assert.equal((await ari.carregar(adm)).contratos.length, 3);
-  const pl = (await ari.carregar(adm)).planos;
-  assert.equal(pl.find(i => i.cod === 'Corr.').tipo, 'num'); assert.equal(pl.find(i => i.cod === 'I1').freq, 'T');
+test('lote: solucionar e inativar com falha parcial e estado inválido', async () => {
+  const a = await nova(sup, 'S1'), b = await nova(sup, 'S2'), c = await nova(sup, 'S3');
+  await ari.executar(sup, 'inativar', [c.id], {}, { lote: true });
+  const r = await ari.executar(sup, 'solucionar', [a.id, b.id, c.id, 'oc-9999'], {}, { lote: true });
+  assert.equal(r.alterados, 2); assert.equal(r.falhas.length, 2);
+  assert.ok(r.falhas.some(f => f.id === c.id && /inativa/.test(f.motivo)));
+  assert.ok(r.falhas.some(f => f.id === 'oc-9999' && /não encontrada/.test(f.motivo)));
+  const r2 = await ari.executar(sup, 'solucionar', [a.id], {}, { lote: true }); // idempotente: repetir não duplica nem quebra
+  assert.equal(r2.alterados, 0); assert.match(r2.falhas[0].motivo, /Já está solucionada/);
+  const hist = (await ari.historico(sup, a.id)).historico.filter(h => h.acao === 'solucionar');
+  assert.equal(hist.length, 1);
+  const r3 = await ari.executar(sup, 'inativar', [a.id, b.id], {}, { lote: true });
+  assert.equal(r3.alterados, 2);
 });
 
-test('visita: numera o lote, só o dono altera e finalizada trava para técnico', async () => {
-  const { visita } = await ari.salvarVisita(tec, { contrato: 'n1', visita: { mes: 12, ano: 2026, data: '2026-12-20', resp: { a: { I1: 'NC' } }, nc: [{ ativo: 'a', cod: 'I1', desc: 'x', acao: 'y', prio: 'ALTA' }] } });
-  assert.match(visita.lote, /^#2026-0001-M$/); assert.equal(visita.nc[0].prio, 'ALTA');
-  await assert.rejects(() => ari.salvarVisita({ ...tec, usuario: 'tec2' }, { contrato: 'n1', visita: { id: visita.id } }), e => e.status === 403);
-  await assert.rejects(() => ari.salvarVisita(cli, { contrato: 'n1', visita: {} }), e => e.status === 403);
-  await ari.salvarVisita(tec, { contrato: 'n1', visita: { id: visita.id, mes: 12, ano: 2026, status: 'finalizada' } });
-  await assert.rejects(() => ari.salvarVisita(tec, { contrato: 'n1', visita: { id: visita.id, status: 'andamento' } }), e => e.status === 403);
-  assert.equal((await ari.salvarVisita(adm, { contrato: 'n1', visita: { id: visita.id, status: 'andamento' } })).visita.status, 'andamento');
-  await assert.rejects(() => ari.apagarVisita(tec, 'n1', visita.id), e => e.status === 403);
-  await ari.apagarVisita(adm, 'n1', visita.id);
-  assert.equal((await ari.carregar(adm)).visitas.length, 0);
+test('permissões: técnico só age nas próprias; supervisor em todas; ninguém abaixo de coordenador exclui; cliente não age', async () => {
+  const dele = await nova(tec, 'Do técnico'), outro = await nova(tec2, 'Do outro');
+  const r = await ari.executar(tec, 'solucionar', [dele.id, outro.id], {}, { lote: true });
+  assert.equal(r.alterados, 1); assert.match(r.falhas[0].motivo, /permissão/);
+  const ex = await ari.executar(tec, 'excluir', [outro.id], {}, { lote: true });
+  assert.equal(ex.alterados, 0); assert.match(ex.falhas[0].motivo, /excluir/);
+  const exSup = await ari.executar(sup, 'excluir', [outro.id], {}, { lote: true });
+  assert.equal(exSup.alterados, 0);
+  await assert.rejects(() => ari.executar(cli, 'solucionar', [outro.id], {}, { lote: true }), /leitura/);
+  const exCoord = await ari.executar(coord, 'excluir', [outro.id], {}, { lote: true });
+  assert.equal(exCoord.alterados, 1);
+  assert.equal(await achar(coord, outro.id), undefined);
 });
 
-test('o cliente só vê visitas finalizadas', async () => {
-  const { visita } = await ari.salvarVisita(tec, { contrato: 'n1', visita: { mes: 1, ano: 2027 } });
-  await assert.rejects(() => ari.obterVisita(cli, 'n1', visita.id), e => e.status === 403);
+test('limite do lote, ids vazios e duplicados', async () => {
+  const ids = Array.from({ length: ari.LIMITE_LOTE + 1 }, (_, i) => 'oc-x' + i);
+  await assert.rejects(() => ari.executar(sup, 'solucionar', ids, {}, { lote: true }), /Máximo/);
+  await assert.rejects(() => ari.executar(sup, 'solucionar', [], {}, { lote: true }), /Selecione/);
+  const a = await nova(sup, 'Dup');
+  const r = await ari.executar(sup, 'solucionar', [a.id, a.id], {}, { lote: true });
+  assert.equal(r.alterados, 1);
 });
 
-test('supervisor e equipe: cada supervisor vê e edita só os seus contratos; planos só coordenador', async () => {
-  const perfis = require('../lib/perfis');
-  await perfis.mudarPerfil('tecx', p => { p.superior = 'supa'; });
-  await perfis.mudarPerfil('supa', p => { p.superior = 'coord'; });
-  const tx = { usuario: 'tecx', nome: 'Téc X', nivel: 'tecnico', papel: 'tecnico' };
-  const antes = (await ari.carregar(adm)).contratos.length;
-  await ari.salvarCadastros(supA, { contratos: [{ id: 'sa1', cliente: 'Prédio SA', contrato: 'SA-1' }], ativos: [{ contrato: 'sa1', tag: 'X-1', plano: 'Chiller' }], planos: [{ plano: 'Z', cod: 'z', nome: 'z' }] });
-  await ari.salvarCadastros(supB, { contratos: [{ id: 'sb1', cliente: 'Prédio SB', contrato: 'SB-1' }], ativos: [{ contrato: 'sb1', tag: 'Y-1' }] });
-  assert.deepEqual((await ari.carregar(supA)).contratos.map(c => c.id), ['sa1']);
-  assert.deepEqual((await ari.carregar(supB)).contratos.map(c => c.id), ['sb1']);
-  assert.deepEqual((await ari.carregar(tx)).contratos.map(c => c.id), ['sa1']); // equipe do supervisor A
-  assert.equal((await ari.carregar(adm)).contratos.length, antes + 2);
-  assert.equal((await ari.carregar(adm)).planos.some(i => i.plano === 'Z'), false);
-  // B tenta mexer no contrato de A: ignorado, e o que ele não vê continua intacto
-  await ari.salvarCadastros(supB, { contratos: [{ id: 'sa1', cliente: 'SEQUESTRADO' }, { id: 'sb1', cliente: 'Prédio SB', contrato: 'SB-1' }], ativos: [] });
-  const a = (await ari.carregar(adm)).contratos.find(c => c.id === 'sa1');
-  assert.equal(a.cliente, 'Prédio SA'); assert.equal((await ari.carregar(adm)).ativos.filter(x => x.contrato === 'sa1').length, 1);
-  await assert.rejects(() => ari.salvarVisita(supB, { contrato: 'sa1', visita: { mes: 1, ano: 2026 } }), e => e.status === 403);
+test('lista: filtro por status/busca e paginação no servidor', async () => {
+  for (let i = 0; i < 30; i++) await nova(sup, 'Paginação ' + i);
+  const p1 = await ari.listar(sup, { status: 'aberta', q: 'paginacao', tam: 10 });
+  assert.equal(p1.itens.length, 10); assert.ok(p1.total >= 30); assert.ok(p1.paginas >= 3);
+  const p9 = await ari.listar(sup, { status: 'aberta', q: 'paginacao', tam: 10, pagina: 99 });
+  assert.equal(p9.pagina, p9.paginas);
+  const ab = await ari.listar(sup, { status: 'inativa' });
+  assert.ok(ab.itens.every(i => i.status === 'inativa'));
 });
 
-test('importar projeto do CTA HUB: cria contrato do supervisor, mapeia plano e não duplica', async () => {
-  const proj = { id: 'uace', nome: 'UACE', dados: { at: [
-    { t: 'MCHIL-1', d: 'CHILLER N1', p: 'COBERTURA', l: 'Chillers', te: 'Chiller', s: '123' }, { t: 'VE-1', d: 'Ventilador', p: '1º', l: 'Sala', te: 'Ventilador' },
-    { t: '', d: 'K7 4 VIAS', p: '12º', l: 'Salão', te: 'K7' }, { t: 'MF-1', d: 'MONOBLOCO (NÃO INSTALADO)', te: 'Monobloco Frigorífico' }] } };
-  await assert.rejects(() => ari.importarProjeto(tec, proj), e => e.status === 403);
-  const r = await ari.importarProjeto(supA, proj);
-  assert.equal(r.novos, 4); assert.equal(r.semTag, 1); assert.equal(r.semPlano, 1); assert.equal(r.inativos, 1);
-  assert.equal((await ari.importarProjeto(supA, proj)).novos, 0);
-  const d = await ari.carregar(supA);
-  assert.ok(d.contratos.find(c => c.id === 'impl-uace' && c.supervisor === 'supa'));
-  assert.equal(d.ativos.find(x => x.tag === 'MCHIL-1').plano, 'Chiller');
-  assert.equal((await ari.carregar(supB)).contratos.some(c => c.id === 'impl-uace'), false);
-  await assert.rejects(() => ari.importarProjeto(supB, proj), e => e.status === 403);
-});
-
-test('ARInspec só para o login Administrador: nem outro admin, nem conta "Wellington", nem técnico', async () => {
-  const projetos = require('../lib/projetos');
-  const dono = { usuario: 'Administrador', nome: 'Administrador', nivel: 'admin', papel: 'admin', modulos: ['*'] };
-  const wel = { usuario: 'wellington', nome: 'Wellington Freitas', nivel: 'admin', papel: 'admin', modulos: ['*'] };
-  const outroAdm = { usuario: 'outro', nome: 'Outro Admin', nivel: 'admin', papel: 'admin', modulos: ['*'] };
-  assert.equal(await projetos.podeAbrirOculto(dono, 'arinspec'), true);
-  for (const u of [wel, outroAdm, tec]) assert.equal(await projetos.podeAbrirOculto(u, 'arinspec'), false);
-  assert.ok((await projetos.listar(dono)).some(p => p.chave === 'arinspec'));
-  for (const u of [wel, outroAdm]) assert.ok(!(await projetos.listar(u)).some(p => p.chave === 'arinspec'));
+test('limpeza do módulo anterior roda uma vez só', async () => {
+  assert.equal(await ari.limparLegado(), true);
+  assert.equal(await ari.limparLegado(), false);
 });

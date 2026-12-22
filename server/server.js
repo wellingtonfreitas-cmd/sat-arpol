@@ -171,22 +171,16 @@ const servidor = http.createServer(async (req, res) => {
       vistos.set(quem.usuario.toLowerCase(), Date.now());
       try {
         const sub = rota.slice('/arinspec/api/'.length);
-        if (sub === 'dados' && req.method === 'GET') return enviar(res, 200, await arinspec.carregar(quem));
-        if (sub === 'projetos' && req.method === 'GET') {
-          if (arinspec.modoDe(quem) !== 'edicao') return enviar(res, 403, { erro: 'Só o modo edição importa projetos.' });
-          return enviar(res, 200, { projetos: (await implantacao.listar()).filter(p => auth.podeProjetoImpl(quem, p.id)).map(p => ({ id: p.id, nome: p.nome, ativos: (p.resumo && (p.resumo.ativos ?? p.resumo.equipamentos)) ?? null })) });
+        // ocorrências: lista (filtro e página no servidor), criar, ação individual e ação em lote (mesma regra nos dois)
+        if (sub === 'ocorrencias' && req.method === 'GET') return enviar(res, 200, await arinspec.listar(quem, Object.fromEntries(url.searchParams)));
+        if (sub === 'ocorrencias' && req.method === 'POST') return enviar(res, 200, await arinspec.criar(quem, await lerJson(req, 20000)));
+        if (sub === 'ocorrencias/historico' && req.method === 'GET') return enviar(res, 200, await arinspec.historico(quem, url.searchParams.get('id')));
+        if (sub === 'ocorrencias/acao' && req.method === 'POST') {
+          const b = await lerJson(req, 20000), r = await arinspec.executar(quem, String(b.acao || ''), [b.id], b.campos || {});
+          if (r.falhas.length) return enviar(res, 409, { erro: r.falhas[0].motivo });
+          return enviar(res, 200, r);
         }
-        if (sub === 'importar' && req.method === 'POST') {
-          const b = await lerJson(req, 10_000);
-          if (!auth.podeProjetoImpl(quem, b.projeto)) return enviar(res, 403, { erro: 'Você não tem acesso a este projeto.' });
-          const proj = await implantacao.obter(String(b.projeto || ''));
-          if (!proj) return enviar(res, 404, { erro: 'Projeto não encontrado.' });
-          return enviar(res, 200, await arinspec.importarProjeto(quem, proj, b.supervisor));
-        }
-        if (sub === 'cadastros' && req.method === 'POST') return enviar(res, 200, await arinspec.salvarCadastros(quem, await lerJson(req, 8_000_000)));
-        if (sub === 'visita' && req.method === 'GET') return enviar(res, 200, await arinspec.obterVisita(quem, url.searchParams.get('contrato'), url.searchParams.get('id')));
-        if (sub === 'visita' && req.method === 'POST') return enviar(res, 200, await arinspec.salvarVisita(quem, await lerJson(req, 25_000_000)));
-        if (sub === 'visita/apagar' && req.method === 'POST') { const b = await lerJson(req, 2000); return enviar(res, 200, await arinspec.apagarVisita(quem, b.contrato, b.id)); }
+        if (sub === 'ocorrencias/lote' && req.method === 'POST') { const b = await lerJson(req, 60000); return enviar(res, 200, await arinspec.executar(quem, String(b.acao || ''), b.ids, b.campos || {}, { lote: true })); }
       } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
       return enviar(res, 404, { erro: 'Rota não encontrada' });
     }
@@ -957,6 +951,7 @@ base.carregar().then(async () => {
   console.log(`[S.A.T] servidor no ar: http://localhost:${PORTA}`);
   setTimeout(() => { perfis.perfil('').catch(() => {}); perfis.team.ler().catch(() => {}); }, 1500);
   setTimeout(() => activemind.aplicarLancamentos().catch(e => console.warn('[activemind] lançamento falhou:', e.message)), 3500);
+  setTimeout(() => arinspec.limparLegado().catch(e => console.error('[CTA] ARInspec: limpeza do módulo anterior falhou:', e.message)), 6000);
   setTimeout(() => implantacao.aplicarImportacoes().catch(e => console.warn('[implantação] importação falhou:', e.message)), 3000);
 });
 }).catch(e => { console.error('[S.A.T] não iniciou:', e.message); process.exit(1); });
