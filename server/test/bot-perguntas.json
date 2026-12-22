@@ -408,5 +408,35 @@
    "residual",
    "eliminadores"
   ]
+ },
+ {
+  "p": "Split renova o ar do ambiente?",
+  "arq": "10",
+  "k": [
+   "recirculam",
+   "tomada de ar externo"
+  ]
+ },
+ {
+  "p": "Sensor de CO2 substitui o PMOC e o laudo?",
+  "arq": "10",
+  "k": [
+   "substituem"
+  ]
+ },
+ {
+  "p": "Qual norma trata do ar em estabelecimentos de saúde?",
+  "arq": "10",
+  "k": [
+   "7256"
+  ]
+ },
+ {
+  "p": "CO2 alto no ambiente, o que verificar?",
+  "arq": "10",
+  "k": [
+   "tomada de ar externo",
+   "dampers"
+  ]
  }
 ]
