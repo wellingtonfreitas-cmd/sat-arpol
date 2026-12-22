@@ -930,6 +930,17 @@ const servidor = http.createServer(async (req, res) => {
         await db.atualizar('mensagens', `id=eq.${Number(id)}&usuario=eq.${db.q(usuario.usuario)}`, { avaliacao: avaliacao > 0 ? 1 : -1, comentario: comentario ? String(comentario).slice(0, 1000) : null });
         return enviar(res, 200, { ok: true });
       }
+      // ----- Foto da etiqueta: ficha do equipamento (leitura, confirmação e cadastro; permissões conferidas em lib/etiqueta.js) -----
+      if (rota.startsWith('/api/etiqueta/')) {
+        const et = require('./lib/etiqueta');
+        try {
+          if (rota === '/api/etiqueta/ler' && req.method === 'POST') { const b = await lerJson(req, 6000000); return enviar(res, 200, await et.processar(usuario, { imagem: b.imagem, canal: String(b.canal || 'chat').slice(0, 20) })); }
+          if (rota === '/api/etiqueta/confirmar' && req.method === 'POST') return enviar(res, 200, await et.confirmar(usuario, await lerJson(req, 20000)));
+          if (rota === '/api/etiqueta/cadastrar' && req.method === 'POST') return enviar(res, 200, await et.cadastrar(usuario, await lerJson(req, 20000)));
+          if (rota === '/api/etiqueta/metricas' && req.method === 'GET') { if (usuario.nivel !== 'admin') return enviar(res, 403, { erro: 'Somente o administrador.' }); return enviar(res, 200, await et.metricas()); }
+        } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
+        return enviar(res, 404, { erro: 'Rota não encontrada' });
+      }
       if (rota === '/api/casos' && req.method === 'POST') {
         if (!db.ativo) return enviar(res, 400, { erro: 'O banco de dados ainda não está configurado no servidor.' });
         const c = await lerJson(req, 20_000);

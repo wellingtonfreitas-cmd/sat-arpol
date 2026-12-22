@@ -37,6 +37,87 @@
       } catch (e) { fotoBot = null; alert(e.message); }
     });
   }, 0);
+
+  // foto da etiqueta: lê, cruza com contratos/base e mostra a ficha do equipamento (confirmação antes de gravar qualquer dado)
+  setTimeout(() => {
+    const be = document.querySelector('#btn-etiqueta'), ae = document.querySelector('#arq-etiqueta');
+    if (!be || !ae) return;
+    be.addEventListener('click', () => ae.click());
+    ae.addEventListener('change', async () => {
+      const f = ae.files[0]; ae.value = ''; if (!f) return;
+      const msg = adicionar('sat', ''); msg.innerHTML = '<span class="digitando"><span></span><span></span><span></span></span> Lendo a etiqueta…';
+      try {
+        const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Não consegui abrir esta imagem.')); i.src = URL.createObjectURL(f); });
+        const k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
+        const imagem = { tipo: 'image/jpeg', dados: c.toDataURL('image/jpeg', 0.85).split(',')[1] };
+        desenharFichaEtiqueta(msg, await api('/api/etiqueta/ler', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ imagem, canal: 'chat' }) }));
+      } catch (e) { msg.textContent = 'Não consegui ler a etiqueta: ' + e.message; }
+    });
+  }, 0);
+  const ET_ROT = { marca: 'Marca', modelo: 'Modelo', serie: 'Série', capacidade: 'Capacidade', refrigerante: 'Refrigerante', carga: 'Carga', tensao_frequencia: 'Tensão / frequência', corrente_potencia: 'Corrente / potência', fabricacao: 'Fabricação' };
+  const ET_EDIT = ['marca', 'modelo', 'serie', 'capacidade', 'refrigerante'];
+  function desenharFichaEtiqueta(msg, r) {
+    const lido = () => { const o = {}; msg.querySelectorAll('[data-et]').forEach(i => o[i.dataset.et] = i.value.trim()); o.eletrica = r.lido.eletrica || ''; return o; };
+    const campos = Object.keys(ET_ROT).map(k => ET_EDIT.includes(k)
+      ? `<label class="et-c"><span>${ET_ROT[k]}</span><input data-et="${k}" value="${esc(r.lido[k] || '')}" placeholder="não lido na foto"></label>`
+      : `<div class="et-c"><span>${ET_ROT[k]}</span><b>${r.lido[k] ? esc(r.lido[k]) : '<i>não lido na foto</i>'}</b></div>`).join('');
+    let h = `<div class="et-ficha"><b>🏷️ Etiqueta lida</b>`;
+    if (r.status === 'ilegivel') { msg.innerHTML = h + `<p>${esc(r.dica)}</p>${r.faltou ? `<p class="mut">O que faltou: ${esc(r.faltou)}</p>` : ''}</div>`; return; }
+    h += `<div class="et-grade">${campos}</div>${r.codigos.length ? `<p class="mut">Códigos/tags visíveis: ${r.codigos.map(esc).join(', ')}</p>` : ''}`;
+    if (r.confirmar) h += `<p class="et-aviso">⚠️ ${r.variosNaFoto ? 'A foto parece ter mais de um equipamento. ' : ''}Confira os dados lidos (pode corrigir nos campos) antes de confirmar.</p>`;
+    if (r.semAcesso) h += '<p class="mut">Você não tem acesso aos contratos, então não mostro cliente, local nem histórico.</p>';
+    h += '<div id="et-corpo"></div></div>'; msg.innerHTML = h;
+    const corpo = msg.querySelector('#et-corpo'), toast = t => { corpo.querySelector('.et-msg')?.remove(); corpo.insertAdjacentHTML('afterbegin', `<p class="et-msg">${esc(t)}</p>`); };
+    const lista = (tit, itens) => itens.length ? `<h4>${tit}</h4><ul>${itens.join('')}</ul>` : '';
+    const comum = () => lista('📖 Manuais e normas do modelo', r.manuais.map(m => `<li>${esc(m.fonte)}${m.pagina ? ' · pág. ' + m.pagina : ''}</li>`))
+      + lista('🛠️ Procedimentos do tipo de equipamento', (r.procedimentos || []).map(m => `<li>${esc(m.fonte)}${m.pagina ? ' · pág. ' + m.pagina : ''}</li>`))
+      + lista('✅ Experiências de campo (casos aprovados)', r.experiencias.map(m => `<li>${esc(m.fonte)}</li>`))
+      + lista('🧾 Últimas ocorrências do ativo', r.historico.map(o => `<li>#${o.numero} ${esc(o.titulo)} · ${esc(o.status)}</li>`));
+    const ativo = c => {
+      const sit = c.pmoc ? `PMOC ${c.pmoc.ref}: ${c.pmoc.status.replace('_', ' ')}` : 'sem PMOC gerado ainda';
+      corpo.innerHTML = `<h4>Encontrado no contrato ${esc(c.cliente)}</h4><div class="et-grade"><div class="et-c"><span>Unidade / área</span><b>${esc(c.unidade) || '—'}</b></div><div class="et-c"><span>Localização</span><b>${esc(c.local) || '—'}</b></div><div class="et-c"><span>Tag</span><b>${esc(c.tag)}</b></div><div class="et-c"><span>Status no PMOC</span><b>${esc(sit)}</b></div><div class="et-c"><span>Encontrado por</span><b>${esc(c.encontradoPor)}</b></div></div>
+        ${c.completar.length ? `<p class="mut">Campos vazios no cadastro que a etiqueta preenche: ${c.completar.map(f => ET_ROT[f] || (f === 'eletrica' ? 'Elétrica' : f)).join(', ')}.</p>` : ''}
+        ${c.conflitos.length ? `<p class="et-aviso">⚠️ A etiqueta difere do cadastro em: ${c.conflitos.map(f => ET_ROT[f] || 'Elétrica').join(', ')}. Nada é trocado sem a sua decisão.</p>` : ''}${comum()}
+        <div class="et-acoes">${r.podeEditar && (c.completar.length || c.conflitos.length) ? '<button type="button" data-a="atualizar">Atualizar cadastro com a etiqueta</button>' : ''}${r.podeVerContratos ? '<button type="button" data-a="planilha">Ver planilha do contrato</button>' : ''}${r.podeOcorrencia ? '<button type="button" data-a="ocorrencia">Abrir ocorrência</button>' : ''}<button type="button" data-a="experiencia">Registrar experiência de campo</button></div>`;
+      corpo.onclick = async ev => {
+        const a = ev.target.closest('[data-a]')?.dataset.a; if (!a) return;
+        if (a === 'planilha') { await abrirPainel('contratos'); CT.sup = '__pmoc'; await carregarContratosHub(); abrirPmocHub(c.clienteId); }
+        else if (a === 'ocorrencia') { await irPara('CTA ARInspec', ''); }
+        else if (a === 'experiencia') { abrirCaso(null); $('#cs-marca').value = r.lido.marca || ''; $('#cs-modelo').value = r.lido.modelo || ''; }
+        else if (a === 'atualizar') {
+          const campos = lido(), base = { registroId: r.registroId, clienteId: c.clienteId, ativoId: c.ativoId, campos };
+          if (c.completar.length && !confirm(`Completar o cadastro de ${c.tag} com os dados da etiqueta (campos vazios): ${c.completar.map(f => (ET_ROT[f] || 'Elétrica') + ' = ' + (campos[f] || '')).join('; ')}?`)) return;
+          try {
+            let res = await api('/api/etiqueta/confirmar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...base, sobrescrever: [] }) });
+            const ok = [];
+            for (const x of res.conflitos) if (confirm(`${ET_ROT[x.campo] || 'Elétrica'}: o cadastro tem "${x.atual}" e a etiqueta diz "${x.etiqueta}". Substituir pelo da etiqueta?`)) ok.push(x.campo);
+            if (ok.length) res = await api('/api/etiqueta/confirmar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...base, sobrescrever: ok }) });
+            toast(res.aplicados.length || ok.length ? 'Cadastro atualizado. Ficou registrado quem confirmou e a foto de origem.' : 'Nada foi alterado no cadastro.');
+          } catch (e) { toast(e.message); }
+        }
+      };
+    };
+    if (r.status === 'identificado') ativo(r.candidatos[0]);
+    else if (r.status === 'varios') {
+      corpo.innerHTML = `<h4>Vários ativos possíveis. Qual é este?</h4>${r.candidatos.map((c, i) => `<button type="button" class="et-cand" data-i="${i}"><b>${esc(c.cliente)}</b> · ${esc(c.unidade) || '—'} · ${esc(c.tag)}<br><span class="mut">${esc(c.marca)} ${esc(c.modelo)} · série ${esc(c.serie) || 'não cadastrada'}</span></button>`).join('')}${comum()}`;
+      corpo.onclick = ev => { const b = ev.target.closest('[data-i]'); if (b) ativo(r.candidatos[+b.dataset.i]); };
+    } else {
+      corpo.innerHTML = `<p>Não encontrei este equipamento nos contratos.</p>${comum()}<div class="et-acoes">${r.podeEditar && !r.semAcesso ? '<button type="button" data-a="cadastrar">Cadastrar em um contrato</button>' : ''}<button type="button" data-a="experiencia">Registrar experiência de campo</button></div>`;
+      corpo.onclick = async ev => {
+        const a = ev.target.closest('[data-a]')?.dataset.a;
+        if (a === 'experiencia') { abrirCaso(null); $('#cs-marca').value = r.lido.marca || ''; $('#cs-modelo').value = r.lido.modelo || ''; }
+        if (a !== 'cadastrar') return;
+        let cts; try { cts = (await api('/api/hub/pmoc-contratos')).contratos; } catch (e) { return toast(e.message); }
+        corpo.querySelector('.et-acoes').insertAdjacentHTML('beforebegin', `<div class="et-form"><select id="et-ct">${cts.map(c => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('')}</select><input id="et-un" placeholder="Unidade / área"><input id="et-tag" placeholder="Tag do equipamento *"><button type="button" id="et-ok">Confirmar cadastro</button></div>`);
+        corpo.querySelector('#et-ok').onclick = async () => {
+          const tag = corpo.querySelector('#et-tag').value.trim(); if (!tag) return toast('Informe a tag.');
+          if (!confirm(`Cadastrar ${tag} no contrato escolhido com os dados da etiqueta?`)) return;
+          try { await api('/api/etiqueta/cadastrar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ registroId: r.registroId, clienteId: corpo.querySelector('#et-ct').value, unidade: corpo.querySelector('#et-un').value, tag, campos: lido() }) }); toast('Equipamento cadastrado no contrato.'); } catch (e) { toast(e.message); }
+        };
+      };
+    }
+  }
   const lerEquip = () => { try { return JSON.parse(localStorage.getItem('cta_equip') || '{}'); } catch { return {}; } };
   let modoConversa = false, ocupado = false, iniciado = false;
 

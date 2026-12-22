@@ -34,7 +34,8 @@ function limparCliente(b, atual = {}) {
   const lista = (a, f) => (Array.isArray(a) ? a : []).slice(0, 1000).map(f).filter(Boolean);
   let n = 0; const id = p => p + '-' + (++n);
   const ativos = lista(b.ativos, a => (txt(a.tag, 100) || txt(a.tipo, 100)) ? { id: txt(a.id, 40) || id('eq'), tag: txt(a.tag, 100), tipo: txt(a.tipo, 100), marca: txt(a.marca, 80), modelo: txt(a.modelo, 100),
-    serie: txt(a.serie, 80), capacidade: txt(a.capacidade, 60), local: txt(a.local, 160), unidade: txt(a.unidade, 80) } : null);
+    serie: txt(a.serie, 80), capacidade: txt(a.capacidade, 60), local: txt(a.local, 160), unidade: txt(a.unidade, 80),
+    refrigerante: txt(a.refrigerante, 40), eletrica: txt(a.eletrica, 100), origemEtiqueta: Array.isArray(a.origemEtiqueta) ? a.origemEtiqueta.slice(0, 20) : undefined } : null);
   const unidades = [...new Set([...(Array.isArray(b.unidades) ? b.unidades : []).map(u => txt(u, 80)), ...ativos.map(a => a.unidade)].filter(Boolean))].slice(0, 100);
   const procs = lista(b.procedimentos, p => txt(p.tipo, 60) ? { id: txt(p.id, 40) || id('pr'), tipo: txt(p.tipo, 60), frequencia: FREQ[p.frequencia] ? p.frequencia : 'M',
     itens: (Array.isArray(p.itens) ? p.itens : String(p.itens || '').split('\n')).map(i => txt(i, 200)).filter(Boolean).slice(0, 60) } : null);
@@ -83,7 +84,7 @@ async function importarAtivos(u, clienteId, projetoId) {
 
 // ----- carga em massa (ex.: contratos de PMOC vindos de planilha) e planilha de ativos do contrato
 const chaveTag = t => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
-const CAMPOS_ATIVO = ['tipo', 'marca', 'modelo', 'serie', 'capacidade', 'local', 'unidade'];
+const CAMPOS_ATIVO = ['tipo', 'marca', 'modelo', 'serie', 'capacidade', 'local', 'unidade', 'refrigerante', 'eletrica'];
 const vazioOrigem = v => { const t = String(v ?? '').replace(/\s+/g, ' ').trim(); return /^(n[aã]o consta|null|-|—)?$/i.test(t) ? '' : t; };
 // Aplica as linhas {cliente, unidade, tag, tipo, marca, modelo, serie, capacidade, localizacao} no estado d. Idempotente:
 // contrato = nome do cliente; ativo = contrato + tag; ativo existente só recebe campos que estavam vazios.
@@ -141,12 +142,55 @@ async function atualizarAtivo(u, clienteId, ativoId, campos = {}) {
       if (c.ativos.some(x => x !== a && chaveTag(x.tag) === chaveTag(tag))) throw erro('Já existe outro ativo com esta tag neste contrato.', 409);
       a.tag = tag;
     }
-    const lim = { tipo: 100, marca: 80, modelo: 100, serie: 80, capacidade: 60, local: 160, unidade: 80 };
+    const lim = { tipo: 100, marca: 80, modelo: 100, serie: 80, capacidade: 60, local: 160, unidade: 80, refrigerante: 40, eletrica: 100 };
     for (const f of CAMPOS_ATIVO) if (campos[f] !== undefined) a[f] = txt(campos[f], lim[f]);
     if (a.unidade && !(c.unidades || []).includes(a.unidade)) (c.unidades = c.unidades || []).push(a.unidade);
     c.atualizado_em = new Date().toISOString(); c.atualizado_por = login(u); out = a;
   });
   return out;
+}
+
+// ----- foto da etiqueta: completa campos do ativo após confirmação; conflito só é trocado se a pessoa decidir
+const CAMPOS_ETIQUETA = ['marca', 'modelo', 'serie', 'capacidade', 'refrigerante', 'eletrica'];
+async function aplicarEtiqueta(u, clienteId, ativoId, campos, sobrescrever, origem) {
+  exigirEditar(u);
+  const res = { aplicados: [], conflitos: [] };
+  await lojaC.alterar(d => {
+    const c = d.clientes.find(x => x.id === clienteId); if (!c) throw erro('Contrato não encontrado.', 404);
+    const a = c.ativos.find(x => x.id === ativoId); if (!a) throw erro('Ativo não encontrado.', 404);
+    const lim = { marca: 80, modelo: 100, serie: 80, capacidade: 60, refrigerante: 40, eletrica: 100 };
+    for (const f of CAMPOS_ETIQUETA) {
+      const novo = txt(campos[f], lim[f]); if (!novo) continue;
+      const atual = a[f] || '';
+      if (!atual) { a[f] = novo; res.aplicados.push({ campo: f, de: '', para: novo }); }
+      else if (atual.toLowerCase() !== novo.toLowerCase()) {
+        if ((sobrescrever || []).includes(f)) { a[f] = novo; res.aplicados.push({ campo: f, de: atual, para: novo }); } else res.conflitos.push({ campo: f, atual, etiqueta: novo });
+      }
+    }
+    if (res.aplicados.length) { (a.origemEtiqueta = a.origemEtiqueta || []).unshift({ por: login(u), em: new Date().toISOString(), registro: origem, campos: res.aplicados }); a.origemEtiqueta.length = Math.min(a.origemEtiqueta.length, 20); }
+  });
+  return res;
+}
+async function criarAtivoDaEtiqueta(u, clienteId, { unidade, tag, campos }, origem) {
+  exigirEditar(u);
+  tag = txt(tag, 100); if (!tag) throw erro('Informe a tag do equipamento.');
+  let out;
+  await lojaC.alterar(d => {
+    const c = d.clientes.find(x => x.id === clienteId); if (!c) throw erro('Contrato não encontrado.', 404);
+    if (c.ativos.some(x => chaveTag(x.tag) === chaveTag(tag))) throw erro('Já existe um ativo com esta tag neste contrato.', 409);
+    if (c.ativos.length >= 1000) throw erro('Limite de ativos do contrato atingido.');
+    d.seqEq = (d.seqEq || 0) + 1;
+    const lim = { marca: 80, modelo: 100, serie: 80, capacidade: 60, refrigerante: 40, eletrica: 100 };
+    out = { id: 'eq-' + d.seqEq, tag, tipo: '', unidade: txt(unidade, 80), local: '', marca: '', modelo: '', serie: '', capacidade: '', refrigerante: '', eletrica: '' };
+    for (const f of CAMPOS_ETIQUETA) out[f] = txt(campos[f], lim[f]);
+    out.origemEtiqueta = [{ por: login(u), em: new Date().toISOString(), registro: origem, campos: [{ campo: 'cadastro', de: '', para: 'criado pela etiqueta' }] }];
+    c.ativos.push(out); c.unidades = c.unidades || []; if (out.unidade && !c.unidades.includes(out.unidade)) c.unidades.push(out.unidade);
+  });
+  return out;
+}
+async function situacaoCliente(clienteId) {
+  const d = await lojaD.ler(), docs = d.docs.filter(x => x.clienteId === clienteId).sort((a, b) => b.ref.localeCompare(a.ref) || b.rev - a.rev);
+  return docs[0] ? { ref: docs[0].ref, rev: docs[0].rev, status: docs[0].status } : null;
 }
 
 // ----- documento do mês
@@ -393,4 +437,4 @@ async function historicoCliente(clienteId) {
     .map(x => ({ id: x.id, ref: x.ref, rev: x.rev, status: x.status, envios: x.envios }));
 }
 
-module.exports = { cargaEmMassa, mesclarCarga, contratosHub, atualizarAtivo, salvarCliente, listarClientes, importarAtivos, criarRascunho, gerarLote, obter, salvar, mudarStatus, gerarPdf, enviar, marcarEnviadoLote, listar, historicoCliente, avisos, MAX_LOTE };
+module.exports = { aplicarEtiqueta, criarAtivoDaEtiqueta, situacaoCliente, podeEditar, cargaEmMassa, mesclarCarga, contratosHub, atualizarAtivo, salvarCliente, listarClientes, importarAtivos, criarRascunho, gerarLote, obter, salvar, mudarStatus, gerarPdf, enviar, marcarEnviadoLote, listar, historicoCliente, avisos, MAX_LOTE };
