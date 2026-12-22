@@ -3,6 +3,10 @@
 const db = require('./db');
 const { temApp } = require('./modulos');
 const { ehModerador } = require('./admin');
+// Módulos em desenvolvimento: só o login do dono (Administrador, ou o definido em CTA_MODERADOR), seja qual for o status.
+// Para liberar a outras pessoas, retirar a chave desta lista.
+const SO_DONO = new Set(['arinspec']);
+const ehDono = u => !!u && u.nivel === 'admin' && String(u.usuario || '').toLowerCase() === String(process.env.CTA_MODERADOR || 'administrador').toLowerCase();
 
 const STATUS = ['ativo', 'desenvolvimento', 'oculto'];
 const AM_DESC = 'Ação, foco, inteligência e evolução constante.';
@@ -99,8 +103,8 @@ async function listar(usuario) {
     if (p.chave === 'tst' && p.nome === 'TST') p = { ...p, nome: 'CTA TST' };
     return { ...p, app: temApp(p.chave), liberado: usuario.modulos.includes('*') || usuario.modulos.includes(p.chave) };
   });
-  // oculto aparece só para o moderador (Administrador Wellington), não para qualquer CTA Administrador
-  return ehModerador(usuario) ? lista : lista.filter(p => p.status !== 'oculto');
+  // oculto e "só login Administrador" aparecem apenas para o dono; qualquer outra conta não vê, nem outro CTA Administrador
+  return ehDono(usuario) ? lista : lista.filter(p => p.status !== 'oculto' && !SO_DONO.has(p.chave));
 }
 
 function chaveDe(nome) {
@@ -145,7 +149,8 @@ async function apagar(chave) {
 
 // Módulo oculto (ex.: CTA ARInspec em desenvolvimento) só abre para o moderador, mesmo que alguém tenha a chave no cadastro.
 async function podeAbrirOculto(usuario, chave) {
-  if (ehModerador(usuario)) return true;
+  if (ehDono(usuario)) return true;
+  if (SO_DONO.has(chave)) return false;
   const p = (await todos()).find(x => x.chave === chave);
   return !p || p.status !== 'oculto';
 }

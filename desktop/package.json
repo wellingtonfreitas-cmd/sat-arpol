@@ -1,7 +1,7 @@
 {
   "name": "sat-desktop",
   "productName": "CTA",
-  "version": "270.0.0",
+  "version": "271.0.0",
   "description": "CTA - Central Técnica Arpol",
   "author": "Arpol",
   "main": "main.js",
