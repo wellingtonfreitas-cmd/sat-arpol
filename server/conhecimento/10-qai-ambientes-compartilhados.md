@@ -8,7 +8,14 @@ Complementa o procedimento CTA de legislação (PMOC): a Lei 13.589/2018 e a Por
 - Ambientes não residenciais climatizados artificialmente: PMOC obrigatório (Lei 13.589/2018) e referência de qualidade do ar na ABNT NBR 17037, que substituiu a RE 09/2003 da Anvisa (ver procedimento de legislação).
 - A NBR 17037 pede gestão da QAI alinhada à ISO 16000-40 (informação do responsável; a confirmar no texto da norma licenciada).
 - NBR 16401: projeto e instalação de ar-condicionado (vazão de ar externo, filtragem, conforto térmico). NBR 7256: tratamento de ar em estabelecimentos assistenciais de saúde (exige filtragem e diferenciais de pressão mais rigorosos).
-- Os valores-limite numéricos (CO2, partículas, fungos, temperatura, umidade, velocidade do ar) estão em norma paga da ABNT e NÃO fazem parte desta nota. Para esses valores, use a norma licenciada pela empresa ou a nota privada cadastrada pelo moderador na Base. Se não houver nota, responda "não encontrei na base" e indique consultar a NBR 17037.
+- Os valores de referência numéricos estão na seção seguinte. Eles vêm de pesquisa em fontes abertas informada pelo responsável do CTA e NÃO foram conferidos no texto da NBR 17037 (norma paga da ABNT): sempre diga "valores informados, a confirmar na norma licenciada" e não os apresente como texto oficial.
+
+## Parâmetros de referência atribuídos à NBR 17037:2023 (a confirmar na norma)
+- CO2: no máximo 700 ppm acima da concentração medida no ar externo no mesmo período (indicador da eficiência da renovação).
+- Material particulado inalável (PM10): até 50 µg/m³. Material particulado fino (PM2,5): até 25 µg/m³.
+- Fungos: até 750 UFC/m³ no ar interior, com relação interior/exterior (I/E) menor ou igual a 1,5. Bactérias mesófilas: referência de até 500 UFC/m³ em contextos aplicáveis.
+- Temperatura operativa: 21 °C a 26 °C. Umidade relativa: 35% a 65%. Velocidade do ar na zona ocupada: abaixo de 0,20 m/s.
+- Não aplique esses valores a hospitais e outros ambientes de saúde (regidos pela NBR 7256 e normas próprias) nem cite os limites antigos da RE 09/2003 como vigentes.
 
 ## Renovação de ar na prática
 1. Split e demais equipamentos de expansão direta apenas recirculam o ar do ambiente: não trazem ar externo. Ambiente compartilhado precisa de ventilação mecânica com tomada de ar externo ou ventilação natural controlada, combinada com a climatização.

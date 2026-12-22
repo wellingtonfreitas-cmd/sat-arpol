@@ -438,5 +438,35 @@
    "tomada de ar externo",
    "dampers"
   ]
+ },
+ {
+  "p": "Qual o limite de CO2 acima do ar externo na QAI?",
+  "arq": "10",
+  "k": [
+   "700 ppm"
+  ]
+ },
+ {
+  "p": "Qual o limite de PM2,5 e PM10 no ar interior?",
+  "arq": "10",
+  "k": [
+   "25 µg/m³",
+   "50 µg/m³"
+  ]
+ },
+ {
+  "p": "Qual a faixa de umidade relativa e temperatura operativa da NBR 17037?",
+  "arq": "10",
+  "k": [
+   "35% a 65%",
+   "21 °c a 26 °c"
+  ]
+ },
+ {
+  "p": "Qual o limite de fungos no ar interior UFC?",
+  "arq": "10",
+  "k": [
+   "750 ufc/m³"
+  ]
  }
 ]

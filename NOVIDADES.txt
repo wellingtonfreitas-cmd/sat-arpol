@@ -1,3 +1,3 @@
-CTA V.274
+CTA V.275
 
-Base do bot: nota de QAI em ambientes compartilhados (renovação de ar, laudos, sensores)
+Base do bot: valores de referência de QAI (a confirmar na NBR 17037)
