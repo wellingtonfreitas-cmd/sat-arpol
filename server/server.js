@@ -766,7 +766,7 @@ const servidor = http.createServer(async (req, res) => {
         } catch (eIA) {
           // IA fora do ar: em vez de erro, mostra o que a base tem sobre a pergunta (e deixa claro que não é uma resposta elaborada)
           const r = require('./lib/confianca').respostaDaBase(trechos);
-          if (!r) throw eIA;
+          if (!r) { if (usuario.nivel === 'admin') eIA.message += ' [detalhe técnico para o administrador: ' + (require('./lib/ia').ULTIMOS_ERROS[0] ? `${require('./lib/ia').ULTIMOS_ERROS[0].provedor} ${require('./lib/ia').ULTIMOS_ERROS[0].status || ''} ${require('./lib/ia').ULTIMOS_ERROS[0].motivo}` : 'sem detalhe') + ']'; throw eIA; }
           console.error('[CTA] IA indisponível, respondi só com a base:', eIA.message);
           ret = { texto: r, idsVideos: [], web: [], ficha: ficha || '', confianca: 'com-fonte' };
         }
@@ -797,7 +797,7 @@ const servidor = http.createServer(async (req, res) => {
       if (rota === '/api/ia/diagnostico' && req.method === 'GET') {
         if (usuario.nivel !== 'admin') return enviar(res, 403, { erro: 'Só o CTA Administrador.' });
         const g = require('./lib/google'), bd = require('./lib/baseDados');
-        const r = { provedor: g.usar() ? 'Google (Gemini)' : process.env.OPENAI_API_KEY ? 'OpenAI' : 'nenhum', reindexacao: { ...bd.REIDX } };
+        const r = { ultimosErros: require('./lib/ia').ULTIMOS_ERROS, provedor: g.usar() ? 'Google (Gemini)' : process.env.OPENAI_API_KEY ? 'OpenAI' : 'nenhum', reindexacao: { ...bd.REIDX } };
         if (g.usar()) { try { r.google = await g.diagnostico(); } catch (e) { r.erro = e.message; } }
         return enviar(res, 200, r);
       }

@@ -188,7 +188,7 @@ async function responderUmaVez({ historico, pergunta, trechos, videos, voz, nome
     // 1ª tentativa com pesquisa na internet; se o Google falhar por qualquer motivo, 2ª sem a pesquisa (só base do CTA), que é mais estável
     for (const buscaWeb of process.env.BUSCA_INTERNET === 'nao' ? [false] : [true, false]) {
       try { g = await google.conversar({ sistema: sistemaG, mensagens, maxTokens: 3000, buscaWeb }); break; }
-      catch (e) { ultimo = e; console.error(`[CTA] Google respondeu com erro (${buscaWeb ? 'com' : 'sem'} pesquisa na internet):`, e.message); if (e.status === 429 && e.diaria) break; }
+      catch (e) { ultimo = e; console.error(`[CTA] Google respondeu com erro (${buscaWeb ? 'com' : 'sem'} pesquisa na internet):`, e.message); registrarErro('Google', e, buscaWeb ? 'com pesquisa' : 'sem pesquisa'); if (e.status === 429 && e.diaria) break; }
     }
     // Google fora do ar e há chave da Anthropic no servidor: responde por ela em vez de falhar
     if (!g && process.env.ANTHROPIC_API_KEY) console.warn('[CTA] usando a Anthropic porque o Google falhou');
@@ -225,7 +225,7 @@ async function responderUmaVez({ historico, pergunta, trechos, videos, voz, nome
   }
   if (!r.ok) {
     const corpo = (await r.text()).slice(0, 300);
-    console.error('[CTA] IA respondeu', r.status, corpo);
+    console.error('[CTA] IA respondeu', r.status, corpo); registrarErro('Anthropic', { status: r.status, message: corpo });
     if (r.status === 401) throw new Error('a chave da IA no servidor é inválida (confira ANTHROPIC_API_KEY no Render).');
     if (/credit|billing|balance/i.test(corpo)) throw new Error('a conta da IA está sem créditos (adicione em console.anthropic.com → Billing).');
     if (r.status === 429) throw new Error('muitas perguntas ao mesmo tempo. Aguarde alguns segundos e tente de novo.');
@@ -293,6 +293,13 @@ function comImagem(imagem, texto) {
     { type: 'text', text: texto + '\n\n(O técnico anexou a foto acima: leia nela marca, modelo, série, tensão, corrente, fluido e códigos exibidos; confirme o que leu e diga o que não ficou legível.)' }];
 }
 
+// Últimos erros da IA (só na memória; aparecem no diagnóstico do CTA Administrador, sem chaves nem textos de usuários)
+const ULTIMOS_ERROS = [];
+function registrarErro(provedor, e, extra = '') {
+  ULTIMOS_ERROS.unshift({ em: new Date().toISOString(), provedor, status: e.status || null, motivo: String(e.message || e).replace(/(key|token|bearer)[=:\s]+[\w.-]+/gi, '$1=***').slice(0, 300), extra });
+  ULTIMOS_ERROS.length = Math.min(ULTIMOS_ERROS.length, 15);
+}
+
 function blocoFicha(ficha, equipamento) {
   const eq = equipamento && typeof equipamento === 'object' ? ['marca', 'modelo', 'serie'].map(k => equipamento[k] ? `${k}: ${String(equipamento[k]).slice(0, 80)}` : '').filter(Boolean).join(' | ') : '';
   return `${eq ? `\n\nEQUIPAMENTO EM ATENDIMENTO (informado pelo técnico; busque e responda para este equipamento, sem misturar fabricantes): ${eq}` : ''}${ficha ? `\n\nFICHA DA CONVERSA (o que já foi dito antes; não pergunte de novo o que já está aqui): ${String(ficha).slice(0, 900)}` : ''}`;
@@ -317,4 +324,4 @@ async function responder(p) {
   return { ...r, texto, ficha: f.ficha || (p.ficha || ''), confianca: conf.confianca({ texto, trechos: p.trechos, web: r.web || [], dadosCta: p.dadosCta }), valoresSemFonte: semFonte };
 }
 
-module.exports = { responder, pesquisarInternet };
+module.exports = { responder, pesquisarInternet, ULTIMOS_ERROS };

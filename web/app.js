@@ -307,6 +307,7 @@
       out.innerHTML = `<b>IA em uso:</b> ${esc(r.provedor)}${g.tipo ? ` · ${esc(g.tipo)}` : ''}` +
         (g.modelos ? `<br>Texto: <code>${esc(g.modelos.texto)}</code> · Voz: <code>${esc(g.modelos.voz)}</code> · Fala: <code>${esc(g.modelos.fala)}</code> · Busca: <code>${esc(g.modelos.vetor)}</code>` : '') +
         (g.teste ? '<br>✅ A chave respondeu.' : '') + (g.erroTeste || r.erro ? `<br>⚠️ ${esc(g.erroTeste || r.erro)}` : '') +
+        ((r.ultimosErros || []).length ? '<br><b>Últimos erros da IA:</b><br>' + r.ultimosErros.slice(0, 6).map(x => `• ${esc(new Date(x.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }))} · ${esc(x.provedor)} ${esc(x.status || '')} ${esc(x.extra || '')}: ${esc(x.motivo)}`).join('<br>') : '<br>Nenhum erro da IA desde que o servidor iniciou.') +
         (rx.rodando ? `<br>⏳ Reindexando os manuais: ${rx.feitos} trechos…` : rx.erro ? `<br>⚠️ Reindexação: ${esc(rx.erro)}` : '');
     } catch (e) { out.textContent = e.message; }
   });
