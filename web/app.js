@@ -539,37 +539,17 @@
     return t.replace(/\(Fonte:[^)]*\)/gi, '').replace(/[*#_`>|]/g, '').replace(/\n+/g, '. ').replace(/\s+/g, ' ').trim();
   }
 
+  let avisouSemVoz = false;
   async function falar(texto) {
     const t = textoParaFala(texto);
     if (!t) return;
-    // Apps instalados (Windows e Android): voz natural masculina/feminina gerada pelo servidor
-    if (ELECTRON || NATIVO) {
+    // Sempre a voz natural gerada pelo servidor (web, Windows e Android). A voz do navegador/Android é robotizada e NÃO é usada:
+    // se o servidor falhar, tenta mais uma vez e, se continuar, fica sem falar (o texto continua na tela).
+    for (let tentativa = 1; tentativa <= 2; tentativa++) {
       try { await tocarFalaServidor(t); return; }
-      catch (e) { console.warn('Voz do servidor indisponível:', e.message); }
+      catch (e) { console.warn('Voz do servidor indisponível:', e.message); if (falaInterrompida) return; await new Promise(r => setTimeout(r, 800)); }
     }
-    // Reserva no celular: voz do próprio Android (tom mais grave/agudo conforme a escolha)
-    if (NATIVO && cap.Plugins.TextToSpeech) {
-      try { await cap.Plugins.TextToSpeech.speak({ text: t, lang: CFG.idioma, rate: CFG.velocidadeFala, pitch: VOZ === 'f' ? 1.15 : 0.85, volume: 1 }); } catch {}
-      return;
-    }
-    if (!('speechSynthesis' in window)) return;
-    const vozes = speechSynthesis.getVoices();
-    const nomes = VOZ === 'f' ? /francisca|thalita|maria|luciana|female|feminin/i : /antonio|daniel|ricardo|male|masculin/i;
-    const voz = vozes.find(v => v.lang.startsWith('pt') && nomes.test(v.name))
-      || vozes.find(v => v.lang === CFG.idioma && /natural|online/i.test(v.name))
-      || vozes.find(v => v.lang === CFG.idioma) || vozes.find(v => v.lang.startsWith('pt'));
-    // Frases curtas: alguns motores cortam falas longas
-    const frases = t.match(/[^.!?]+[.!?]*/g) || [t];
-    for (const frase of frases) {
-      await new Promise(ok => {
-        const u = new SpeechSynthesisUtterance(frase.trim());
-        u.lang = CFG.idioma; u.rate = CFG.velocidadeFala; if (voz) u.voice = voz;
-        u.onend = u.onerror = ok;
-        speechSynthesis.speak(u);
-      });
-      if (falaInterrompida) break;
-    }
-    falaInterrompida = false;
+    if (!avisouSemVoz) { avisouSemVoz = true; try { adicionar('sat', 'A voz natural está indisponível agora; continuo respondendo por texto. Tente de novo em instantes.', { erro: true }); } catch {} }
   }
   let falaInterrompida = false, audioAtual = null;
 

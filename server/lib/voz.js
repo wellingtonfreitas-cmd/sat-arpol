@@ -60,7 +60,10 @@ function limparTranscricao(texto) {
 // Fala (texto → voz): gera um MP3 com voz natural em português (usado no app de Windows)
 async function sintetizar(texto, voz = 'm') {
   const feminina = voz === 'f';
-  if (require('./google').usar()) { const { audio, tipo } = await require('./google').falar(texto, feminina); audio.tipo = tipo; return audio; }
+  if (require('./google').usar()) {
+    try { const { audio, tipo } = await require('./google').falar(texto, feminina); audio.tipo = tipo; return audio; }
+    catch (e) { if (!process.env.OPENAI_API_KEY) throw e; console.warn('[CTA] voz do Google falhou, usando a da OpenAI:', e.message); }   // reserva também natural
+  }
   const chave = process.env.OPENAI_API_KEY;
   if (!chave) throw new Error('a voz no computador ainda não está ativada no servidor (OPENAI_API_KEY).');
   const pedir = corpo => fetch('https://api.openai.com/v1/audio/speech', {
