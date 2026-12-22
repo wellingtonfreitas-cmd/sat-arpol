@@ -1,3 +1,3 @@
-CTA V.281
+CTA V.282
 
-IA do Google: se um modelo der erro de servidor (500/502/504), troca para o modelo estável na hora
+Corrige o registro das mensagens do bot (👍/👎 e fila de revisão) e deixa claro quando a IA está sem cota ou sem créditos

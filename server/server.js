@@ -765,7 +765,7 @@ const servidor = http.createServer(async (req, res) => {
           catch (e1) { if (!/inst[aá]vel|sobrecarregad|muitas perguntas/i.test(e1.message)) throw e1; console.warn('[CTA] IA instável, tentando de novo:', e1.message); await new Promise(r => setTimeout(r, 2500)); ret = await responder(pedidoIA); }
         } catch (eIA) {
           // IA fora do ar: em vez de erro, mostra o que a base tem sobre a pergunta (e deixa claro que não é uma resposta elaborada)
-          const r = require('./lib/confianca').respostaDaBase(trechos);
+          const r = require('./lib/confianca').respostaDaBase(trechos, /cr[ée]dito|cota|limite/i.test(eIA.message) ? 'A IA atingiu o limite de uso agora' : 'A IA está instável agora');
           if (!r) { if (usuario.nivel === 'admin') eIA.message += ' [detalhe técnico para o administrador: ' + (require('./lib/ia').ULTIMOS_ERROS[0] ? `${require('./lib/ia').ULTIMOS_ERROS[0].provedor} ${require('./lib/ia').ULTIMOS_ERROS[0].status || ''} ${require('./lib/ia').ULTIMOS_ERROS[0].motivo}` : 'sem detalhe') + ']'; throw eIA; }
           console.error('[CTA] IA indisponível, respondi só com a base:', eIA.message);
           ret = { texto: r, idsVideos: [], web: [], ficha: ficha || '', confianca: 'com-fonte' };
@@ -781,7 +781,7 @@ const servidor = http.createServer(async (req, res) => {
         fontes.push(...(web || []));
         if (!trechos.length) baseDados.registrarLacuna(usuario.usuario, mensagem);
         const reg = await baseDados.registrarMensagens([
-          { usuario: usuario.usuario, papel: 'user', texto: mensagem, canal: canal === 'voz' ? 'voz' : 'texto', plataforma },
+          { usuario: usuario.usuario, papel: 'user', texto: mensagem, canal: canal === 'voz' ? 'voz' : 'texto', plataforma, fontes: null },   // mesmas chaves nas duas linhas (o banco recusa lote com chaves diferentes)
           { usuario: usuario.usuario, papel: 'assistant', texto, canal: canal === 'voz' ? 'voz' : 'texto', plataforma, fontes },
         ]);
         return enviar(res, 200, { resposta: texto, videos, assistir, fontes, idMensagem: reg?.[1]?.id || null, ficha: fichaNova || '', confianca });

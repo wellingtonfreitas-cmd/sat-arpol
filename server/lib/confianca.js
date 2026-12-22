@@ -35,11 +35,11 @@ function confianca({ texto, trechos = [], web = [], dadosCta = null }) {
 const AVISO_VALORES = lista => `\n\n⚠️ Confirmar em campo: ${lista.join(', ')} ${lista.length === 1 ? 'não consta' : 'não constam'} no material consultado (base, dados do CTA ou o que foi informado).`;
 
 // Plano B quando a IA falha: trechos mais relevantes da base, sem elaboração, com a fonte de cada um
-function respostaDaBase(trechos = []) {
+function respostaDaBase(trechos = [], motivo = 'A IA está instável agora') {
   const bons = trechos.filter(t => t && t.texto).slice(0, 3);
   if (!bons.length) return '';
   const corpo = bons.map(t => `• ${String(t.texto).replace(/\s+/g, ' ').trim().slice(0, 650)}${String(t.texto).length > 650 ? '…' : ''}\n  (Fonte: ${t.fonte || 'base do CTA'}${t.pagina ? ', pág. ' + t.pagina : ''})`).join('\n\n');
-  return `A IA está instável agora, então não consegui elaborar a resposta. Segue o que a base do CTA tem sobre o assunto (trechos sem edição):\n\n${corpo}\n\nTente perguntar de novo em alguns instantes para receber a resposta completa.`;
+  return `${motivo}, então não consegui elaborar a resposta. Segue o que a base do CTA tem sobre o assunto (trechos sem edição):\n\n${corpo}\n\nTente perguntar de novo em alguns instantes para receber a resposta completa.`;
 }
 
 module.exports = { respostaDaBase, valoresSemFonte, extrairFicha, confianca, AVISO_VALORES, NAO_ACHEI, canon };
