@@ -183,21 +183,29 @@ async function responderUmaVez({ historico, pergunta, trechos, videos, voz, nome
 
   // Google (Gemini) ativo: responde por ele, com a busca do Google quando precisar
   if (google.usar()) {
-    let g;
-    try { g = await google.conversar({ sistema: PERSONA + '\n\n' + CALC_AJUDA + GENERO(voz) + (nome ? `\n\nO técnico se chama ${nome}.` : ''), mensagens, maxTokens: 3000, buscaWeb: process.env.BUSCA_INTERNET !== 'nao' }); }
-    catch (e) {
-      console.error('[CTA] Google respondeu com erro:', e.message);
-      // mensagem que explica o motivo real (antes tudo virava "muitas perguntas ao mesmo tempo")
+    let g, ultimo;
+    const sistemaG = PERSONA + '\n\n' + CALC_AJUDA + GENERO(voz) + (nome ? `\n\nO técnico se chama ${nome}.` : '');
+    // 1ª tentativa com pesquisa na internet; se o Google falhar por qualquer motivo, 2ª sem a pesquisa (só base do CTA), que é mais estável
+    for (const buscaWeb of process.env.BUSCA_INTERNET === 'nao' ? [false] : [true, false]) {
+      try { g = await google.conversar({ sistema: sistemaG, mensagens, maxTokens: 3000, buscaWeb }); break; }
+      catch (e) { ultimo = e; console.error(`[CTA] Google respondeu com erro (${buscaWeb ? 'com' : 'sem'} pesquisa na internet):`, e.message); if (e.status === 429 && e.diaria) break; }
+    }
+    // Google fora do ar e há chave da Anthropic no servidor: responde por ela em vez de falhar
+    if (!g && process.env.ANTHROPIC_API_KEY) console.warn('[CTA] usando a Anthropic porque o Google falhou');
+    else if (!g) {
+      const e = ultimo || {};
       throw new Error(e.status === 429 && e.diaria ? 'a cota diária gratuita da IA do Google acabou. Ela volta sozinha no dia seguinte; para não parar mais, ative o faturamento na conta do Google AI Studio.'
         : e.status === 429 ? 'o limite por minuto da IA do Google foi atingido. Aguarde uns 30 segundos e pergunte de novo.'
         : e.status === 503 || e.limite ? 'o Google está sobrecarregado agora (instabilidade do lado deles). Tente de novo em alguns segundos.'
         : 'o serviço de IA está instável agora. Tente de novo em instantes.');
     }
+    if (g) {
     let ids = [];
     const limpo = String(g.texto || '').replace(/\n{3,}/g, '\n\n').trim().replace(/^\s*VIDEOS:\s*(.+)$/im, (_, lista) => { ids = lista.split(/[,\s]+/).map(s => s.trim()).filter(Boolean); return ''; }).trim();
     const validos = ids.filter(id => (videos || []).some(v => String(v.id) === id));
     const comBotao = (trechos || []).some(x => (x.tipo === 'video' || x.tipo === 'audio') && /^https?:\/\//.test(x.origem || '') && !/youtu/.test(x.origem || ''));
     return { texto: semPromessaDeVideo(limpo, validos.length || comBotao), idsVideos: validos, web: g.web.filter((w, i, a) => a.findIndex(x => x.link === w.link) === i).slice(0, 6) };
+    }
   }
   const BUSCA_WEB = process.env.BUSCA_INTERNET === 'nao' ? [] : [{
     type: 'web_search_20250305', name: 'web_search', max_uses: 3,
