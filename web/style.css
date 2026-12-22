@@ -2201,3 +2201,11 @@ html.tema-claro .tst-curso { background: #fff; }
 .ct-campo { background: #f4f8fd; border: 1px solid #d5e1ef; border-radius: 12px; padding: 10px 12px; } .ct-campo span { display: block; color: var(--suave); font-size: 12px; margin-bottom: 2px; } .ct-campo i { color: var(--suave); font-weight: 400; }
 .ct-equipe { display: flex; flex-wrap: wrap; gap: 8px; } .ct-pessoa { padding: 6px 12px; border-radius: 999px; border: 1px solid #d5e1ef; }
 @media (max-width: 700px) { .ct-grade { grid-template-columns: 1fr; } .ct-sup { position: static; max-height: 40vh; } }
+
+/* CTA HUB › Contratos: quadro com a foto do contrato */
+.ct-foto { display: grid; place-items: center; height: 120px; margin: -14px -14px 6px; border-radius: 14px 14px 0 0; background: #eaf1f9; color: #8aa0bb; font-size: 28px; overflow: hidden; }
+.ct-foto img { width: 100%; height: 100%; object-fit: cover; }
+.ct-quadro { display: grid; gap: 8px; margin-bottom: 14px; }
+.ct-foto.grande { height: min(46vh, 420px); margin: 0; border-radius: 14px; border: 1px solid #d5e1ef; font-size: 14px; }
+.ct-foto.grande img { object-fit: contain; background: #f4f8fc; }
+.ct-foto-acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }

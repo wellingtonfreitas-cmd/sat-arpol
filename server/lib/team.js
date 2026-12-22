@@ -2,6 +2,7 @@
 // A hierarquia vem do "chefe imediato" de cada cadastro; cada pessoa vê a aba do próprio nível (administrador vê todas).
 const auth = require('./auth');
 const perfis = require('./perfis');
+const fotos = require('./fotos');
 
 const ABAS = { admin: ['diretoria', 'gerencia', 'coordenacao', 'supervisao'], diretor: ['diretoria', 'gerencia', 'coordenacao', 'supervisao'], gerente: ['gerencia'], coordenador: ['coordenacao'], supervisor: ['supervisao'] };
 const k = s => String(s || '').toLowerCase();
@@ -49,7 +50,7 @@ async function contrato(dados, usuario) {
     d.contratos = d.contratos || [];
     const i = d.contratos.findIndex(x => x.id === c.id);
     if (i >= 0 && !podeSup(d.contratos[i].supervisor)) throw new Error('Este contrato é de outra equipe.');
-    if (dados.acao === 'apagar') { if (i < 0) throw new Error('Contrato não encontrado.'); d.contratos.splice(i, 1); return; }
+    if (dados.acao === 'apagar') { if (i < 0) throw new Error('Contrato não encontrado.'); d.contratos.splice(i, 1); fotos.definir('ct-' + c.id, '').catch(() => {}); return; }
     const nome = limpo(c.nome, 80);
     if (nome.length < 2) throw new Error('Informe o nome do contrato.');
     const sup = c.supervisor ? lista.find(p => k(p.usuario) === k(c.supervisor)) : (usuario.nivel === 'supervisor' ? lista.find(p => k(p.usuario) === k(usuario.usuario)) : null);
@@ -67,13 +68,27 @@ async function contrato(dados, usuario) {
 // Reaproveita os contratos do CTA Team (nada é cadastrado em dobro); quem edita continua sendo a Estrutura Operacional.
 async function contratosHub(usuario) {
   const v = await visao(usuario), nome = new Map(v.pessoas.map(p => [k(p.usuario), p.nome]));
+  const idx = await fotos.indice(), admin = usuario.nivel === 'admin', abaixo = abaixoDe(await pessoas(), usuario.usuario);
+  const podeEd = c => (admin || ['supervisor', 'coordenador', 'gerente', 'diretor'].includes(usuario.nivel)) && (admin || k(c.supervisor) === k(usuario.usuario) || abaixo.has(k(c.supervisor)));
   const donos = new Set(v.contratos.map(c => k(c.supervisor)));
   const sups = v.pessoas.filter(p => p.nivel === 'supervisor' || donos.has(k(p.usuario)));
   const contratos = v.contratos.map(c => ({ id: c.id, nome: c.nome, cliente: c.cliente || '', local: c.local || '', supervisor: c.supervisor, obs: c.obs || '',
-    tecnicos: (c.tecnicos || []).map(t => ({ usuario: t, nome: nome.get(k(t)) || t })), atualizadoPor: nome.get(k(c.atualizadoPor)) || c.atualizadoPor || '', atualizadoEm: c.atualizadoEm || '' }));
+    tecnicos: (c.tecnicos || []).map(t => ({ usuario: t, nome: nome.get(k(t)) || t })), atualizadoPor: nome.get(k(c.atualizadoPor)) || c.atualizadoPor || '', atualizadoEm: c.atualizadoEm || '', fotoV: idx['ct-' + c.id] || 0, podeEditar: podeEd(c) }));
   const supervisores = sups.map(p => ({ usuario: p.usuario, nome: p.nome, celular: p.celular, qtd: contratos.filter(c => k(c.supervisor) === k(p.usuario)).length }))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   return { supervisores, contratos };
 }
 
-module.exports = { visao, contrato, contratosHub };
+// Foto do contrato (quadro): mesma regra de quem pode editar o contrato. Guardada à parte para não pesar na estrutura do Team.
+async function contratoVisivel(id, usuario) { return (await visao(usuario)).contratos.find(c => c.id === id) || null; }
+async function fotoContrato(dados, usuario) {
+  const c = await contratoVisivel(String(dados.id || ''), usuario);
+  if (!c) throw new Error('Contrato não encontrado.');
+  const lista = await pessoas(), admin = usuario.nivel === 'admin', abaixo = abaixoDe(lista, usuario.usuario);
+  const pode = (admin || ['supervisor', 'coordenador', 'gerente', 'diretor'].includes(usuario.nivel)) && (admin || k(c.supervisor) === k(usuario.usuario) || abaixo.has(k(c.supervisor)));
+  if (!pode) throw new Error('Você não pode alterar a foto deste contrato.');
+  return fotos.definir('ct-' + c.id, dados.img);
+}
+async function fotoContratoObter(id, usuario) { return (await contratoVisivel(String(id || ''), usuario)) ? fotos.obter('ct-' + id) : null; }
+
+module.exports = { visao, contrato, contratosHub, fotoContrato, fotoContratoObter };

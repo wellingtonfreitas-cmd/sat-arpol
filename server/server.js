@@ -551,6 +551,19 @@ const servidor = http.createServer(async (req, res) => {
         if (!auth.podeAbaHub(usuario, 'contratos')) return enviar(res, 403, { erro: 'Você ainda não tem acesso à aba Contratos do CTA HUB. Peça a liberação ao administrador.' });
         return enviar(res, 200, await team.contratosHub(usuario));
       }
+      if (rota === '/api/hub/contrato-foto' && req.method === 'GET') {
+        if (!auth.podeAbaHub(usuario, 'contratos')) return enviar(res, 403, { erro: 'Sem acesso à aba Contratos.' });
+        const img = await team.fotoContratoObter(url.searchParams.get('id'), usuario);
+        const m = img && /^data:(image\/[a-z]+);base64,(.*)$/.exec(img);
+        if (!m) return enviar(res, 404, { erro: 'Sem foto.' });
+        const buf = Buffer.from(m[2], 'base64');
+        res.writeHead(200, { 'content-type': m[1], 'content-length': buf.length, 'cache-control': url.searchParams.get('v') ? 'private, max-age=86400' : 'no-cache' });
+        return res.end(buf);
+      }
+      if (rota === '/api/hub/contrato-foto' && req.method === 'POST') {
+        if (!auth.podeAbaHub(usuario, 'contratos')) return enviar(res, 403, { erro: 'Sem acesso à aba Contratos.' });
+        try { return enviar(res, 200, await team.fotoContrato(await lerJson(req, 700000), usuario)); } catch (e) { return enviar(res, 400, { erro: e.message }); }
+      }
       if (rota === '/api/hub/abrir' && req.method === 'POST') {
         const { chave } = await lerJson(req, 1000);
         if (!auth.podeAbrir(usuario, chave)) return enviar(res, 403, { erro: 'Você ainda não tem acesso a este módulo. Peça a liberação ao moderador.' });

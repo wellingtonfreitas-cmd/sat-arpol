@@ -2873,8 +2873,20 @@
     const sup = d.supervisores.find(s => s.usuario === CT.sup);
     $('#ct-dir-tit').textContent = sup ? `Contratos de ${sup.nome}` : 'Contratos';
     const lista = sup ? d.contratos.filter(c => c.supervisor.toLowerCase() === sup.usuario.toLowerCase()) : [];
+    setTimeout(() => preencherFotosContrato($('#ct-cards')), 0);
     $('#ct-cards').innerHTML = !sup ? '<div class="pn-sub">Escolha um supervisor ao lado.</div>'
-      : lista.map(c => `<button type="button" class="ct-card" data-ct="${esc(c.id)}"><b>${esc(c.nome)}</b><span>${esc(c.cliente || 'Cliente não informado')}</span><span class="m">${esc(c.local || '')}</span><span class="m">👷 ${c.tecnicos.length} técnico${c.tecnicos.length === 1 ? '' : 's'}</span></button>`).join('') || '<div class="pn-sub">Este supervisor ainda não tem contratos cadastrados.</div>';
+      : lista.map(c => `<button type="button" class="ct-card" data-ct="${esc(c.id)}"><span class="ct-foto" data-cf="${esc(c.id)}" data-v="${c.fotoV || 0}">${c.fotoV ? '' : '🖼️'}</span><b>${esc(c.nome)}</b><span>${esc(c.cliente || 'Cliente não informado')}</span><span class="m">${esc(c.local || '')}</span><span class="m">👷 ${c.tecnicos.length} técnico${c.tecnicos.length === 1 ? '' : 's'}</span></button>`).join('') || '<div class="pn-sub">Este supervisor ainda não tem contratos cadastrados.</div>';
+  }
+  // foto do contrato: busca com o login e guarda o endereço por versão (foto trocada = endereço novo)
+  const ctFotos = new Map();
+  async function fotoContratoUrl(id, v) {
+    const ch = id + ':' + v; if (ctFotos.has(ch)) return ctFotos.get(ch);
+    try { const r = await fetch(API + '/api/hub/contrato-foto?id=' + encodeURIComponent(id) + '&v=' + encodeURIComponent(v), { headers: token ? { authorization: 'Bearer ' + token } : {} });
+      if (!r.ok) return null; const u = URL.createObjectURL(await r.blob()); ctFotos.set(ch, u); return u; } catch { return null; }
+  }
+  function preencherFotosContrato(raiz) {
+    raiz.querySelectorAll('[data-cf]').forEach(async el => { const v = +el.dataset.v; if (!v) return; const u = await fotoContratoUrl(el.dataset.cf, v);
+      if (u && el.isConnected) el.innerHTML = `<img src="${u}" alt="Foto do contrato">`; });
   }
   function abrirContratoHub(id) {
     const c = CT.dados.contratos.find(x => x.id === id); if (!c) return;
@@ -2882,12 +2894,22 @@
     const campo = (r, v) => `<div class="ct-campo"><span>${r}</span><b>${v ? esc(v) : '<i>não informado</i>'}</b></div>`;
     $('#ct-det').innerHTML = `<div class="ct-det-topo"><button type="button" class="btn-hub" id="ct-voltar">← Voltar aos contratos</button></div>
       <h2 class="ct-det-tit">${esc(c.nome)}</h2>
+      <div class="ct-quadro"><div class="ct-foto grande" data-cf="${esc(c.id)}" data-v="${c.fotoV || 0}">${c.fotoV ? '' : '<i>Sem foto do contrato</i>'}</div>
+        ${c.podeEditar ? `<div class="ct-foto-acoes"><label class="btn-hub">📷 ${c.fotoV ? 'Trocar foto' : 'Adicionar foto'}<input type="file" id="ct-arq" accept="image/*" hidden></label>${c.fotoV ? '<button type="button" class="btn-hub" id="ct-sem-foto">Remover foto</button>' : ''}<span class="pn-sub" id="ct-foto-msg"></span></div>` : ''}</div>
       <div class="ct-campos">${campo('Cliente', c.cliente)}${campo('Local', c.local)}${campo('Supervisor responsável', sup ? sup.nome : c.supervisor)}${campo('Contato do supervisor', sup && sup.celular)}${campo('Observações', c.obs)}${campo('Última atualização', c.atualizadoEm ? `${new Date(c.atualizadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${c.atualizadoPor ? ' · ' + c.atualizadoPor : ''}` : '')}</div>
       <h3 class="ct-sub-tit">Equipe do contrato (${c.tecnicos.length})</h3>
       <div class="ct-equipe">${c.tecnicos.map(t => `<span class="ct-pessoa">👷 ${esc(t.nome)}</span>`).join('') || '<span class="pn-sub">Nenhum técnico vinculado.</span>'}</div>
       <p class="pn-sub" style="margin-top:14px">Para alterar este contrato, use CTA Team › Estrutura Operacional.</p>`;
     $('#ct-lista').classList.add('oculto'); $('#ct-det').classList.remove('oculto'); $('#ct-det').scrollTop = 0;
     $('#ct-voltar').onclick = () => { $('#ct-det').classList.add('oculto'); $('#ct-lista').classList.remove('oculto'); };
+    preencherFotosContrato($('#ct-det'));
+    const salvarFoto = async img => {
+      const m = $('#ct-foto-msg'); m.textContent = 'Salvando…';
+      try { const r = await api('/api/hub/contrato-foto', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: c.id, img }) });
+        c.fotoV = r.versao || 0; desenharContratosHub(); abrirContratoHub(c.id); } catch (e) { m.textContent = e.message; }
+    };
+    if ($('#ct-arq')) $('#ct-arq').onchange = async ev => { const f = ev.target.files[0]; if (!f) return; try { await salvarFoto(await reduzirImagem(f, 1000)); } catch { $('#ct-foto-msg').textContent = 'Não consegui ler essa imagem.'; } };
+    if ($('#ct-sem-foto')) $('#ct-sem-foto').onclick = () => { if (confirm('Remover a foto deste contrato?')) salvarFoto(''); };
   }
   $('#pn-contratos').addEventListener('click', ev => {
     const b = ev.target.closest('[data-sup]'); if (b) { CT.sup = b.dataset.sup; desenharContratosHub(); return; }
