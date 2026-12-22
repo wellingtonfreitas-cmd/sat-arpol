@@ -55,7 +55,23 @@ test('planilha: permissão, tag duplicada recusada, contratos do HUB listados', 
   await assert.rejects(() => pmoc.atualizarAtivo(sup, evo.id, evo.ativos[0].id, { tag: evo.ativos[1].tag.toUpperCase() }), /Já existe/);
   const a = await pmoc.atualizarAtivo(sup, evo.id, evo.ativos[1].id, { capacidade: '10 TR', unidade: 'Nova' });
   assert.equal(a.capacidade, '10 TR');
-  const h = await pmoc.contratosHub(tec);
-  assert.equal(h.contratos.length, 7); assert.equal(h.pode.editar, false);
+  const adm = { usuario: 'adm', nivel: 'admin', papel: 'admin' };
+  const h = await pmoc.contratosHub(adm);
+  assert.equal(h.contratos.length, 7);
   assert.ok(h.contratos.find(c => c.nome === 'Evolution').unidades.includes('Nova'));
+  assert.equal((await pmoc.contratosHub(tec)).pode.editar, false);
+  assert.equal((await pmoc.contratosHub(tec)).contratos.length, 0);
+});
+
+test('cada contrato aparece no supervisor certo e sem dados de PMOC/envio na visão do HUB', async () => {
+  const auth = require('../lib/auth');
+  const base = u => ({ senha: auth.hashSenha('teste-123456'), papel: 'tecnico', ativo: true, ...u });
+  auth.salvarUsuarios([...auth.lerUsuarios(), base({ usuario: 'thiago', nome: 'Thiago Pereira', nivel: 'supervisor' }), base({ usuario: 'diego', nome: 'Diego Sampaio', nivel: 'supervisor' })]);
+  const h = await pmoc.contratosHub({ usuario: 'adm', nivel: 'admin', papel: 'admin' });
+  const de = u => h.contratos.filter(c => c.supervisor === u).map(c => c.nome).sort();
+  assert.deepEqual(de('diego'), ['Edifício Jatobá', 'Evolution']);
+  assert.deepEqual(de('thiago'), ['Capital Plaza', 'Edifício Passarelli', 'Icon Alphaville', 'River One', 'SulAmérica']);
+  assert.ok(!JSON.stringify(h).match(/PMOC|diaEnvio|email/i));
+  const dono = await pmoc.contratosHub({ usuario: 'diego', nivel: 'supervisor', papel: 'tecnico' });
+  assert.deepEqual(dono.contratos.map(c => c.nome).sort(), ['Edifício Jatobá', 'Evolution']);
 });

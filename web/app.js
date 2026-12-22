@@ -82,7 +82,7 @@
         <div class="et-acoes">${r.podeEditar && (c.completar.length || c.conflitos.length) ? '<button type="button" data-a="atualizar">Atualizar cadastro com a etiqueta</button>' : ''}${r.podeVerContratos ? '<button type="button" data-a="planilha">Ver planilha do contrato</button>' : ''}${r.podeOcorrencia ? '<button type="button" data-a="ocorrencia">Abrir ocorrência</button>' : ''}<button type="button" data-a="experiencia">Registrar experiência de campo</button></div>`;
       corpo.onclick = async ev => {
         const a = ev.target.closest('[data-a]')?.dataset.a; if (!a) return;
-        if (a === 'planilha') { await abrirPainel('contratos'); CT.sup = '__pmoc'; await carregarContratosHub(); abrirPmocHub(c.clienteId); }
+        if (a === 'planilha') { await abrirPainel('contratos'); CT.sup = ''; await carregarContratosHub(); abrirPmocHub(c.clienteId); }
         else if (a === 'ocorrencia') { await irPara('CTA ARInspec', ''); }
         else if (a === 'experiencia') { abrirCaso(null); $('#cs-marca').value = r.lido.marca || ''; $('#cs-modelo').value = r.lido.modelo || ''; }
         else if (a === 'atualizar') {
@@ -2946,25 +2946,23 @@
     $('#ct-det').classList.add('oculto'); $('#ct-lista').classList.remove('oculto');
     try { CT.dados = await api('/api/hub/contratos'); } catch (e) { $('#ct-sups').innerHTML = `<div class="pn-sub">${esc(e.message)}</div>`; return; }
     try { CT.pmoc = await api('/api/hub/pmoc-contratos'); } catch { CT.pmoc = { contratos: [], pode: {} }; }
-    if (CT.sup !== '__pmoc' && !CT.dados.supervisores.some(s => s.usuario === CT.sup)) CT.sup = '';
     desenharContratosHub();
   }
   function desenharContratosHub() {
     const d = CT.dados;
-    $('#ct-sups').innerHTML = d.supervisores.map(s => `<button type="button" class="ct-sup-b ${s.usuario === CT.sup ? 'ativa' : ''}" data-sup="${esc(s.usuario)}"><span>${esc(s.nome)}</span><b>${s.qtd}</b></button>`).join('') || '<div class="pn-sub">Nenhum supervisor cadastrado.</div>';
-    const pm = (CT.pmoc && CT.pmoc.contratos) || [];
-    if (pm.length) $('#ct-sups').insertAdjacentHTML('beforeend', `<button type="button" class="ct-sup-b ${CT.sup === '__pmoc' ? 'ativa' : ''}" data-sup="__pmoc"><span>📋 Contratos PMOC</span><b>${pm.length}</b></button>`);
-    if (CT.sup === '__pmoc') {
-      $('#ct-dir-tit').textContent = 'Contratos PMOC';
-      $('#ct-cards').innerHTML = pm.map(c => `<button type="button" class="ct-card" data-pm="${esc(c.id)}"><b>${esc(c.nome)}</b><span>${c.ativos.length} ativos</span><span class="m">${esc(c.unidades.length)} unidade${c.unidades.length === 1 ? '' : 's'}/área${c.unidades.length === 1 ? '' : 's'}</span><span class="m">✉️ ${esc(c.contato || 'contato não informado')} · envio dia ${c.diaEnvio}</span></button>`).join('');
-      return;
-    }
-    const sup = d.supervisores.find(s => s.usuario === CT.sup);
+    const pm = (CT.pmoc && CT.pmoc.contratos) || [], dePm = u => pm.filter(c => c.supervisor && c.supervisor.toLowerCase() === String(u).toLowerCase());
+    const sups = d.supervisores.map(s => ({ ...s, qtd: s.qtd + dePm(s.usuario).length }));
+    for (const c of pm) if (c.supervisor && !sups.some(s => s.usuario.toLowerCase() === c.supervisor.toLowerCase())) sups.push({ usuario: c.supervisor, nome: c.supervisorNome || c.supervisor, qtd: dePm(c.supervisor).length });
+    sups.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    if (CT.sup && !sups.some(s => s.usuario === CT.sup)) CT.sup = '';
+    $('#ct-sups').innerHTML = sups.map(s => `<button type="button" class="ct-sup-b ${s.usuario === CT.sup ? 'ativa' : ''}" data-sup="${esc(s.usuario)}"><span>${esc(s.nome)}</span><b>${s.qtd}</b></button>`).join('') || '<div class="pn-sub">Nenhum supervisor cadastrado.</div>';
+    const sup = sups.find(s => s.usuario === CT.sup);
     $('#ct-dir-tit').textContent = sup ? `Contratos de ${sup.nome}` : 'Contratos';
     const lista = sup ? d.contratos.filter(c => c.supervisor.toLowerCase() === sup.usuario.toLowerCase()) : [];
+    const cartoesPm = sup ? dePm(sup.usuario).map(c => `<button type="button" class="ct-card" data-pm="${esc(c.id)}"><b>${esc(c.nome)}</b><span>${c.ativos.length} ativos</span><span class="m">${esc(c.unidades.length)} unidade${c.unidades.length === 1 ? '' : 's'}/área${c.unidades.length === 1 ? '' : 's'}</span></button>`) : [];
     setTimeout(() => preencherFotosContrato($('#ct-cards')), 0);
     $('#ct-cards').innerHTML = !sup ? '<div class="pn-sub">Escolha um supervisor ao lado.</div>'
-      : lista.map(c => `<button type="button" class="ct-card" data-ct="${esc(c.id)}"><span class="ct-foto" data-cf="${esc(c.id)}" data-v="${c.fotoV || 0}">${c.fotoV ? '' : '🖼️'}</span><b>${esc(c.nome)}</b><span>${esc(c.cliente || 'Cliente não informado')}</span><span class="m">${esc(c.local || '')}</span><span class="m">👷 ${c.tecnicos.length} técnico${c.tecnicos.length === 1 ? '' : 's'}</span></button>`).join('') || '<div class="pn-sub">Este supervisor ainda não tem contratos cadastrados.</div>';
+      : lista.map(c => `<button type="button" class="ct-card" data-ct="${esc(c.id)}"><span class="ct-foto" data-cf="${esc(c.id)}" data-v="${c.fotoV || 0}">${c.fotoV ? '' : '🖼️'}</span><b>${esc(c.nome)}</b><span>${esc(c.cliente || 'Cliente não informado')}</span><span class="m">${esc(c.local || '')}</span><span class="m">👷 ${c.tecnicos.length} técnico${c.tecnicos.length === 1 ? '' : 's'}</span></button>`).concat(cartoesPm).join('') || '<div class="pn-sub">Este supervisor ainda não tem contratos cadastrados.</div>';
   }
   // foto do contrato: busca com o login e guarda o endereço por versão (foto trocada = endereço novo)
   const ctFotos = new Map();
@@ -2977,7 +2975,7 @@
     raiz.querySelectorAll('[data-cf]').forEach(async el => { const v = +el.dataset.v; if (!v) return; const u = await fotoContratoUrl(el.dataset.cf, v);
       if (u && el.isConnected) el.innerHTML = `<img src="${u}" alt="Foto do contrato">`; });
   }
-  // Planilha de ativos do contrato de PMOC (mesmo visual do UACE: cabeçalho azul fixo, rolagem, busca, filtros e CSV)
+  // Planilha de ativos do contrato (mesmo visual do UACE: cabeçalho azul fixo, rolagem, busca, filtros e CSV)
   function abrirPmocHub(id) {
     const c = CT.pmoc.contratos.find(x => x.id === id); if (!c) return;
     const pode = !!(CT.pmoc.pode && CT.pmoc.pode.editar), S = { q: '', un: '', tp: '', ord: 'tag', dir: 1 };
@@ -2985,8 +2983,8 @@
     const tipos = [...new Set(c.ativos.map(a => a.tipo).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     const campo = (r, v) => `<div class="ct-campo"><span>${r}</span><b>${v ? esc(v) : '<i>não informado</i>'}</b></div>`;
     $('#ct-det').innerHTML = `<div class="ct-det-topo"><button type="button" class="btn-hub" id="ct-voltar">← Voltar aos contratos</button></div>
-      <h2 class="ct-det-tit">${esc(c.nome)} <small>Contrato de PMOC</small></h2>
-      <div class="ct-campos">${campo('Contato', c.contato)}${campo('E-mail de envio', c.email)}${campo('Envio mensal', 'dia ' + c.diaEnvio)}<div class="ct-campo"><span>Total de ativos</span><b id="pm-total"></b></div></div>
+      <h2 class="ct-det-tit">${esc(c.nome)} </h2>
+      <div class="ct-campos">${campo('Contato', c.contato)}${campo('Supervisor responsável', c.supervisorNome)}<div class="ct-campo"><span>Total de ativos</span><b id="pm-total"></b></div></div>
       <div class="pm-bar"><input id="pm-q" type="search" placeholder="Buscar por tag…"><select id="pm-un"><option value="">Todas as unidades/áreas</option>${c.unidades.map(u => `<option value="${esc(u)}">${esc(u)} (${c.ativos.filter(a => a.unidade === u).length})</option>`).join('')}</select>
         <select id="pm-tp"><option value="">Todos os tipos</option>${tipos.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select><button type="button" class="btn-hub" id="pm-csv">⬇ Exportar CSV</button><span class="pn-sub" id="pm-msg"></span></div>
       <div class="pm-rolagem"><table class="pm-t"><thead><tr>${COLS.map(([k, r]) => `<th data-ord="${k}">${r} <i></i></th>`).join('')}</tr></thead><tbody id="pm-corpo"></tbody></table></div>
@@ -3011,7 +3009,7 @@
     $('#pm-csv').onclick = () => {
       const q = v => '"' + String(v || '').replace(/"/g, '""') + '"';
       const b = new Blob(['\ufeff' + [COLS.map(x => x[1]), ...filtrar().map(a => COLS.map(([k]) => a[k]))].map(l => l.map(q).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
-      const u = URL.createObjectURL(b), l = document.createElement('a'); l.href = u; l.download = `PMOC_${c.nome.replace(/[^A-Za-z0-9]+/g, '_')}.csv`; l.click(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+      const u = URL.createObjectURL(b), l = document.createElement('a'); l.href = u; l.download = `Ativos_${c.nome.replace(/[^A-Za-z0-9]+/g, '_')}.csv`; l.click(); setTimeout(() => URL.revokeObjectURL(u), 4000);
     };
     desenhar(); $('#ct-lista').classList.add('oculto'); $('#ct-det').classList.remove('oculto'); $('#ct-det').scrollTop = 0;
   }

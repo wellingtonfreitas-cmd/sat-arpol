@@ -4,6 +4,8 @@
 // Guarda: loja "pmoc-clientes" { clientes, seq } e loja "pmoc-docs" { docs, seq }.
 const perfis = require('./perfis');
 const arinspec = require('./arinspec');
+const auth = require('./auth');
+const team = require('./team');
 
 const lojaC = perfis.criarLoja('pmoc-clientes', () => ({ clientes: [], seq: 0 }));
 const lojaD = perfis.criarLoja('pmoc-docs', () => ({ docs: [], seq: 0 }));
@@ -127,9 +129,21 @@ async function cargaEmMassa(u, linhas, contratos, { gravar = false } = {}) {
 }
 
 // Visão para a aba Contratos do CTA HUB: contratos de PMOC com planilha de ativos (edição de um ativo por vez, sem duplicar)
+const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 async function contratosHub(u) {
-  return { pode: { editar: podeEditar(u) }, contratos: (await listarClientes()).filter(c => !c.inativo).map(c => ({ id: c.id, nome: c.nome, contato: c.contato, email: c.email, diaEnvio: c.diaEnvio, local: c.local,
-    unidades: [...new Set([...(c.unidades || []), ...c.ativos.map(a => a.unidade).filter(Boolean)])], ativos: c.ativos })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) };
+  const { CONTRATOS } = require('./pmocCarga');
+  const gente = (await auth.listarPublico()).filter(p => p.ativo);
+  const quem = nome => { const ws = semAcento(nome).split(/\s+/).filter(Boolean); return gente.find(p => ws.every(w => semAcento(p.nome || p.usuario).includes(w))) || null; };
+  const visiveis = u.nivel === 'admin' ? null : new Set((await team.visao(u)).pessoas.map(p => String(p.usuario).toLowerCase()));
+  const supDe = new Map(CONTRATOS.map(c => [semAcento(c.nome), c.supervisor]));
+  const out = [];
+  for (const c of (await listarClientes()).filter(c => !c.inativo)) {
+    const s = quem(supDe.get(semAcento(c.nome)) || '');
+    if (visiveis && !(s && visiveis.has(String(s.usuario).toLowerCase()))) continue;
+    out.push({ id: c.id, nome: c.nome, contato: c.contato, local: c.local, supervisor: s ? s.usuario : '', supervisorNome: s ? (s.nome || s.usuario) : '',
+      unidades: [...new Set([...(c.unidades || []), ...c.ativos.map(a => a.unidade).filter(Boolean)])], ativos: c.ativos });
+  }
+  return { pode: { editar: podeEditar(u) }, contratos: out.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) };
 }
 async function atualizarAtivo(u, clienteId, ativoId, campos = {}) {
   exigirEditar(u);
