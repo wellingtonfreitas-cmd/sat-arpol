@@ -152,4 +152,6 @@ async function limparLegado() {
   return true;
 }
 
-module.exports = { listar, criar, executar, historico, limparLegado, LIMITE_LOTE, podeAgir };
+const todas = async () => (await loja.ler()).itens;
+
+module.exports = { todas, listar, criar, executar, historico, limparLegado, LIMITE_LOTE, podeAgir };

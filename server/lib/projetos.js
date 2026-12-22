@@ -21,6 +21,7 @@ const PADRAO = [
   { chave: 'activemind', nome: 'Active Mind', descricao: AM_DESC, icone: '🧠', imagem: 'assets/projeto-activemind.jpg', cor: '#e8b84a', status: 'ativo', ordem: 6, fixo: true },
   { chave: 'tst', nome: 'CTA TST', descricao: 'Treinamentos de Segurança do Trabalho: aulas EAD, avaliação final e certificado.', icone: '🦺', imagem: 'assets/projeto-tst.jpg', cor: '#f5b942', status: 'ativo', ordem: 7, fixo: true },
   { chave: 'arinspec', nome: 'CTA ARInspec', descricao: 'Ocorrências de campo: registro, edição, solução e inativação, individual ou em lote.', icone: '✅', imagem: 'assets/projeto-arinspec.jpg', cor: '#f5a623', status: 'oculto', ordem: 8, fixo: true },
+  { chave: 'pmoc', nome: 'CTA PMOC', descricao: 'PMOC mensal dos clientes: plano, registros do mês, PDF e envio por e-mail, sem planilha.', icone: '📋', imagem: 'assets/projeto-pmoc.jpg', cor: '#4fd1c5', status: 'ativo', ordem: 9, fixo: true },
   { chave: 'supply', nome: 'CTA Supply', descricao: 'Ferramentas em estoque, com quem está cada uma e transferência por QR Code.', icone: '📦', imagem: 'assets/projeto-supply.jpg', cor: '#33e08a', status: 'ativo', ordem: 3, fixo: true },
 ];
 

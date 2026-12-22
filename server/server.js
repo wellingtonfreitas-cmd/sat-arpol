@@ -45,6 +45,7 @@ const projetos = require('./lib/projetos');
 const modulos = require('./lib/modulos');
 const implantacao = require('./lib/implantacao');
 const arinspec = require('./lib/arinspec');
+const pmoc = require('./lib/pmoc');
 const supply = require('./lib/supply');
 const team = require('./lib/team');
 const feedback = require('./lib/feedback');
@@ -184,6 +185,35 @@ const servidor = http.createServer(async (req, res) => {
       } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
       return enviar(res, 404, { erro: 'Rota não encontrada' });
     }
+    // CTA PMOC: API do módulo (passe "pmoc"); acesso e nível são conferidos aqui a cada chamada
+    if (rota.startsWith('/pmoc/api/')) {
+      let p = null; try { p = auth.lerToken(req.headers['x-passe'] || url.searchParams.get('passe')); } catch {}
+      if (!p || p.t !== 'pmoc') return enviar(res, 401, { erro: 'Acesso expirado. Feche e abra o CTA PMOC de novo.' });
+      const quem = await auth.usuarioPorLogin(p.u);
+      if (!quem || !auth.podeAbrir(quem, 'pmoc') || !(await projetos.podeAbrirOculto(quem, 'pmoc'))) return enviar(res, 403, { erro: 'O CTA PMOC não está liberado para o seu acesso. Fale com o administrador.' });
+      vistos.set(quem.usuario.toLowerCase(), Date.now());
+      try {
+        const sub = rota.slice('/pmoc/api/'.length), q = Object.fromEntries(url.searchParams), post = req.method === 'POST';
+        if (sub === 'lista' && !post) return enviar(res, 200, await pmoc.listar(quem, q));
+        if (sub === 'clientes' && !post) return enviar(res, 200, { clientes: await pmoc.listarClientes() });
+        if (sub === 'clientes' && post) return enviar(res, 200, await pmoc.salvarCliente(quem, await lerJson(req, 400000)));
+        if (sub === 'clientes/importar' && post) { const b = await lerJson(req, 5000); return enviar(res, 200, await pmoc.importarAtivos(quem, String(b.clienteId), String(b.projetoId))); }
+        if (sub === 'projetos' && !post) return enviar(res, 200, { projetos: (await implantacao.listar()).map(l => ({ id: l.id, nome: l.nome })) });
+        if (sub === 'historico' && !post) return enviar(res, 200, { itens: await pmoc.historicoCliente(String(q.cliente || '')) });
+        if (sub === 'gerar' && post) { const b = await lerJson(req, 20000); return enviar(res, 200, await pmoc.gerarLote(quem, String(b.ref || ''), b.ids)); }
+        if (sub === 'doc' && !post) return enviar(res, 200, await pmoc.obter(String(q.id || '')));
+        if (sub === 'doc/salvar' && post) { const b = await lerJson(req, 100000); return enviar(res, 200, await pmoc.salvar(quem, String(b.id || ''), b)); }
+        if (sub === 'doc/status' && post) { const b = await lerJson(req, 5000); return enviar(res, 200, await pmoc.mudarStatus(quem, String(b.id || ''), String(b.acao || ''))); }
+        if (sub === 'doc/enviar' && post) { const b = await lerJson(req, 5000); return enviar(res, 200, await pmoc.enviar(quem, String(b.id || ''), { reenviar: !!b.reenviar, manual: !!b.manual, para: b.para })); }
+        if (sub === 'lote-enviado' && post) { const b = await lerJson(req, 20000); return enviar(res, 200, await pmoc.marcarEnviadoLote(quem, b.ids)); }
+        if (sub === 'pdf' && !post) {
+          const r = await pmoc.gerarPdf(String(q.id || ''));
+          res.writeHead(200, { 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="${r.nome}"`, 'cache-control': 'no-store', ...SEGURANCA, ...CORS });
+          return res.end(r.buffer);
+        }
+      } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
+      return enviar(res, 404, { erro: 'Rota não encontrada' });
+    }
     const mMod = rota.match(/^\/modulo\/([a-z0-9-]+)\/?$/);
     if (mMod) {
       let p = null; try { p = auth.lerToken(url.searchParams.get('passe')); } catch {}
@@ -196,6 +226,7 @@ const servidor = http.createServer(async (req, res) => {
         const passeAri = auth.criarToken({ t: 'ari', u: p.u }, 12 * 3600);
         return modulos.servir(req, res, 'arinspec', `<script>window.ARI_PASSE=${JSON.stringify(passeAri)};</script>`);
       }
+      if (mMod[1] === 'pmoc') return modulos.servir(req, res, 'pmoc', `<script>window.PMOC_PASSE=${JSON.stringify(auth.criarToken({ t: 'pmoc', u: p.u }, 12 * 3600))};</script>`);
       return modulos.servir(req, res, mMod[1]);
     }
     if (rota === '/baixar' || rota === '/baixar/') {
