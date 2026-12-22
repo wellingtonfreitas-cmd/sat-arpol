@@ -551,6 +551,15 @@ const servidor = http.createServer(async (req, res) => {
         if (!auth.podeAbaHub(usuario, 'contratos')) return enviar(res, 403, { erro: 'Você ainda não tem acesso à aba Contratos do CTA HUB. Peça a liberação ao administrador.' });
         return enviar(res, 200, await team.contratosHub(usuario));
       }
+      if (rota === '/api/hub/pmoc-contratos' && req.method === 'GET') {
+        if (!auth.podeAbaHub(usuario, 'contratos')) return enviar(res, 403, { erro: 'Você ainda não tem acesso à aba Contratos do CTA HUB.' });
+        return enviar(res, 200, await pmoc.contratosHub(usuario));
+      }
+      if (rota === '/api/hub/pmoc-ativo' && req.method === 'POST') {
+        if (!auth.podeAbaHub(usuario, 'contratos')) return enviar(res, 403, { erro: 'Você ainda não tem acesso à aba Contratos do CTA HUB.' });
+        try { const b = await lerJson(req, 5000); return enviar(res, 200, await pmoc.atualizarAtivo(usuario, String(b.clienteId || ''), String(b.id || ''), b.campos || {})); }
+        catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
+      }
       if (rota === '/api/hub/contrato-foto' && req.method === 'GET') {
         if (!auth.podeAbaHub(usuario, 'contratos')) return enviar(res, 403, { erro: 'Sem acesso à aba Contratos.' });
         const img = await team.fotoContratoObter(url.searchParams.get('id'), usuario);
@@ -999,6 +1008,19 @@ base.carregar().then(async () => {
   console.log(`[S.A.T] servidor no ar: http://localhost:${PORTA}`);
   setTimeout(() => { perfis.perfil('').catch(() => {}); perfis.team.ler().catch(() => {}); }, 1500);
   setTimeout(() => activemind.aplicarLancamentos().catch(e => console.warn('[activemind] lançamento falhou:', e.message)), 3500);
+  // Carga única dos 7 contratos de PMOC (aprovada em 22/12/2026): só grava se os totais baterem; marca para não repetir
+  setTimeout(async () => {
+    try {
+      const mig = require('./lib/perfis').criarLoja('migracoes', () => ({}));
+      if ((await mig.ler()).cargaPmoc20261222) return;
+      const carga = require('./lib/pmocCarga'), linhas = carga.carregar();
+      const div = carga.conferir(await pmoc.cargaEmMassa('sistema', linhas, carga.CONTRATOS, { gravar: false }));
+      if (div.length) return console.error('[CTA] Carga PMOC não aplicada, totais divergem:', div.join('; '));
+      const rel = await pmoc.cargaEmMassa('sistema', linhas, carga.CONTRATOS, { gravar: true });
+      await mig.alterar(d => { d.cargaPmoc20261222 = new Date().toISOString(); });
+      console.log(`[CTA] Carga PMOC aplicada: ${rel.total.ativosNovos} ativos novos em ${Object.keys(rel.contratos).length} contratos.`);
+    } catch (e) { console.error('[CTA] Carga PMOC falhou:', e.message); }
+  }, 9000);
   setTimeout(() => arinspec.limparLegado().catch(e => console.error('[CTA] ARInspec: limpeza do módulo anterior falhou:', e.message)), 6000);
   setTimeout(() => implantacao.aplicarImportacoes().catch(e => console.warn('[implantação] importação falhou:', e.message)), 3000);
 });

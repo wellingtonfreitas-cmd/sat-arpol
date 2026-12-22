@@ -2864,12 +2864,20 @@
   async function carregarContratosHub() {
     $('#ct-det').classList.add('oculto'); $('#ct-lista').classList.remove('oculto');
     try { CT.dados = await api('/api/hub/contratos'); } catch (e) { $('#ct-sups').innerHTML = `<div class="pn-sub">${esc(e.message)}</div>`; return; }
-    if (!CT.dados.supervisores.some(s => s.usuario === CT.sup)) CT.sup = '';
+    try { CT.pmoc = await api('/api/hub/pmoc-contratos'); } catch { CT.pmoc = { contratos: [], pode: {} }; }
+    if (CT.sup !== '__pmoc' && !CT.dados.supervisores.some(s => s.usuario === CT.sup)) CT.sup = '';
     desenharContratosHub();
   }
   function desenharContratosHub() {
     const d = CT.dados;
     $('#ct-sups').innerHTML = d.supervisores.map(s => `<button type="button" class="ct-sup-b ${s.usuario === CT.sup ? 'ativa' : ''}" data-sup="${esc(s.usuario)}"><span>${esc(s.nome)}</span><b>${s.qtd}</b></button>`).join('') || '<div class="pn-sub">Nenhum supervisor cadastrado.</div>';
+    const pm = (CT.pmoc && CT.pmoc.contratos) || [];
+    if (pm.length) $('#ct-sups').insertAdjacentHTML('beforeend', `<button type="button" class="ct-sup-b ${CT.sup === '__pmoc' ? 'ativa' : ''}" data-sup="__pmoc"><span>📋 Contratos PMOC</span><b>${pm.length}</b></button>`);
+    if (CT.sup === '__pmoc') {
+      $('#ct-dir-tit').textContent = 'Contratos PMOC';
+      $('#ct-cards').innerHTML = pm.map(c => `<button type="button" class="ct-card" data-pm="${esc(c.id)}"><b>${esc(c.nome)}</b><span>${c.ativos.length} ativos</span><span class="m">${esc(c.unidades.length)} unidade${c.unidades.length === 1 ? '' : 's'}/área${c.unidades.length === 1 ? '' : 's'}</span><span class="m">✉️ ${esc(c.contato || 'contato não informado')} · envio dia ${c.diaEnvio}</span></button>`).join('');
+      return;
+    }
     const sup = d.supervisores.find(s => s.usuario === CT.sup);
     $('#ct-dir-tit').textContent = sup ? `Contratos de ${sup.nome}` : 'Contratos';
     const lista = sup ? d.contratos.filter(c => c.supervisor.toLowerCase() === sup.usuario.toLowerCase()) : [];
@@ -2887,6 +2895,44 @@
   function preencherFotosContrato(raiz) {
     raiz.querySelectorAll('[data-cf]').forEach(async el => { const v = +el.dataset.v; if (!v) return; const u = await fotoContratoUrl(el.dataset.cf, v);
       if (u && el.isConnected) el.innerHTML = `<img src="${u}" alt="Foto do contrato">`; });
+  }
+  // Planilha de ativos do contrato de PMOC (mesmo visual do UACE: cabeçalho azul fixo, rolagem, busca, filtros e CSV)
+  function abrirPmocHub(id) {
+    const c = CT.pmoc.contratos.find(x => x.id === id); if (!c) return;
+    const pode = !!(CT.pmoc.pode && CT.pmoc.pode.editar), S = { q: '', un: '', tp: '', ord: 'tag', dir: 1 };
+    const COLS = [['unidade', 'Unidade / área'], ['tag', 'Tag'], ['tipo', 'Tipo'], ['marca', 'Marca'], ['modelo', 'Modelo'], ['serie', 'Série'], ['capacidade', 'Capacidade'], ['local', 'Localização']];
+    const tipos = [...new Set(c.ativos.map(a => a.tipo).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const campo = (r, v) => `<div class="ct-campo"><span>${r}</span><b>${v ? esc(v) : '<i>não informado</i>'}</b></div>`;
+    $('#ct-det').innerHTML = `<div class="ct-det-topo"><button type="button" class="btn-hub" id="ct-voltar">← Voltar aos contratos</button></div>
+      <h2 class="ct-det-tit">${esc(c.nome)} <small>Contrato de PMOC</small></h2>
+      <div class="ct-campos">${campo('Contato', c.contato)}${campo('E-mail de envio', c.email)}${campo('Envio mensal', 'dia ' + c.diaEnvio)}<div class="ct-campo"><span>Total de ativos</span><b id="pm-total"></b></div></div>
+      <div class="pm-bar"><input id="pm-q" type="search" placeholder="Buscar por tag…"><select id="pm-un"><option value="">Todas as unidades/áreas</option>${c.unidades.map(u => `<option value="${esc(u)}">${esc(u)} (${c.ativos.filter(a => a.unidade === u).length})</option>`).join('')}</select>
+        <select id="pm-tp"><option value="">Todos os tipos</option>${tipos.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select><button type="button" class="btn-hub" id="pm-csv">⬇ Exportar CSV</button><span class="pn-sub" id="pm-msg"></span></div>
+      <div class="pm-rolagem"><table class="pm-t"><thead><tr>${COLS.map(([k, r]) => `<th data-ord="${k}">${r} <i></i></th>`).join('')}</tr></thead><tbody id="pm-corpo"></tbody></table></div>
+      ${pode ? '' : '<p class="pn-sub">Você pode consultar a planilha; a edição é de supervisor, coordenação ou gerência.</p>'}`;
+    const filtrar = () => c.ativos.filter(a => (!S.un || a.unidade === S.un) && (!S.tp || a.tipo === S.tp) && (!S.q || a.tag.toLowerCase().includes(S.q.toLowerCase())))
+      .sort((a, b) => S.dir * String(a[S.ord] || '').localeCompare(String(b[S.ord] || ''), 'pt-BR', { numeric: true }));
+    const desenhar = () => {
+      const l = filtrar();
+      $('#pm-total').textContent = l.length === c.ativos.length ? String(c.ativos.length) : `${l.length} de ${c.ativos.length}`;
+      $('#pm-corpo').innerHTML = l.map(a => `<tr data-a="${esc(a.id)}">${COLS.map(([k]) => k === 'tag' || !pode ? `<td class="${k === 'tag' ? 'tag' : ''}">${esc(a[k])}</td>` : `<td><input data-f="${k}" value="${esc(a[k])}" maxlength="160"></td>`).join('')}</tr>`).join('') || `<tr><td colspan="${COLS.length}" class="pn-sub">Nenhum ativo neste filtro.</td></tr>`;
+      document.querySelectorAll('#ct-det th[data-ord]').forEach(th => th.querySelector('i').textContent = th.dataset.ord === S.ord ? (S.dir > 0 ? '▲' : '▼') : '');
+    };
+    $('#ct-voltar').onclick = () => { $('#ct-det').classList.add('oculto'); $('#ct-lista').classList.remove('oculto'); };
+    $('#pm-q').oninput = e => { S.q = e.target.value; desenhar(); }; $('#pm-un').onchange = e => { S.un = e.target.value; desenhar(); }; $('#pm-tp').onchange = e => { S.tp = e.target.value; desenhar(); };
+    $('#ct-det').querySelector('thead').onclick = e => { const th = e.target.closest('th[data-ord]'); if (!th) return; S.dir = S.ord === th.dataset.ord ? -S.dir : 1; S.ord = th.dataset.ord; desenhar(); };
+    $('#pm-corpo').onchange = async e => {
+      const i = e.target.closest('input[data-f]'); if (!i) return; const a = c.ativos.find(x => x.id === i.closest('tr').dataset.a), m = $('#pm-msg'), f = i.dataset.f, antes = a[f];
+      try { const r = await api('/api/hub/pmoc-ativo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ clienteId: c.id, id: a.id, campos: { [f]: i.value } }) });
+        Object.assign(a, r); i.value = a[f]; m.textContent = 'Salvo.'; if (f === 'unidade' && a.unidade && !c.unidades.includes(a.unidade)) c.unidades.push(a.unidade);
+      } catch (er) { a[f] = antes; i.value = antes; m.textContent = er.message; }
+    };
+    $('#pm-csv').onclick = () => {
+      const q = v => '"' + String(v || '').replace(/"/g, '""') + '"';
+      const b = new Blob(['\ufeff' + [COLS.map(x => x[1]), ...filtrar().map(a => COLS.map(([k]) => a[k]))].map(l => l.map(q).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const u = URL.createObjectURL(b), l = document.createElement('a'); l.href = u; l.download = `PMOC_${c.nome.replace(/[^A-Za-z0-9]+/g, '_')}.csv`; l.click(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+    };
+    desenhar(); $('#ct-lista').classList.add('oculto'); $('#ct-det').classList.remove('oculto'); $('#ct-det').scrollTop = 0;
   }
   function abrirContratoHub(id) {
     const c = CT.dados.contratos.find(x => x.id === id); if (!c) return;
@@ -2914,6 +2960,7 @@
   $('#pn-contratos').addEventListener('click', ev => {
     const b = ev.target.closest('[data-sup]'); if (b) { CT.sup = b.dataset.sup; desenharContratosHub(); return; }
     const c = ev.target.closest('[data-ct]'); if (c) abrirContratoHub(c.dataset.ct);
+    const m = ev.target.closest('[data-pm]'); if (m) abrirPmocHub(m.dataset.pm);
   });
   function trocarAbaPainel(aba) {
     document.querySelectorAll('#tela-painel .painel-aba').forEach(b => b.classList.toggle('ativa', b.dataset.pn === aba));

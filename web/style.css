@@ -2209,3 +2209,14 @@ html.tema-claro .tst-curso { background: #fff; }
 .ct-foto.grande { height: min(46vh, 420px); margin: 0; border-radius: 14px; border: 1px solid #d5e1ef; font-size: 14px; }
 .ct-foto.grande img { object-fit: contain; background: #f4f8fc; }
 .ct-foto-acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* CTA HUB › Contratos PMOC: planilha de ativos (padrão visual do UACE) */
+.ct-det-tit small { font-size: 13px; color: var(--suave); font-weight: 500; margin-left: 8px; }
+.pm-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 14px 0 8px; } .pm-bar input, .pm-bar select { padding: 8px 10px; border: 1px solid #c8d6e8; border-radius: 8px; font: inherit; min-width: 0; }
+.pm-rolagem { overflow: auto; max-height: 62vh; border: 1px solid #d5e1ef; border-radius: 10px; }
+.pm-t { border-collapse: collapse; width: 100%; font-size: 12px; min-width: 980px; }
+.pm-t th { position: sticky; top: 0; background: #283890; color: #fff; text-align: left; padding: 6px 8px; font-weight: 600; cursor: pointer; z-index: 1; white-space: nowrap; }
+.pm-t td { border-bottom: 1px solid #e3ebf5; padding: 0; vertical-align: top; } .pm-t td.tag { padding: 5px 8px; font-weight: 600; white-space: nowrap; }
+.pm-t td:not(.tag):not(:has(input)) { padding: 5px 8px; }
+.pm-t input { width: 100%; border: 0; background: transparent; padding: 5px 8px; font: inherit; } .pm-t input:focus { outline: 2px solid var(--azul); background: #fff; }
+.pm-t tbody tr:nth-child(even) { background: #f7faff; }

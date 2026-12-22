@@ -31,16 +31,17 @@ function limparCliente(b, atual = {}) {
   const email = txt(b.email, 120).toLowerCase();
   if (!emailOk(email)) throw erro('E-mail do cliente inválido.');
   const dia = parseInt(b.diaEnvio); if (b.diaEnvio !== undefined && b.diaEnvio !== '' && !(dia >= 1 && dia <= 28)) throw erro('Dia de envio deve ser de 1 a 28.');
-  const lista = (a, f) => (Array.isArray(a) ? a : []).slice(0, 500).map(f).filter(Boolean);
+  const lista = (a, f) => (Array.isArray(a) ? a : []).slice(0, 1000).map(f).filter(Boolean);
   let n = 0; const id = p => p + '-' + (++n);
-  const ativos = lista(b.ativos, a => (txt(a.tag, 60) || txt(a.tipo, 60)) ? { id: txt(a.id, 40) || id('eq'), tag: txt(a.tag, 60), tipo: txt(a.tipo, 60), marca: txt(a.marca, 60), modelo: txt(a.modelo, 80),
-    capacidade: txt(a.capacidade, 40), local: txt(a.local, 120) } : null);
+  const ativos = lista(b.ativos, a => (txt(a.tag, 100) || txt(a.tipo, 100)) ? { id: txt(a.id, 40) || id('eq'), tag: txt(a.tag, 100), tipo: txt(a.tipo, 100), marca: txt(a.marca, 80), modelo: txt(a.modelo, 100),
+    serie: txt(a.serie, 80), capacidade: txt(a.capacidade, 60), local: txt(a.local, 160), unidade: txt(a.unidade, 80) } : null);
+  const unidades = [...new Set([...(Array.isArray(b.unidades) ? b.unidades : []).map(u => txt(u, 80)), ...ativos.map(a => a.unidade)].filter(Boolean))].slice(0, 100);
   const procs = lista(b.procedimentos, p => txt(p.tipo, 60) ? { id: txt(p.id, 40) || id('pr'), tipo: txt(p.tipo, 60), frequencia: FREQ[p.frequencia] ? p.frequencia : 'M',
     itens: (Array.isArray(p.itens) ? p.itens : String(p.itens || '').split('\n')).map(i => txt(i, 200)).filter(Boolean).slice(0, 60) } : null);
   const qar = lista(b.qar, q => txt(q.parametro, 80) ? { parametro: txt(q.parametro, 80), unidade: txt(q.unidade, 20), referencia: txt(q.referencia, 120) } : null);
   return { nome: txt(b.nome, 120), local: txt(b.local, 120), endereco: txt(b.endereco, 200), contato: txt(b.contato, 120), email,
     rt: { nome: txt(b.rt?.nome, 100), registro: txt(b.rt?.registro, 40), art: txt(b.rt?.art, 40) },
-    periodicidade: 'mensal', diaEnvio: dia >= 1 && dia <= 28 ? dia : (atual.diaEnvio || 10), ativos, procedimentos: procs, qar, inativo: !!b.inativo };
+    periodicidade: 'mensal', diaEnvio: dia >= 1 && dia <= 28 ? dia : (atual.diaEnvio || 10), ativos, unidades, procedimentos: procs, qar, inativo: !!b.inativo };
 }
 
 async function salvarCliente(u, b) {
@@ -71,13 +72,81 @@ async function importarAtivos(u, clienteId, projetoId) {
     const tags = new Set(c.ativos.map(a => a.tag.toLowerCase()).filter(Boolean));
     for (const a of origem) {
       const tag = txt(a.t, 60); if (!tag || tags.has(tag.toLowerCase())) continue;
-      if (c.ativos.length >= 500) break;
+      if (c.ativos.length >= 1000) break;
       tags.add(tag.toLowerCase());
       c.ativos.push({ id: 'eq-i' + (c.ativos.length + 1) + '-' + Math.random().toString(36).slice(2, 6), tag, tipo: txt(a.te, 60), marca: '', modelo: txt(a.d, 80), capacidade: txt(a.o, 40), local: txt([a.p, a.l].filter(Boolean).join(' · '), 120) });
       novos++;
     }
   });
   return { novos, total: origem.length };
+}
+
+// ----- carga em massa (ex.: contratos de PMOC vindos de planilha) e planilha de ativos do contrato
+const chaveTag = t => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
+const CAMPOS_ATIVO = ['tipo', 'marca', 'modelo', 'serie', 'capacidade', 'local', 'unidade'];
+const vazioOrigem = v => { const t = String(v ?? '').replace(/\s+/g, ' ').trim(); return /^(n[aã]o consta|null|-|—)?$/i.test(t) ? '' : t; };
+// Aplica as linhas {cliente, unidade, tag, tipo, marca, modelo, serie, capacidade, localizacao} no estado d. Idempotente:
+// contrato = nome do cliente; ativo = contrato + tag; ativo existente só recebe campos que estavam vazios.
+function mesclarCarga(d, linhas, contratos, quem) {
+  const rel = { contratos: {}, rejeitadas: [], total: { ativosNovos: 0, ativosAtualizados: 0, repetidosNaOrigem: 0 } };
+  const agora = new Date().toISOString(), vistos = new Set();
+  for (const cfg of contratos) {
+    let c = d.clientes.find(x => x.nome.toLowerCase() === cfg.nome.toLowerCase());
+    const r = rel.contratos[cfg.nome] = { clienteNovo: !c, unidadesNovas: [], ativosNovos: 0, ativosAtualizados: 0, ativosNaOrigem: 0, semModelo: 0, semSerie: 0, semCapacidade: 0 };
+    if (!c) { d.seq++; c = { id: 'cl-' + d.seq, nome: cfg.nome, local: '', endereco: '', contato: cfg.contato || '', email: cfg.email || '', rt: { nome: '', registro: '', art: '' }, periodicidade: 'mensal',
+      diaEnvio: cfg.diaEnvio || 5, ativos: [], unidades: [], procedimentos: [], qar: [], inativo: false, criado_em: agora, criado_por: quem }; d.clientes.push(c); }
+    else { if (!c.contato && cfg.contato) c.contato = cfg.contato; if (!c.email && cfg.email) c.email = cfg.email; }
+    c.unidades = c.unidades || [];
+    const porTag = new Map(c.ativos.map(a => [chaveTag(a.tag), a]));
+    for (const l of linhas.filter(x => x.cliente.toLowerCase() === cfg.nome.toLowerCase())) {
+      const tag = String(l.tag || '').replace(/\s+/g, ' ').trim();
+      if (!tag) { rel.rejeitadas.push({ cliente: cfg.nome, tag: '', motivo: 'sem tag' }); continue; }
+      const k = cfg.nome.toLowerCase() + '|' + chaveTag(tag);
+      if (vistos.has(k)) { rel.total.repetidosNaOrigem++; continue; }
+      vistos.add(k); r.ativosNaOrigem++;
+      const dados = { tipo: vazioOrigem(l.tipo), marca: vazioOrigem(l.marca), modelo: vazioOrigem(l.modelo), serie: vazioOrigem(l.serie), capacidade: vazioOrigem(l.capacidade),
+        local: vazioOrigem(l.localizacao), unidade: vazioOrigem(l.unidade) };
+      if (dados.unidade && !c.unidades.includes(dados.unidade)) { c.unidades.push(dados.unidade); r.unidadesNovas.push(dados.unidade); }
+      let a = porTag.get(chaveTag(tag)), mudou = false;
+      if (!a) { d.seqEq = (d.seqEq || 0) + 1; a = { id: 'eq-' + d.seqEq, tag, tipo: '', marca: '', modelo: '', serie: '', capacidade: '', local: '', unidade: '' }; c.ativos.push(a); porTag.set(chaveTag(tag), a); r.ativosNovos++; rel.total.ativosNovos++; mudou = true; }
+      for (const f of CAMPOS_ATIVO) if (!a[f] && dados[f]) { a[f] = dados[f]; if (!mudou) mudou = 'upd'; }
+      if (mudou === 'upd') { r.ativosAtualizados++; rel.total.ativosAtualizados++; }
+      if (!a.modelo) r.semModelo++; if (!a.serie) r.semSerie++; if (!a.capacidade) r.semCapacidade++;
+    }
+  }
+  const nomes = new Set(contratos.map(c => c.nome.toLowerCase()));
+  for (const l of linhas) if (!nomes.has(l.cliente.toLowerCase())) rel.rejeitadas.push({ cliente: l.cliente, tag: l.tag, motivo: 'cliente fora da lista de contratos' });
+  return rel;
+}
+async function cargaEmMassa(u, linhas, contratos, { gravar = false } = {}) {
+  if (u !== 'sistema') exigirEditar(u);
+  const quem = u === 'sistema' ? 'carga' : login(u);
+  if (!gravar) return mesclarCarga(JSON.parse(JSON.stringify(await lojaC.ler())), linhas, contratos, quem);
+  let rel; await lojaC.alterar(d => { rel = mesclarCarga(d, linhas, contratos, quem); }); return rel;
+}
+
+// Visão para a aba Contratos do CTA HUB: contratos de PMOC com planilha de ativos (edição de um ativo por vez, sem duplicar)
+async function contratosHub(u) {
+  return { pode: { editar: podeEditar(u) }, contratos: (await listarClientes()).filter(c => !c.inativo).map(c => ({ id: c.id, nome: c.nome, contato: c.contato, email: c.email, diaEnvio: c.diaEnvio, local: c.local,
+    unidades: [...new Set([...(c.unidades || []), ...c.ativos.map(a => a.unidade).filter(Boolean)])], ativos: c.ativos })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) };
+}
+async function atualizarAtivo(u, clienteId, ativoId, campos = {}) {
+  exigirEditar(u);
+  let out;
+  await lojaC.alterar(d => {
+    const c = d.clientes.find(x => x.id === clienteId); if (!c) throw erro('Contrato não encontrado.', 404);
+    const a = c.ativos.find(x => x.id === ativoId); if (!a) throw erro('Ativo não encontrado.', 404);
+    if (campos.tag !== undefined) {
+      const tag = txt(campos.tag, 100); if (!tag) throw erro('A tag não pode ficar vazia.');
+      if (c.ativos.some(x => x !== a && chaveTag(x.tag) === chaveTag(tag))) throw erro('Já existe outro ativo com esta tag neste contrato.', 409);
+      a.tag = tag;
+    }
+    const lim = { tipo: 100, marca: 80, modelo: 100, serie: 80, capacidade: 60, local: 160, unidade: 80 };
+    for (const f of CAMPOS_ATIVO) if (campos[f] !== undefined) a[f] = txt(campos[f], lim[f]);
+    if (a.unidade && !(c.unidades || []).includes(a.unidade)) (c.unidades = c.unidades || []).push(a.unidade);
+    c.atualizado_em = new Date().toISOString(); c.atualizado_por = login(u); out = a;
+  });
+  return out;
 }
 
 // ----- documento do mês
@@ -324,4 +393,4 @@ async function historicoCliente(clienteId) {
     .map(x => ({ id: x.id, ref: x.ref, rev: x.rev, status: x.status, envios: x.envios }));
 }
 
-module.exports = { salvarCliente, listarClientes, importarAtivos, criarRascunho, gerarLote, obter, salvar, mudarStatus, gerarPdf, enviar, marcarEnviadoLote, listar, historicoCliente, avisos, MAX_LOTE };
+module.exports = { cargaEmMassa, mesclarCarga, contratosHub, atualizarAtivo, salvarCliente, listarClientes, importarAtivos, criarRascunho, gerarLote, obter, salvar, mudarStatus, gerarPdf, enviar, marcarEnviadoLote, listar, historicoCliente, avisos, MAX_LOTE };
