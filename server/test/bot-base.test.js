@@ -59,3 +59,9 @@ test('confiança: valores sem fonte, ficha e selo', () => {
   assert.strictEqual(conf.confianca({ texto: 'Ok', trechos: [{}] }), 'com-fonte');
   assert.strictEqual(conf.confianca({ texto: 'Ok', trechos: [] }), 'geral');
 });
+
+test('plano B: IA fora do ar mostra os trechos da base com a fonte', () => {
+  assert.strictEqual(conf.respostaDaBase([]), '');
+  const r = conf.respostaDaBase([{ texto: 'Split recircula o ar do ambiente.', fonte: 'nota QAI', pagina: 3 }]);
+  assert.ok(/instável/.test(r) && /recircula/.test(r) && /nota QAI, pág\. 3/.test(r));
+});

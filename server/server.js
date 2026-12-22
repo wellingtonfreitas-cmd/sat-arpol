@@ -758,7 +758,19 @@ const servidor = http.createServer(async (req, res) => {
           const r = await require('./lib/consultaCta').consultar(curta && anterior ? `${mensagem} ${anterior}` : mensagem, usuario).then(x => x.resultado).catch(() => null);
           if (r && typeof r === 'object' && (r.resultados || []).length) dadosCta = r;
         }
-        const { texto, idsVideos, web, ficha: fichaNova, confianca } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos, voz, nome: usuario.nome, dadosCta, tela: tela && typeof tela === 'object' ? tela : null, ficha: typeof ficha === 'string' ? ficha.slice(0, 900) : '', equipamento: eqp, imagem: imagem && typeof imagem.dados === 'string' && imagem.dados.length < 5500000 && /^[A-Za-z0-9+/=]+$/.test(imagem.dados.slice(0, 200)) ? { tipo: String(imagem.tipo || ''), dados: imagem.dados } : null });
+        const pedidoIA = { historico, pergunta: mensagem, trechos, videos: candidatos, voz, nome: usuario.nome, dadosCta, tela: tela && typeof tela === 'object' ? tela : null, ficha: typeof ficha === 'string' ? ficha.slice(0, 900) : '', equipamento: eqp, imagem: imagem && typeof imagem.dados === 'string' && imagem.dados.length < 5500000 && /^[A-Za-z0-9+/=]+$/.test(imagem.dados.slice(0, 200)) ? { tipo: String(imagem.tipo || ''), dados: imagem.dados } : null };
+        let ret;
+        try {
+          try { ret = await responder(pedidoIA); }
+          catch (e1) { if (!/inst[aá]vel|sobrecarregad|muitas perguntas/i.test(e1.message)) throw e1; console.warn('[CTA] IA instável, tentando de novo:', e1.message); await new Promise(r => setTimeout(r, 2500)); ret = await responder(pedidoIA); }
+        } catch (eIA) {
+          // IA fora do ar: em vez de erro, mostra o que a base tem sobre a pergunta (e deixa claro que não é uma resposta elaborada)
+          const r = require('./lib/confianca').respostaDaBase(trechos);
+          if (!r) throw eIA;
+          console.error('[CTA] IA indisponível, respondi só com a base:', eIA.message);
+          ret = { texto: r, idsVideos: [], web: [], ficha: ficha || '', confianca: 'com-fonte' };
+        }
+        const { texto, idsVideos, web, ficha: fichaNova, confianca } = ret;
         const videos = idsVideos.map(id => candidatos.find(v => String(v.id) === id)).filter(Boolean).map(yt.publico);
         // vídeos/áudios da base que têm link (ex.: Google Drive): botão "Assistir" visível abaixo da resposta
         const assistir = [...new Map(trechos.filter(t => (t.tipo === 'video' || t.tipo === 'audio') && /^https?:\/\//.test(t.origem || ''))

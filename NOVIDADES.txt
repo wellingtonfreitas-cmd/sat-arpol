@@ -1,3 +1,3 @@
-CTA V.276
+CTA V.277
 
-Base do bot: apostila de QAI (ventilação, filtragem, PMOC, gestão ISO 16000-40, tipologias)
+Cyber Bot: se a IA estiver instável, tenta de novo e mostra o que a base tem em vez de erro
