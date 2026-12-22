@@ -91,7 +91,8 @@ async function chamarUma(model, metodo, corpo) {
       if (!LOG429[model] || Date.now() - LOG429[model] > 60000) { LOG429[model] = Date.now(); console.warn(`[CTA] Google 429 em ${model}: ${det.replace(/\s+/g, ' ').slice(0, 300)}`); }
       throw Object.assign(new Error(`o Google limitou o uso do modelo ${model} agora (cota${diaria ? ' diária' : ' por minuto'}).`), { limite: true, status: 429, diaria });
     }
-    throw Object.assign(new Error(`Google (${model}) respondeu ${r.status}${m ? ': ' + String(m).slice(0, 160) : ''}`), { status: r.status, limite: r.status === 503 });
+    if (r.status >= 500) { ESGOTADO.set(model, Date.now() + 2 * 60000); console.warn(`[CTA] Google ${r.status} em ${model}: deixando de lado por 2 min`); }   // modelo instável: as próximas perguntas vão direto para o estável
+    throw Object.assign(new Error(`Google (${model}) respondeu ${r.status}${m ? ': ' + String(m).slice(0, 160) : ''}`), { status: r.status, limite: r.status === 503 || r.status === 500 || r.status === 502 || r.status === 504 });
   }
   return JSON.parse(txt);
 }
@@ -103,7 +104,7 @@ async function gerarTexto(opc) {
   const lista = await modelosTexto(), erros = [];
   for (const [i, m] of lista.entries()) {
     try { return await gerarTextoCom(m, opc, i === lista.length - 1 ? 2 : 1); }
-    catch (e) { erros.push(e); if (!e.status || ![404, 400, 429, 503].includes(e.status)) throw e; }
+    catch (e) { erros.push(e); if (!e.status || ![404, 400, 429, 500, 502, 503, 504].includes(e.status)) throw e; }
   }
   throw erroPrincipal(erros);
 }
@@ -146,7 +147,7 @@ async function conversar({ sistema = '', mensagens = [], maxTokens, json = false
     catch (e) {
       // sem a busca na internet (não liberada): tenta de novo sem ela
       if (buscaWeb && e.status === 400) return conversar({ sistema, mensagens, maxTokens, json });
-      erros.push(e); if (!e.status || ![404, 400, 429, 503].includes(e.status)) throw e;
+      erros.push(e); if (!e.status || ![404, 400, 429, 500, 502, 503, 504].includes(e.status)) throw e;
     }
   }
   // a pesquisa na internet tem cota própria: se ela esgotou, responde sem a pesquisa (com a base do CTA) em vez de falhar
@@ -190,7 +191,7 @@ async function transcrever(audio, tipo = 'audio/webm', dica = '', rapido = false
   const lista = await modelosTexto(), erros = []; let j;
   for (const [i, model] of lista.entries()) {
     try { j = await chamar(model, 'generateContent', corpo, i === lista.length - 1 ? 2 : 1); break; }
-    catch (e) { erros.push(e); if (!e.status || ![404, 400, 429, 503].includes(e.status)) throw e; }
+    catch (e) { erros.push(e); if (!e.status || ![404, 400, 429, 500, 502, 503, 504].includes(e.status)) throw e; }
   }
   if (!j) {
     const e = erroPrincipal(erros);
@@ -206,7 +207,7 @@ async function transcreverComTempo(audio, tipo = 'audio/mpeg', dica = '') {
   const lista = await modelosTexto(), erros = []; let j;
   for (const [i, model] of lista.entries()) {
     try { j = await chamar(model, 'generateContent', corpoTranscricao(audio, tipo, dica), i === lista.length - 1 ? 2 : 1); break; }
-    catch (e) { erros.push(e); if (!e.status || ![404, 400, 429, 503].includes(e.status)) throw e; }
+    catch (e) { erros.push(e); if (!e.status || ![404, 400, 429, 500, 502, 503, 504].includes(e.status)) throw e; }
   }
   if (!j) throw erroPrincipal(erros);
   try { const d = JSON.parse(textoDe(j)); return { duration: d.duracao || 0, segments: d.segmentos || [], text: (d.segmentos || []).map(s => s.text).join(' ') }; }

@@ -1,3 +1,3 @@
-CTA V.280
+CTA V.281
 
-Diagnóstico da IA mostra os últimos erros reais; erro do bot traz detalhe técnico para o administrador
+IA do Google: se um modelo der erro de servidor (500/502/504), troca para o modelo estável na hora
