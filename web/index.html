@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=272">
+  <link rel="stylesheet" href="style.css?v=273">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -50,6 +50,10 @@
           <svg viewBox="0 0 24 24"><path d="M4 12h2M8 8v8M12 5v14M16 8v8M20 12h-2"/></svg>
         </button>
         <input id="texto" placeholder="Digite ou toque no microfone…" enterkeyhint="send">
+        <button type="button" id="btn-foto" class="btn-icone" title="Enviar foto de etiqueta ou display">
+          <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        </button>
+        <input type="file" id="arq-foto" accept="image/*" hidden>
         <button type="button" id="btn-mic" class="btn-icone" title="Falar">
           <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
         </button>
@@ -878,10 +882,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=272"></script>
+  <script src="versao.js?v=273"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=272"></script>
+  <script src="app.js?v=273"></script>
 </body>
 </html>

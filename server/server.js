@@ -739,7 +739,7 @@ const servidor = http.createServer(async (req, res) => {
       }
 
       if (rota === '/api/chat' && req.method === 'POST') {
-        const { mensagem, historico = [], voz, canal, plataforma, tela, ficha, equipamento } = await lerJson(req, 200000);
+        const { mensagem, historico = [], voz, canal, plataforma, tela, ficha, equipamento, imagem } = await lerJson(req, 6000000);
         if (!mensagem || !String(mensagem).trim()) return enviar(res, 400, { erro: 'Mensagem vazia' });
         // Usa também a pergunta anterior para dar contexto a perguntas curtas ("e no VRV III?")
         const anterior = [...historico].reverse().find(m => m.role === 'user')?.content || '';
@@ -758,7 +758,7 @@ const servidor = http.createServer(async (req, res) => {
           const r = await require('./lib/consultaCta').consultar(curta && anterior ? `${mensagem} ${anterior}` : mensagem, usuario).then(x => x.resultado).catch(() => null);
           if (r && typeof r === 'object' && (r.resultados || []).length) dadosCta = r;
         }
-        const { texto, idsVideos, web, ficha: fichaNova, confianca } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos, voz, nome: usuario.nome, dadosCta, tela: tela && typeof tela === 'object' ? tela : null, ficha: typeof ficha === 'string' ? ficha.slice(0, 900) : '', equipamento: eqp });
+        const { texto, idsVideos, web, ficha: fichaNova, confianca } = await responder({ historico, pergunta: mensagem, trechos, videos: candidatos, voz, nome: usuario.nome, dadosCta, tela: tela && typeof tela === 'object' ? tela : null, ficha: typeof ficha === 'string' ? ficha.slice(0, 900) : '', equipamento: eqp, imagem: imagem && typeof imagem.dados === 'string' && imagem.dados.length < 5500000 && /^[A-Za-z0-9+/=]+$/.test(imagem.dados.slice(0, 200)) ? { tipo: String(imagem.tipo || ''), dados: imagem.dados } : null });
         const videos = idsVideos.map(id => candidatos.find(v => String(v.id) === id)).filter(Boolean).map(yt.publico);
         // vídeos/áudios da base que têm link (ex.: Google Drive): botão "Assistir" visível abaixo da resposta
         const assistir = [...new Map(trechos.filter(t => (t.tipo === 'video' || t.tipo === 'audio') && /^https?:\/\//.test(t.origem || ''))

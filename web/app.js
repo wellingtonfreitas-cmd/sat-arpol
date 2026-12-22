@@ -18,6 +18,25 @@
       el.addEventListener('input', () => { const o = {}; for (const [k2, s2] of Object.entries(campos)) o[k2] = (document.querySelector(s2)?.value || '').trim(); try { localStorage.setItem('cta_equip', JSON.stringify(o)); } catch {} });
     }
   }, 0);
+  // foto de etiqueta/display: reduz para 1280 px (JPEG) e vai junto com a próxima pergunta
+  let fotoBot = null;
+  setTimeout(() => {
+    const bt = document.querySelector('#btn-foto'), arq = document.querySelector('#arq-foto'), campo = document.querySelector('#texto');
+    if (!bt || !arq) return;
+    bt.addEventListener('click', () => arq.click());
+    arq.addEventListener('change', async () => {
+      const f = arq.files[0]; arq.value = ''; if (!f) return;
+      try {
+        const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Não consegui abrir esta imagem.')); i.src = URL.createObjectURL(f); });
+        const k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
+        fotoBot = { tipo: 'image/jpeg', dados: c.toDataURL('image/jpeg', 0.85).split(',')[1] };
+        bt.classList.add('ativo'); bt.title = 'Foto anexada: será enviada com a próxima pergunta';
+        if (campo && !campo.value.trim()) campo.value = 'Leia a etiqueta/display desta foto.';
+        campo?.focus();
+      } catch (e) { fotoBot = null; alert(e.message); }
+    });
+  }, 0);
   const lerEquip = () => { try { return JSON.parse(localStorage.getItem('cta_equip') || '{}'); } catch { return {}; } };
   let modoConversa = false, ocupado = false, iniciado = false;
 
@@ -451,9 +470,9 @@
       const r = await api('/api/chat', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ mensagem: texto, historico, voz: VOZ, canal: veioDaVoz ? 'voz' : 'texto', plataforma: plataforma(), tela: (() => { try { return lerTela(); } catch { return null; } })(), ficha: fichaConversa, equipamento: lerEquip() }),
+        body: JSON.stringify({ mensagem: texto, historico, voz: VOZ, canal: veioDaVoz ? 'voz' : 'texto', plataforma: plataforma(), tela: (() => { try { return lerTela(); } catch { return null; } })(), ficha: fichaConversa, equipamento: lerEquip(), imagem: fotoBot }),
       });
-      aguarde.remove();
+      aguarde.remove(); if (fotoBot) { fotoBot = null; const b = document.querySelector('#btn-foto'); if (b) { b.classList.remove('ativo'); b.title = 'Enviar foto de etiqueta ou display'; } }
       if (typeof r.resposta !== 'string') throw new Error('o servidor não enviou resposta.');
       // o bot pode navegar: linhas CLICAR:/ABRIR: no fim da resposta viram cliques na tela
       if (/^\s*(CLICAR|ABRIR)\s*:/im.test(r.resposta)) { const a = await executarAcoesBot(r.resposta); r.resposta = a.texto || (a.feitas.length ? 'Pronto.' : r.resposta); if (a.feitas.length && !a.texto) r.resposta = 'Pronto, abri ' + a.feitas.join(' › ') + '.'; }

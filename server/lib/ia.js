@@ -169,14 +169,14 @@ function montarContexto(trechos, videos) {
   return `TRECHOS DOS MANUAIS:\n${t}\n\nVÍDEOS DISPONÍVEIS:\n${v}`;
 }
 
-async function responderUmaVez({ historico, pergunta, trechos, videos, voz, nome, dadosCta, tela, ficha, equipamento, calculos }) {
+async function responderUmaVez({ historico, pergunta, trechos, videos, voz, nome, dadosCta, tela, ficha, equipamento, calculos, imagem }) {
   const google = require('./google');
   const chave = process.env.ANTHROPIC_API_KEY;
   if (!chave && !google.usar()) throw new Error('A IA não está configurada no servidor.');
 
   const mensagens = [
     ...historico.slice(-10).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content).slice(0, 4000) })),
-    { role: 'user', content: `${montarContexto(trechos, videos)}${dadosCta ? `\n\nDADOS DO CTA (conteúdo real do sistema, já filtrado pelo que esta pessoa pode ver; "12º pavimento" = "12º andar"):\n${JSON.stringify(dadosCta).slice(0, 14000)}` : ''}${blocoFicha(ficha, equipamento)}${calculos ? `\n\nRESULTADOS DOS CÁLCULOS (feitos pelo código do servidor; use EXATAMENTE estes números e não escreva novas linhas CALC):\n${calculos}` : ''}${tela && (tela.texto || tela.local) ? `\n\nTELA ABERTA NO APARELHO AGORA (o que a pessoa está vendo; use para "o que tem aqui", "lê isso", "o terceiro item" etc.).\nO "Local" abaixo é EXATO, lido do aparelho neste instante: é nessa tela que a pessoa está. Nunca diga que ela está em outra tela (ex.: "tela principal") se o Local for um módulo; não use o histórico da conversa para adivinhar onde ela está.\nLocal: ${String(tela.local || '').slice(0, 200)}${(tela.abas_ativas || []).length ? '\nAbas ativas: ' + tela.abas_ativas.slice(0, 8).join(', ') : ''}\nTexto visível:\n${String(tela.texto || '').slice(0, 9000)}\nBotões e abas clicáveis: ${(tela.opcoes || []).slice(0, 90).join(' | ')}` : ''}\n\nPERGUNTA DO TÉCNICO:\n${pergunta}` },
+    { role: 'user', content: comImagem(imagem, `${montarContexto(trechos, videos)}${dadosCta ? `\n\nDADOS DO CTA (conteúdo real do sistema, já filtrado pelo que esta pessoa pode ver; "12º pavimento" = "12º andar"):\n${JSON.stringify(dadosCta).slice(0, 14000)}` : ''}${blocoFicha(ficha, equipamento)}${calculos ? `\n\nRESULTADOS DOS CÁLCULOS (feitos pelo código do servidor; use EXATAMENTE estes números e não escreva novas linhas CALC):\n${calculos}` : ''}${tela && (tela.texto || tela.local) ? `\n\nTELA ABERTA NO APARELHO AGORA (o que a pessoa está vendo; use para "o que tem aqui", "lê isso", "o terceiro item" etc.).\nO "Local" abaixo é EXATO, lido do aparelho neste instante: é nessa tela que a pessoa está. Nunca diga que ela está em outra tela (ex.: "tela principal") se o Local for um módulo; não use o histórico da conversa para adivinhar onde ela está.\nLocal: ${String(tela.local || '').slice(0, 200)}${(tela.abas_ativas || []).length ? '\nAbas ativas: ' + tela.abas_ativas.slice(0, 8).join(', ') : ''}\nTexto visível:\n${String(tela.texto || '').slice(0, 9000)}\nBotões e abas clicáveis: ${(tela.opcoes || []).slice(0, 90).join(' | ')}` : ''}\n\nPERGUNTA DO TÉCNICO:\n${pergunta}`) },
   ];
   // A API exige que a conversa comece pelo usuário
   while (mensagens.length && mensagens[0].role !== 'user') mensagens.shift();
@@ -278,6 +278,13 @@ async function pesquisarInternet(pergunta) {
   return { texto: blocos.map(b => b.text).join('').trim(), web };
 }
 
+// Foto de etiqueta/display enviada pelo técnico: vira um bloco de imagem antes do texto (aceito pela Anthropic e pelo Google)
+function comImagem(imagem, texto) {
+  if (!imagem || !/^image\/(jpeg|png|webp)$/.test(imagem.tipo || '') || !imagem.dados) return texto;
+  return [{ type: 'image', source: { type: 'base64', media_type: imagem.tipo, data: imagem.dados } },
+    { type: 'text', text: texto + '\n\n(O técnico anexou a foto acima: leia nela marca, modelo, série, tensão, corrente, fluido e códigos exibidos; confirme o que leu e diga o que não ficou legível.)' }];
+}
+
 function blocoFicha(ficha, equipamento) {
   const eq = equipamento && typeof equipamento === 'object' ? ['marca', 'modelo', 'serie'].map(k => equipamento[k] ? `${k}: ${String(equipamento[k]).slice(0, 80)}` : '').filter(Boolean).join(' | ') : '';
   return `${eq ? `\n\nEQUIPAMENTO EM ATENDIMENTO (informado pelo técnico; busque e responda para este equipamento, sem misturar fabricantes): ${eq}` : ''}${ficha ? `\n\nFICHA DA CONVERSA (o que já foi dito antes; não pergunte de novo o que já está aqui): ${String(ficha).slice(0, 900)}` : ''}`;
@@ -296,8 +303,8 @@ async function responder(p) {
   }
   let texto = calc.semPedidos(r.texto);
   const f = conf.extrairFicha(texto); texto = f.texto;
-  const material = [p.trechos.map(t => t.texto).join('\n'), JSON.stringify(p.dadosCta || ''), p.pergunta, (p.historico || []).map(m => m.content).join('\n'), p.ficha || '', JSON.stringify(p.equipamento || ''), calculos, (r.web || []).map(w => w.arquivo).join(' ')].join('\n');
-  const semFonte = (conf.NAO_ACHEI.test(texto) || (r.web || []).length) ? [] : conf.valoresSemFonte(texto, material);
+  const material = [p.trechos.map(t => t.texto).join('\n'), p.imagem ? '(foto anexada: valores lidos nela valem como informados)' : '', JSON.stringify(p.dadosCta || ''), p.pergunta, (p.historico || []).map(m => m.content).join('\n'), p.ficha || '', JSON.stringify(p.equipamento || ''), calculos, (r.web || []).map(w => w.arquivo).join(' ')].join('\n');
+  const semFonte = (p.imagem || conf.NAO_ACHEI.test(texto) || (r.web || []).length) ? [] : conf.valoresSemFonte(texto, material);
   if (semFonte.length) texto += conf.AVISO_VALORES(semFonte);
   return { ...r, texto, ficha: f.ficha || (p.ficha || ''), confianca: conf.confianca({ texto, trechos: p.trechos, web: r.web || [], dadosCta: p.dadosCta }), valoresSemFonte: semFonte };
 }

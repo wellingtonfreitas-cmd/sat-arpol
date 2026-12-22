@@ -1,3 +1,3 @@
-CTA V.272
+CTA V.273
 
-Cyber Bot: resposta só com fonte, selo de confiança, calculadoras em código, ficha da conversa, fila de revisão dos 👎 e 53 perguntas de teste
+Cyber Bot: botão 📷 para enviar foto de etiqueta ou display
