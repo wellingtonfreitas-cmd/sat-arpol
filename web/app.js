@@ -1414,7 +1414,7 @@
     const sub = document.createElement('div'); sub.className = 'acessos-sub';
     sub.innerHTML = '<span class="rot-sub">Abas do Hub:</span>';
     const cVisao = chip('hub-visao', '📊 Visão geral'), cImpl = chip('hub-impl', '🏗️ Implantação');
-    sub.append(cVisao, cImpl);
+    sub.append(cVisao, cImpl, chip('hub-contratos', '📑 Contratos'));
     // abaixo de Supervisor: só visualiza o Hub, a menos que o superior imediato libere a edição
     if (opc.hubEditar) sub.appendChild(chip('hub-editar', '✏️ Pode alterar arquivos', 'chip-todos'));
     const sub2 = document.createElement('div'); sub2.className = 'acessos-sub nivel2';
@@ -2841,26 +2841,63 @@
   // ---------- Painel do CTA HUB (logo): Visão geral + Implantação ----------
   let projetosImpl = [], implAberto = null;
   const fmtData = s => { try { return new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); } catch { return ''; } };
-  let painelInfo = { abas: { geral: true, impl: true }, criar: true, admin: false };
+  let painelInfo = { abas: { geral: true, impl: true, contratos: false }, criar: true, admin: false };
   async function abrirPainel(aba) {
     $('#hub-msg').textContent = '';
-    try { const r = await api('/api/implantacoes'); projetosImpl = r.projetos || []; painelInfo = { abas: r.abas || { geral: true, impl: true }, criar: r.criar !== false, leitura: !!r.leitura, admin: !!r.admin }; }
+    try { const r = await api('/api/implantacoes'); projetosImpl = r.projetos || []; painelInfo = { abas: r.abas || { geral: true, impl: true, contratos: false }, criar: r.criar !== false, leitura: !!r.leitura, admin: !!r.admin }; }
     catch (e) { $('#hub-msg').textContent = e.message; return; }
     $('#tela-painel').classList.remove('oculto');
     document.querySelector('#tela-painel .painel-aba[data-pn="geral"]').classList.toggle('oculto', !painelInfo.abas.geral);
     document.querySelector('#tela-painel .painel-aba[data-pn="impl"]').classList.toggle('oculto', !painelInfo.abas.impl);
+    document.querySelector('#tela-painel .painel-aba[data-pn="contratos"]').classList.toggle('oculto', !painelInfo.abas.contratos);
     document.querySelector('#tela-painel .painel-aba[data-pn="conhec"]').classList.toggle('oculto', !souAdmin);
     $('#btn-impl-novo').classList.toggle('oculto', !painelInfo.criar);
     const ativa = document.querySelector('#tela-painel .painel-aba.ativa');
     if (aba === 'conhec' && souAdmin) trocarAbaPainel('conhec');
+    else if (aba === 'contratos' && painelInfo.abas.contratos) trocarAbaPainel('contratos');
     else if (aba && painelInfo.abas[aba === 'impl' ? 'impl' : 'geral']) trocarAbaPainel(aba);
-    else if (!ativa || ativa.classList.contains('oculto')) trocarAbaPainel(painelInfo.abas.geral ? 'geral' : 'impl');
+    else if (!ativa || ativa.classList.contains('oculto')) trocarAbaPainel(painelInfo.abas.geral ? 'geral' : painelInfo.abas.impl ? 'impl' : 'contratos');
     desenharPainel();
   }
+  // ----- CTA HUB › Contratos: supervisores à esquerda, contratos à direita, detalhe em tela cheia (somente leitura) -----
+  const CT = { dados: null, sup: '' };
+  async function carregarContratosHub() {
+    $('#ct-det').classList.add('oculto'); $('#ct-lista').classList.remove('oculto');
+    try { CT.dados = await api('/api/hub/contratos'); } catch (e) { $('#ct-sups').innerHTML = `<div class="pn-sub">${esc(e.message)}</div>`; return; }
+    if (!CT.dados.supervisores.some(s => s.usuario === CT.sup)) CT.sup = '';
+    desenharContratosHub();
+  }
+  function desenharContratosHub() {
+    const d = CT.dados;
+    $('#ct-sups').innerHTML = d.supervisores.map(s => `<button type="button" class="ct-sup-b ${s.usuario === CT.sup ? 'ativa' : ''}" data-sup="${esc(s.usuario)}"><span>${esc(s.nome)}</span><b>${s.qtd}</b></button>`).join('') || '<div class="pn-sub">Nenhum supervisor cadastrado.</div>';
+    const sup = d.supervisores.find(s => s.usuario === CT.sup);
+    $('#ct-dir-tit').textContent = sup ? `Contratos de ${sup.nome}` : 'Contratos';
+    const lista = sup ? d.contratos.filter(c => c.supervisor.toLowerCase() === sup.usuario.toLowerCase()) : [];
+    $('#ct-cards').innerHTML = !sup ? '<div class="pn-sub">Escolha um supervisor ao lado.</div>'
+      : lista.map(c => `<button type="button" class="ct-card" data-ct="${esc(c.id)}"><b>${esc(c.nome)}</b><span>${esc(c.cliente || 'Cliente não informado')}</span><span class="m">${esc(c.local || '')}</span><span class="m">👷 ${c.tecnicos.length} técnico${c.tecnicos.length === 1 ? '' : 's'}</span></button>`).join('') || '<div class="pn-sub">Este supervisor ainda não tem contratos cadastrados.</div>';
+  }
+  function abrirContratoHub(id) {
+    const c = CT.dados.contratos.find(x => x.id === id); if (!c) return;
+    const sup = CT.dados.supervisores.find(s => s.usuario.toLowerCase() === c.supervisor.toLowerCase());
+    const campo = (r, v) => `<div class="ct-campo"><span>${r}</span><b>${v ? esc(v) : '<i>não informado</i>'}</b></div>`;
+    $('#ct-det').innerHTML = `<div class="ct-det-topo"><button type="button" class="btn-hub" id="ct-voltar">← Voltar aos contratos</button></div>
+      <h2 class="ct-det-tit">${esc(c.nome)}</h2>
+      <div class="ct-campos">${campo('Cliente', c.cliente)}${campo('Local', c.local)}${campo('Supervisor responsável', sup ? sup.nome : c.supervisor)}${campo('Contato do supervisor', sup && sup.celular)}${campo('Observações', c.obs)}${campo('Última atualização', c.atualizadoEm ? `${new Date(c.atualizadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${c.atualizadoPor ? ' · ' + c.atualizadoPor : ''}` : '')}</div>
+      <h3 class="ct-sub-tit">Equipe do contrato (${c.tecnicos.length})</h3>
+      <div class="ct-equipe">${c.tecnicos.map(t => `<span class="ct-pessoa">👷 ${esc(t.nome)}</span>`).join('') || '<span class="pn-sub">Nenhum técnico vinculado.</span>'}</div>
+      <p class="pn-sub" style="margin-top:14px">Para alterar este contrato, use CTA Team › Estrutura Operacional.</p>`;
+    $('#ct-lista').classList.add('oculto'); $('#ct-det').classList.remove('oculto'); $('#ct-det').scrollTop = 0;
+    $('#ct-voltar').onclick = () => { $('#ct-det').classList.add('oculto'); $('#ct-lista').classList.remove('oculto'); };
+  }
+  $('#pn-contratos').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-sup]'); if (b) { CT.sup = b.dataset.sup; desenharContratosHub(); return; }
+    const c = ev.target.closest('[data-ct]'); if (c) abrirContratoHub(c.dataset.ct);
+  });
   function trocarAbaPainel(aba) {
     document.querySelectorAll('#tela-painel .painel-aba').forEach(b => b.classList.toggle('ativa', b.dataset.pn === aba));
     document.querySelectorAll('#tela-painel .pn').forEach(s => s.classList.toggle('ativo', s.id === 'pn-' + aba));
     $('#pn-msg').textContent = '';
+    if (aba === 'contratos') carregarContratosHub();
     if (aba === 'conhec') trocarConhec((document.querySelector('.conh-aba.ativa') || {}).dataset?.conh || 'conteudos');
   }
   function desenharPainel() {

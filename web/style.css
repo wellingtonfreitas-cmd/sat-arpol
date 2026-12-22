@@ -2184,3 +2184,20 @@ html.tema-claro .tst-curso { background: #fff; }
 .equip-bot{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px}.equip-bot input{flex:1 1 90px;min-width:0;padding:6px 8px;font-size:.8rem}
 .equip-det{margin:0 8px 4px;font-size:.78rem;opacity:.9}.equip-det summary{cursor:pointer;padding:2px 0}
 .rev-item{border:1px solid var(--borda,#8884);border-radius:8px;padding:8px;margin:6px 0;display:grid;gap:6px;font-size:.82rem}.rev-item textarea,.rev-item input{width:100%;box-sizing:border-box}.rev-bt{display:flex;gap:6px;flex-wrap:wrap}
+
+/* CTA HUB › Contratos */
+.ct-grade { display: grid; grid-template-columns: 240px 1fr; gap: 14px; align-items: start; }
+.ct-tit { margin: 4px 0 8px; font-size: 13px; letter-spacing: .5px; color: var(--azul); text-transform: uppercase; }
+.ct-sup { background: #fff; border: 1px solid #d5e1ef; border-radius: 14px; padding: 10px; position: sticky; top: 0; max-height: 75vh; overflow-y: auto; }
+.ct-sup-b { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; margin-bottom: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid #d5e1ef; background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: 44px; }
+.ct-sup-b b { background: #e3edf8; border-radius: 999px; padding: 1px 9px; font-size: 12px; }
+.ct-sup-b.ativa { background: var(--azul); color: #06201d; border-color: var(--azul); } .ct-sup-b.ativa b { background: #0003; color: inherit; }
+.ct-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.ct-card { text-align: left; display: grid; gap: 4px; padding: 14px; border-radius: 14px; border: 1px solid #d5e1ef; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+.ct-card:hover { border-color: var(--azul); transform: translateY(-1px); } .ct-card b { font-size: 15px; } .ct-card .m { color: var(--suave); font-size: 12.5px; }
+.ct-det { background: #fff; border: 1px solid #d5e1ef; border-radius: 14px; padding: 16px; min-height: 70vh; }
+.ct-det-tit { margin: 10px 0 14px; font-size: 22px; } .ct-sub-tit { margin: 18px 0 8px; font-size: 14px; color: var(--azul); }
+.ct-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.ct-campo { background: #f4f8fd; border: 1px solid #d5e1ef; border-radius: 12px; padding: 10px 12px; } .ct-campo span { display: block; color: var(--suave); font-size: 12px; margin-bottom: 2px; } .ct-campo i { color: var(--suave); font-weight: 400; }
+.ct-equipe { display: flex; flex-wrap: wrap; gap: 8px; } .ct-pessoa { padding: 6px 12px; border-radius: 999px; border: 1px solid #d5e1ef; }
+@media (max-width: 700px) { .ct-grade { grid-template-columns: 1fr; } .ct-sup { position: static; max-height: 40vh; } }

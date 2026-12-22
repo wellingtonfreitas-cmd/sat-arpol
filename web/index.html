@@ -7,7 +7,7 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=284">
+  <link rel="stylesheet" href="style.css?v=285">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -142,6 +142,7 @@
     <nav class="painel-abas">
       <button class="painel-aba ativa" data-pn="geral">📊 Visão geral</button>
       <button class="painel-aba" data-pn="impl">🏗️ Implantação</button>
+      <button class="painel-aba oculto" data-pn="contratos">📑 Contratos</button>
       <button class="painel-aba oculto" data-pn="conhec">📚 Conhecimento</button>
     </nav>
     <div class="painel-corpo">
@@ -159,6 +160,13 @@
           <button id="btn-impl-novo" class="btn-primario pn-novo">+ Novo projeto de implantação</button>
         </div>
         <div id="pn-lista" class="pn-lista"></div>
+      </section>
+      <section id="pn-contratos" class="pn">
+        <div id="ct-lista" class="ct-grade">
+          <aside class="ct-sup"><div class="ct-tit">Supervisores</div><div id="ct-sups"></div></aside>
+          <div class="ct-dir"><div class="ct-tit" id="ct-dir-tit">Contratos</div><div id="ct-cards" class="ct-cards"><div class="pn-sub">Escolha um supervisor ao lado.</div></div></div>
+        </div>
+        <div id="ct-det" class="ct-det oculto"></div>
       </section>
       <section id="pn-conhec" class="pn">
         <div class="pn-cab"><div><h3 class="pn-tit">Base de conhecimento</h3><p class="pn-sub">O que o CyberBot sabe: manuais, vídeos e notas, casos resolvidos para aprovar e o que ainda falta cadastrar.</p></div></div>
@@ -882,10 +890,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=284"></script>
+  <script src="versao.js?v=285"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=284"></script>
+  <script src="app.js?v=285"></script>
 </body>
 </html>

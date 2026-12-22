@@ -63,4 +63,17 @@ async function contrato(dados, usuario) {
   return visao(usuario);
 }
 
-module.exports = { visao, contrato };
+// CTA HUB › Contratos (somente leitura): supervisores visíveis para quem consulta e os contratos de cada um.
+// Reaproveita os contratos do CTA Team (nada é cadastrado em dobro); quem edita continua sendo a Estrutura Operacional.
+async function contratosHub(usuario) {
+  const v = await visao(usuario), nome = new Map(v.pessoas.map(p => [k(p.usuario), p.nome]));
+  const donos = new Set(v.contratos.map(c => k(c.supervisor)));
+  const sups = v.pessoas.filter(p => p.nivel === 'supervisor' || donos.has(k(p.usuario)));
+  const contratos = v.contratos.map(c => ({ id: c.id, nome: c.nome, cliente: c.cliente || '', local: c.local || '', supervisor: c.supervisor, obs: c.obs || '',
+    tecnicos: (c.tecnicos || []).map(t => ({ usuario: t, nome: nome.get(k(t)) || t })), atualizadoPor: nome.get(k(c.atualizadoPor)) || c.atualizadoPor || '', atualizadoEm: c.atualizadoEm || '' }));
+  const supervisores = sups.map(p => ({ usuario: p.usuario, nome: p.nome, celular: p.celular, qtd: contratos.filter(c => k(c.supervisor) === k(p.usuario)).length }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  return { supervisores, contratos };
+}
+
+module.exports = { visao, contrato, contratosHub };

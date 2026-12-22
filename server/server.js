@@ -371,8 +371,8 @@ const servidor = http.createServer(async (req, res) => {
 
       // ----- Painel do CTA HUB (Visão geral e Implantação): acesso por sub-aba e por projeto -----
       if (rota.startsWith('/api/implantacoes')) {
-        const verGeral = auth.podeAbaHub(usuario, 'visao'), verImpl = auth.podeAbaHub(usuario, 'impl');
-        if (!verGeral && !verImpl) return enviar(res, 403, { erro: 'Você ainda não tem acesso ao Painel do CTA HUB. Peça a liberação ao administrador.' });
+        const verGeral = auth.podeAbaHub(usuario, 'visao'), verImpl = auth.podeAbaHub(usuario, 'impl'), verContr = auth.podeAbaHub(usuario, 'contratos');
+        if (!verGeral && !verImpl && !verContr) return enviar(res, 403, { erro: 'Você ainda não tem acesso ao Painel do CTA HUB. Peça a liberação ao administrador.' });
         const exigirProjeto = id => { if (!auth.podeProjetoImpl(usuario, id)) throw Object.assign(new Error('Você não tem acesso a este projeto.'), { status: 403 }); };
         try {
           if (rota === '/api/implantacoes' && req.method === 'GET') {
@@ -381,7 +381,7 @@ const servidor = http.createServer(async (req, res) => {
             try { const nomes = new Map((await auth.listarPublico()).map(u => [String(u.usuario).toLowerCase(), u.nome || u.usuario]));
               for (const p of lista) { const k = String(p.atualizado_por || '').toLowerCase(); if (k && k !== 'sistema') p.atualizado_nome = nomes.get(k) || p.atualizado_por; } } catch {}
             return enviar(res, 200, { projetos: lista, persistente: implantacao.persistente(),
-              abas: { geral: verGeral, impl: verImpl }, criar: auth.todosProjetosImpl(usuario) && !auth.leituraHub(usuario), leitura: auth.leituraHub(usuario), admin: usuario.papel === 'admin' });
+              abas: { geral: verGeral, impl: verImpl, contratos: verContr }, criar: auth.todosProjetosImpl(usuario) && !auth.leituraHub(usuario), leitura: auth.leituraHub(usuario), admin: usuario.papel === 'admin' });
           }
           if (rota === '/api/implantacoes' && req.method === 'POST') {
             if (auth.leituraHub(usuario)) return enviar(res, 403, { erro: 'No CTA HUB, só Supervisor ou acima pode criar ou alterar arquivos.' });
@@ -546,6 +546,10 @@ const servidor = http.createServer(async (req, res) => {
         const pend = await avisos.pendentes(usuario).catch(() => ({ porModulo: {}, itens: [] }));
         for (const p of lista) if (pend.porModulo[p.chave]) p.aviso = pend.porModulo[p.chave];
         return enviar(res, 200, { avisos: pend.itens, projetos: lista, hub: auth.podeHub(usuario), abasHub: { geral: auth.podeAbaHub(usuario, 'visao'), impl: auth.podeAbaHub(usuario, 'impl') } });
+      }
+      if (rota === '/api/hub/contratos' && req.method === 'GET') {
+        if (!auth.podeAbaHub(usuario, 'contratos')) return enviar(res, 403, { erro: 'Você ainda não tem acesso à aba Contratos do CTA HUB. Peça a liberação ao administrador.' });
+        return enviar(res, 200, await team.contratosHub(usuario));
       }
       if (rota === '/api/hub/abrir' && req.method === 'POST') {
         const { chave } = await lerJson(req, 1000);
