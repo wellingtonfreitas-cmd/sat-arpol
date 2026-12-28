@@ -2228,3 +2228,4 @@ html.tema-claro .tst-curso { background: #fff; }
 .et-aviso { color: #9a5b00; background: #fff6e0; border-radius: 8px; padding: 6px 8px; } .et-msg { color: #0a6b3a; font-weight: 600; }
 .et-acoes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; } .et-acoes button, .et-form button, .et-cand { border: 1px solid #c8d6e8; background: #f4f8fc; border-radius: 8px; padding: 7px 10px; font: inherit; cursor: pointer; }
 .et-cand { display: block; width: 100%; text-align: left; margin: 4px 0; } .et-form { display: grid; gap: 6px; margin-top: 8px; } .et-form input, .et-form select { padding: 7px; border: 1px solid #c8d6e8; border-radius: 6px; font: inherit; }
+.canto-menu button.perigo { color: #d64545; }

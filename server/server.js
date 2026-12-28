@@ -631,7 +631,7 @@ const servidor = http.createServer(async (req, res) => {
           catch (e) { return enviar(res, 400, { erro: e.message }); }
         }
         if (rota === '/api/moderador/projetos/apagar' && req.method === 'POST') {
-          try { await projetos.apagar((await lerJson(req, 2000)).chave); return enviar(res, 200, { ok: true }); }
+          try { await projetos.apagar((await lerJson(req, 2000)).chave, usuario); return enviar(res, 200, { ok: true }); }
           catch (e) { return enviar(res, 400, { erro: e.message }); }
         }
         if (rota === '/api/moderador/recarregar' && req.method === 'POST') return enviar(res, 200, { base: await base.carregar() });

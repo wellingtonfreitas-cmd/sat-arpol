@@ -66,7 +66,12 @@ async function ativarUmaVez(linhas, chave, marcaChave) {
   } catch (e) { console.warn(`[hub] não consegui ativar ${chave}:`, e.message); }
 }
 
-async function todos() {
+// Módulos excluídos pelo dono: a lista fica guardada para o módulo padrão não voltar sozinho
+let lojaExcl = null;
+const excluidas = async () => { lojaExcl = lojaExcl || require('./perfis').criarLoja('projetos-excluidos', () => ({ chaves: [] })); return new Set((await lojaExcl.ler()).chaves || []); };
+async function todos() { const fora = await excluidas(); return (await todosBruto()).filter(p => !fora.has(p.chave)); }
+
+async function todosBruto() {
   if (tabelaOk) {
     try {
       let linhas = await db.selecionar('projetos', 'select=*&order=ordem.asc,criado_em.asc');
@@ -105,7 +110,8 @@ async function listar(usuario) {
     return { ...p, app: temApp(p.chave), liberado: usuario.modulos.includes('*') || usuario.modulos.includes(p.chave) };
   });
   // oculto e "só login Administrador" aparecem apenas para o dono; qualquer outra conta não vê, nem outro CTA Administrador
-  return ehDono(usuario) ? lista : lista.filter(p => p.status !== 'oculto' && !SO_DONO.has(p.chave));
+  const vis = ehDono(usuario) ? lista : lista.filter(p => p.status !== 'oculto' && !SO_DONO.has(p.chave));
+  return vis.map(p => ({ ...p, podeExcluir: ehDono(usuario) && p.chave !== PROTEGIDO }));
 }
 
 function chaveDe(nome) {
@@ -140,20 +146,26 @@ async function salvar(dados, autor) {
   return p;
 }
 
-async function apagar(chave) {
+// Só o login Administrador (dono) exclui módulo. O CyberBot fica protegido. Módulo padrão excluído não volta sozinho.
+const PROTEGIDO = 'cyberbot';
+async function apagar(chave, usuario) {
+  if (!ehDono(usuario)) throw new Error('Somente o login Administrador pode excluir módulos.');
+  if (chave === PROTEGIDO) throw new Error('O CTA CyberBot não pode ser excluído.');
   const p = (await todos()).find(x => x.chave === chave);
-  if (!p) throw new Error('Projeto não encontrado.');
-  if (p.fixo) throw new Error('Os módulos principais não podem ser apagados (dá para ocultar).');
-  if (tabelaOk) await db.apagar('projetos', `chave=eq.${db.q(chave)}`);
+  if (!p) throw new Error('Módulo não encontrado.');
+  if (PADRAO.some(x => x.chave === chave)) { await excluidas(); await lojaExcl.alterar(d => { d.chaves = [...new Set([...(d.chaves || []), chave])]; }); }
+  if (tabelaOk) { try { await db.apagar('projetos', `chave=eq.${db.q(chave)}`); } catch (e) { console.warn('[hub] não consegui apagar a linha do módulo:', e.message); } }
   else memoria = memoria.filter(x => x.chave !== chave);
+  console.log(`[hub] módulo ${chave} excluído por ${usuario.usuario}`);
 }
 
 // Módulo oculto (ex.: CTA ARInspec em desenvolvimento) só abre para o moderador, mesmo que alguém tenha a chave no cadastro.
 async function podeAbrirOculto(usuario, chave) {
+  if ((await excluidas()).has(chave)) return false;
   if (ehDono(usuario)) return true;
   if (SO_DONO.has(chave)) return false;
   const p = (await todos()).find(x => x.chave === chave);
   return !p || p.status !== 'oculto';
 }
 
-module.exports = { podeAbrirOculto, listar, salvar, apagar, persistente: () => tabelaOk };
+module.exports = { ehDono, podeAbrirOculto, listar, salvar, apagar, persistente: () => tabelaOk };
