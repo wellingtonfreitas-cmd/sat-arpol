@@ -812,6 +812,11 @@ const servidor = http.createServer(async (req, res) => {
           const curta = String(mensagem).trim().split(/\s+/).length <= 6;
           const r = await require('./lib/consultaCta').consultar(curta && anterior ? `${mensagem} ${anterior}` : mensagem, usuario).then(x => x.resultado).catch(() => null);
           if (r && typeof r === 'object' && (r.resultados || []).length) dadosCta = r;
+          // referências cruzadas: outros contratos/projetos com o mesmo equipamento ou que já tiveram problema parecido
+          try {
+            const ref = await require('./lib/referencias').buscar(curta && anterior ? `${mensagem} ${anterior}` : mensagem, usuario);
+            if (ref) { dadosCta = dadosCta || { pergunta: String(mensagem).slice(0, 400), resultados: [] }; dadosCta.resultados.push(ref); }
+          } catch (e) { console.warn('[CTA] referências:', e.message); }
         }
         // Base HVAC (kb_*): "teste base" (só admin), RE 9/2003 revogada, ficha de modelo, e pergunta técnica sem nada na base responde que não encontrou
         const kbHvac = require('./lib/kbHvac');

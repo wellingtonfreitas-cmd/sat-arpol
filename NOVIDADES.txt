@@ -1,3 +1,3 @@
-CTA V.298
+CTA V.299
 
-Base do bot: guia de bactérias e controle de infecção em obras hospitalares (ICRA)
+Bot cita contratos e projetos que têm o mesmo equipamento ou já tiveram problema parecido

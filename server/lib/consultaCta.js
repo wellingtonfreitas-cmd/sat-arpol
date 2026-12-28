@@ -258,4 +258,4 @@ async function pessoasDe(t, ts, usuario, saida) {
   saida.resultados.push({ fonte: 'Cadastro de pessoas do CTA', itens: hit.map(u => ({ nome: u.nome || u.usuario, nivel: perfis.ROTULO[u.nivel] || u.nivel, celular: veCel ? (u.celular || undefined) : undefined })) });
 }
 
-module.exports = { consultar, pavimentoDe, vocabulario, acharProjeto, parecido };
+module.exports = { consultar, pavimentoDe, vocabulario, acharProjeto, parecido, termos, sa, curto, pendencias };
