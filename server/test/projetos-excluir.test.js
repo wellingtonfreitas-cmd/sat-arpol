@@ -33,3 +33,13 @@ test('módulo criado pelo dono pode ser excluído', async () => {
   await projetos.apagar(p.chave, dono);
   assert.ok(!(await projetos.listar(dono)).some(x => x.chave === p.chave));
 });
+
+test('ocultar e reexibir: só o login Administrador; oculto some para os outros', async () => {
+  await assert.rejects(() => projetos.ocultar('screen', true, outroAdmin), /Somente o login Administrador/);
+  await assert.rejects(() => projetos.ocultar('cyberbot', true, dono), /CyberBot/);
+  await projetos.ocultar('screen', true, dono);
+  assert.equal((await projetos.listar(dono)).find(p => p.chave === 'screen').status, 'oculto');
+  assert.ok(!(await projetos.listar(outroAdmin)).some(p => p.chave === 'screen'));
+  await projetos.ocultar('screen', false, dono);
+  assert.ok((await projetos.listar(outroAdmin)).some(p => p.chave === 'screen'));
+});

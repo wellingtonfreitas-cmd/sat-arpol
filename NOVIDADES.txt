@@ -1,3 +1,3 @@
-CTA V.291
+CTA V.292
 
-Só o login Administrador pode excluir módulo, pelo canto do cartão no HUB
+Só o login Administrador pode ocultar e reexibir módulo pelo canto do cartão

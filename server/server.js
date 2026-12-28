@@ -630,6 +630,10 @@ const servidor = http.createServer(async (req, res) => {
           try { return enviar(res, 200, { ok: true, projeto: await projetos.salvar(await lerJson(req, 5000), usuario.usuario), persistente: projetos.persistente() }); }
           catch (e) { return enviar(res, 400, { erro: e.message }); }
         }
+        if (rota === '/api/moderador/projetos/ocultar' && req.method === 'POST') {
+          try { const b = await lerJson(req, 2000); await projetos.ocultar(String(b.chave || ''), !!b.ocultar, usuario); return enviar(res, 200, { ok: true }); }
+          catch (e) { return enviar(res, 400, { erro: e.message }); }
+        }
         if (rota === '/api/moderador/projetos/apagar' && req.method === 'POST') {
           try { await projetos.apagar((await lerJson(req, 2000)).chave, usuario); return enviar(res, 200, { ok: true }); }
           catch (e) { return enviar(res, 400, { erro: e.message }); }

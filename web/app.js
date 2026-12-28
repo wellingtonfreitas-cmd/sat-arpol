@@ -2282,16 +2282,23 @@
   function menuCanto(ch, ancora) {
     const m = $('#canto-menu'), r = ancora.getBoundingClientRect();
     m.innerHTML = `<button type="button" data-cm="fav">${ehFav(ch) ? '☆ Tirar dos favoritos' : '★ Favoritar (destaque no topo)'}</button>
-      <button type="button" data-cm="mover">✋ Mudar de lugar</button>${(projetosHub.find(p => p.chave === ch) || {}).podeExcluir ? '<button type="button" data-cm="excluir" class="perigo">🗑️ Excluir módulo</button>' : ''}`;
-    m.style.top = Math.min(window.innerHeight - 150, r.bottom + 6) + 'px';
+      <button type="button" data-cm="mover">✋ Mudar de lugar</button>${(projetosHub.find(p => p.chave === ch) || {}).podeExcluir ? `<button type="button" data-cm="ocultar">${(projetosHub.find(p => p.chave === ch) || {}).status === 'oculto' ? '👁️ Reexibir módulo' : '🙈 Ocultar módulo'}</button><button type="button" data-cm="excluir" class="perigo">🗑️ Excluir módulo</button>` : ''}`;
+    m.style.top = Math.min(window.innerHeight - 190, r.bottom + 6) + 'px';
     m.style.left = Math.max(8, Math.min(window.innerWidth - 250, r.right - 240)) + 'px';
     m.dataset.ch = ch; m.classList.remove('oculto');
   }
   $('#canto-menu').addEventListener('click', e => {
     const b = e.target.closest('[data-cm]'); const m = $('#canto-menu'); if (!b) return;
     m.classList.add('oculto');
-    if (b.dataset.cm === 'fav') alternarFav(m.dataset.ch); else if (b.dataset.cm === 'excluir') excluirModulo(m.dataset.ch); else alternarLayout();
+    if (b.dataset.cm === 'fav') alternarFav(m.dataset.ch); else if (b.dataset.cm === 'excluir') excluirModulo(m.dataset.ch); else if (b.dataset.cm === 'ocultar') ocultarModulo(m.dataset.ch); else alternarLayout();
   });
+  async function ocultarModulo(ch) {
+    const p = projetosHub.find(x => x.chave === ch); if (!p || !p.podeExcluir) return;
+    const ocultar = p.status !== 'oculto';
+    try { await api('/api/moderador/projetos/ocultar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chave: ch, ocultar }) });
+      $('#hub-msg').textContent = ocultar ? `Módulo "${p.nome}" oculto: só você vê o cartão.` : `Módulo "${p.nome}" visível de novo.`; carregarHub(); }
+    catch (err) { $('#hub-msg').textContent = err.message; }
+  }
   async function excluirModulo(ch) {
     const p = projetosHub.find(x => x.chave === ch); if (!p || !p.podeExcluir) return;
     if (!confirm(`Excluir o módulo "${p.nome}" do CTA HUB?\n\nO cartão some para todos. Os dados do módulo não são apagados.`)) return;

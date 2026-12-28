@@ -168,4 +168,13 @@ async function podeAbrirOculto(usuario, chave) {
   return !p || p.status !== 'oculto';
 }
 
-module.exports = { ehDono, podeAbrirOculto, listar, salvar, apagar, persistente: () => tabelaOk };
+// Ocultar/reexibir: só o login Administrador. Oculto = só o dono vê o cartão (os dados continuam intactos).
+async function ocultar(chave, ocultar, usuario) {
+  if (!ehDono(usuario)) throw new Error('Somente o login Administrador pode ocultar módulos.');
+  if (chave === PROTEGIDO) throw new Error('O CTA CyberBot não pode ser ocultado.');
+  const p = (await todos()).find(x => x.chave === chave);
+  if (!p) throw new Error('Módulo não encontrado.');
+  return salvar({ chave, nome: p.nome, status: ocultar ? 'oculto' : 'ativo' }, usuario.usuario);
+}
+
+module.exports = { ehDono, ocultar, podeAbrirOculto, listar, salvar, apagar, persistente: () => tabelaOk };
