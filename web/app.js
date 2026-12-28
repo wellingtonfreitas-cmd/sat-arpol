@@ -2080,7 +2080,7 @@
   async function carregarCasos() {
     const box = $('#lista-casos'); box.innerHTML = '<div class="vazio">Carregando…</div>';
     try {
-      const { casos } = await api('/api/moderador/casos');
+      const { casos, automaticos = [] } = await api('/api/moderador/casos');
       $('#selo-casos').textContent = casos.length; $('#selo-casos').classList.toggle('oculto', !casos.length);
       box.innerHTML = casos.length ? '' : '<div class="vazio">Nenhum caso aguardando aprovação.</div>';
       for (const c of casos) {
@@ -2095,6 +2095,21 @@
           catch (e) { b.disabled = false; msgMod(e.message, true); }
         }));
         box.appendChild(d);
+      }
+      if (automaticos.length) {
+        const t = document.createElement('div'); t.className = 'vazio'; t.innerHTML = '<b>🤖 Gravados sozinhos pelo bot (últimos 20)</b> — já valem na base; revogue o que estiver errado.'; box.appendChild(t);
+        for (const c of automaticos) {
+          const d = document.createElement('div'); d.className = 'caso-card';
+          d.innerHTML = `<div><b>${esc([c.marca, c.modelo, c.equipamento].filter(Boolean).join(' · ') || 'Equipamento não informado')}</b> — relato de ${esc(c.usuario || '')}</div>
+            <div><b>Problema:</b> ${esc(c.problema)}</div><div><b>Causa:</b> ${esc(c.causa || '—')}</div><div><b>Solução:</b> ${esc(c.solucao)}</div>
+            <div class="acoes"><button class="btn-mini">↩ Revogar</button></div>`;
+          d.querySelector('button').addEventListener('click', async ev => {
+            ev.target.disabled = true;
+            try { await api('/api/moderador/casos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: c.id, acao: 'revogar' }) }); msgMod('Caso revogado: saiu da base.'); carregarCasos(); }
+            catch (e) { ev.target.disabled = false; msgMod(e.message, true); }
+          });
+          box.appendChild(d);
+        }
       }
     } catch (e) { box.innerHTML = ''; msgMod(e.message, true); }
   }

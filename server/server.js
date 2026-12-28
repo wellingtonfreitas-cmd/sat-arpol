@@ -38,6 +38,7 @@ const atualizacao = require('./lib/atualizacao');
 const { responder } = require('./lib/ia');
 const { transcrever, sintetizar } = require('./lib/voz');
 const tempoReal = require('./lib/tempoReal');
+const aprendizado = require('./lib/aprendizado');
 const baseDados = require('./lib/baseDados');
 const db = require('./lib/db');
 const nuvem = require('./lib/nuvem');
@@ -760,14 +761,18 @@ const servidor = http.createServer(async (req, res) => {
         }
         if (rota === '/api/moderador/casos' && req.method === 'GET') {
           if (!db.ativo) return semBanco();
-          return enviar(res, 200, { casos: await db.selecionar('casos', 'select=*&status=eq.pendente&order=criado_em.asc&limit=100') });
+          const automaticos = await db.selecionar('casos', `select=*&status=eq.aprovado&revisado_por=like.${encodeURIComponent('CyberBot*')}&order=criado_em.desc&limit=20`).catch(() => []);
+          return enviar(res, 200, { casos: await db.selecionar('casos', 'select=*&status=eq.pendente&order=criado_em.asc&limit=100'), automaticos });
         }
         if (rota === '/api/moderador/casos' && req.method === 'POST') {
           if (!db.ativo) return semBanco();
           const { id, acao } = await lerJson(req, 2000);
           const [caso] = await db.selecionar('casos', `select=*&id=eq.${db.q(id)}`);
           if (!caso) return enviar(res, 404, { erro: 'Caso não encontrado.' });
-          if (acao === 'aprovar') await baseDados.aprovarCaso(caso, usuario.usuario);
+          if (acao === 'revogar') {   // desfaz um caso que o bot gravou sozinho: sai da base e fica como rejeitado
+            if (caso.documento_id) { await db.apagar('documentos', `id=eq.${db.q(caso.documento_id)}`); }
+            await db.atualizar('casos', `id=eq.${db.q(id)}`, { status: 'rejeitado', revisado_por: usuario.usuario, revisado_em: new Date().toISOString() });
+          } else if (acao === 'aprovar') await baseDados.aprovarCaso(caso, usuario.usuario);
           else await db.atualizar('casos', `id=eq.${db.q(id)}`, { status: 'rejeitado', revisado_por: usuario.usuario, revisado_em: new Date().toISOString() });
           return enviar(res, 200, { ok: true });
         }
@@ -864,6 +869,10 @@ const servidor = http.createServer(async (req, res) => {
           { usuario: usuario.usuario, papel: 'user', texto: mensagem, canal: canal === 'voz' ? 'voz' : 'texto', plataforma, fontes: null },   // mesmas chaves nas duas linhas (o banco recusa lote com chaves diferentes)
           { usuario: usuario.usuario, papel: 'assistant', texto, canal: canal === 'voz' ? 'voz' : 'texto', plataforma, fontes },
         ]);
+        // aprendizado: se o técnico contou um problema resolvido, o bot valida e grava (ou manda para o moderador) em segundo plano
+        aprendizado.aprender({ usuario: usuario.usuario, mensagem, historico, trechos })
+          .then(r => { if (r.acao !== 'descartado') console.log(`[CTA] aprendizado: ${r.acao} · ${usuario.usuario}`); })
+          .catch(e => console.warn('[CTA] aprendizado falhou:', ocultarSegredos(e.message)));
         return enviar(res, 200, { resposta: texto, videos, assistir, fontes, idMensagem: reg?.[1]?.id || null, ficha: fichaNova || '', confianca });
       }
 
