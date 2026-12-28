@@ -33,7 +33,8 @@ async function conta() {
 
 // prioridade de cada uso; o primeiro que a conta tiver é o escolhido
 const PREFERE = {
-  texto: [/^gemini-3[.\d]*-flash(-preview)?$/, /^gemini-3[.\d]*-flash/, /^gemini-2\.5-flash$/, /^gemini-2\.5-flash/, /^gemini-.*flash/],
+  // estável primeiro: modelos novos (3.x, preview) podem ficar pendurados sem responder; eles entram como reserva
+  texto: [/^gemini-2\.5-flash$/, /^gemini-3[.\d]*-flash$/, /^gemini-flash-latest$/, /^gemini-2\.0-flash$/, /^gemini-3[.\d]*-flash/, /^gemini-2\.5-flash/, /^gemini-.*flash/],
   voz: [/^gemini-3[.\d]*-flash-live/, /live/, /native-audio/],
   fala: [/flash.*tts/, /tts/],
   vetor: [/^gemini-embedding-001$/, /embedding/],
@@ -52,37 +53,55 @@ async function modelo(uso) {
 
 const espera = pausa;   // setTimeout dentro de uma Promise (lib/pausa.js)
 const ESGOTADO = new Map(), LOG429 = {};
-// modelos de texto em ordem: o escolhido e, se a cota dele acabar, os estáveis (cada um tem cota própria no Google)
+// modelos de texto em ordem: o último que funcionou, o escolhido e os demais Flash que a conta enxerga (cada um tem cota própria).
+// Só entram modelos da lista da conta que aceitam generateContent; modelo que deu 404 ou ficou pendurado fica de lado por um tempo.
+const BOM = { texto: '' };
 async function modelosTexto() {
   const pref = await modelo('texto');
-  // reservas: só as que a conta tem de verdade (um modelo que não existe devolve 404 e escondia o motivo real)
-  let tem = null; try { tem = new Set((await conta()).modelos.map(m => m.nome)); } catch {}
-  const reservas = [PADRAO.texto, 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(m => !tem || !tem.size || tem.has(m));
-  const lista = [...new Set([pref, ...reservas])];
+  let c = null; try { c = await conta(); } catch {}
+  const validos = c && c.modelos.length ? c.modelos.filter(m => /^gemini-/.test(m.nome) && (m.metodos || []).includes('generateContent') && !/(tts|live|image|audio|embedding|vision|thinking-exp|robotics|computer-use)/.test(m.nome)) : [];
+  let lista;
+  if (validos.length) {
+    const nomes = validos.map(m => m.nome), ordem = [];
+    for (const rx of PREFERE.texto) for (const n of nomes.filter(x => rx.test(x) && !/lite/.test(x)).sort().reverse()) ordem.push(n);
+    for (const n of nomes.filter(x => /flash-lite/.test(x)).sort().reverse()) ordem.push(n);
+    ordem.push(...nomes.filter(x => !ordem.includes(x)).sort().reverse());   // último recurso: qualquer Gemini de texto que a chave tenha
+    lista = [...new Set([BOM.texto, process.env[FIXO.texto] || process.env.GEMINI_MODEL ? pref : '', ...ordem].filter(m => m && nomes.includes(m)))];
+  } else if (c && c.modelos.length) lista = [];   // a lista da chave existe e não tem modelo de texto utilizável
+  else lista = [...new Set([pref, PADRAO.texto, 'gemini-2.0-flash', 'gemini-flash-latest'])];   // chave sem lista (Vertex express): usa os nomes conhecidos
   const livres = lista.filter(m => !(ESGOTADO.get(m) > Date.now()));
-  return livres.length ? livres : lista;
+  return (livres.length ? livres : lista).slice(0, 4);
 }
 // de vários erros (um por modelo), devolve o que explica de verdade: limite de cota (429) vem antes de "modelo não encontrado"
 function erroPrincipal(erros) {
   const lim = erros.filter(e => e.limite && e.status === 429);
   if (lim.length) return Object.assign(lim[0], { diaria: lim.every(e => e.diaria) });
-  return erros.find(e => e.status === 503) || erros[erros.length - 1];
+  return erros.find(e => e.status === 503) || erros[erros.length - 1] || new Error('nenhum modelo de texto válido na lista desta chave do Google.');
 }
 const LIMITE = { ate: 0 };   // depois de um 429, as escutas de "bot ativar" esperam 30 s antes de chamar de novo
-async function chamar(model, metodo, corpo, tentativas = 1) {
+async function chamar(model, metodo, corpo, tentativas = 1, tempo = 0) {
   for (let i = 1; ; i++) {
-    try { return await chamarUma(model, metodo, corpo); }
+    try { return await chamarUma(model, metodo, corpo, tempo); }
     catch (e) { if (!e.limite || i >= tentativas) throw e; await espera(Math.min(60000, 8000 * 2 ** (i - 1))); }   // 8 s, 16 s, 32 s, 60 s…
   }
 }
-async function chamarUma(model, metodo, corpo) {
+async function chamarUma(model, metodo, corpo, tempo = 0) {
   const c = await conta();
   const url = c.tipo === 'gl' ? `${GL}/models/${model}:${metodo}` : `${VX}/${model}:${metodo}?key=${encodeURIComponent(chave())}`;
   await antesDaApi('google');   // pausa antes da chamada, para respeitar o limite por minuto
-  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...(c.tipo === 'gl' ? { 'x-goog-api-key': chave() } : {}) }, body: JSON.stringify(corpo) });
-  const txt = await r.text();
+  let r, txt;
+  try {
+    r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...(c.tipo === 'gl' ? { 'x-goog-api-key': chave() } : {}) }, body: JSON.stringify(corpo), ...(tempo ? { signal: AbortSignal.timeout(tempo) } : {}) });
+    txt = await r.text();
+  } catch (e) {
+    if (!tempo || !/abort|timeout/i.test(`${e.name} ${e.message}`)) throw e;
+    ESGOTADO.set(model, Date.now() + 5 * 60000);   // modelo pendurado: as próximas perguntas vão direto para o seguinte
+    console.warn(`[CTA] Google ${model} não respondeu em ${Math.round(tempo / 1000)} s: deixando de lado por 5 min`);
+    throw Object.assign(new Error(`Google (${model}) não respondeu em ${Math.round(tempo / 1000)} s`), { status: 504, limite: true, semResposta: true });
+  }
   if (!r.ok) {
     let m = '', det = ''; try { const e = JSON.parse(txt).error; m = e.status || e.message; det = String(e.message || ''); } catch {}
+    if (r.status === 404) ESGOTADO.set(model, Date.now() + 60 * 60000);   // modelo que a chave não alcança: não tenta de novo por 1 h
     if (r.status === 401 || r.status === 403) throw new Error(`a chave do Google foi recusada (${r.status} ${m}). Confira a GOOGLE_API_KEY e se a API Gemini/Vertex está ativada no projeto.`);
     if (r.status === 429) {
       LIMITE.ate = Date.now() + 30000;
@@ -109,14 +128,15 @@ async function gerarTexto(opc) {
   }
   throw erroPrincipal(erros);
 }
-async function gerarTextoCom(model, { sistema = '', usuario = '', json = false, maxTokens }, tent = 1) {
+async function gerarTextoCom(model, { sistema = '', usuario = '', json = false, maxTokens, tempo = 0 }, tent = 1) {
   const j = await chamar(model, 'generateContent', {
     ...(sistema ? { systemInstruction: { parts: [{ text: sistema }] } } : {}),
     contents: [{ role: 'user', parts: [{ text: usuario }] }],
     generationConfig: { ...(json ? { responseMimeType: 'application/json' } : {}), ...(maxTokens ? { maxOutputTokens: maxTokens } : {}) },
-  }, tent);
+  }, tent, tempo);
   const c = (j.candidates || [])[0] || {};
   if (c.finishReason === 'MAX_TOKENS') throw new Error('a resposta da IA ficou grande demais; peça algo menor ou divida o arquivo.');
+  BOM.texto = model;
   return { texto: textoDe(j), modelo: model };
 }
 
@@ -144,7 +164,7 @@ async function conversar({ sistema = '', mensagens = [], maxTokens, json = false
   let j, model; const erros = [];
   for (const [i, m] of lista.entries()) {
     model = m;
-    try { j = await chamar(m, 'generateContent', corpo(m), i === lista.length - 1 ? 2 : 1); break; }
+    try { j = await chamar(m, 'generateContent', corpo(m), i === lista.length - 1 ? 2 : 1, Number(process.env.GOOGLE_TEMPO_MS) || (buscaWeb ? 30000 : 20000)); BOM.texto = m; break; }
     catch (e) {
       // sem a busca na internet (não liberada): tenta de novo sem ela
       if (buscaWeb && e.status === 400) return conversar({ sistema, mensagens, maxTokens, json });
@@ -272,7 +292,16 @@ async function diagnostico() {
   const c = await conta();
   const res = { tipo: c.tipo === 'gl' ? 'Gemini API (AI Studio)' : 'Vertex AI (modo express)', erroLista: c.erroGl || '', modelos: {} };
   for (const u of ['texto', 'voz', 'fala', 'vetor']) res.modelos[u] = await modelo(u);
-  try { res.teste = (await gerarTexto({ usuario: 'Responda só: ok' })).texto.trim().slice(0, 20); } catch (e) { res.erroTeste = e.message; }
+  ESGOTADO.clear();
+  const lista = await modelosTexto(); res.candidatos = [];
+  if (!lista.length) res.erroTeste = 'nenhum modelo de texto válido na lista desta chave';
+  await Promise.all(lista.map(async m => {
+    const t0 = Date.now();
+    try { const r = await gerarTextoCom(m, { usuario: 'Responda só: ok', tempo: 20000 }); res.candidatos.push({ modelo: m, ok: true, ms: Date.now() - t0, texto: r.texto.trim().slice(0, 12) }); }
+    catch (e) { res.candidatos.push({ modelo: m, ok: false, ms: Date.now() - t0, erro: String(e.message).slice(0, 160) }); }
+  }));
+  res.candidatos.sort((a, b) => lista.indexOf(a.modelo) - lista.indexOf(b.modelo));
+  const bom = res.candidatos.find(x => x.ok); if (bom) { res.teste = bom.texto; BOM.texto = bom.modelo; } else if (!res.erroTeste) res.erroTeste = 'nenhum dos modelos respondeu (veja a lista abaixo)';
   return res;
 }
 

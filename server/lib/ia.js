@@ -172,7 +172,7 @@ function montarContexto(trechos, videos) {
 // Provedor de texto do CyberBot: Gemini (cota gratuita) primeiro e Anthropic como reserva; a ordem muda por IA_PROVEDOR_PRINCIPAL (gemini | anthropic) no Render
 const USO_IA = { gemini: 0, anthropic: 0, base: 0, falhas: 0 };
 const comTempo = (promessa, nome) => {
-  const max = Number(process.env.IA_TEMPO_MAX_MS) || 60000; let t;
+  const max = Number(process.env.IA_TEMPO_MAX_MS) || 90000; let t;
   return Promise.race([promessa, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('o serviço de IA está instável agora (demorou demais para responder).')), max); })]).finally(() => clearTimeout(t));
 };
 async function responderUmaVez(args) {
@@ -356,7 +356,7 @@ async function testeIA() {
   L.push('Diagnóstico da IA de texto');
   L.push(`• Chave do Google no servidor: ${chave ? 'presente (tipo ' + (chave.startsWith('AIza') ? 'AI Studio "AIza…"' : chave.startsWith('AQ.') ? 'Vertex express "AQ."' : 'formato desconhecido') + ', ' + chave.length + ' caracteres)' : 'AUSENTE'}`);
   L.push(`• IA_PROVEDOR=${process.env.IA_PROVEDOR || '(não definida)'} → Gemini ${google.usar() ? 'em uso' : 'DESLIGADO por IA_PROVEDOR=openai ou sem chave'}`);
-  L.push(`• Ordem: principal ${String(process.env.IA_PROVEDOR_PRINCIPAL || 'gemini').toLowerCase()} · tempo máximo ${Number(process.env.IA_TEMPO_MAX_MS) || 60000} ms · busca na internet ${process.env.BUSCA_INTERNET === 'nao' ? 'desligada' : 'ligada'}`);
+  L.push(`• Ordem: principal ${String(process.env.IA_PROVEDOR_PRINCIPAL || 'gemini').toLowerCase()} · tempo máximo ${Number(process.env.IA_TEMPO_MAX_MS) || 90000} ms · busca na internet ${process.env.BUSCA_INTERNET === 'nao' ? 'desligada' : 'ligada'}`);
   L.push(`• Anthropic: ${process.env.ANTHROPIC_API_KEY ? 'chave presente (reserva)' : 'sem chave'}`);
   if (google.usar()) {
     try {
@@ -364,6 +364,7 @@ async function testeIA() {
       L.push(`• Tipo da chave: ${d.tipo}${d.erroLista ? ' · lista de modelos recusada: ' + limpa(d.erroLista) : ''}`);
       L.push(`• Modelos escolhidos: texto ${d.modelos.texto} · vetor ${d.modelos.vetor}`);
       L.push(`• Chamada mínima: ${d.teste ? 'OK ("' + limpa(d.teste) + '")' : 'FALHOU — ' + limpa(d.erroTeste)}`);
+      for (const m of d.candidatos || []) L.push(`   – ${m.modelo}: ${m.ok ? 'OK em ' + m.ms + ' ms' : 'FALHOU em ' + m.ms + ' ms — ' + limpa(m.erro)}`);
     } catch (e) { L.push('• Diagnóstico do Google falhou: ' + limpa(e.message)); }
     for (const web of [true, false]) {
       const t0 = Date.now();

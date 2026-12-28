@@ -1,3 +1,3 @@
-CTA V.295
+CTA V.296
 
-Comandos do administrador (teste ia, diagnostico ia, teste base) não abrem mais o cartão
+Gemini: só modelos válidos da chave, tempo limite por modelo e diagnóstico por modelo
