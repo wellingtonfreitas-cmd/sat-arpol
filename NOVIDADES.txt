@@ -1,3 +1,3 @@
-CTA V.294
+CTA V.295
 
-Diagnóstico da IA: comando 'teste ia' e motivo técnico da falha visível só para o administrador
+Comandos do administrador (teste ia, diagnostico ia, teste base) não abrem mais o cartão

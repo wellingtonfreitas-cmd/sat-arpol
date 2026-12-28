@@ -528,7 +528,9 @@
       ocupado = false; return;
     }
     // "mostra o crachá do João" ou só o nome de um colaborador: crachá ampliado na tela
-    if (/\b(?:crach[aá]|cart[aã]o de identifica)/i.test(texto) || texto.split(/\s+/).length <= 4 && !/[?]/.test(texto)) {
+    // comandos do administrador ("teste ia", "diagnostico base"…) passam direto para o servidor, sem virar busca de colaborador ("Teste" também é sobrenome)
+    const cmdAdmin = /^(?:teste|diagnostico)\s+(?:ia|base)$/.test(semAcento(texto).trim().replace(/[.!?\s]+$/, ''));
+    if (!cmdAdmin && (/\b(?:crach[aá]|cart[aã]o de identifica)/i.test(texto) || texto.split(/\s+/).length <= 4 && !/[?]/.test(texto))) {
       const lista = await pessoasCracha();
       const pedeCracha = /\b(?:crach[aá]|cart[aã]o de identifica)/i.test(texto), achou = acharColaborador(texto, lista);
       if (pedeCracha || achou.melhor) {

@@ -822,8 +822,8 @@ const servidor = http.createServer(async (req, res) => {
             { usuario: usuario.usuario, papel: 'assistant', texto, canal: canal === 'voz' ? 'voz' : 'texto', plataforma, fontes }]);
           return enviar(res, 200, { resposta: texto, videos: [], assistir: [], fontes, idMensagem: reg?.[1]?.id || null, ficha: typeof ficha === 'string' ? ficha.slice(0, 900) : '', confianca: 'com-fonte' });
         };
-        if (usuario.nivel === 'admin' && /^teste ia[.!?\s]*$/i.test(String(mensagem).trim())) return direto(await require('./lib/ia').testeIA(), ['Diagnóstico da IA']);
-        if (usuario.nivel === 'admin' && /^teste base[.!?\s]*$/i.test(String(mensagem).trim())) { const u = require('./lib/ia').USO_IA, g = require('./lib/google');
+        if (usuario.nivel === 'admin' && /^(?:teste|diagn[oó]stico) ia[.!?\s]*$/i.test(String(mensagem).trim())) return direto(await require('./lib/ia').testeIA(), ['Diagnóstico da IA']);
+        if (usuario.nivel === 'admin' && /^(?:teste|diagn[oó]stico) base[.!?\s]*$/i.test(String(mensagem).trim())) { const u = require('./lib/ia').USO_IA, g = require('./lib/google');
           return direto(await kbHvac.testeBase() + `\n\nIA de texto: principal ${String(process.env.IA_PROVEDOR_PRINCIPAL || 'gemini').toLowerCase()} (Gemini ${g.usar() ? 'configurado' : 'sem chave'} · Anthropic ${process.env.ANTHROPIC_API_KEY ? 'configurada' : 'sem chave'}). Desde que o servidor iniciou: Gemini ${u.gemini} · Anthropic ${u.anthropic} · só base ${u.base} · falhas ${u.falhas}.${require('./lib/ia').ULTIMOS_ERROS.length ? '\\n\\nÚltimos erros da IA: ' + require('./lib/ia').ULTIMOS_ERROS.slice(0, 3).map(x => `${x.provedor} ${x.status || ''} ${x.motivo}`.replace(/\\s+/g, ' ').slice(0, 220)).join(' | ') : ''}`, ['Base HVAC (kb_*)']); }
         const kb = await kbHvac.consultar(mensagem, anterior).catch(e => { console.warn('[CTA] base HVAC indisponível:', e.message); return { tecnica: false, hits: 0, fontes: [], contexto: '', direta: null }; });
         if (kb.direta) { kbHvac.registrar(usuario.usuario, mensagem, kb.fontes, true); return direto(kb.direta, kb.fontes); }
