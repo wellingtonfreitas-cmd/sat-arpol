@@ -43,6 +43,7 @@ const PADRAO = { rapido: 'gemini-2.5-flash-lite', texto: 'gemini-2.5-flash', voz
 const FIXO = { rapido: 'GOOGLE_MODELO_RAPIDO', texto: 'GOOGLE_MODELO_TEXTO', voz: 'GOOGLE_MODELO_VOZ', fala: 'GOOGLE_MODELO_FALA', vetor: 'GOOGLE_MODELO_VETOR' };
 async function modelo(uso) {
   if (process.env[FIXO[uso]]) return process.env[FIXO[uso]];
+  if (uso === 'texto' && process.env.GEMINI_MODEL) return process.env.GEMINI_MODEL.trim();
   const c = await conta();
   const nomes = c.modelos.map(m => m.nome).filter(n => uso === 'rapido' ? !/(tts|live|image|audio|embedding)/.test(n) : uso === 'texto' ? !/(lite|tts|live|image|audio|embedding|vision|thinking-exp)/.test(n) : true);
   for (const rx of PREFERE[uso]) { const n = nomes.filter(x => rx.test(x)).sort().reverse()[0]; if (n) return n; }

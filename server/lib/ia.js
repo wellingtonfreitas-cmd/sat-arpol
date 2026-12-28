@@ -169,10 +169,34 @@ function montarContexto(trechos, videos) {
   return `TRECHOS DOS MANUAIS:\n${t}\n\nVÍDEOS DISPONÍVEIS:\n${v}`;
 }
 
-async function responderUmaVez({ historico, pergunta, trechos, videos, voz, nome, dadosCta, tela, ficha, equipamento, calculos, imagem, baseHvac }) {
+// Provedor de texto do CyberBot: Gemini (cota gratuita) primeiro e Anthropic como reserva; a ordem muda por IA_PROVEDOR_PRINCIPAL (gemini | anthropic) no Render
+const USO_IA = { gemini: 0, anthropic: 0, base: 0, falhas: 0 };
+const comTempo = (promessa, nome) => {
+  const max = Number(process.env.IA_TEMPO_MAX_MS) || 60000; let t;
+  return Promise.race([promessa, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('o serviço de IA está instável agora (demorou demais para responder).')), max); })]).finally(() => clearTimeout(t));
+};
+async function responderUmaVez(args) {
+  const google = require('./google');
+  const tem = { gemini: google.usar(), anthropic: !!process.env.ANTHROPIC_API_KEY };
+  if (!tem.gemini && !tem.anthropic) throw new Error('A IA não está configurada no servidor.');
+  const ordem = (String(process.env.IA_PROVEDOR_PRINCIPAL || 'gemini').toLowerCase() === 'anthropic' ? ['anthropic', 'gemini'] : ['gemini', 'anthropic']).filter(p => tem[p]);
+  let primeiro;
+  for (const p of ordem) {
+    try {
+      const r = await comTempo(responderUmaVezCom(args, p), p);
+      USO_IA[p]++; console.log(`[CTA] IA: respondeu ${p} (acumulado: gemini ${USO_IA.gemini} · anthropic ${USO_IA.anthropic} · só base ${USO_IA.base})`);
+      return r;
+    } catch (e) {
+      primeiro = primeiro || e; USO_IA.falhas++;
+      console.warn(`[CTA] IA: ${p} falhou${e.status ? ' (' + e.status + ')' : ''}: ${String(e.message).slice(0, 140)}${ordem.length > 1 && p === ordem[0] ? ' — tentando ' + ordem[1] : ''}`);
+    }
+  }
+  throw primeiro;
+}
+
+async function responderUmaVezCom({ historico, pergunta, trechos, videos, voz, nome, dadosCta, tela, ficha, equipamento, calculos, imagem, baseHvac }, provedor) {
   const google = require('./google');
   const chave = process.env.ANTHROPIC_API_KEY;
-  if (!chave && !google.usar()) throw new Error('A IA não está configurada no servidor.');
 
   const mensagens = [
     ...historico.slice(-10).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content).slice(0, 4000) })),
@@ -182,7 +206,7 @@ async function responderUmaVez({ historico, pergunta, trechos, videos, voz, nome
   while (mensagens.length && mensagens[0].role !== 'user') mensagens.shift();
 
   // Google (Gemini) ativo: responde por ele, com a busca do Google quando precisar
-  if (google.usar()) {
+  if (provedor === 'gemini') {
     let g, ultimo;
     const sistemaG = PERSONA + '\n\n' + CALC_AJUDA + GENERO(voz) + (nome ? `\n\nO técnico se chama ${nome}.` : '');
     // 1ª tentativa com pesquisa na internet; se o Google falhar por qualquer motivo, 2ª sem a pesquisa (só base do CTA), que é mais estável
@@ -191,8 +215,7 @@ async function responderUmaVez({ historico, pergunta, trechos, videos, voz, nome
       catch (e) { ultimo = e; console.error(`[CTA] Google respondeu com erro (${buscaWeb ? 'com' : 'sem'} pesquisa na internet):`, e.message); registrarErro('Google', e, buscaWeb ? 'com pesquisa' : 'sem pesquisa'); if (e.status === 429 && e.diaria) break; }
     }
     // Google fora do ar e há chave da Anthropic no servidor: responde por ela em vez de falhar
-    if (!g && process.env.ANTHROPIC_API_KEY) console.warn('[CTA] usando a Anthropic porque o Google falhou');
-    else if (!g) {
+    if (!g) {
       const e = ultimo || {};
       throw new Error(e.status === 429 && e.diaria ? 'a cota diária gratuita da IA do Google acabou. Ela volta sozinha no dia seguinte; para não parar mais, ative o faturamento na conta do Google AI Studio.'
         : e.status === 429 ? 'o limite por minuto da IA do Google foi atingido. Aguarde uns 30 segundos e pergunte de novo.'
@@ -324,4 +347,4 @@ async function responder(p) {
   return { ...r, texto, ficha: f.ficha || (p.ficha || ''), confianca: conf.confianca({ texto, trechos: p.trechos, web: r.web || [], dadosCta: p.dadosCta }), valoresSemFonte: semFonte };
 }
 
-module.exports = { responder, pesquisarInternet, ULTIMOS_ERROS };
+module.exports = { responder, pesquisarInternet, ULTIMOS_ERROS, USO_IA };
