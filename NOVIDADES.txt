@@ -1,3 +1,3 @@
-CTA V.293
+CTA V.294
 
-CyberBot: Gemini gratuito como principal, Anthropic como reserva, ordem por variável e registro do provedor
+Diagnóstico da IA: comando 'teste ia' e motivo técnico da falha visível só para o administrador

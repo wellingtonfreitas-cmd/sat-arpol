@@ -822,8 +822,9 @@ const servidor = http.createServer(async (req, res) => {
             { usuario: usuario.usuario, papel: 'assistant', texto, canal: canal === 'voz' ? 'voz' : 'texto', plataforma, fontes }]);
           return enviar(res, 200, { resposta: texto, videos: [], assistir: [], fontes, idMensagem: reg?.[1]?.id || null, ficha: typeof ficha === 'string' ? ficha.slice(0, 900) : '', confianca: 'com-fonte' });
         };
+        if (usuario.nivel === 'admin' && /^teste ia[.!?\s]*$/i.test(String(mensagem).trim())) return direto(await require('./lib/ia').testeIA(), ['Diagnóstico da IA']);
         if (usuario.nivel === 'admin' && /^teste base[.!?\s]*$/i.test(String(mensagem).trim())) { const u = require('./lib/ia').USO_IA, g = require('./lib/google');
-          return direto(await kbHvac.testeBase() + `\n\nIA de texto: principal ${String(process.env.IA_PROVEDOR_PRINCIPAL || 'gemini').toLowerCase()} (Gemini ${g.usar() ? 'configurado' : 'sem chave'} · Anthropic ${process.env.ANTHROPIC_API_KEY ? 'configurada' : 'sem chave'}). Desde que o servidor iniciou: Gemini ${u.gemini} · Anthropic ${u.anthropic} · só base ${u.base} · falhas ${u.falhas}.`, ['Base HVAC (kb_*)']); }
+          return direto(await kbHvac.testeBase() + `\n\nIA de texto: principal ${String(process.env.IA_PROVEDOR_PRINCIPAL || 'gemini').toLowerCase()} (Gemini ${g.usar() ? 'configurado' : 'sem chave'} · Anthropic ${process.env.ANTHROPIC_API_KEY ? 'configurada' : 'sem chave'}). Desde que o servidor iniciou: Gemini ${u.gemini} · Anthropic ${u.anthropic} · só base ${u.base} · falhas ${u.falhas}.${require('./lib/ia').ULTIMOS_ERROS.length ? '\\n\\nÚltimos erros da IA: ' + require('./lib/ia').ULTIMOS_ERROS.slice(0, 3).map(x => `${x.provedor} ${x.status || ''} ${x.motivo}`.replace(/\\s+/g, ' ').slice(0, 220)).join(' | ') : ''}`, ['Base HVAC (kb_*)']); }
         const kb = await kbHvac.consultar(mensagem, anterior).catch(e => { console.warn('[CTA] base HVAC indisponível:', e.message); return { tecnica: false, hits: 0, fontes: [], contexto: '', direta: null }; });
         if (kb.direta) { kbHvac.registrar(usuario.usuario, mensagem, kb.fontes, true); return direto(kb.direta, kb.fontes); }
         if (kb.tecnica && !kb.hits && !trechos.length) {
@@ -840,7 +841,8 @@ const servidor = http.createServer(async (req, res) => {
           const r = require('./lib/confianca').respostaDaBase(trechos, /cr[ée]dito|cota|limite/i.test(eIA.message) ? 'A IA atingiu o limite de uso agora' : 'A IA está instável agora');
           if (!r) { if (usuario.nivel === 'admin') eIA.message += ' [detalhe técnico para o administrador: ' + (require('./lib/ia').ULTIMOS_ERROS[0] ? `${require('./lib/ia').ULTIMOS_ERROS[0].provedor} ${require('./lib/ia').ULTIMOS_ERROS[0].status || ''} ${require('./lib/ia').ULTIMOS_ERROS[0].motivo}` : 'sem detalhe') + ']'; throw eIA; }
           console.error('[CTA] IA indisponível, respondi só com a base:', eIA.message); require('./lib/ia').USO_IA.base++;
-          ret = { texto: r, idsVideos: [], web: [], ficha: ficha || '', confianca: 'com-fonte' };
+          const det = require('./lib/ia').ULTIMOS_ERROS.slice(0, 2).map(x => `${x.provedor} ${x.status || ''} ${x.motivo}`.replace(/\s+/g, ' ').slice(0, 220));
+          ret = { texto: r + (usuario.nivel === 'admin' && det.length ? `\n\n🔧 Detalhe técnico (só o administrador vê): ${det.join(' | ')}` : ''), idsVideos: [], web: [], ficha: ficha || '', confianca: 'com-fonte' };
         }
         const { texto, idsVideos, web, ficha: fichaNova, confianca } = ret;
         const videos = idsVideos.map(id => candidatos.find(v => String(v.id) === id)).filter(Boolean).map(yt.publico);

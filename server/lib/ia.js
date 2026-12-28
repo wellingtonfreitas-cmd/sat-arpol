@@ -347,4 +347,33 @@ async function responder(p) {
   return { ...r, texto, ficha: f.ficha || (p.ficha || ''), confianca: conf.confianca({ texto, trechos: p.trechos, web: r.web || [], dadosCta: p.dadosCta }), valoresSemFonte: semFonte };
 }
 
-module.exports = { responder, pesquisarInternet, ULTIMOS_ERROS, USO_IA };
+// Diagnóstico para o administrador ("teste ia"): configuração, lista de modelos, modelo escolhido e uma chamada mínima real ao Gemini, com e sem pesquisa na internet.
+// Mostra status e mensagem resumida de cada etapa; nunca mostra a chave.
+async function testeIA() {
+  const google = require('./google'), L = [];
+  const limpa = t => String(t || '').replace(/(key|token|bearer)[=:\s]+[\w.-]+/gi, '$1=***').replace(/\s+/g, ' ').slice(0, 260);
+  const chave = (process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY || '').trim();
+  L.push('Diagnóstico da IA de texto');
+  L.push(`• Chave do Google no servidor: ${chave ? 'presente (tipo ' + (chave.startsWith('AIza') ? 'AI Studio "AIza…"' : chave.startsWith('AQ.') ? 'Vertex express "AQ."' : 'formato desconhecido') + ', ' + chave.length + ' caracteres)' : 'AUSENTE'}`);
+  L.push(`• IA_PROVEDOR=${process.env.IA_PROVEDOR || '(não definida)'} → Gemini ${google.usar() ? 'em uso' : 'DESLIGADO por IA_PROVEDOR=openai ou sem chave'}`);
+  L.push(`• Ordem: principal ${String(process.env.IA_PROVEDOR_PRINCIPAL || 'gemini').toLowerCase()} · tempo máximo ${Number(process.env.IA_TEMPO_MAX_MS) || 60000} ms · busca na internet ${process.env.BUSCA_INTERNET === 'nao' ? 'desligada' : 'ligada'}`);
+  L.push(`• Anthropic: ${process.env.ANTHROPIC_API_KEY ? 'chave presente (reserva)' : 'sem chave'}`);
+  if (google.usar()) {
+    try {
+      const d = await google.diagnostico();
+      L.push(`• Tipo da chave: ${d.tipo}${d.erroLista ? ' · lista de modelos recusada: ' + limpa(d.erroLista) : ''}`);
+      L.push(`• Modelos escolhidos: texto ${d.modelos.texto} · vetor ${d.modelos.vetor}`);
+      L.push(`• Chamada mínima: ${d.teste ? 'OK ("' + limpa(d.teste) + '")' : 'FALHOU — ' + limpa(d.erroTeste)}`);
+    } catch (e) { L.push('• Diagnóstico do Google falhou: ' + limpa(e.message)); }
+    for (const web of [true, false]) {
+      const t0 = Date.now();
+      try { const r = await google.conversar({ sistema: 'Responda curto.', mensagens: [{ role: 'user', content: 'Diga apenas: ok' }], maxTokens: 50, buscaWeb: web }); L.push(`• Conversa ${web ? 'COM' : 'SEM'} pesquisa na internet: OK em ${Date.now() - t0} ms (modelo ${r.modelo})`); }
+      catch (e) { L.push(`• Conversa ${web ? 'COM' : 'SEM'} pesquisa na internet: FALHOU em ${Date.now() - t0} ms — ${e.status || ''} ${limpa(e.message)}`); }
+    }
+  }
+  if (ULTIMOS_ERROS.length) L.push('• Últimos erros: ' + ULTIMOS_ERROS.slice(0, 4).map(x => `${x.provedor} ${x.status || ''} ${limpa(x.motivo)}`).join(' | '));
+  L.push(`• Respostas desde que o servidor iniciou: Gemini ${USO_IA.gemini} · Anthropic ${USO_IA.anthropic} · só base ${USO_IA.base} · falhas ${USO_IA.falhas}`);
+  return L.join('\n');
+}
+
+module.exports = { responder, testeIA, pesquisarInternet, ULTIMOS_ERROS, USO_IA };

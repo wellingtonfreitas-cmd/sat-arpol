@@ -8,14 +8,14 @@ process.env.GOOGLE_API_KEY = 'chave-de-teste'; process.env.ANTHROPIC_API_KEY = '
 const google = require('../lib/google');
 const ia = require('../lib/ia');
 const P = { historico: [], pergunta: 'nível de CO2 nos ambientes?', trechos: [{ texto: 'x', arquivo: 'a.pdf' }], videos: [], voz: false, nome: '' };
-const orig = { conversar: google.conversar, fetch: global.fetch };
+const orig = { conversar: google.conversar, fetch: global.fetch, diagnostico: google.diagnostico };
 const chamadas = [];
 function simular({ gemini, anthropic }) {
   chamadas.length = 0;
   google.conversar = async () => { chamadas.push('gemini'); if (gemini instanceof Error) throw gemini; return { texto: gemini, web: [] }; };
   global.fetch = async () => { chamadas.push('anthropic'); if (anthropic instanceof Error) throw anthropic; return { ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text: anthropic }] }), text: async () => '' }; };
 }
-test.afterEach(() => { google.conversar = orig.conversar; global.fetch = orig.fetch; delete process.env.IA_PROVEDOR_PRINCIPAL; });
+test.afterEach(() => { google.diagnostico = orig.diagnostico; google.conversar = orig.conversar; global.fetch = orig.fetch; delete process.env.IA_PROVEDOR_PRINCIPAL; });
 
 test('Gemini responde primeiro e a Anthropic nem é chamada', async () => {
   simular({ gemini: 'Resposta do Gemini (Fonte: a.pdf)', anthropic: 'Resposta Anthropic' });
@@ -44,4 +44,13 @@ test('demora demais: passa para a reserva', async () => {
   google.conversar = () => new Promise(() => {});
   const r = await ia.responder(P); delete process.env.IA_TEMPO_MAX_MS;
   assert.match(r.texto, /Anthropic/);
+});
+
+test('"teste ia": mostra configuração e o erro real do Gemini, sem expor a chave', async () => {
+  process.env.GOOGLE_API_KEY = 'AIzaSEGREDO-DE-TESTE-123';
+  google.diagnostico = async () => ({ tipo: 'Gemini API (AI Studio)', erroLista: '', modelos: { texto: 'gemini-3-flash-preview', vetor: 'gemini-embedding-001' }, erroTeste: 'Google (gemini-3-flash-preview) respondeu 404: NOT_FOUND' });
+  google.conversar = async ({ buscaWeb }) => { if (buscaWeb) throw Object.assign(new Error('o Google limitou o uso (cota diária).'), { status: 429 }); return { texto: 'ok', modelo: 'gemini-2.5-flash' }; };
+  const t = await ia.testeIA();
+  assert.match(t, /AI Studio "AIza…"/); assert.match(t, /respondeu 404/); assert.match(t, /COM pesquisa na internet: FALHOU.*429/); assert.match(t, /SEM pesquisa na internet: OK/);
+  assert.ok(!t.includes('SEGREDO-DE-TESTE'));
 });
