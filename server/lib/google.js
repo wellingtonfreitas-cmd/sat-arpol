@@ -34,7 +34,7 @@ async function conta() {
 // prioridade de cada uso; o primeiro que a conta tiver é o escolhido
 const PREFERE = {
   // estável primeiro: modelos novos (3.x, preview) podem ficar pendurados sem responder; eles entram como reserva
-  texto: [/^gemini-2\.5-flash$/, /^gemini-3[.\d]*-flash$/, /^gemini-flash-latest$/, /^gemini-2\.0-flash$/, /^gemini-3[.\d]*-flash/, /^gemini-2\.5-flash/, /^gemini-.*flash/],
+  texto: [/^gemini-2\.5-flash$/, /^gemini-flash-latest$/, /^gemini-2\.0-flash$/, /^gemini-2\.5-flash/, /^gemini-3[.\d]*-flash$/, /^gemini-3[.\d]*-flash/, /^gemini-.*flash/],
   voz: [/^gemini-3[.\d]*-flash-live/, /live/, /native-audio/],
   fala: [/flash.*tts/, /tts/],
   vetor: [/^gemini-embedding-001$/, /embedding/],
@@ -64,13 +64,13 @@ async function modelosTexto() {
   if (validos.length) {
     const nomes = validos.map(m => m.nome), ordem = [];
     for (const rx of PREFERE.texto) for (const n of nomes.filter(x => rx.test(x) && !/lite/.test(x)).sort().reverse()) ordem.push(n);
-    for (const n of nomes.filter(x => /flash-lite/.test(x)).sort().reverse()) ordem.push(n);
+    for (const n of nomes.filter(x => /flash-lite/.test(x)).sort((a, b) => (/latest/.test(b) - /latest/.test(a)) || b.localeCompare(a))) ordem.push(n);   // reservas leves: o apelido -latest primeiro
     ordem.push(...nomes.filter(x => !ordem.includes(x)).sort().reverse());   // último recurso: qualquer Gemini de texto que a chave tenha
     lista = [...new Set([BOM.texto, process.env[FIXO.texto] || process.env.GEMINI_MODEL ? pref : '', ...ordem].filter(m => m && nomes.includes(m)))];
   } else if (c && c.modelos.length) lista = [];   // a lista da chave existe e não tem modelo de texto utilizável
   else lista = [...new Set([pref, PADRAO.texto, 'gemini-2.0-flash', 'gemini-flash-latest'])];   // chave sem lista (Vertex express): usa os nomes conhecidos
   const livres = lista.filter(m => !(ESGOTADO.get(m) > Date.now()));
-  return (livres.length ? livres : lista).slice(0, 4);
+  return (livres.length ? livres : lista).slice(0, 6);
 }
 // de vários erros (um por modelo), devolve o que explica de verdade: limite de cota (429) vem antes de "modelo não encontrado"
 function erroPrincipal(erros) {
@@ -95,8 +95,8 @@ async function chamarUma(model, metodo, corpo, tempo = 0) {
     txt = await r.text();
   } catch (e) {
     if (!tempo || !/abort|timeout/i.test(`${e.name} ${e.message}`)) throw e;
-    ESGOTADO.set(model, Date.now() + 5 * 60000);   // modelo pendurado: as próximas perguntas vão direto para o seguinte
-    console.warn(`[CTA] Google ${model} não respondeu em ${Math.round(tempo / 1000)} s: deixando de lado por 5 min`);
+    ESGOTADO.set(model, Date.now() + 30 * 60000);   // modelo pendurado: as próximas perguntas vão direto para o seguinte
+    console.warn(`[CTA] Google ${model} não respondeu em ${Math.round(tempo / 1000)} s: deixando de lado por 30 min`);
     throw Object.assign(new Error(`Google (${model}) não respondeu em ${Math.round(tempo / 1000)} s`), { status: 504, limite: true, semResposta: true });
   }
   if (!r.ok) {
@@ -111,7 +111,7 @@ async function chamarUma(model, metodo, corpo, tempo = 0) {
       if (!LOG429[model] || Date.now() - LOG429[model] > 60000) { LOG429[model] = Date.now(); console.warn(`[CTA] Google 429 em ${model}: ${det.replace(/\s+/g, ' ').slice(0, 300)}`); }
       throw Object.assign(new Error(`o Google limitou o uso do modelo ${model} agora (cota${diaria ? ' diária' : ' por minuto'}).`), { limite: true, status: 429, diaria });
     }
-    if (r.status >= 500) { ESGOTADO.set(model, Date.now() + 2 * 60000); console.warn(`[CTA] Google ${r.status} em ${model}: deixando de lado por 2 min`); }   // modelo instável: as próximas perguntas vão direto para o estável
+    if (r.status >= 500) { ESGOTADO.set(model, Date.now() + 10 * 60000); console.warn(`[CTA] Google ${r.status} em ${model}: deixando de lado por 10 min`); }   // modelo instável: as próximas perguntas vão direto para o estável
     throw Object.assign(new Error(`Google (${model}) respondeu ${r.status}${m ? ': ' + String(m).slice(0, 160) : ''}`), { status: r.status, limite: r.status === 503 || r.status === 500 || r.status === 502 || r.status === 504 });
   }
   return JSON.parse(txt);
@@ -161,8 +161,9 @@ async function conversar({ sistema = '', mensagens = [], maxTokens, json = false
     generationConfig: { ...(json && !buscaWeb ? { responseMimeType: 'application/json' } : {}), ...(maxTokens ? { maxOutputTokens: maxTokens } : {}) },
   });
   const lista = await modelosTexto();
-  let j, model; const erros = [];
+  let j, model; const erros = [], inicio = Date.now();
   for (const [i, m] of lista.entries()) {
+    if (i && Date.now() - inicio > 60000) break;   // não passa de ~1 min trocando de modelo
     model = m;
     try { j = await chamar(m, 'generateContent', corpo(m), i === lista.length - 1 ? 2 : 1, Number(process.env.GOOGLE_TEMPO_MS) || (buscaWeb ? 30000 : 20000)); BOM.texto = m; break; }
     catch (e) {

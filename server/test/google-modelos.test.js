@@ -23,21 +23,21 @@ const conv = () => google.conversar({ sistema: 's', mensagens: [{ role: 'user', 
 
 test('404 e modelo pendurado caem para um modelo válido; modelo fora da lista nunca é chamado', async () => {
   modelos = [M('gemini-3.8-flash'), M('gemini-2.5-flash'), M('gemini-2.0-flash'), M('gemini-2.5-flash-lite', ['embedContent']), M('gemini-embedding-001', ['embedContent'])];
-  comportamento = { 'gemini-2.5-flash': '404', 'gemini-3.8-flash': 'pendurado' };
+  comportamento = { 'gemini-2.5-flash': '404', 'gemini-2.0-flash': 'pendurado' };
   const r = await conv();
-  assert.equal(r.modelo, 'gemini-2.0-flash'); assert.match(r.texto, /ok de gemini-2.0-flash/);
-  assert.deepEqual(chamados, ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-2.0-flash']);
+  assert.equal(r.modelo, 'gemini-3.8-flash'); assert.match(r.texto, /ok de gemini-3.8-flash/);
+  assert.deepEqual(chamados, ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3.8-flash']);
   assert.ok(!chamados.includes('gemini-2.5-flash-lite') && !chamados.includes('gemini-embedding-001'));
 });
 test('depois disso as próximas perguntas vão direto ao modelo que funciona', async () => {
   chamados.length = 0; const r = await conv();
-  assert.equal(r.modelo, 'gemini-2.0-flash'); assert.deepEqual(chamados, ['gemini-2.0-flash']);
+  assert.equal(r.modelo, 'gemini-3.8-flash'); assert.deepEqual(chamados, ['gemini-3.8-flash']);
 });
 test('diagnóstico testa cada modelo e mostra o que respondeu', async () => {
   const d = await google.diagnostico();
   assert.ok(d.teste); assert.ok(d.candidatos.length >= 3);
   assert.equal(d.candidatos.find(x => x.modelo === 'gemini-2.5-flash').ok, false);
-  assert.equal(d.candidatos.find(x => x.modelo === 'gemini-2.0-flash').ok, true);
+  assert.equal(d.candidatos.find(x => x.modelo === 'gemini-3.8-flash').ok, true);
 });
 test('chave sem nenhum modelo de texto utilizável: erro claro', async () => {
   modelos = [M('gemini-embedding-001', ['embedContent'])]; comportamento = {};
