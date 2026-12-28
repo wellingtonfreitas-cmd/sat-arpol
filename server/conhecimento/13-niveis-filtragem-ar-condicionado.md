@@ -1,8 +1,8 @@
 # Procedimento CTA: níveis de filtragem do ar-condicionado (G/M/F, ISO 16890, MERV, EPA/HEPA/ULPA, estágios, perda de carga e manutenção)
 Assunto: filtragem e qualidade do ar interior · Equipamento: filtros de ar, fan coil, UTA, split, cassete, VRF, caixa de filtragem, câmara de filtros, HEPA terminal, carvão ativado
-Palavras-chave: filtro, filtragem, nível de filtragem, classe de filtro, G1, G2, G3, G4, M5, M6, F7, F8, F9, ISO 16890, ISO Coarse, ePM1, ePM2,5, ePM10, PM1, PM2,5, PM10, MERV, ASHRAE 52.2, NBR 16101, EN 779, EN 1822, NBR ISO 29463, EPA, E10, E11, E12, HEPA, H13, H14, ULPA, U15, U16, U17, MPPS, pré-filtro, filtro bolsa, filtro plissado, manta, tela lavável, carvão ativado, perda de carga, pressão diferencial, manômetro, bypass, vedação, escalonamento, estágios, centro cirúrgico, UTI, NBR 7256, NBR 16401, PMOC, troca de filtro
+Palavras-chave: checklist de filtros, formulário de troca de filtro, retrofit, filtro, filtragem, nível de filtragem, classe de filtro, G1, G2, G3, G4, M5, M6, F7, F8, F9, ISO 16890, ISO Coarse, ePM1, ePM2,5, ePM10, PM1, PM2,5, PM10, MERV, ASHRAE 52.2, NBR 16101, EN 779, EN 1822, NBR ISO 29463, EPA, E10, E11, E12, HEPA, H13, H14, ULPA, U15, U16, U17, MPPS, pré-filtro, filtro bolsa, filtro plissado, manta, tela lavável, carvão ativado, perda de carga, pressão diferencial, manômetro, bypass, vedação, escalonamento, estágios, centro cirúrgico, UTI, NBR 7256, NBR 16401, PMOC, troca de filtro
 
-Fonte: "Guia Técnico — Níveis de Filtragem em Sistemas de Climatização (AVAC-R)" (PDF de 5 páginas, enviado pelo Wellington em 28/12/2026; autoria e data do guia não informadas). Não é norma oficial: é um guia que cita a ABNT NBR ISO 16890, a ASHRAE 52.2 (escala MERV), a EN 1822 e a ABNT NBR ISO 29463, a ABNT NBR 16401, a NBR 7256 e o PMOC. Os valores abaixo são os do guia; as normas pagas (ABNT, ASHRAE, EN) não estão na base e não são reproduzidas, então confirme nelas antes de usar em laudo, projeto ou contrato.
+Fonte: "Guia Técnico — Níveis de Filtragem em Sistemas de Climatização (AVAC-R)" (PDF de 5 páginas) e a edição completa V2 do mesmo guia (PDF de 7 páginas, com tabelas por tipo de instalação e checklist), enviados pelo Wellington em 28/12/2026; autoria e data do guia não informadas. Não é norma oficial: é um guia que cita a ABNT NBR ISO 16890, a ASHRAE 52.2 (escala MERV), a EN 1822 e a ABNT NBR ISO 29463, a ABNT NBR 16401, a NBR 7256 e o PMOC. Os valores abaixo são os do guia; as normas pagas (ABNT, ASHRAE, EN) não estão na base e não são reproduzidas, então confirme nelas antes de usar em laudo, projeto ou contrato.
 Ver também: nota de QAI com apostila de ventilação e PMOC (filtragem do ar externo) e nota de obras hospitalares (troca de filtros e HEPA na liberação pós-obra).
 
 ## 1. Para que serve o filtro e como as normas mudaram
@@ -56,11 +56,36 @@ Regidos pela norma europeia EN 1822 e pela série ABNT NBR ISO 29463. Ao contrá
 - **Filtros químicos / adsorvedores** (carvão ativado ou mídia impregnada): **não substituem filtro de partículas**. Atuam por adsorção ou quimissorção para gases, odores e compostos orgânicos voláteis (COVs). Devem ficar sempre **depois** da filtragem fina de partículas, para não entupir os microporos do carvão.
 
 ## 5. Escalonamento de estágios e aplicações
-Um filtro fino ou absoluto sozinho satura cedo, eleva rápido a perda de pressão, derruba a vazão e aumenta o consumo do ventilador. O projeto correto divide a carga de poeira em estágios progressivos:
-- **Conforto comercial padrão (escritório, loja, sala de reunião):** renovação de ar externo com G4 + M5 (ou G4 + F7 em região urbana com muita poeira fina e tráfego intenso). Em split e VRF sem caixa de mistura dedicada, manter a tela lavável limpa e prever caixa de filtragem independente na linha de ar externo.
-- **Edifício corporativo de alto padrão e shopping (fancoil e UTA):** primário G4 (ISO Coarse > 70%) e secundário M6 ou F7 (ISO ePM2,5 ou ePM1 50% a 65%). Protege serpentina aletada contra biofilme e melhora a retenção de PM2,5 e PM1.
-- **Estabelecimento assistencial de saúde e áreas críticas (referência ABNT NBR 7256):** três estágios típicos: G4 (pré-filtro) + M5 a F8 (intermediário/fino conforme o risco do setor) + H13 ou H14 (absoluto terminal ou em gabinete estanque, para centro cirúrgico, UTI e quarto crítico, conforme a classificação específica do ambiente).
-- **Cozinha profissional, processo industrial e odores:** reter gordura/névoa de óleo na origem (filtros inerciais ou chicanas metálicas), depois pré-filtragem fina (G4 + F7/F8) antes dos módulos de carvão ativado quando houver controle de odor ou gás.
+Um filtro fino ou absoluto sozinho satura cedo, eleva rápido a perda de pressão, derruba a vazão e aumenta o consumo do ventilador. O projeto correto divide a carga de poeira em estágios progressivos. Em área regulada prevalecem sempre o projeto executivo, a classificação de risco e a norma setorial aplicável (as tabelas abaixo são o escalonamento típico de referência do guia V2).
+
+### 5.1 Instalações comerciais
+| Ambiente / sistema | 1º estágio | 2º estágio | Adicional | Meio filtrante e observações |
+|---|---|---|---|---|
+| Escritórios e lojas (split / VRF + caixa de ar externo) | Tela lavável (na unidade) / G4 (ar externo) | M5 ou F7 (na tomada de ar externo) | — | Manta/plissado no pré; bolsa ou cunha no estágio fino em via urbana densa |
+| Edifícios corporativos e shoppings (fancoil / UTA) | G4 (ISO Coarse > 70%) | M6 ou F7 (ePM2,5 / ePM1) | — | Protege serpentina aletada e reduz poeira fina nos dutos |
+| Auditórios, cinemas e academias | G4 | M6 ou F7 | Carvão ativado (opcional) | Adsorvedor depois do filtro fino, quando houver controle de odor |
+| Praças de alimentação e apoio a cozinhas | Inercial / chicana metálica (exaustão) | G4 (insuflamento) | F7/F8 + carvão ativado | Reter gordura na origem antes de qualquer mídia seca ou carvão |
+Em escritório e loja com split ou VRF sem caixa de mistura dedicada, manter a tela lavável limpa e prever caixa de filtragem independente na linha de ar externo. Em região urbana com muita poeira fina e tráfego intenso, usar G4 + F7 em vez de G4 + M5.
+
+### 5.2 Estabelecimentos assistenciais de saúde (referência ABNT NBR 7256)
+| Setor / ambiente | 1º estágio | 2º estágio | 3º estágio (final) | Cuidados operacionais |
+|---|---|---|---|---|
+| Recepção, corredores e áreas administrativas | G4 | M5 ou M6 | — | Troca orientada por manômetro diferencial e inspeção da vedação |
+| Enfermarias, consultórios e ambulatórios | G4 | M5 a F7 | — | Evitar bypass em gavetas de fancoils e UTAs dedicadas |
+| UTIs, berçários críticos e salas de preparo | G4 | F7 ou F8 | H13 (conforme projeto) | Acompanhar o diferencial de pressão entre ambientes e a integridade do rack |
+| Centros cirúrgicos, transplantes e isolamento crítico | G4 | F8 (ou F7 + F9) | H13 ou H14 (terminal) | Caixa terminal estanque; ensaio periódico de integridade/varredura do HEPA |
+
+### 5.3 Instalações industriais e áreas técnicas
+| Processo / ambiente | 1º estágio | 2º estágio | 3º estágio (final) | Cuidados operacionais |
+|---|---|---|---|---|
+| Galpões de produção leve e embalagens | G3 ou G4 | M5 ou M6 | — | Muita poeira em suspensão: pré-filtro de fácil acesso |
+| Alimentos, bebidas e cosméticos | G4 | F7 ou F8 | H13 (áreas abertas sensíveis) | Molduras resistentes à umidade e vedação sanitária sem desprendimento |
+| Indústria farmacêutica e biotecnologia | G4 | F8 ou F9 | H13 ou H14 | Qualificação periódica, registro documental e controle rigoroso do ΔP |
+| Semicondutores, microeletrônica e salas ISO 1–5 | G4 | F8 / F9 | H14 ou ULPA (U15–U17) | Pré-filtragem escalonada para preservar a vida útil dos ULPA |
+
+**Cozinha profissional e odores:** reter gordura ou névoa de óleo na origem (filtro inercial ou chicana metálica), depois pré-filtragem fina (G4 + F7/F8) antes dos módulos de carvão ativado.
+
+**Regra prática de retrofit (guia V2):** nunca trocar um G4 direto por F8, F9 ou HEPA sem conferir a pressão estática disponível do ventilador, a estanqueidade da moldura e a presença de pré-filtragem adequada.
 
 ## 6. Perda de carga, dimensionamento e energia
 A perda de pressão (ΔP, em Pa ou mmca; 1 mmca ≈ 9,81 Pa) sobe conforme o filtro acumula sujeira. Referências clássicas de especificação em ventilação geral, segundo o guia:
@@ -80,10 +105,27 @@ Atenção à curva do ventilador: 250 Pa e 450 Pa são referências de ensaio e 
 
 **Regra de campo do guia:** antes de trocar por uma classe superior, confirmar no projeto ou no manual do equipamento as dimensões exatas (largura × altura × profundidade), a vazão nominal (m³/h), a perda de carga inicial/final e a classe exigida para o ambiente. Subir de G4 direto para F8 sem recalcular a pressão estática pode derrubar a vazão do sistema.
 
-## 8. Respostas rápidas para o técnico
+## 8. Checklist de inspeção e troca de filtros (formulário de campo do guia V2, compatível com PMOC)
+Preencher uma folha por equipamento (UTA, fancoil, caixa de ventilação ou conjunto de renovação).
+- **Cabeçalho:** cliente/unidade, data, OS/PMOC nº, local/setor atendido, tipo de instalação (comercial, hospitalar ou industrial), TAG/equipamento, vazão nominal (m³/h) e periodicidade.
+- **Registro por estágio** (1º pré, 2º médio/fino, 3º final/HEPA, químico/carvão): classe (G/M/F, ISO 16890 ou HEPA), dimensões (L × A × P em mm), quantidade, ΔP antes (Pa), ΔP depois (Pa), ΔP máximo (Pa) e ação (troca, lavagem ou OK; no 1º estágio vale lavar tela lavável).
+- Conversão rápida de campo: 1 mmca ≈ 9,81 Pa (25 mmca ≈ 245 Pa; 45 mmca ≈ 441 Pa).
+- **Verificação física, montagem e segurança** (marcar C = conforme, NC = não conforme, N/A = não se aplica, e se tem foto):
+  1. Classe e dimensões dos filtros conferem com o projeto/especificação do equipamento.
+  2. Sentido do fluxo de ar respeitado conforme a seta gravada na moldura de cada elemento.
+  3. Molduras, trilhos, borrachas de vedação e travas íntegros (sem frestas nem bypass).
+  4. Elementos descartáveis trocados sem lavagem nem sopro de ar comprimido.
+  5. Telas laváveis (quando houver) higienizadas e totalmente secas antes de reinstalar.
+  6. Câmara de filtragem, bandejas e serpentina vizinha limpas, secas e sem sinal de mofo.
+  7. Manômetro diferencial / tomada de pressão desobstruídos, zerados e funcionando.
+  8. Filtros usados ensacados e descartados conforme o procedimento local, com EPI.
+  9. Áreas críticas / HEPA: certificado do lote arquivado e teste de integridade dentro da validade.
+- **Fechamento:** descrição das não conformidades e recomendações, data da próxima inspeção e da próxima troca estimada, assinatura do técnico responsável (nome/registro) e do responsável do cliente ou fiscalização.
+
+## 9. Respostas rápidas para o técnico
 - "G4 equivale a que na ISO 16890?" → ISO Coarse acima de 70% (MERV 7 a 8), segundo a tabela do guia; não é conversão exata.
 - "F7 é o mesmo que ePM1?" → F7 corresponde, de forma aproximada, a ISO ePM1 de 50% a 65% (MERV 13).
-- "Posso trocar o G4 do split por um F8?" → Não sem recalcular a pressão estática: o ventilador do split pode não vencer a perda de carga e a vazão cai, com risco de congelar a serpentina.
+- "Posso trocar o G4 do split por um F8?" → Não sem recalcular a pressão estática (regra de retrofit do guia): o ventilador pode não vencer a perda de carga e a vazão cai, com risco de congelar a serpentina.
 - "HEPA H13 filtra quanto?" → 99,95% no MPPS (ISO 35 H). H14: 99,995% (ISO 45 H).
 - "Carvão ativado filtra poeira?" → Não: adsorve gás e odor, e vai depois do filtro de partículas.
 - Valores de projeto específicos (vazão, classe por setor, ΔP de troca de um modelo) ficam "a confirmar" no projeto, no manual do fabricante e nas normas citadas.

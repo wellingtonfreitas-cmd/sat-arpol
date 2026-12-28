@@ -1,3 +1,3 @@
-CTA V.300
+CTA V.301
 
-Base do bot: guia de níveis de filtragem (G/M/F, ISO 16890, MERV, HEPA, estágios e perda de carga)
+Base do bot: filtragem completa (tabelas por instalação, retrofit e checklist de troca de filtros)
