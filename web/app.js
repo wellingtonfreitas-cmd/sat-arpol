@@ -2541,7 +2541,7 @@
   });
 
   // ---------- CTA ADMIN (só CTA Administrador) ----------
-  const ADM = { aba: 'msgs', dados: null, filtro: 'abertas', ano: new Date().getFullYear() };
+  const ADM = { aba: 'msgs', dados: null, filtro: 'abertas', crn: null };
   async function admContar() {
     try { const { novas } = await api('/api/admin/resumo'); const s = $('#adm-selo-card'); if (s) { s.textContent = `📨 ${novas} nova${novas === 1 ? '' : 's'}`; s.classList.toggle('oculto', !novas); }
       document.querySelectorAll('.card-admin').forEach(c => c.classList.toggle('aviso-amarelo', !!novas)); } catch {}
@@ -2609,31 +2609,59 @@
     if (n.crono.ini <= hoje) return ['andamento', 'Em andamento'];
     return ['futura', 'Programada'];
   }
+  // período escolhido pelo usuário (dia a dia). Padrão: do 1º dia do mês atual até o fim do mês seguinte.
+  const crnHoje = () => new Date().toLocaleDateString('en-CA');
+  const crnSoma = (v, dias) => { const d = new Date(v + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + dias); return d.toISOString().slice(0, 10); };
+  const crnDias = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
+  function crnPreset(p) {
+    const h = crnHoje(), [y, m] = h.split('-').map(Number), fimMes = (yy, mm) => new Date(Date.UTC(yy, mm, 0)).toISOString().slice(0, 10), ini = (yy, mm) => `${yy}-${String(mm).padStart(2, '0')}-01`;
+    if (p === 'semana') { const d = new Date(h + 'T12:00:00Z'), dw = (d.getUTCDay() + 6) % 7; const de = crnSoma(h, -dw); return [de, crnSoma(de, 6)]; }
+    if (p === 'mes') return [ini(y, m), fimMes(y, m)];
+    if (p === '30') return [h, crnSoma(h, 29)];
+    if (p === '90') return [h, crnSoma(h, 89)];
+    if (p === 'tri') { const q = Math.floor((m - 1) / 3) * 3 + 1; return [ini(y, q), fimMes(y, q + 2)]; }
+    if (p === 'ano') return [`${y}-01-01`, `${y}-12-31`];
+    return [ini(y, m), fimMes(m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1)];
+  }
+  const CRN_DS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'], CRN_PX = 30;
   function desenharCronoAdm() {
-    const ano = ADM.ano, notas = ADM.dados.notas || [], hoje = new Date().toLocaleDateString('en-CA');
-    const i0 = Date.UTC(ano, 0, 1), i1 = Date.UTC(ano + 1, 0, 1), tot = i1 - i0, pos = v => Math.min(1, Math.max(0, (Date.parse(v + 'T00:00:00Z') - i0) / tot)) * 100;
-    const doAno = notas.filter(n => n.crono && n.crono.ini <= `${ano}-12-31` && n.crono.fim >= `${ano}-01-01`).sort((a, b) => a.crono.ini.localeCompare(b.crono.ini) || a.crono.fim.localeCompare(b.crono.fim));
+    if (!ADM.crn) { const [de, ate] = crnPreset('2m'); ADM.crn = { de, ate }; }
+    let { de, ate } = ADM.crn; if (ate < de) [de, ate] = [ate, de];
+    const notas = ADM.dados.notas || [], hoje = crnHoje(), nd = Math.min(crnDias(de, ate) + 1, 1100);
+    const dias = Array.from({ length: nd }, (_, i) => crnSoma(de, i)); ate = dias[dias.length - 1];
+    const doPer = notas.filter(n => n.crono && n.crono.ini <= ate && n.crono.fim >= de).sort((a, b) => a.crono.ini.localeCompare(b.crono.ini) || a.crono.fim.localeCompare(b.crono.fim));
     const semData = notas.filter(n => !n.crono && n.status !== 'feita');
-    const cont = k => doAno.filter(n => crnSituacao(n, hoje)[0] === k).length;
-    const hojePos = hoje.startsWith(String(ano)) ? pos(hoje) : null;
-    const linha = n => { const [sk, sr] = crnSituacao(n, hoje), l = pos(n.crono.ini), w = Math.max(pos(n.crono.fim) + 100 / 365 - l, .6);
+    const cont = k => doPer.filter(n => crnSituacao(n, hoje)[0] === k).length;
+    const larg = nd * CRN_PX, fds = dias.map((d, i) => { const w = new Date(d + 'T12:00:00Z').getUTCDay(); return w === 0 || w === 6 ? i : -1; }).filter(i => i >= 0);
+    const fundo = `${fds.map(i => `<i class="crn-fds" style="left:${i * CRN_PX}px"></i>`).join('')}${hoje >= de && hoje <= ate ? `<i class="crn-hoje" style="left:${crnDias(de, hoje) * CRN_PX + CRN_PX / 2 - 1}px"></i>` : ''}`;
+    // cabeçalho: faixa de mês/ano e, embaixo, cada dia com a letra do dia da semana
+    const meses = []; for (const [i, d] of dias.entries()) { const chave = d.slice(0, 7); if (!meses.length || meses[meses.length - 1].k !== chave) meses.push({ k: chave, i, n: 0 }); meses[meses.length - 1].n++; }
+    const cabMes = meses.map(m => `<span style="left:${m.i * CRN_PX}px;width:${m.n * CRN_PX}px">${CRN_MES[Number(m.k.slice(5)) - 1]}/${m.k.slice(0, 4)}</span>`).join('');
+    const cabDia = dias.map((d, i) => { const w = new Date(d + 'T12:00:00Z').getUTCDay(); return `<span class="${d === hoje ? 'hoje' : w === 0 || w === 6 ? 'fds' : ''}" style="left:${i * CRN_PX}px" title="${crnData(d)}"><b>${d.slice(8)}</b><small>${CRN_DS[w]}</small></span>`; }).join('');
+    const linha = n => { const [sk, sr] = crnSituacao(n, hoje), a = n.crono.ini < de ? de : n.crono.ini, b = n.crono.fim > ate ? ate : n.crono.fim;
+      const l = crnDias(de, a) * CRN_PX, w = (crnDias(a, b) + 1) * CRN_PX;
       return `<div class="crn-lin ${sk}"><div class="crn-nome"><b title="${esc(n.texto)}">${esc(n.titulo || n.texto.slice(0, 60))}</b>
-          <small>📅 ${crnData(n.crono.ini)} → ${crnData(n.crono.fim)} · ${Math.round((Date.parse(n.crono.fim) - Date.parse(n.crono.ini)) / 864e5) + 1} dia${n.crono.fim === n.crono.ini ? '' : 's'}</small>
+          <small>📅 ${crnData(n.crono.ini)} → ${crnData(n.crono.fim)} · ${crnDias(n.crono.ini, n.crono.fim) + 1} dia${n.crono.fim === n.crono.ini ? '' : 's'}</small>
           <small>${n.crono.respNome ? '👤 ' + esc(n.crono.respNome) + ' · ' : ''}<span class="crn-sit ${sk}">${sr}</span></small>
           ${n.matriz ? crnSeloMatriz(n.matriz) : n.crono.resp ? '<span class="crn-selo">🎯 fora da matriz</span>' : ''}
           <span class="crn-bts">${n.status === 'feita' ? `<button type="button" class="btn-mini" data-crn-id="${esc(n.id)}" data-crn-acao="reabrir">↩️ Reabrir</button>` : `<button type="button" class="btn-mini" data-crn-id="${esc(n.id)}" data-crn-acao="feita">✅ Feita</button><button type="button" class="btn-mini" data-crn-agendar="${esc(n.id)}">✏️ Datas</button>`}<button type="button" class="btn-mini" data-crn-id="${esc(n.id)}" data-crn-acao="desagendar" title="Tirar do cronograma">✖</button></span></div>
-        <div class="crn-trilha">${hojePos != null ? `<i class="crn-hoje" style="left:${hojePos}%"></i>` : ''}<span class="crn-barra ${sk}" style="left:${l}%;width:${w}%" title="${esc(sr)}: ${crnData(n.crono.ini)} a ${crnData(n.crono.fim)}"></span></div></div>`; };
-    $('#adm-conteudo').innerHTML = `<div class="tav-cab"><div><b>📅 Cronograma anual</b><span>As anotações de trabalho no calendário do ano. Com responsável, a atividade vira uma tarefa na Matriz de Eisenhower dele, com prazo no fim: concluir ou mudar o prazo de um lado atualiza o outro.</span></div>
-        <span class="crn-ano"><button type="button" class="btn-sec" data-crn-ano="-1" aria-label="Ano anterior">◀</button><b>${ano}</b><button type="button" class="btn-sec" data-crn-ano="1" aria-label="Próximo ano">▶</button></span></div>
+        <div class="crn-trilha" style="width:${larg}px">${fundo}<span class="crn-barra ${sk}${n.crono.ini < de ? ' corta-ini' : ''}${n.crono.fim > ate ? ' corta-fim' : ''}" style="left:${l + 2}px;width:${w - 4}px" title="${esc(n.titulo || '')}: ${esc(sr)} · ${crnData(n.crono.ini)} a ${crnData(n.crono.fim)}"></span></div></div>`; };
+    const pres = [['semana', 'Esta semana'], ['mes', 'Este mês'], ['30', 'Próximos 30 dias'], ['90', 'Próximos 90 dias'], ['tri', 'Este trimestre'], ['ano', 'Este ano']];
+    $('#adm-conteudo').innerHTML = `<div class="tav-cab"><div><b>📅 Cronograma</b><span>As anotações de trabalho dia a dia, no período que você escolher. Com responsável, a atividade vira uma tarefa na Matriz de Eisenhower dele, com prazo no fim: concluir ou mudar o prazo de um lado atualiza o outro.</span></div></div>
+      <div class="crn-filtro"><label>De<input type="date" id="crn-de" value="${de}"></label><label>Até<input type="date" id="crn-ate" value="${ate}"></label>
+        <span class="crn-pres">${pres.map(([k, r]) => `<button type="button" class="btn-mini" data-crn-pre="${k}">${r}</button>`).join('')}</span></div>
       <div id="adm-crono-form"></div>
-      <div class="crn-resumo"><span>📆 Hoje: ${crnData(hoje)}</span><span>📌 ${doAno.length} no ano</span><span class="andamento">🔵 ${cont('andamento')} em andamento</span><span class="atrasada">🔴 ${cont('atrasada')} atrasada${cont('atrasada') === 1 ? '' : 's'}</span><span class="futura">⚪ ${cont('futura')} programada${cont('futura') === 1 ? '' : 's'}</span><span class="feita">🟢 ${cont('feita')} concluída${cont('feita') === 1 ? '' : 's'}</span></div>
-      <div class="crn-rolagem"><div class="crn">
-        <div class="crn-lin crn-cab"><div class="crn-nome"><b>Atividade</b></div><div class="crn-trilha crn-meses">${CRN_MES.map((m, i) => `<span><b>${m}/${ano}</b><small>01 a ${new Date(Date.UTC(ano, i + 1, 0)).getUTCDate()}</small></span>`).join('')}</div></div>
-        ${doAno.length ? doAno.map(linha).join('') : `<div class="vazio">Nenhuma atividade no cronograma de ${ano}. Use "📅 Agendar" nas anotações abaixo.</div>`}
+      <div class="crn-resumo"><span>📆 Hoje: ${crnData(hoje)}</span><span>🗓️ ${crnData(de)} a ${crnData(ate)} · ${nd} dias</span><span>📌 ${doPer.length} no período</span><span class="andamento">🔵 ${cont('andamento')} em andamento</span><span class="atrasada">🔴 ${cont('atrasada')} atrasada${cont('atrasada') === 1 ? '' : 's'}</span><span class="futura">⚪ ${cont('futura')} programada${cont('futura') === 1 ? '' : 's'}</span><span class="feita">🟢 ${cont('feita')} concluída${cont('feita') === 1 ? '' : 's'}</span></div>
+      <div class="crn-rolagem"><div class="crn" style="min-width:${larg + 300}px">
+        <div class="crn-lin crn-cab"><div class="crn-nome"><b>Atividade</b></div><div class="crn-trilha crn-dias" style="width:${larg}px"><div class="crn-cab-mes">${cabMes}</div><div class="crn-cab-dia">${cabDia}</div></div></div>
+        ${doPer.length ? doPer.map(linha).join('') : `<div class="vazio">Nenhuma atividade entre ${crnData(de)} e ${crnData(ate)}. Use "📅 Agendar" nas anotações abaixo.</div>`}
       </div></div>
-      ${semData.length ? `<div class="crn-sem"><b>📝 Anotações em aberto sem data (${semData.length})</b>${semData.map(n => `<div class="crn-sem-it"><span><b>${esc(n.titulo || n.texto.slice(0, 60))}</b>${n.area ? ` <small>${esc(n.area)}</small>` : ''}${n.matriz ? ' ' + crnSeloMatriz(n.matriz) : ''}</span><button type="button" class="btn-primario" data-crn-agendar="${esc(n.id)}">📅 Agendar</button></div>`).join('')}</div>` : ''}`;    // no celular a grade rola de lado: abre já no mês atual
+      ${semData.length ? `<div class="crn-sem"><b>📝 Anotações em aberto sem data (${semData.length})</b>${semData.map(n => `<div class="crn-sem-it"><span><b>${esc(n.titulo || n.texto.slice(0, 60))}</b>${n.area ? ` <small>${esc(n.area)}</small>` : ''}${n.matriz ? ' ' + crnSeloMatriz(n.matriz) : ''}</span><button type="button" class="btn-primario" data-crn-agendar="${esc(n.id)}">📅 Agendar</button></div>`).join('')}</div>` : ''}`;
+    const mudar = () => { const a = $('#crn-de').value, b = $('#crn-ate').value; if (a && b) { ADM.crn = { de: a, ate: b }; desenharCronoAdm(); } };
+    $('#crn-de').addEventListener('change', mudar); $('#crn-ate').addEventListener('change', mudar);
+    // a grade abre com o dia de hoje à vista (ou no começo do período)
     const rol = document.querySelector('#adm-conteudo .crn-rolagem');
-    if (rol && hojePos != null && rol.scrollWidth > rol.clientWidth) { const nome = rol.querySelector('.crn-cab .crn-nome').offsetWidth, tr = rol.scrollWidth - nome; rol.scrollLeft = Math.max(0, tr * hojePos / 100 - (rol.clientWidth - nome) / 2); }
+    if (rol && hoje >= de && hoje <= ate) rol.scrollLeft = Math.max(0, crnDias(de, hoje) * CRN_PX - (rol.clientWidth - rol.querySelector('.crn-cab .crn-nome').offsetWidth) / 3);
   }
   function formCronoAdm(n) {
     if (!n) return;
@@ -2648,7 +2676,7 @@
     f.addEventListener('submit', async e => {
       e.preventDefault();
       try { await api('/api/admin/notas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'agendar', id: n.id, ini: $('#crn-ini').value, fim: $('#crn-fim').value, resp: $('#crn-resp').value, matriz: $('#crn-mtz').checked }) });
-        const ano = Number($('#crn-ini').value.slice(0, 4)); if (ano) ADM.ano = ano; await carregarAdmin(); $('#adm-msg').textContent = '✅ Atividade salva no cronograma.'; }
+        const ini = $('#crn-ini').value, fim = $('#crn-fim').value; if (ADM.crn && (fim < ADM.crn.de || ini > ADM.crn.ate)) ADM.crn = { de: ini, ate: fim > crnSoma(ini, 30) ? fim : crnSoma(ini, 30) }; await carregarAdmin(); $('#adm-msg').textContent = '✅ Atividade salva no cronograma.'; }
       catch (er) { $('#crn-msg').textContent = er.message; }
     });
     f.querySelector('[data-crn-cancelar]').addEventListener('click', () => { $('#adm-crono-form').innerHTML = ''; });
@@ -2753,7 +2781,7 @@
       return;
     }
     const ca = t.closest('[data-crn-agendar]'); if (ca) return formCronoAdm((ADM.dados.notas || []).find(x => x.id === ca.dataset.crnAgendar));
-    const cano = t.closest('[data-crn-ano]'); if (cano) { ADM.ano += Number(cano.dataset.crnAno); return desenharCronoAdm(); }
+    const cpre = t.closest('[data-crn-pre]'); if (cpre) { const [de, ate] = crnPreset(cpre.dataset.crnPre); ADM.crn = { de, ate }; return desenharCronoAdm(); }
     const cac = t.closest('[data-crn-acao]');
     if (cac) {
       const id = cac.dataset.crnId, acao = cac.dataset.crnAcao, n = (ADM.dados.notas || []).find(x => x.id === id);
