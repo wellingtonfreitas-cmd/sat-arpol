@@ -2541,7 +2541,7 @@
   });
 
   // ---------- CTA ADMIN (só CTA Administrador) ----------
-  const ADM = { aba: 'msgs', dados: null, filtro: 'abertas' };
+  const ADM = { aba: 'msgs', dados: null, filtro: 'abertas', ano: new Date().getFullYear() };
   async function admContar() {
     try { const { novas } = await api('/api/admin/resumo'); const s = $('#adm-selo-card'); if (s) { s.textContent = `📨 ${novas} nova${novas === 1 ? '' : 's'}`; s.classList.toggle('oculto', !novas); }
       document.querySelectorAll('.card-admin').forEach(c => c.classList.toggle('aviso-amarelo', !!novas)); } catch {}
@@ -2555,7 +2555,7 @@
     try { ADM.dados = await api('/api/admin/caixa'); } catch (e) { $('#adm-conteudo').innerHTML = `<div class="vazio">${esc(e.message)}</div>`; return; }
     const n = ADM.dados.novas; $('#adm-n').textContent = n; $('#adm-n').classList.toggle('oculto', !n);
     document.querySelectorAll('.adm-aba').forEach(b => b.classList.toggle('ativa', b.dataset.adm === ADM.aba));
-    ADM.aba === 'notas' ? desenharNotasAdm() : ADM.aba === 'mtz' ? (MV.onde = 'adm', MV.pessoa ? desenharMatrizAdm() : desenharMatrizesAdm()) : desenharMsgsAdm();
+    ADM.aba === 'notas' ? desenharNotasAdm() : ADM.aba === 'crono' ? desenharCronoAdm() : ADM.aba === 'mtz' ? (MV.onde = 'adm', MV.pessoa ? desenharMatrizAdm() : desenharMatrizesAdm()) : desenharMsgsAdm();
   }
   const ADM_TIPO = { acesso: ['🔐', 'Pedido de acesso'], senha: ['🔑', 'Pedido de senha'], mensagem: ['💬', 'Mensagem'] };
   const quando = d => new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
@@ -2583,15 +2583,75 @@
     const card = n => `<div class="adm-nota ${n.status}" data-nota-id="${esc(n.id)}">
       <div class="adm-tit"><b>${esc(n.titulo || 'Anotação')}</b>${n.area ? `<span class="adm-area">${esc(n.area)}</span>` : ''}${n.status === 'feita' ? '<span class="adm-feita">✅ Feita</span>' : ''}</div>
       <div class="adm-txt">${esc(n.texto)}</div>
+      ${n.crono || n.matriz ? `<div class="crn-selos">${n.crono ? `<span class="crn-selo">📅 ${crnData(n.crono.ini)} → ${crnData(n.crono.fim)}${n.crono.respNome ? ' · ' + esc(n.crono.respNome) : ''}</span>` : ''}${n.matriz ? crnSeloMatriz(n.matriz) : ''}</div>` : ''}
       <div class="adm-de">${esc(n.autor?.nome || '')} · ${quando(n.criadoEm)}${n.editadoEm ? ' · editada' : ''}${n.feitaPor ? ` · feita por ${esc(n.feitaPor)}` : ''}</div>
       ${(n.comentarios || []).map(c => `<div class="adm-com"><b>${esc(c.autor.nome)}:</b> ${esc(c.texto)} <small>${quando(c.em)}</small></div>`).join('')}
-      <div class="adm-bts"><button type="button" class="btn-mini" data-nota="comentar">💬 Comentar</button>${n.status !== 'feita' ? '<button type="button" class="btn-mini" data-nota-matriz>🎯 Enviar para a minha matriz</button>' : ''}
+      <div class="adm-bts"><button type="button" class="btn-mini" data-nota="comentar">💬 Comentar</button>${n.status !== 'feita' ? `<button type="button" class="btn-mini" data-crn-agendar="${esc(n.id)}">📅 ${n.crono ? 'Reagendar' : 'Agendar no cronograma'}</button><button type="button" class="btn-mini" data-nota-matriz>🎯 Enviar para a minha matriz</button>` : ''}
         ${n.minha || mod ? `${n.status === 'feita' ? '<button type="button" class="btn-mini" data-nota="reabrir">↩️ Reabrir</button>' : '<button type="button" class="btn-ciente" data-nota="feita">✅ Marcar como feita</button>'}<button type="button" class="btn-mini" data-nota="editar">✏️</button><button type="button" class="btn-mini" data-nota="apagar">🗑️</button>` : ''}</div></div>`;
     $('#adm-conteudo').innerHTML = `<div class="tav-cab"><div><b>📝 Anotações de trabalho</b><span>Ideias, ajustes e melhorias para o CTA. Todos os administradores veem e podem comentar.</span></div>
         <button type="button" class="btn-primario" data-nota-nova>➕ Nova anotação</button></div>
       <div id="adm-nota-form"></div>
       <div class="adm-lista">${abertas.length ? abertas.map(card).join('') : '<div class="vazio">Nenhuma anotação em aberto.</div>'}</div>
       ${feitas.length ? `<details class="tav-fechados"><summary>✅ Feitas (${feitas.length})</summary>${feitas.map(card).join('')}</details>` : ''}`;
+  }
+  // ---------- Cronograma anual: anotações de trabalho no calendário do ano, ligadas à Matriz de Eisenhower ----------
+  const crnData = v => v ? v.split('-').reverse().slice(0, 2).join('/') : '—';
+  const CRN_MES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  function crnSeloMatriz(m) {
+    if (m.feito) return '<span class="crn-selo mz ok">🎯 Concluída na matriz</span>';
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0); const d1 = new Date(m.quando); d1.setHours(0, 0, 0, 0);
+    const dias = m.quando ? Math.round((d1 - d0) / 864e5) : null, q = dias == null ? 'q3' : eisQDias(dias);
+    return `<span class="crn-selo mz ${q}" title="Tarefa ligada na Matriz de Eisenhower">🎯 Matriz: quadro ${EIS[q].n} · ${EIS[q].t.toLowerCase()}${dias != null && dias < 0 ? ' · vencida' : ''}</span>`;
+  }
+  function crnSituacao(n, hoje) {
+    if (n.status === 'feita') return ['feita', 'Concluída'];
+    if (n.crono.fim < hoje) return ['atrasada', 'Atrasada'];
+    if (n.crono.ini <= hoje) return ['andamento', 'Em andamento'];
+    return ['futura', 'Programada'];
+  }
+  function desenharCronoAdm() {
+    const ano = ADM.ano, notas = ADM.dados.notas || [], hoje = new Date().toLocaleDateString('en-CA');
+    const i0 = Date.UTC(ano, 0, 1), i1 = Date.UTC(ano + 1, 0, 1), tot = i1 - i0, pos = v => Math.min(1, Math.max(0, (Date.parse(v + 'T00:00:00Z') - i0) / tot)) * 100;
+    const doAno = notas.filter(n => n.crono && n.crono.ini <= `${ano}-12-31` && n.crono.fim >= `${ano}-01-01`).sort((a, b) => a.crono.ini.localeCompare(b.crono.ini) || a.crono.fim.localeCompare(b.crono.fim));
+    const semData = notas.filter(n => !n.crono && n.status !== 'feita');
+    const cont = k => doAno.filter(n => crnSituacao(n, hoje)[0] === k).length;
+    const hojePos = hoje.startsWith(String(ano)) ? pos(hoje) : null;
+    const linha = n => { const [sk, sr] = crnSituacao(n, hoje), l = pos(n.crono.ini), w = Math.max(pos(n.crono.fim) + 100 / 365 - l, .6);
+      return `<div class="crn-lin ${sk}"><div class="crn-nome"><b title="${esc(n.texto)}">${esc(n.titulo || n.texto.slice(0, 60))}</b>
+          <small>${n.crono.respNome ? '👤 ' + esc(n.crono.respNome) + ' · ' : ''}${crnData(n.crono.ini)} → ${crnData(n.crono.fim)} · <span class="crn-sit ${sk}">${sr}</span></small>
+          ${n.matriz ? crnSeloMatriz(n.matriz) : n.crono.resp ? '<span class="crn-selo">🎯 fora da matriz</span>' : ''}
+          <span class="crn-bts">${n.status === 'feita' ? `<button type="button" class="btn-mini" data-crn-id="${esc(n.id)}" data-crn-acao="reabrir">↩️ Reabrir</button>` : `<button type="button" class="btn-mini" data-crn-id="${esc(n.id)}" data-crn-acao="feita">✅ Feita</button><button type="button" class="btn-mini" data-crn-agendar="${esc(n.id)}">✏️ Datas</button>`}<button type="button" class="btn-mini" data-crn-id="${esc(n.id)}" data-crn-acao="desagendar" title="Tirar do cronograma">✖</button></span></div>
+        <div class="crn-trilha">${hojePos != null ? `<i class="crn-hoje" style="left:${hojePos}%"></i>` : ''}<span class="crn-barra ${sk}" style="left:${l}%;width:${w}%" title="${esc(sr)}: ${crnData(n.crono.ini)} a ${crnData(n.crono.fim)}"></span></div></div>`; };
+    $('#adm-conteudo').innerHTML = `<div class="tav-cab"><div><b>📅 Cronograma anual</b><span>As anotações de trabalho no calendário do ano. Com responsável, a atividade vira uma tarefa na Matriz de Eisenhower dele, com prazo no fim: concluir ou mudar o prazo de um lado atualiza o outro.</span></div>
+        <span class="crn-ano"><button type="button" class="btn-sec" data-crn-ano="-1" aria-label="Ano anterior">◀</button><b>${ano}</b><button type="button" class="btn-sec" data-crn-ano="1" aria-label="Próximo ano">▶</button></span></div>
+      <div id="adm-crono-form"></div>
+      <div class="crn-resumo"><span>📌 ${doAno.length} no ano</span><span class="andamento">🔵 ${cont('andamento')} em andamento</span><span class="atrasada">🔴 ${cont('atrasada')} atrasada${cont('atrasada') === 1 ? '' : 's'}</span><span class="futura">⚪ ${cont('futura')} programada${cont('futura') === 1 ? '' : 's'}</span><span class="feita">🟢 ${cont('feita')} concluída${cont('feita') === 1 ? '' : 's'}</span></div>
+      <div class="crn-rolagem"><div class="crn">
+        <div class="crn-lin crn-cab"><div class="crn-nome"><b>Atividade</b></div><div class="crn-trilha crn-meses">${CRN_MES.map(m => `<span>${m}</span>`).join('')}</div></div>
+        ${doAno.length ? doAno.map(linha).join('') : `<div class="vazio">Nenhuma atividade no cronograma de ${ano}. Use "📅 Agendar" nas anotações abaixo.</div>`}
+      </div></div>
+      ${semData.length ? `<div class="crn-sem"><b>📝 Anotações em aberto sem data (${semData.length})</b>${semData.map(n => `<div class="crn-sem-it"><span><b>${esc(n.titulo || n.texto.slice(0, 60))}</b>${n.area ? ` <small>${esc(n.area)}</small>` : ''}${n.matriz ? ' ' + crnSeloMatriz(n.matriz) : ''}</span><button type="button" class="btn-primario" data-crn-agendar="${esc(n.id)}">📅 Agendar</button></div>`).join('')}</div>` : ''}`;    // no celular a grade rola de lado: abre já no mês atual
+    const rol = document.querySelector('#adm-conteudo .crn-rolagem');
+    if (rol && hojePos != null && rol.scrollWidth > rol.clientWidth) { const nome = rol.querySelector('.crn-cab .crn-nome').offsetWidth, tr = rol.scrollWidth - nome; rol.scrollLeft = Math.max(0, tr * hojePos / 100 - (rol.clientWidth - nome) / 2); }
+  }
+  function formCronoAdm(n) {
+    if (!n) return;
+    if (ADM.aba !== 'crono') { ADM.aba = 'crono'; document.querySelectorAll('.adm-aba').forEach(b => b.classList.toggle('ativa', b.dataset.adm === 'crono')); desenharCronoAdm(); }
+    const c = n.crono || {}, hoje = new Date().toLocaleDateString('en-CA'), pessoas = ADM.dados.pessoas || [];
+    $('#adm-crono-form').innerHTML = `<form class="tav-novo" id="adm-crono-f"><div class="tav-tit2">📅 ${n.crono ? 'Datas da atividade' : 'Agendar no cronograma'}: ${esc(n.titulo || n.texto.slice(0, 60))}</div>
+      <div class="crn-datas"><label>Início<input type="date" id="crn-ini" value="${esc(c.ini || hoje)}" required></label><label>Fim<input type="date" id="crn-fim" value="${esc(c.fim || '')}" required></label></div>
+      <label class="crn-lab">Responsável<select id="crn-resp"><option value="">Sem responsável</option>${pessoas.map(p => `<option value="${esc(p.usuario)}" ${(c.resp || '').toLowerCase() === p.usuario.toLowerCase() ? 'selected' : ''}>${esc(p.nome)} · ${esc(p.nivel)}</option>`).join('')}</select></label>
+      <label class="crn-chk"><input type="checkbox" id="crn-mtz" ${c.matriz === false ? '' : 'checked'}> Colocar na Matriz de Eisenhower do responsável (prazo = fim). O quadro muda sozinho conforme o prazo chega.</label>
+      <div class="tav-botoes"><button type="button" class="btn-sec" data-crn-cancelar>Cancelar</button><button type="submit" class="btn-primario">Salvar no cronograma</button></div><div id="crn-msg" class="mod-msg"></div></form>`;
+    const f = $('#adm-crono-f');
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      try { await api('/api/admin/notas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'agendar', id: n.id, ini: $('#crn-ini').value, fim: $('#crn-fim').value, resp: $('#crn-resp').value, matriz: $('#crn-mtz').checked }) });
+        const ano = Number($('#crn-ini').value.slice(0, 4)); if (ano) ADM.ano = ano; await carregarAdmin(); $('#adm-msg').textContent = '✅ Atividade salva no cronograma.'; }
+      catch (er) { $('#crn-msg').textContent = er.message; }
+    });
+    f.querySelector('[data-crn-cancelar]').addEventListener('click', () => { $('#adm-crono-form').innerHTML = ''; });
+    f.scrollIntoView({ block: 'start', behavior: 'smooth' }); $('#crn-fim').focus();
   }
   // estado do visualizador: no CTA ADMIN (todas, com Observação) ou no CTA Team (equipe que autorizou, só leitura)
   const MV = { onde: 'adm', pessoa: null, mtz: null };
@@ -2668,9 +2728,9 @@
       if (!EIS[v]) return;
       const prazo = eisFimJanela(v), pri = { q1: 'alta', q2: 'media', q3: 'baixa', q4: 'baixa' }[v];
       try {
-        await api('/api/matriz', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'criar', titulo: (n.titulo || n.texto).slice(0, 120), texto: `${n.texto}\n\n(Anotação de trabalho de ${n.autor?.nome || ''}${n.area ? ' · ' + n.area : ''})`.slice(0, 1000), quando: prazo.toISOString(), prioridade: pri }) });
+        await api('/api/admin/notas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'matriz', id: n.id, quando: prazo.toISOString(), prioridade: pri }) });
         await api('/api/admin/notas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'comentar', id: n.id, texto: `🎯 Colocou na Matriz de Eisenhower (${EIS[v].d} dias, prazo ${prazo.toLocaleDateString('pt-BR')})` }) });
-        await carregarAdmin(); $('#adm-msg').textContent = `✅ Incluída na sua matriz, no quadro de ${EIS[v].d} dias.`;
+        await carregarAdmin(); $('#adm-msg').textContent = `✅ Incluída na sua matriz, no quadro de ${EIS[v].d} dias. Concluir lá também conclui aqui.`;
       } catch (er) { $('#adm-msg').textContent = er.message; }
       return;
     }
@@ -2688,6 +2748,16 @@
       am.disabled = true;
       try { await api('/api/admin/mensagem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao, id, resposta }) }); await carregarAdmin(); admContar();
         if (acao === 'autorizar') $('#adm-msg').textContent = `✅ ${msg.moduloNome || msg.modulo} liberado para ${msg.de?.nome || ''}.`; }
+      catch (er) { $('#adm-msg').textContent = er.message; }
+      return;
+    }
+    const ca = t.closest('[data-crn-agendar]'); if (ca) return formCronoAdm((ADM.dados.notas || []).find(x => x.id === ca.dataset.crnAgendar));
+    const cano = t.closest('[data-crn-ano]'); if (cano) { ADM.ano += Number(cano.dataset.crnAno); return desenharCronoAdm(); }
+    const cac = t.closest('[data-crn-acao]');
+    if (cac) {
+      const id = cac.dataset.crnId, acao = cac.dataset.crnAcao, n = (ADM.dados.notas || []).find(x => x.id === id);
+      if (acao === 'desagendar' && await dialogo({ titulo: 'Tirar do cronograma', texto: `Tirar <b>${esc(n.titulo || 'Anotação')}</b> do Cronograma anual? A anotação continua; a tarefa na matriz fica, mas deixa de estar ligada.`, botoes: [['nao', 'Não'], ['sim', 'Sim, tirar', 'perigo']] }) !== 'sim') return;
+      try { await api('/api/admin/notas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao, id }) }); await carregarAdmin(); }
       catch (er) { $('#adm-msg').textContent = er.message; }
       return;
     }
@@ -4787,7 +4857,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     const [pc, pt] = eisPrazo(k.dias), pr = MZ_PRI[t.prioridade] || MZ_PRI.media, al = mzAlertaDe(t), obs = t.obs || [];
     return `<article class="eis-card mz-card ${t.nivel}${pc === 'vencido' ? ' vencido' : ''}${al ? ' mz-al-' + al.cor : ''}" data-eis-id="${esc(t.id)}" draggable="true" tabindex="0">
       ${al ? `<div class="mz-card-al ${al.cor}"><span>${al.cor === 'vermelho' ? '⏰' : '🔔'} ${al.txt}</span><button type="button" class="btn-ciente" data-mz-ciente="${esc(t.id)}" data-tipo="${al.tipo}">✅ Ciente</button></div>` : ''}
-      <div class="eis-card-top"><span class="eis-crit mz-tag">📝 Minha tarefa · ${pr[2]}</span><span class="eis-prazo ${pc}">${pt}</span></div>
+      <div class="eis-card-top"><span class="eis-crit mz-tag">${t.notaId ? '📅 Cronograma CTA Admin' : '📝 Minha tarefa'} · ${pr[2]}</span><span class="eis-prazo ${pc}">${pt}</span></div>
       <div class="eis-card-tit">${esc(t.titulo)}</div>
       <div class="eis-motivo">🤖 ${esc(k.motivo)}</div>
       ${obs.length ? `<div class="mz-obs-ult" title="Observações">📌 ${esc(obs[obs.length - 1].texto)}${obs.length > 1 ? ` <small>(+${obs.length - 1})</small>` : ''}</div>` : ''}

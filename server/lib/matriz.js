@@ -9,6 +9,9 @@ const k = s => String(s || '').toLowerCase();
 const limpo = (v, n) => String(v || '').replace(/[ \t]+/g, ' ').trim().slice(0, n);
 const PRIOR = ['alta', 'media', 'baixa'];
 const MAX = 400;
+// Ligação com o Cronograma anual do CTA ADMIN: a tarefa guarda notaId; quando muda (concluir, reabrir, prazo,
+// apagar), quem se registrou em aoMudarLigada (admin.js) atualiza a anotação. Assim matriz e cronograma andam juntos.
+const ganchos = { aoMudarLigada: null };
 
 function exigir(u) {
   if (!auth.abasTeam(u).includes('matriz')) throw Object.assign(new Error('A Matriz de Eisenhower não está liberada no seu cadastro. Peça ao CTA Administrador.'), { status: 403 });
@@ -116,10 +119,55 @@ async function acao(dados, u) {
     }
     else if (a === 'concluir') { const t = achar(); t.feito = true; t.feitoEm = new Date().toISOString(); }
     else if (a === 'reabrir') { const t = achar(); t.feito = false; delete t.feitoEm; }
-    else if (a === 'apagar') { achar(); d.porUsuario[eu] = lista.filter(x => x.id !== dados.id); }
+    else if (a === 'apagar') { saida.ligada = achar().notaId; d.porUsuario[eu] = lista.filter(x => x.id !== dados.id); }
     else throw new Error('Ação desconhecida.');
+    if (a !== 'apagar' && dados.id) { const t = lista.find(x => x.id === dados.id); if (t && t.notaId) saida.ligada = t.notaId; }
   });
+  if (saida.ligada && ['concluir', 'reabrir', 'prazo', 'editar', 'apagar'].includes(a) && ganchos.aoMudarLigada) {
+    const t = a === 'apagar' ? null : ((await loja.ler()).porUsuario[eu] || []).find(x => x.id === dados.id);
+    try { await ganchos.aoMudarLigada({ notaId: saida.ligada, acao: a, tarefa: t, quem: u }); } catch (e) { console.warn('[matriz] cronograma não atualizado:', e.message); }
+  }
+  delete saida.ligada;
   return saida;
 }
 
-module.exports = { listar, acao, pessoasAdm, verAdm, observarAdm };
+// ---------- Usadas pelo Cronograma anual (CTA ADMIN) ----------
+// Cria ou atualiza, na matriz de "login", a tarefa ligada à anotação notaId.
+async function gravarLigada(login, notaId, { titulo, texto, quando, prioridade }) {
+  const dono = k(login); let tarefa;
+  await loja.alterar(d => {
+    d.porUsuario = d.porUsuario || {};
+    const lista = d.porUsuario[dono] = d.porUsuario[dono] || [];
+    let t = lista.find(x => x.notaId === notaId);
+    const campos = { titulo: limpo(titulo, 120) || 'Anotação de trabalho', texto: limpo(texto, 1000), quando: dataOuVazio(quando) };
+    if (prioridade && PRIOR.includes(prioridade)) campos.prioridade = prioridade;
+    if (t) { if ((t.quando || '') !== campos.quando) delete t.alertas; Object.assign(t, campos); }
+    else {
+      if (lista.length >= MAX) throw new Error(`A matriz dessa pessoa chegou ao limite de ${MAX} tarefas.`);
+      t = { id: crypto.randomUUID(), prioridade: 'media', ...campos, feito: false, criadoEm: new Date().toISOString(), notaId };
+      lista.push(t);
+    }
+    tarefa = { ...t };
+  });
+  return tarefa;
+}
+async function marcarLigada(login, notaId, feito) {
+  await loja.alterar(d => {
+    const t = ((d.porUsuario || {})[k(login)] || []).find(x => x.notaId === notaId); if (!t || !!t.feito === !!feito) return;
+    t.feito = !!feito; if (feito) t.feitoEm = new Date().toISOString(); else delete t.feitoEm;
+  });
+}
+// A anotação foi excluída ou trocou de responsável: a tarefa continua na matriz, só perde a ligação (com registro).
+async function soltarLigada(login, notaId, motivo) {
+  await loja.alterar(d => {
+    const t = ((d.porUsuario || {})[k(login)] || []).find(x => x.notaId === notaId); if (!t) return;
+    delete t.notaId; t.obs = [...(t.obs || []), { em: new Date().toISOString(), texto: `📅 ${motivo}` }].slice(-50);
+  });
+}
+async function lerLigadas() {
+  const d = await loja.ler(), mapa = {};
+  for (const [dono, lista] of Object.entries(d.porUsuario || {})) for (const t of lista || []) if (t.notaId) mapa[t.notaId] = { usuario: dono, id: t.id, quando: t.quando || '', feito: !!t.feito, feitoEm: t.feitoEm || '', prioridade: t.prioridade || 'media' };
+  return mapa;
+}
+
+module.exports = { listar, acao, pessoasAdm, verAdm, observarAdm, ganchos, gravarLigada, marcarLigada, soltarLigada, lerLigadas };

@@ -2229,3 +2229,46 @@ html.tema-claro .tst-curso { background: #fff; }
 .et-acoes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; } .et-acoes button, .et-form button, .et-cand { border: 1px solid #c8d6e8; background: #f4f8fc; border-radius: 8px; padding: 7px 10px; font: inherit; cursor: pointer; }
 .et-cand { display: block; width: 100%; text-align: left; margin: 4px 0; } .et-form { display: grid; gap: 6px; margin-top: 8px; } .et-form input, .et-form select { padding: 7px; border: 1px solid #c8d6e8; border-radius: 6px; font: inherit; }
 .canto-menu button.perigo { color: #d64545; }
+
+/* CTA ADMIN · Cronograma anual (anotações ligadas à Matriz de Eisenhower) */
+.crn-ano { display: inline-flex; align-items: center; gap: 8px; }
+.crn-ano b { font-size: 20px; min-width: 56px; text-align: center; }
+.crn-ano .btn-sec { width: auto; padding: 6px 12px; }
+.crn-resumo { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.crn-resumo span { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--borda); background: var(--painel); font-size: 12.5px; font-weight: 600; }
+.crn-rolagem { overflow-x: auto; border: 1px solid var(--borda); border-radius: 14px; background: var(--painel); }
+.crn { min-width: 860px; }
+.crn-lin { display: grid; grid-template-columns: 300px 1fr; border-bottom: 1px solid var(--borda); }
+.crn-lin:last-child { border-bottom: 0; }
+.crn-nome { position: sticky; left: 0; z-index: 2; background: var(--painel); padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; border-right: 1px solid var(--borda); min-width: 0; }
+.crn-nome b { font-size: 13.5px; overflow-wrap: anywhere; }
+.crn-nome small { color: var(--suave); font-size: 11.5px; }
+.crn-bts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.crn-bts .btn-mini { padding: 3px 8px; font-size: 11.5px; }
+.crn-trilha { position: relative; min-height: 44px;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 12 - 1px), var(--borda) calc(100% / 12 - 1px) calc(100% / 12)); }
+.crn-cab .crn-nome { justify-content: center; }
+.crn-meses { display: grid; grid-template-columns: repeat(12, 1fr); align-items: center; min-height: 34px; font-size: 12px; font-weight: 700; color: var(--suave); background: none; }
+.crn-meses span { text-align: center; }
+.crn-barra { position: absolute; top: 50%; height: 16px; transform: translateY(-50%); border-radius: 8px; background: #8a94a6; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.crn-barra.andamento { background: linear-gradient(90deg, #1f7ae0, #4aa3ff); }
+.crn-barra.atrasada { background: linear-gradient(90deg, #c62828, #ef5350); }
+.crn-barra.feita { background: linear-gradient(90deg, #15803d, #22c55e); }
+.crn-barra.futura { background: linear-gradient(90deg, #8a94a6, #b4bcc8); }
+.crn-hoje { position: absolute; top: 0; bottom: 0; width: 2px; background: #f3c316; z-index: 1; }
+.crn-sit { font-weight: 700; } .crn-sit.atrasada { color: #e5484d; } .crn-sit.andamento { color: #1f7ae0; } .crn-sit.feita { color: #16a34a; }
+.crn-selos { display: flex; flex-wrap: wrap; gap: 6px; }
+.crn-selo { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: rgba(31,122,224,.12); color: #1f7ae0; }
+.crn-selo.mz.q1 { background: rgba(229,72,77,.14); color: #e5484d; } .crn-selo.mz.q2 { background: rgba(224,168,0,.16); color: #b98a00; }
+.crn-selo.mz.q3 { background: rgba(31,122,224,.12); color: #1f7ae0; } .crn-selo.mz.q4 { background: rgba(22,163,74,.13); color: #16a34a; }
+.crn-selo.mz.ok { background: rgba(22,163,74,.13); color: #16a34a; }
+.crn-sem { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.crn-sem-it { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--borda); background: var(--painel); }
+.crn-sem-it .btn-primario { width: auto; padding: 8px 14px; flex: none; }
+.crn-sem-it small { color: var(--suave); }
+.crn-datas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.crn-datas label, .crn-lab { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--suave); }
+.crn-lab select { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--borda); background: transparent; color: var(--texto); font: inherit; font-size: 14px; }
+.crn-chk { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+.crn-chk input { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+@media (max-width: 600px) { .crn-lin { grid-template-columns: 170px 1fr; } .crn { min-width: 640px; } .crn-datas { grid-template-columns: 1fr; } .crn-sem-it { flex-direction: column; align-items: stretch; } }
