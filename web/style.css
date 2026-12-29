@@ -2272,3 +2272,7 @@ html.tema-claro .tst-curso { background: #fff; }
 .crn-chk { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
 .crn-chk input { width: 18px; height: 18px; flex: none; margin-top: 1px; }
 @media (max-width: 600px) { .crn-lin { grid-template-columns: 170px 1fr; } .crn { min-width: 640px; } .crn-datas { grid-template-columns: 1fr; } .crn-sem-it { flex-direction: column; align-items: stretch; } }
+.crn-meses { min-height: 42px; }
+.crn-meses span { display: flex; flex-direction: column; line-height: 1.15; }
+.crn-meses span small { font-weight: 500; font-size: 10px; opacity: .8; }
+.crn-meses span b { font-size: 11px; }

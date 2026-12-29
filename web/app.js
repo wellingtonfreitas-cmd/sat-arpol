@@ -2595,7 +2595,7 @@
       ${feitas.length ? `<details class="tav-fechados"><summary>✅ Feitas (${feitas.length})</summary>${feitas.map(card).join('')}</details>` : ''}`;
   }
   // ---------- Cronograma anual: anotações de trabalho no calendário do ano, ligadas à Matriz de Eisenhower ----------
-  const crnData = v => v ? v.split('-').reverse().slice(0, 2).join('/') : '—';
+  const crnData = v => v ? v.split('-').reverse().join('/') : '—';   // dd/mm/aaaa
   const CRN_MES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
   function crnSeloMatriz(m) {
     if (m.feito) return '<span class="crn-selo mz ok">🎯 Concluída na matriz</span>';
@@ -2618,16 +2618,17 @@
     const hojePos = hoje.startsWith(String(ano)) ? pos(hoje) : null;
     const linha = n => { const [sk, sr] = crnSituacao(n, hoje), l = pos(n.crono.ini), w = Math.max(pos(n.crono.fim) + 100 / 365 - l, .6);
       return `<div class="crn-lin ${sk}"><div class="crn-nome"><b title="${esc(n.texto)}">${esc(n.titulo || n.texto.slice(0, 60))}</b>
-          <small>${n.crono.respNome ? '👤 ' + esc(n.crono.respNome) + ' · ' : ''}${crnData(n.crono.ini)} → ${crnData(n.crono.fim)} · <span class="crn-sit ${sk}">${sr}</span></small>
+          <small>📅 ${crnData(n.crono.ini)} → ${crnData(n.crono.fim)} · ${Math.round((Date.parse(n.crono.fim) - Date.parse(n.crono.ini)) / 864e5) + 1} dia${n.crono.fim === n.crono.ini ? '' : 's'}</small>
+          <small>${n.crono.respNome ? '👤 ' + esc(n.crono.respNome) + ' · ' : ''}<span class="crn-sit ${sk}">${sr}</span></small>
           ${n.matriz ? crnSeloMatriz(n.matriz) : n.crono.resp ? '<span class="crn-selo">🎯 fora da matriz</span>' : ''}
           <span class="crn-bts">${n.status === 'feita' ? `<button type="button" class="btn-mini" data-crn-id="${esc(n.id)}" data-crn-acao="reabrir">↩️ Reabrir</button>` : `<button type="button" class="btn-mini" data-crn-id="${esc(n.id)}" data-crn-acao="feita">✅ Feita</button><button type="button" class="btn-mini" data-crn-agendar="${esc(n.id)}">✏️ Datas</button>`}<button type="button" class="btn-mini" data-crn-id="${esc(n.id)}" data-crn-acao="desagendar" title="Tirar do cronograma">✖</button></span></div>
         <div class="crn-trilha">${hojePos != null ? `<i class="crn-hoje" style="left:${hojePos}%"></i>` : ''}<span class="crn-barra ${sk}" style="left:${l}%;width:${w}%" title="${esc(sr)}: ${crnData(n.crono.ini)} a ${crnData(n.crono.fim)}"></span></div></div>`; };
     $('#adm-conteudo').innerHTML = `<div class="tav-cab"><div><b>📅 Cronograma anual</b><span>As anotações de trabalho no calendário do ano. Com responsável, a atividade vira uma tarefa na Matriz de Eisenhower dele, com prazo no fim: concluir ou mudar o prazo de um lado atualiza o outro.</span></div>
         <span class="crn-ano"><button type="button" class="btn-sec" data-crn-ano="-1" aria-label="Ano anterior">◀</button><b>${ano}</b><button type="button" class="btn-sec" data-crn-ano="1" aria-label="Próximo ano">▶</button></span></div>
       <div id="adm-crono-form"></div>
-      <div class="crn-resumo"><span>📌 ${doAno.length} no ano</span><span class="andamento">🔵 ${cont('andamento')} em andamento</span><span class="atrasada">🔴 ${cont('atrasada')} atrasada${cont('atrasada') === 1 ? '' : 's'}</span><span class="futura">⚪ ${cont('futura')} programada${cont('futura') === 1 ? '' : 's'}</span><span class="feita">🟢 ${cont('feita')} concluída${cont('feita') === 1 ? '' : 's'}</span></div>
+      <div class="crn-resumo"><span>📆 Hoje: ${crnData(hoje)}</span><span>📌 ${doAno.length} no ano</span><span class="andamento">🔵 ${cont('andamento')} em andamento</span><span class="atrasada">🔴 ${cont('atrasada')} atrasada${cont('atrasada') === 1 ? '' : 's'}</span><span class="futura">⚪ ${cont('futura')} programada${cont('futura') === 1 ? '' : 's'}</span><span class="feita">🟢 ${cont('feita')} concluída${cont('feita') === 1 ? '' : 's'}</span></div>
       <div class="crn-rolagem"><div class="crn">
-        <div class="crn-lin crn-cab"><div class="crn-nome"><b>Atividade</b></div><div class="crn-trilha crn-meses">${CRN_MES.map(m => `<span>${m}</span>`).join('')}</div></div>
+        <div class="crn-lin crn-cab"><div class="crn-nome"><b>Atividade</b></div><div class="crn-trilha crn-meses">${CRN_MES.map((m, i) => `<span><b>${m}/${ano}</b><small>01 a ${new Date(Date.UTC(ano, i + 1, 0)).getUTCDate()}</small></span>`).join('')}</div></div>
         ${doAno.length ? doAno.map(linha).join('') : `<div class="vazio">Nenhuma atividade no cronograma de ${ano}. Use "📅 Agendar" nas anotações abaixo.</div>`}
       </div></div>
       ${semData.length ? `<div class="crn-sem"><b>📝 Anotações em aberto sem data (${semData.length})</b>${semData.map(n => `<div class="crn-sem-it"><span><b>${esc(n.titulo || n.texto.slice(0, 60))}</b>${n.area ? ` <small>${esc(n.area)}</small>` : ''}${n.matriz ? ' ' + crnSeloMatriz(n.matriz) : ''}</span><button type="button" class="btn-primario" data-crn-agendar="${esc(n.id)}">📅 Agendar</button></div>`).join('')}</div>` : ''}`;    // no celular a grade rola de lado: abre já no mês atual
