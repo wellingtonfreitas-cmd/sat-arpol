@@ -61,6 +61,8 @@ async function salvarCliente(u, b) {
   return out;
 }
 const listarClientes = async () => (await lojaC.ler()).clientes;
+// Carga de gestão de contratos: só acrescenta/atualiza o bloco "gestao" do cadastro; ativos, unidades, procedimentos e histórico nunca são tocados
+const alterarClientes = fn => lojaC.alterar(d => fn(d.clientes));
 
 // Traz os ativos de um projeto de implantação (sem duplicar pela TAG). Só copia o que está cadastrado lá.
 async function importarAtivos(u, clienteId, projetoId) {
@@ -138,9 +140,9 @@ async function contratosHub(u) {
   const supDe = new Map(CONTRATOS.map(c => [semAcento(c.nome), c.supervisor]));
   const out = [];
   for (const c of (await listarClientes()).filter(c => !c.inativo)) {
-    const s = quem(supDe.get(semAcento(c.nome)) || '');
+    const s = (c.gestao && c.gestao.supervisor && gente.find(p => String(p.usuario).toLowerCase() === String(c.gestao.supervisor).toLowerCase())) || quem(supDe.get(semAcento(c.nome)) || '');
     if (visiveis && !(s && visiveis.has(String(s.usuario).toLowerCase()))) continue;
-    out.push({ id: c.id, nome: c.nome, contato: c.contato, local: c.local, supervisor: s ? s.usuario : '', supervisorNome: s ? (s.nome || s.usuario) : '',
+    out.push({ id: c.id, nome: c.nome, gestao: c.gestao || null, contato: c.contato, local: c.local, supervisor: s ? s.usuario : '', supervisorNome: s ? (s.nome || s.usuario) : '',
       unidades: [...new Set([...(c.unidades || []), ...c.ativos.map(a => a.unidade).filter(Boolean)])], ativos: c.ativos });
   }
   return { pode: { editar: podeEditar(u) }, contratos: out.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) };
@@ -451,4 +453,4 @@ async function historicoCliente(clienteId) {
     .map(x => ({ id: x.id, ref: x.ref, rev: x.rev, status: x.status, envios: x.envios }));
 }
 
-module.exports = { aplicarEtiqueta, criarAtivoDaEtiqueta, situacaoCliente, podeEditar, cargaEmMassa, mesclarCarga, contratosHub, atualizarAtivo, salvarCliente, listarClientes, importarAtivos, criarRascunho, gerarLote, obter, salvar, mudarStatus, gerarPdf, enviar, marcarEnviadoLote, listar, historicoCliente, avisos, MAX_LOTE };
+module.exports = { alterarClientes, aplicarEtiqueta, criarAtivoDaEtiqueta, situacaoCliente, podeEditar, cargaEmMassa, mesclarCarga, contratosHub, atualizarAtivo, salvarCliente, listarClientes, importarAtivos, criarRascunho, gerarLote, obter, salvar, mudarStatus, gerarPdf, enviar, marcarEnviadoLote, listar, historicoCliente, avisos, MAX_LOTE };

@@ -6,6 +6,8 @@ const fotos = require('./fotos');
 
 const ABAS = { admin: ['diretoria', 'gerencia', 'coordenacao', 'supervisao'], diretor: ['diretoria', 'gerencia', 'coordenacao', 'supervisao'], gerente: ['gerencia'], coordenador: ['coordenacao'], supervisor: ['supervisao'] };
 const k = s => String(s || '').toLowerCase();
+// quem responde pelo contrato: supervisor principal e, quando há, os demais supervisores (contrato dividido)
+const donosDe = c => [c.supervisor, ...(Array.isArray(c.supervisores) ? c.supervisores : [])].filter(Boolean);
 
 async function pessoas() {
   return (await auth.listarPublico()).filter(u => u.ativo).map(u => ({ usuario: u.usuario, nome: u.nome || u.usuario, nivel: u.nivel, superior: u.superior || '', acessos: u.acessos || 0, ultimoAcesso: u.ultimoAcesso || '', celular: u.celular || '' }));
@@ -34,7 +36,7 @@ async function visao(usuario) {
     campo: perfis.CAMPO,
     niveis: perfis.ROTULO,
     pessoas: visiveis,
-    contratos: contratos.filter(c => admin || vis.has(k(c.supervisor))),
+    contratos: contratos.filter(c => admin || donosDe(c).some(x => vis.has(k(x))) || k(c.coordenador) === k(usuario.usuario) || (c.tecnicos || []).some(t => k(t) === k(usuario.usuario))),
   };
 }
 
@@ -57,7 +59,7 @@ async function contrato(dados, usuario) {
     if (!sup) throw new Error('Escolha o supervisor responsável pelo contrato.');
     if (!podeSup(sup.usuario)) throw new Error('Você só pode atribuir contratos à sua própria equipe.');
     const tecnicos = [...new Set((Array.isArray(c.tecnicos) ? c.tecnicos : []).map(t => (lista.find(p => k(p.usuario) === k(t)) || {}).usuario).filter(Boolean))];
-    const novo = { id: i >= 0 ? d.contratos[i].id : 'c' + Date.now().toString(36), nome, cliente: limpo(c.cliente, 80), local: limpo(c.local, 120),
+    const novo = { ...(i >= 0 ? d.contratos[i] : {}), id: i >= 0 ? d.contratos[i].id : 'c' + Date.now().toString(36), nome, cliente: limpo(c.cliente, 80), local: limpo(c.local, 120),
       supervisor: sup.usuario, tecnicos, obs: limpo(c.obs, 400), atualizadoPor: usuario.usuario, atualizadoEm: new Date().toISOString() };
     if (i >= 0) d.contratos[i] = novo; else d.contratos.push(novo);
   });
@@ -72,7 +74,7 @@ async function contratosHub(usuario) {
   const podeEd = c => (admin || ['supervisor', 'coordenador', 'gerente', 'diretor'].includes(usuario.nivel)) && (admin || k(c.supervisor) === k(usuario.usuario) || abaixo.has(k(c.supervisor)));
   const donos = new Set(v.contratos.map(c => k(c.supervisor)));
   const sups = v.pessoas.filter(p => p.nivel === 'supervisor' || donos.has(k(p.usuario)));
-  const contratos = v.contratos.map(c => ({ id: c.id, nome: c.nome, cliente: c.cliente || '', local: c.local || '', supervisor: c.supervisor, obs: c.obs || '',
+  const contratos = v.contratos.flatMap(c => (donosDe(c).length ? donosDe(c) : [c.supervisor]).map(sup => ({ c, sup }))).map(({ c, sup }) => ({ id: c.id, nome: c.nome, cliente: c.cliente || '', local: c.local || '', supervisor: sup, obs: c.obs || '', coordenador: c.coordenador || '', gestao: c.gestao || null,
     tecnicos: (c.tecnicos || []).map(t => ({ usuario: t, nome: nome.get(k(t)) || t })), atualizadoPor: nome.get(k(c.atualizadoPor)) || c.atualizadoPor || '', atualizadoEm: c.atualizadoEm || '', fotoV: idx['ct-' + c.id] || 0, podeEditar: podeEd(c) }));
   const supervisores = sups.map(p => ({ usuario: p.usuario, nome: p.nome, celular: p.celular, qtd: contratos.filter(c => k(c.supervisor) === k(p.usuario)).length }))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));

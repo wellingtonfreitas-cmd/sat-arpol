@@ -3090,11 +3090,14 @@
     if (souAdmin && !$('#ct-previa')) {
       const env = document.createElement('button'), b = document.createElement('button'), inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = '.csv'; inp.hidden = true;
       env.type = b.type = 'button'; env.id = 'ct-enviar'; b.id = 'ct-previa'; env.className = b.className = 'btn-sec'; env.textContent = '📤 Enviar planilha de contratos (4 CSV)'; b.textContent = '📋 Prévia da carga (sem gravar)';
-      $('#ct-dir-tit').after(env, b, inp);
+      const gr = document.createElement('button'); gr.type = 'button'; gr.id = 'ct-gravar'; gr.className = 'btn-sec'; gr.textContent = '✅ Gravar carga aprovada';
+      $('#ct-dir-tit').after(env, b, gr, inp);
+      gr.onclick = async () => { if (!confirm('Gravar agora a carga de contratos aprovada na prévia? Cria usuários e contratos. Usuários existentes não são alterados.')) return; gr.disabled = true;
+        try { const r = await api('/api/admin/contratos-carga', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirmo: 'GRAVAR' }) }); baixarArquivo('Relatorio-final-carga-contratos.md', r.md); alert('Carga gravada. O relatório final foi baixado.'); await carregarContratosHub(); } catch (e) { alert(e.message); } gr.disabled = false; };
       env.onclick = () => inp.click();
-      inp.onchange = async () => { try { const ach = { divisao: 'divisao', painel: 'painel', ferramentas: 'ferramentas', tempos: 'tempo' }, arquivos = {};
+      inp.onchange = async () => { try { const ach = { divisao: 'divisao', painel: 'painel', ferramentas: 'ferramentas', tempos: 'tempo', decisoes: 'decisoes' }, arquivos = {};
           for (const f of inp.files) for (const [k, parte] of Object.entries(ach)) if (f.name.toLowerCase().includes(parte)) arquivos[k] = await f.text();
-          const r = await api('/api/admin/contratos-origem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ arquivos }) }); alert(`Planilha guardada no servidor (fora do repositório): ${r.contratos} contratos, ${r.kits} kits de ferramentas, ${r.tempos} tempos. Agora use a prévia.`); } catch (e) { alert(e.message); } inp.value = ''; };
+          const r = await api('/api/admin/contratos-origem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ arquivos }) }); alert(`Planilha guardada no servidor (fora do repositório): ${r.contratos} contratos, ${r.kits} kits de ferramentas, ${r.tempos} tempos${r.decisoes ? ', decisões registradas' : ''}. Agora use a prévia.`); } catch (e) { alert(e.message); } inp.value = ''; };
       b.onclick = async () => { b.disabled = true; try { const r = await api('/api/admin/contratos-previa'); baixarArquivo('Previa-carga-contratos.md', r.md); } catch (e) { alert(e.message); } b.disabled = false; }; }
     const lista = sup ? d.contratos.filter(c => c.supervisor.toLowerCase() === sup.usuario.toLowerCase()) : [];
     const cartoesPm = sup ? dePm(sup.usuario).map(c => `<button type="button" class="ct-card" data-pm="${esc(c.id)}"><b>${esc(c.nome)}</b><span>${c.ativos.length} ativos</span><span class="m">${esc(c.unidades.length)} unidade${c.unidades.length === 1 ? '' : 's'}/área${c.unidades.length === 1 ? '' : 's'}</span></button>`) : [];

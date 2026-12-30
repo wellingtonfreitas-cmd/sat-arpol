@@ -558,6 +558,16 @@ const servidor = http.createServer(async (req, res) => {
         if (usuario.nivel !== 'admin') return enviar(res, 403, { erro: 'Somente o CTA Administrador envia a planilha de contratos.' });
         return enviar(res, 200, await contratosGestao.guardarOrigem(perfis, (await lerJson(req, 4_500_000)).arquivos));
       }
+      if (rota === '/api/admin/contratos-carga' && req.method === 'POST') {
+        if (usuario.nivel !== 'admin') return enviar(res, 403, { erro: 'Somente o CTA Administrador grava a carga de contratos.' });
+        if ((await lerJson(req, 2000)).confirmo !== 'GRAVAR') return enviar(res, 400, { erro: 'Confirmação ausente: a carga só grava depois de aprovada a prévia.' });
+        const origem = await contratosGestao.lojaOrigem(perfis).ler();
+        if (!origem || !origem.divisao) return enviar(res, 409, { erro: 'Envie primeiro a planilha de contratos.' });
+        const decisoes = (await contratosGestao.lojaGestao(perfis).ler()).decisoesEntrada || {};
+        const r = await contratosGestao.carga({ auth, pmoc, perfis, quem: usuario, origem, decisoes });
+        console.log(`[CTA] carga de contratos gravada por ${usuario.usuario}: ${r.res.criados.contratos} contratos novos, ${r.res.criados.usuarios.length} usuários`);
+        return enviar(res, 200, { res: r.res, md: r.md });
+      }
       if (rota === '/api/admin/contratos-previa' && req.method === 'GET') {
         if (usuario.nivel !== 'admin') return enviar(res, 403, { erro: 'Somente o CTA Administrador vê a prévia da carga de contratos.' });
         return enviar(res, 200, await contratosGestao.previaReal({ auth, pmoc, perfis }));

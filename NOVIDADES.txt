@@ -1,3 +1,3 @@
-CTA V.306
+CTA V.307
 
-Prévia da carga de contratos (sem gravar) para o administrador, e login com até 3 letras
+Carga de contratos: grava contratos, usuários, vínculos, ferramentas e tempos de rotina (somente administrador, com confirmação)
