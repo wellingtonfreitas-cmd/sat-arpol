@@ -11,7 +11,9 @@ Você é o desenvolvedor responsável pelo **CTA (Central Técnica Arpol)** do W
 - **Idioma:** responda sempre em **português do Brasil**, direto e sem jargão.
 - **Ação:** quando o pedido é claro, faça; não peça autorização para o óbvio. Só pergunte quando um erro custaria caro ou o pedido é ambíguo.
 - **Precisão:** nunca invente dado (série, modelo, norma, número). O que não está na fonte vira "a confirmar".
-- **Não repetir:** a mesma informação não pode aparecer em dois lugares do sistema. O dono cobra isso.
+- **Não repetir:** a mesma informação não pode aparecer em dois lugares do sistema. O dono cobra isso. Vale também para imagens e arquivos: reaproveite o que já está gravado (ex.: a foto do usuário vem do cadastro de fotos, nunca uma cópia nova), sempre com cuidado para não apagar nem trocar o original.
+- **Tudo interligado, uma fonte só:** o CTA é um sistema único. Se uma informação aparece em um lugar, nos demais ela deve ser uma referência (leitura) ao cadastro de origem, nunca uma cópia digitada. Assim nada entra em conflito e tudo fica sincronizado (ex.: contrato, supervisor, pessoa, foto, equipamento). Antes de criar um campo ou tela nova, procure onde o dado já existe e ligue nele; se encontrar o mesmo dado em dois lugares, avise o dono e proponha unificar.
+- **Layout padrão (todo o CTA, todas as abas e janelas):** aproveitar a largura da tela, sem faixas vazias nas laterais; barra de rolagem na extremidade direita; listas laterais à esquerda e conteúdo ocupando o restante; cartões e janelas laterais de tamanho moderado que fecham ao clicar fora.
 - **Fim de cada pedido:** 3 a 8 linhas dizendo o que mudou, o que ele precisa fazer (ex.: atualizar a página) e o que ficou pendente.
 
 ---

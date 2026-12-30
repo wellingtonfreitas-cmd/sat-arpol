@@ -196,7 +196,8 @@ function previa(dados, estado = {}) {
     const forcado = vmap.get(k) && usuarios.find(u => String(u.usuario).toLowerCase() === String(vmap.get(k)).toLowerCase());
     if (forcado) { rel.usuarios.vincular.push({ nome: p.nome, usuario: forcado.usuario, papeis, via: 'decisão do dono', contratos: p.contratos.size }); continue; }
     const r = acharUsuario(usuarios, p.nome);
-    if (r.tipo === 'exato' && r.achados.length === 1) rel.usuarios.vincular.push({ nome: p.nome, usuario: r.achados[0].usuario, papeis, via: r.tipo, contratos: p.contratos.size });
+    // um único usuário com o mesmo nome (exato ou parcial, ex.: "Renato Custódio" × "Renato Custodio Rosario") é a mesma pessoa: vincula, não cria outro e não deixa o contrato sem supervisor
+    if (r.achados.length === 1) rel.usuarios.vincular.push({ nome: p.nome, usuario: r.achados[0].usuario, papeis, via: r.tipo === 'exato' ? 'exato' : 'nome parcial único', contratos: p.contratos.size });
     else if (r.achados.length) rel.usuarios.duvidosos.push({ nome: p.nome, papeis, motivo: 'usuário parecido já existe (não vinculei sozinho): ' + r.achados.map(u => u.usuario).join(', ') });
     else novos.push({ nome: p.nome, chave: k, nivel, papeis, contratos: p.contratos.size });
   }
@@ -315,7 +316,7 @@ async function carga({ auth, pmoc, perfis, quem, origem, decisoes = {} }) {
   // 2) contratos já existentes no PMOC: acrescenta o bloco "gestao" (e funde duplicado do Team, se decidido). Ativos e histórico não são tocados.
   const fundir = new Set((decisoes.fundir || []).map(chave)), tirarDoTeam = [];
   for (const c of plano.contratos.filter(x => x.acao === 'atualizar' && x.clienteId)) {
-    const m = montar(c); if (m.semSupervisor) { res.falhas.push({ contrato: c.contrato, erro: 'supervisor sem usuário' }); continue; }
+    const m = montar(c); if (m.semSupervisor) { res.falhas.push({ contrato: c.contrato, erro: 'supervisor sem usuário: ' + String(c.supervisao) }); continue; }
     await pmoc.alterarClientes(lista => { const cl = lista.find(x => x.id === c.clienteId); if (!cl) return;
       const velho = cl.gestao || {}; cl.gestao = { ...velho, ...Object.fromEntries(Object.entries(m.gestao).filter(([, v]) => v !== '' && v !== undefined)), supervisor: m.supervisores[0], supervisores: m.supervisores, coordenador: m.coordenador, pessoas: m.pessoas };
       const dup = fundir.has(chave(c.contrato)) ? contratosTeam.filter(t => chave(t.nome) === chave(c.contrato)) : [];
@@ -328,7 +329,7 @@ async function carga({ auth, pmoc, perfis, quem, origem, decisoes = {} }) {
   await perfis.team.alterar(d => {
     d.contratos = (d.contratos || []).filter(t => !tirarDoTeam.includes(t.id));
     for (const c of plano.contratos.filter(x => x.acao === 'criar')) {
-      const m = montar(c); if (m.semSupervisor || !m.supervisores.length) { res.falhas.push({ contrato: c.contrato, erro: 'supervisor sem usuário' }); continue; }
+      const m = montar(c); if (m.semSupervisor || !m.supervisores.length) { res.falhas.push({ contrato: c.contrato, erro: 'supervisor sem usuário: ' + String(c.supervisao) }); continue; }
       const id = idCarga(c.chave), i = d.contratos.findIndex(t => t.id === id || (t.gestao && t.gestao.chaveCarga === c.chave));
       const tecnicos = [...new Set(m.pessoas.map(p => p.usuario).filter(Boolean))];
       const base = { id, nome: c.contrato, cliente: '', local: c.referencia, supervisor: m.supervisores[0], supervisores: m.supervisores.slice(1), coordenador: m.coordenador, tecnicos, obs: '', pessoas: m.pessoas, gestao: m.gestao, atualizadoPor: por, atualizadoEm: agora };

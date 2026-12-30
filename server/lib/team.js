@@ -9,6 +9,18 @@ const k = s => String(s || '').toLowerCase();
 // quem responde pelo contrato: supervisor principal e, quando há, os demais supervisores (contrato dividido)
 const donosDe = c => [c.supervisor, ...(Array.isArray(c.supervisores) ? c.supervisores : [])].filter(Boolean);
 
+// Hierarquia vem só do cadastro de usuários (campo "superior"): o coordenador de um supervisor é o primeiro coordenador acima dele.
+function coordenadorDe(gente, login) {
+  const por = new Map(gente.map(p => [k(p.usuario), p])); let atual = por.get(k(login)); const visto = new Set();
+  while (atual && !visto.has(k(atual.usuario))) { visto.add(k(atual.usuario)); const s = por.get(k(atual.superior)); if (!s) return null; if (s.nivel === 'coordenador') return s; atual = s; }
+  return null;
+}
+// Pessoa de um contrato: guarda-se só o login; nome, nível e celular são sempre lidos do cadastro de usuários.
+function pessoaDoCadastro(gente, p) {
+  const x = p.usuario ? gente.find(g => k(g.usuario) === k(p.usuario)) : null;
+  return { nome: x ? (x.nome || x.usuario) : p.nome, papel: p.papel, usuario: p.usuario || '', nivel: x ? x.nivel : '', celular: x ? x.celular || '' : '' };
+}
+
 async function pessoas() {
   return (await auth.listarPublico()).filter(u => u.ativo).map(u => ({ usuario: u.usuario, nome: u.nome || u.usuario, nivel: u.nivel, superior: u.superior || '', acessos: u.acessos || 0, ultimoAcesso: u.ultimoAcesso || '', celular: u.celular || '' }));
 }
@@ -69,12 +81,15 @@ async function contrato(dados, usuario) {
 // CTA HUB › Contratos (somente leitura): supervisores visíveis para quem consulta e os contratos de cada um.
 // Reaproveita os contratos do CTA Team (nada é cadastrado em dobro); quem edita continua sendo a Estrutura Operacional.
 async function contratosHub(usuario) {
-  const v = await visao(usuario), nome = new Map(v.pessoas.map(p => [k(p.usuario), p.nome]));
-  const idx = await fotos.indice(), admin = usuario.nivel === 'admin', abaixo = abaixoDe(await pessoas(), usuario.usuario);
+  const v = await visao(usuario), todos = (await auth.listarPublico()).filter(u => u.ativo);
+  const nome = new Map(todos.map(p => [k(p.usuario), p.nome || p.usuario])), idx = await fotos.indice(), admin = usuario.nivel === 'admin', abaixo = abaixoDe(await pessoas(), usuario.usuario);
   const podeEd = c => (admin || ['supervisor', 'coordenador', 'gerente', 'diretor'].includes(usuario.nivel)) && (admin || k(c.supervisor) === k(usuario.usuario) || abaixo.has(k(c.supervisor)));
   const donos = new Set(v.contratos.map(c => k(c.supervisor)));
   const sups = v.pessoas.filter(p => p.nivel === 'supervisor' || donos.has(k(p.usuario)));
-  const contratos = v.contratos.flatMap(c => (donosDe(c).length ? donosDe(c) : [c.supervisor]).map(sup => ({ c, sup }))).map(({ c, sup }) => ({ id: c.id, nome: c.nome, cliente: c.cliente || '', local: c.local || '', supervisor: sup, obs: c.obs || '', coordenador: c.coordenador || '', gestao: c.gestao || null,
+  const coord = c => coordenadorDe(todos, donosDe(c)[0]) || todos.find(p => k(p.usuario) === k(c.coordenador)) || null;
+  const contratos = v.contratos.flatMap(c => (donosDe(c).length ? donosDe(c) : [c.supervisor]).map(sup => ({ c, sup }))).map(({ c, sup }) => ({ id: c.id, nome: c.nome, cliente: c.cliente || '', local: c.local || '', supervisor: sup, obs: c.obs || '', coordenador: (coord(c) || {}).usuario || '', coordenadorNome: (coord(c) || {}).nome || '', gestao: c.gestao || null,
+    pessoas: (c.pessoas || []).map(p => pessoaDoCadastro(todos, p)),
+    supervisoresNomes: donosDe(c).map(u => nome.get(k(u)) || u),
     tecnicos: (c.tecnicos || []).map(t => ({ usuario: t, nome: nome.get(k(t)) || t })), atualizadoPor: nome.get(k(c.atualizadoPor)) || c.atualizadoPor || '', atualizadoEm: c.atualizadoEm || '', fotoV: idx['ct-' + c.id] || 0, podeEditar: podeEd(c) }));
   const supervisores = sups.map(p => ({ usuario: p.usuario, nome: p.nome, celular: p.celular, qtd: contratos.filter(c => k(c.supervisor) === k(p.usuario)).length }))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -93,4 +108,4 @@ async function fotoContrato(dados, usuario) {
 }
 async function fotoContratoObter(id, usuario) { return (await contratoVisivel(String(id || ''), usuario)) ? fotos.obter('ct-' + id) : null; }
 
-module.exports = { visao, contrato, contratosHub, fotoContrato, fotoContratoObter };
+module.exports = { coordenadorDe, pessoaDoCadastro, donosDe, visao, contrato, contratosHub, fotoContrato, fotoContratoObter };

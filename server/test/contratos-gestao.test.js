@@ -61,10 +61,12 @@ test('logins: desempate com duas letras e usuário existente nunca é tocado', (
   assert.ok(!r2.usuarios.criar.some(u => u.login === 'Zeca_S'));
   assert.strictEqual(r2.usuarios.criar.find(u => u.nome === 'Zeca Souza').login, 'Zeca_SO');
 });
-test('usuário parecido já existente vai para decisão; exato é vinculado', () => {
+test('usuário parecido único é vinculado (nome parcial); com dois candidatos vai para decisão', () => {
   const r = g.previa(d, { usuarios: [{ usuario: 'Beto_U', nome: 'Beto Um Silva' }, { usuario: 'Carlos_T', nome: 'Carlos Teste Alfa' }] });
-  assert.ok(r.usuarios.duvidosos.some(x => x.nome === 'Beto Um'));
+  assert.ok(r.usuarios.vincular.some(x => x.nome === 'Beto Um' && x.usuario === 'Beto_U' && x.via === 'nome parcial único'));
   assert.ok(r.usuarios.vincular.some(x => x.usuario === 'Carlos_T'));
+  const r2 = g.previa(d, { usuarios: [{ usuario: 'Beto_U', nome: 'Beto Um Silva' }, { usuario: 'Beto_V', nome: 'Beto Um Souza' }] });
+  assert.ok(r2.usuarios.duvidosos.some(x => x.nome === 'Beto Um'));
 });
 test('ferramentas e tempos: itens por kit e divergências de contagem', () => {
   assert.strictEqual(d.kits.length, 7);

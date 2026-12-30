@@ -140,9 +140,14 @@ async function contratosHub(u) {
   const supDe = new Map(CONTRATOS.map(c => [semAcento(c.nome), c.supervisor]));
   const out = [];
   for (const c of (await listarClientes()).filter(c => !c.inativo)) {
-    const s = (c.gestao && c.gestao.supervisor && gente.find(p => String(p.usuario).toLowerCase() === String(c.gestao.supervisor).toLowerCase())) || quem(supDe.get(semAcento(c.nome)) || '');
-    if (visiveis && !(s && visiveis.has(String(s.usuario).toLowerCase()))) continue;
+    const g = c.gestao || {}, porLogin = l => gente.find(p => String(p.usuario).toLowerCase() === String(l).toLowerCase());
+    // supervisores vêm do cadastro do contrato (gestao); o mapa fixo só vale enquanto o contrato não tem gestão
+    const donos = [...new Set([g.supervisor, ...(g.supervisores || [])].filter(Boolean))].map(porLogin).filter(Boolean);
+    const s = donos[0] || quem(supDe.get(semAcento(c.nome)) || ''), todosDonos = donos.length ? donos : (s ? [s] : []);
+    if (visiveis && !todosDonos.some(d => visiveis.has(String(d.usuario).toLowerCase()))) continue;
+    const co = s ? team.coordenadorDe(gente, s.usuario) : null;
     out.push({ id: c.id, nome: c.nome, gestao: c.gestao || null, contato: c.contato, local: c.local, supervisor: s ? s.usuario : '', supervisorNome: s ? (s.nome || s.usuario) : '',
+      supervisores: todosDonos.map(d => d.usuario), coordenadorNome: co ? (co.nome || co.usuario) : '',
       unidades: [...new Set([...(c.unidades || []), ...c.ativos.map(a => a.unidade).filter(Boolean)])], ativos: c.ativos });
   }
   return { pode: { editar: podeEditar(u) }, contratos: out.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) };

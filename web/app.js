@@ -1598,6 +1598,46 @@
     $('#nu-superior').innerHTML = opcoesChefe(null).replace('— sem superior imediato —', 'Superior imediato');
   }
 
+
+  // ----- Seleção em lote (Cadastros ativos, desativados e bloqueados): caixinha à esquerda + barra de ações
+  const SEL = { ativos: new Set(), desativados: new Set(), bloqueados: new Set() };
+  const LOTE_ACOES = {
+    ativos: [['desativar', 'Desativar'], ['bloquear', '🔒 Bloquear'], ['excluir', 'Excluir', 'perigo']],
+    desativados: [['ativar', 'Reativar', 'destaque'], ['excluir', 'Excluir', 'perigo']],
+    bloqueados: [['desbloquear', 'Reativar acesso', 'destaque'], ['restaurar', 'Reenviar senha padrão'], ['excluir', 'Excluir', 'perigo']] };
+  const caixaSel = (tipo, u) => `<label class="cad-sel" title="Selecionar"><input type="checkbox" data-sel="${tipo}" value="${esc(u.usuario)}" ${SEL[tipo].has(u.usuario) ? 'checked' : ''}></label>`;
+  function montarLote(box, tipo, logins) {
+    SEL[tipo].forEach(x => { if (!logins.includes(x)) SEL[tipo].delete(x); });
+    const barra = document.createElement('div'); barra.className = 'lote-barra oculto';
+    const marcar = () => { const n = SEL[tipo].size; barra.classList.toggle('oculto', !logins.length);
+      barra.querySelector('.lote-n').textContent = n ? `${n} selecionado${n > 1 ? 's' : ''}` : 'Selecionar vários';
+      barra.querySelector('[data-todos]').checked = n > 0 && n === logins.length; barra.querySelector('[data-todos]').indeterminate = n > 0 && n < logins.length;
+      barra.querySelectorAll('[data-lote]').forEach(b => b.disabled = !n); };
+    barra.innerHTML = `<label class="cad-sel"><input type="checkbox" data-todos title="Marcar todos"></label><span class="lote-n"></span>` + LOTE_ACOES[tipo].map(([a, r, c]) => `<button type="button" data-lote="${a}" class="${c || ''}">${r}</button>`).join('');
+    box.prepend(barra); marcar();
+    barra.querySelector('[data-todos]').onchange = e => { logins.forEach(x => e.target.checked ? SEL[tipo].add(x) : SEL[tipo].delete(x)); box.querySelectorAll(`input[data-sel="${tipo}"]`).forEach(i => i.checked = e.target.checked); marcar(); };
+    box.querySelectorAll(`input[data-sel="${tipo}"]`).forEach(i => i.onchange = () => { i.checked ? SEL[tipo].add(i.value) : SEL[tipo].delete(i.value); marcar(); });
+    barra.querySelectorAll('[data-lote]').forEach(b => b.onclick = () => executarLote(tipo, b.dataset.lote));
+  }
+  async function executarLote(tipo, acao) {
+    const alvo = [...SEL[tipo]].map(l => usuariosMod.find(u => u.usuario === l)).filter(u => u && u.usuario !== meuUsuario && podeMexer(u));
+    if (!alvo.length) { msgMod('Nenhum cadastro selecionado que você possa alterar.', true); return; }
+    const lista = alvo.map(u => esc(u.nome || u.usuario)).join(', '), n = alvo.length;
+    const TXT = { desativar: `Desativar <b>${n}</b> cadastro(s)? Eles saem do CTA e vão para Cadastros desativados.`, bloquear: `Bloquear <b>${n}</b> cadastro(s)? Eles saem do CTA na hora.`,
+      excluir: `Excluir <b>${n}</b> cadastro(s)? <b>Esta ação não pode ser desfeita.</b>`, ativar: `Reativar <b>${n}</b> cadastro(s)?`, desbloquear: `Reativar o acesso de <b>${n}</b> cadastro(s)?`,
+      restaurar: `Restaurar a senha padrão <b>${SENHA_PADRAO}</b> de <b>${n}</b> cadastro(s)? Cada pessoa cria uma nova no próximo acesso.` };
+    let just = '';
+    if (acao === 'desativar') { just = await pedirJustificativa('Desativar cadastros', `${TXT[acao]}<br><small>${lista}</small>`, '', 'Sim, desativar'); if (just === null) return; }
+    else if (await dialogo({ titulo: 'Confirmar ação em lote', texto: `${TXT[acao]}<br><small>${lista}</small>`, botoes: [['nao', 'Cancelar'], ['sim', 'Confirmar', ['excluir', 'bloquear'].includes(acao) ? 'perigo' : 'primario']] }) !== 'sim') return;
+    let ok = 0, falhas = [], ultimo = null;
+    for (const u of alvo) {
+      try { ultimo = await api('/api/moderador/usuarios', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao, usuario: u.usuario, ...(just ? { justificativa: just } : {}) }) }); ok++; SEL[tipo].delete(u.usuario); }
+      catch (e) { falhas.push(`${u.nome || u.usuario}: ${e.message}`); }
+    }
+    if (ultimo && ultimo.usuarios) desenharUsuarios(ultimo.usuarios); else desenharUsuarios();
+    msgMod(`${ok} de ${n} concluído(s).${falhas.length ? ' Não deu: ' + falhas.join(' · ') : ''}`, !!falhas.length);
+  }
+
   const CAD_ABERTOS = new Set();
   // Números do topo do Painel do CTA Administrador (clicáveis: levam à aba)
   function desenharKpisMod() {
@@ -1633,7 +1673,7 @@
       l.className = 'linha-usuario cad' + (u.ativo ? '' : ' inativo') + (u.bloqueado ? ' bloq' : '');
       const chefe = u.superior ? usuariosMod.find(x => x.usuario.toLowerCase() === u.superior.toLowerCase()) : null;
       const ponto = seloAcesso(u);
-      l.innerHTML = `<div class="info"><b>${ponto}</b>
+      l.innerHTML = `${mexe && !eu ? caixaSel('ativos', u) : ''}<div class="info"><b>${ponto}</b>
         <span class="papel ${u.nivel === 'admin' ? 'admin' : ''}">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${contaAcessos(u)}${u.ativo ? '' : ' · desativado'}${u.bloqueado ? ' · 🔒 bloqueado' : ''}${u.pedido ? ' · pediu nova senha' : ''}${chefe ? ' · gestor: ' + esc(chefe.nome || chefe.usuario) : ''}</span></div>
         ${mexe ? `<button data-a="senha">Senha</button><button data-a="restaurar" title="Volta para a senha padrão e pede uma nova no próximo acesso">Restaurar senha</button>` : ''}
         ${mexe && !eu ? `<button data-a="desativar">Desativar</button><button data-a="bloquear">🔒 Bloquear</button><button data-a="excluir" class="perigo">Excluir</button>` : ''}
@@ -1713,11 +1753,11 @@
       // só o nome aparece; as opções ficam recolhidas e abrem no canto da linha
       { const cab = document.createElement('div'), det = document.createElement('div'), tg = document.createElement('button');
         cab.className = 'cad-cab'; det.className = 'cad-det';
-        const nome = l.querySelector('.info > b'); while (l.firstChild) det.appendChild(l.firstChild); cab.appendChild(nome);
+        const nome = l.querySelector('.info > b'), selEl = l.querySelector(':scope > .cad-sel'); if (selEl) selEl.remove(); while (l.firstChild) det.appendChild(l.firstChild); cab.appendChild(nome);
         tg.type = 'button'; tg.className = 'cad-tg'; tg.title = 'Mostrar opções'; tg.setAttribute('aria-label', 'Mostrar opções de ' + (u.nome || u.usuario)); tg.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
         // foto do cadastro: miniatura no cabeçalho e "trocar foto" nas opções
         const av = document.createElement('span'); av.className = 'cad-av nv-' + u.nivel; av.textContent = String(u.nome || u.usuario).trim().charAt(0).toUpperCase();
-        cab.insertBefore(av, nome);
+        cab.insertBefore(av, nome); if (selEl) { selEl.addEventListener('click', ev => ev.stopPropagation()); cab.prepend(selEl); }
         fotoDe(u.usuario).then(url => { if (url) { av.style.backgroundImage = `url(${url})`; av.textContent = ''; av.classList.add('com-foto'); } });
         {
           const podeFoto = mexe || u.usuario === meuUsuario;
@@ -1739,6 +1779,7 @@
       box.appendChild(l);
     } catch (er) { console.error('Cadastro de ' + u.usuario + ' não pôde ser mostrado:', er); }
     if (!n) box.innerHTML = '<div class="vazio">Nenhum cadastro encontrado.</div>';
+    else montarLote(box, 'ativos', [...box.querySelectorAll('input[data-sel="ativos"]')].map(i => i.value));
     // aviso claro quando um filtro está escondendo cadastros
     const info = $('#cad-filtro-info');
     if (info) {
@@ -1778,7 +1819,7 @@
       const l = document.createElement('div'); l.className = 'linha-usuario bloq';
       const quando = u.bloqueado ? (u.bloqueadoEm ? ' em ' + fmtDataMod(u.bloqueadoEm) : '') : '';
       const ponto = seloAcesso(u);
-      l.innerHTML = `<div class="info"><b>${ponto}</b><span class="papel">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${u.bloqueado ? (u.bloqueadoPor ? '🔒 bloqueado por ' + esc(nomeDe(u.bloqueadoPor)) : '🔒 bloqueado após 10 tentativas') + quando : '🔑 pediu nova senha em ' + fmtDataMod(u.pedido)}</span></div>
+      l.innerHTML = `${caixaSel('bloqueados', u)}<div class="info"><b>${ponto}</b><span class="papel">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${u.bloqueado ? (u.bloqueadoPor ? '🔒 bloqueado por ' + esc(nomeDe(u.bloqueadoPor)) : '🔒 bloqueado após 10 tentativas') + quando : '🔑 pediu nova senha em ' + fmtDataMod(u.pedido)}</span></div>
         ${u.bloqueado ? '<button data-a="desbloquear">Desbloquear usuário</button>' : '<button data-a="dispensar">Dispensar pedido</button>'}
         <button data-a="restaurar" class="destaque">Restaurar senha padrão</button>`;
       l.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
@@ -1788,6 +1829,7 @@
       }));
       box.appendChild(l);
     }
+    montarLote(box, 'bloqueados', lista.map(u => u.usuario));
   }
   const nomeDe = login => { const x = usuariosMod.find(y => y.usuario.toLowerCase() === String(login).toLowerCase()); return x ? (x.nome || x.usuario) : login; };
   // Pede a breve justificativa (obrigatória) num diálogo; devolve o texto ou null se cancelar
@@ -1813,7 +1855,7 @@
     for (const u of lista) {
       const l = document.createElement('div'); l.className = 'linha-usuario desat';
       const por = u.desativadoPor ? `desativado por <b>${esc(nomeDe(u.desativadoPor))}</b>${u.desativadoEm ? ' em ' + fmtDataMod(u.desativadoEm) : ''}` : 'desativado (antes do registro de quem desativou)';
-      l.innerHTML = `<div class="info"><b>${esc(u.nome || u.usuario)}</b><span class="papel">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${por}</span>
+      l.innerHTML = `${caixaSel('desativados', u)}<div class="info"><b>${esc(u.nome || u.usuario)}</b><span class="papel">${esc(u.usuario)} · ${esc(nomeNivel(u.nivel))} · ${por}</span>
           <div class="desat-just"><span>Justificativa</span>${u.justificativa ? esc(u.justificativa) : '<i>sem justificativa registrada</i>'}</div></div>
         <button data-a="just">✏️ Justificativa</button><button data-a="ativar" class="destaque">Reativar</button><button data-a="excluir" class="perigo">Excluir</button>`;
       l.querySelectorAll('button').forEach(b => b.addEventListener('click', async () => {
@@ -1832,6 +1874,7 @@
       }));
       box.appendChild(l);
     }
+    montarLote(box, 'desativados', lista.map(u => u.usuario));
   }
   const fmtDataMod = s => { try { return new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); } catch { return ''; } };
 
@@ -3079,19 +3122,28 @@
   }
   function desenharContratosHub() {
     const d = CT.dados;
-    const pm = (CT.pmoc && CT.pmoc.contratos) || [], dePm = u => pm.filter(c => c.supervisor && c.supervisor.toLowerCase() === String(u).toLowerCase());
-    const sups = d.supervisores.map(s => ({ ...s, qtd: s.qtd + dePm(s.usuario).length }));
-    for (const c of pm) if (c.supervisor && !sups.some(s => s.usuario.toLowerCase() === c.supervisor.toLowerCase())) sups.push({ usuario: c.supervisor, nome: c.supervisorNome || c.supervisor, qtd: dePm(c.supervisor).length });
+    const pm = (CT.pmoc && CT.pmoc.contratos) || [], K = x => String(x || '').toLowerCase();
+    const donosPm = c => (c.supervisores && c.supervisores.length ? c.supervisores : [c.supervisor]).filter(Boolean);
+    const dePm = u => pm.filter(c => donosPm(c).some(x => K(x) === K(u)));
+    // um contrato que existe no PMOC e no Team aparece uma vez só (vale o cadastro do PMOC)
+    const semAc = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(), nomesPm = new Set(pm.map(c => semAc(c.nome)));
+    d.contratos = d.contratos.filter(c => !nomesPm.has(semAc(c.nome)));
+    const sups = d.supervisores.map(s => ({ ...s, qtd: d.contratos.filter(c => K(c.supervisor) === K(s.usuario)).length + dePm(s.usuario).length }));
+    for (const c of pm) for (const u of donosPm(c)) if (!sups.some(s => K(s.usuario) === K(u))) sups.push({ usuario: u, nome: u === c.supervisor ? (c.supervisorNome || u) : u, qtd: dePm(u).length });
     sups.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     if (CT.sup && !sups.some(s => s.usuario === CT.sup)) CT.sup = '';
-    $('#ct-sups').innerHTML = sups.map(s => `<button type="button" class="ct-sup-b ${s.usuario === CT.sup ? 'ativa' : ''}" data-sup="${esc(s.usuario)}"><span>${esc(s.nome)}</span><b>${s.qtd}</b></button>`).join('') || '<div class="pn-sub">Nenhum supervisor cadastrado.</div>';
+    const coordDe = u => { const c = d.contratos.find(x => x.supervisor.toLowerCase() === u.toLowerCase() && x.coordenadorNome), p = dePm(u).find(x => x.coordenadorNome); return c ? c.coordenadorNome : p ? p.coordenadorNome : ''; };
+    const grupos = new Map(); for (const sv of sups) { const g = coordDe(sv.usuario) || 'Outros'; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(sv); }
+    const botaoSup = sv => `<button type="button" class="ct-sup-b ${sv.usuario === CT.sup ? 'ativa' : ''}" data-sup="${esc(sv.usuario)}"><span>${esc(sv.nome)}</span><b>${sv.qtd}</b></button>`;
+    $('#ct-sups').innerHTML = [...grupos].sort((x, y) => (x[0] === 'Outros') - (y[0] === 'Outros') || x[0].localeCompare(y[0], 'pt-BR')).map(([g, l]) => `<div class="ct-grupo">${grupos.size > 1 ? `<div class="ct-grupo-tit">Coordenação · ${esc(g)} <b>${l.reduce((t, x) => t + x.qtd, 0)}</b></div>` : ''}${l.map(botaoSup).join('')}</div>`).join('') || '<div class="pn-sub">Nenhum supervisor cadastrado.</div>';
     const sup = sups.find(s => s.usuario === CT.sup);
     $('#ct-dir-tit').textContent = sup ? `Contratos de ${sup.nome}` : 'Contratos';
     if (souAdmin && !$('#ct-previa')) {
+      const barra = document.createElement('details'); barra.className = 'ct-admin'; barra.innerHTML = '<summary>⚙ Carga de contratos (administrador)</summary><div class="ct-admin-bt"></div>'; $('#ct-lista').before(barra);
       const env = document.createElement('button'), b = document.createElement('button'), inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = '.csv'; inp.hidden = true;
-      env.type = b.type = 'button'; env.id = 'ct-enviar'; b.id = 'ct-previa'; env.className = b.className = 'btn-sec'; env.textContent = '📤 Enviar planilha de contratos (4 CSV)'; b.textContent = '📋 Prévia da carga (sem gravar)';
-      const gr = document.createElement('button'); gr.type = 'button'; gr.id = 'ct-gravar'; gr.className = 'btn-sec'; gr.textContent = '✅ Gravar carga aprovada';
-      $('#ct-dir-tit').after(env, b, gr, inp);
+      env.type = b.type = 'button'; env.id = 'ct-enviar'; b.id = 'ct-previa'; env.className = b.className = 'btn-hub'; env.textContent = '📤 Enviar planilha de contratos (4 CSV)'; b.textContent = '📋 Prévia da carga (sem gravar)';
+      const gr = document.createElement('button'); gr.type = 'button'; gr.id = 'ct-gravar'; gr.className = 'btn-hub'; gr.textContent = '✅ Gravar carga aprovada';
+      barra.querySelector('.ct-admin-bt').append(env, b, gr, inp);
       gr.onclick = async () => { if (!confirm('Gravar agora a carga de contratos aprovada na prévia? Cria usuários e contratos. Usuários existentes não são alterados.')) return; gr.disabled = true;
         try { const r = await api('/api/admin/contratos-carga', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirmo: 'GRAVAR' }) }); baixarArquivo('Relatorio-final-carga-contratos.md', r.md); alert('Carga gravada. O relatório final foi baixado.'); await carregarContratosHub(); } catch (e) { alert(e.message); } gr.disabled = false; };
       env.onclick = () => inp.click();
@@ -3162,10 +3214,14 @@
       <h2 class="ct-det-tit">${esc(c.nome)}</h2>
       <div class="ct-quadro"><div class="ct-foto grande" data-cf="${esc(c.id)}" data-v="${c.fotoV || 0}">${c.fotoV ? '' : '<i>Sem foto do contrato</i>'}</div>
         ${c.podeEditar ? `<div class="ct-foto-acoes"><label class="btn-hub">📷 ${c.fotoV ? 'Trocar foto' : 'Adicionar foto'}<input type="file" id="ct-arq" accept="image/*" hidden></label>${c.fotoV ? '<button type="button" class="btn-hub" id="ct-sem-foto">Remover foto</button>' : ''}<span class="pn-sub" id="ct-foto-msg"></span></div>` : ''}</div>
-      <div class="ct-campos">${campo('Cliente', c.cliente)}${campo('Local', c.local)}${campo('Supervisor responsável', sup ? sup.nome : c.supervisor)}${campo('Contato do supervisor', sup && sup.celular)}${campo('Observações', c.obs)}${campo('Última atualização', c.atualizadoEm ? `${new Date(c.atualizadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${c.atualizadoPor ? ' · ' + c.atualizadoPor : ''}` : '')}</div>
-      <h3 class="ct-sub-tit">Equipe do contrato (${c.tecnicos.length})</h3>
-      <div class="ct-equipe">${c.tecnicos.map(t => `<span class="ct-pessoa">👷 ${esc(t.nome)}</span>`).join('') || '<span class="pn-sub">Nenhum técnico vinculado.</span>'}</div>
+      ${(() => { const g = c.gestao || {}, bloco = (t, l) => `<h3 class="ct-sub-tit">${t}</h3><div class="ct-campos">${l.join('')}</div>`;
+        return bloco('Contrato', [campo('Cliente', c.cliente), campo('Local / referência', c.local), campo('Região', g.regiao), campo('Função', [g.tipo, g.funcao].filter(Boolean).join(' · ')), campo('Equipe alocada (HC)', g.equipeTexto), campo('Horário', g.horario), campo('Visita fábrica', g.visitaFabrica), campo('Observações', c.obs)])
+          + bloco('Gerente do contrato', [campo('Gerente', g.gerente), campo('E-mail', g.gerenteEmail), campo('Telefone', g.gerenteTelefone), campo('Aniversário', g.aniversario)])
+          + bloco('Supervisão', [campo('Coordenador', c.coordenadorNome || c.coordenador), campo(`Supervisor${(c.supervisoresNomes || []).length > 1 ? 'es' : ''} responsável${(c.supervisoresNomes || []).length > 1 ? 'is' : ''}`, (c.supervisoresNomes || [sup ? sup.nome : c.supervisor]).join(' + ')), campo('Contato do supervisor', sup && sup.celular), campo('Última atualização', c.atualizadoEm ? `${new Date(c.atualizadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${c.atualizadoPor ? ' · ' + c.atualizadoPor : ''}` : '')]); })()}
+      ${(() => { const P = (c.pessoas && c.pessoas.length) ? c.pessoas : c.tecnicos.map(t => ({ nome: t.nome, usuario: t.usuario, papel: 'colaborador' })), ROT = { colaborador: 'Colaboradores', cobertura: 'Cobertura', apoio: 'Apoio' };
+        return Object.keys(ROT).map(k => { const l = P.filter(x => x.papel === k); return l.length ? `<h3 class="ct-sub-tit">${ROT[k]} (${l.length})</h3><div class="ct-equipe">${l.map(x => x.usuario ? `<button type="button" class="ct-pessoa" data-pessoa="${esc(x.usuario)}" title="Abrir cartão">👷 ${esc(x.nome)}</button>` : `<span class="ct-pessoa sem" title="Sem usuário no CTA">👷 ${esc(x.nome)}</span>`).join('')}</div>` : ''; }).join('') || '<h3 class="ct-sub-tit">Equipe do contrato</h3><span class="pn-sub">Nenhum colaborador vinculado.</span>'; })()}
       <p class="pn-sub" style="margin-top:14px">Para alterar este contrato, use CTA Team › Estrutura Operacional.</p>`;
+    $('#ct-det').onclick = ev => { const b = ev.target.closest('[data-pessoa]'); if (!b) return; const x = (c.pessoas || c.tecnicos.map(t => ({ ...t, papel: 'colaborador' }))).find(y => y.usuario === b.dataset.pessoa); if (x) cartaoLateral(x); };
     $('#ct-lista').classList.add('oculto'); $('#ct-det').classList.remove('oculto'); $('#ct-det').scrollTop = 0;
     $('#ct-voltar').onclick = () => { $('#ct-det').classList.add('oculto'); $('#ct-lista').classList.remove('oculto'); };
     preencherFotosContrato($('#ct-det'));
@@ -4651,15 +4707,23 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   }
   // abre o cartão de identificação ampliado de uma pessoa (p = { usuario, nome, nivel, celular })
   async function exibirCracha(p, outros = []) {
-    crCarregarFontes(); await carregarIndiceFotos();
+    $('#modal-crz').classList.remove('lateral'); crCarregarFontes(); await carregarIndiceFotos();
     $('#crz-in').innerHTML = htmlCracha(p, await fotoDe(p.usuario));
     $('#crz-nome').innerHTML = `<b>${esc(p.nome || p.usuario)}</b> · ${esc(tmNivel(p.nivel))}${outros.length ? ` · também parecidos: ${outros.slice(0, 3).map(o => `<button type="button" class="link-arq" data-crz="${esc(o.usuario)}">${esc(o.nome || o.usuario)}</button>`).join(' ')}` : ''}`;
     $('#modal-crz').classList.remove('oculto'); ajustarCrz();
     return { ok: true, nome: p.nome || p.usuario, nivel: tmNivel(p.nivel), parecidos: outros.map(o => o.nome || o.usuario).slice(0, 3) };
   }
+  // Cartão de identificação em tamanho reduzido, aberto para o lado (usa o mesmo cartão e a mesma foto do bot); clicar fora fecha
+  async function cartaoLateral(p) {
+    const m = $('#modal-crz'); m.classList.add('lateral');
+    await exibirCracha({ usuario: p.usuario, nome: p.nome, nivel: p.nivel || 'tecnico', celular: p.celular || '' });
+    m.classList.add('lateral'); ajustarCrz();
+  }
+  $('#modal-crz').addEventListener('click', e => { if (e.target === $('#modal-crz')) $('#modal-crz').classList.add('oculto'); if (e.target === $('#modal-crz') || e.target.closest('[data-fechar]')) $('#modal-crz').classList.remove('lateral'); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal-crz').classList.contains('oculto')) { $('#modal-crz').classList.add('oculto'); $('#modal-crz').classList.remove('lateral'); } });
   function ajustarCrz() {
     const caixa = $('#crz-escala'); if (!caixa || $('#modal-crz').classList.contains('oculto')) return;
-    const s = Math.min((window.innerWidth * 0.92) / 1012, (window.innerHeight * 0.78) / 638, 1.4);
+    const lat = $('#modal-crz').classList.contains('lateral'), s = lat ? Math.min(Math.min(window.innerWidth - 40, 460) / 1012, (window.innerHeight * 0.6) / 638) : Math.min((window.innerWidth * 0.92) / 1012, (window.innerHeight * 0.78) / 638, 1.4);
     $('#crz-in').style.transform = `scale(${s})`; caixa.style.width = 1012 * s + 'px'; caixa.style.height = 638 * s + 'px';
   }
   window.addEventListener('resize', ajustarCrz);
@@ -5333,7 +5397,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     const d = TM.dados, eu = d.eu.usuario;
     const lista = tmAdmin() ? d.contratos : d.contratos.filter(c => tmK(c.supervisor) === tmK(eu));
     const pode = ['admin', 'supervisor', 'coordenador', 'gerente', 'diretor'].includes(d.eu.nivel);
-    return `<div class="tm-barra"><span class="tm-cont">${lista.length} contrato${lista.length === 1 ? '' : 's'}${tmAdmin() ? ' (todos)' : ' sob sua supervisão'}</span>${pode ? '<button type="button" class="btn-primario" data-tm-novo>+ Novo contrato</button>' : ''}</div>` +
+    return `<div class="tm-barra"><span class="tm-cont">${tmAdmin() ? 'Todos os contratos' : 'Contratos sob sua supervisão'}</span>${pode ? '<button type="button" class="btn-primario" data-tm-novo>+ Novo contrato</button>' : ''}</div>` +
       (lista.length ? '<div class="tm-grade">' + lista.map(c => `<div class="tm-card"><div class="tm-t">📄 ${esc(c.nome)}</div>
         <div class="tm-l">${c.cliente ? '<b>Cliente:</b> ' + esc(c.cliente) : ''}${c.local ? `<br><b>Local:</b> ${esc(c.local)}` : ''}</div>
         <div class="tm-l"><b>Supervisor:</b> ${esc(tmNome(c.supervisor))}</div>
@@ -5384,14 +5448,12 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       const filhos = tmFilhos(q.usuario).sort((x, y) => String(x.nome).localeCompare(String(y.nome), 'pt-BR'));
       const comEquipe = filhos.filter(f => !tmCampo(f.nivel)), campo = filhos.filter(f => tmCampo(f.nivel));
       const aberto = TM.abertos.has(k);
-      const cts = q.nivel === 'supervisor' ? tmContratosDe(q.usuario) : [];
       const cab = `<div class="tm-arv-linha${filhos.length ? ' tem' : ''}" ${filhos.length ? `data-tm-hier="${esc(q.usuario)}"` : ''}>
           <span class="tm-av nv-${esc(q.nivel)}">${esc(String(q.nome || q.usuario).trim().charAt(0).toUpperCase())}</span>
           <span class="tm-arv-nome">${esc(q.nome || q.usuario)}</span>
           ${!prof && filhos.length ? `<span class="tm-arv-qtd">${filhos.length} na equipe</span>` : ''}
           ${filhos.length ? '<svg viewBox="0 0 24 24" class="tm-hier-seta"><path d="M6 9l6 6 6-6"/></svg>' : ''}
           ${prof ? `<i class="tm-arv-nv">${esc(tmNivel(q.nivel))}</i>` : ''}
-          ${cts.length ? `<span class="tm-arv-ct" title="${esc(cts.map(c => c.nome).join(', '))}">📄 ${cts.length}</span>` : ''}
         </div>`;
       if (!filhos.length) return `<div class="tm-arv-no folha">${cab}</div>`;
       const PLURAL = { diretor: 'Diretores', gerente: 'Gerentes', coordenador: 'Coordenadores', supervisor: 'Supervisores' };
