@@ -14,7 +14,7 @@ const loja = perfis.criarLoja('avisos', () => ({ itens: [] }));
 const k = s => String(s || '').toLowerCase();
 const limpo = (v, n) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);
 const FORCA = { verde: 1, amarelo: 2, vermelho: 3, extremo: 4 };
-const MODULO = { reuniao: 'field', chamado: 'field', curso: 'activemind', tst: 'tst' };
+const MODULO = { reuniao: 'field', chamado: 'field', curso: 'activemind', tst: 'tst', thermal: 'thermal' };
 const CRITICIDADE = {
   '2': { nivel: 'verde', nome: 'Mínimo', texto: 'Programação e intervenção a médio prazo. Pequenos prejuízos à estética ou atividade programável, sem risco crítico; baixo ou nenhum comprometimento do equipamento ou sistema.' },
   '1': { nivel: 'amarelo', nome: 'Regular', texto: 'Programação e intervenção a curto prazo. Pode provocar perda de funcionalidade sem prejuízo à operação direta, perda pontual de desempenho (recuperável) e deterioração precoce; médio risco.' },

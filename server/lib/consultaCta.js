@@ -4,6 +4,7 @@
 const implantacao = require('./implantacao');
 const auth = require('./auth');
 const perfis = require('./perfis');
+const thermal = require('./thermalTwin');
 
 const sa = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const ORDINAL = { primeiro: 1, segundo: 2, terceiro: 3, quarto: 4, quinto: 5, sexto: 6, setimo: 7, oitavo: 8, nono: 9, decimo: 10,
@@ -181,6 +182,7 @@ async function consultar(pergunta, usuario) {
 
   // ---- Matriz de Eisenhower, CTA Supply (ferramentas e Estoque HVAC) e pessoas ----
   try { await matrizDe(t, ts, usuario, saida); } catch (e) { console.warn('[CTA] consulta matriz:', e.message); }
+  try { await termicoDe(t, q, usuario, saida); } catch (e) { console.warn('[CTA] consulta thermal:', e.message); }
   try { await supplyDe(t, ts, usuario, saida); } catch (e) { console.warn('[CTA] consulta supply:', e.message); }
   try { await pessoasDe(t, ts, usuario, saida); } catch (e) { console.warn('[CTA] consulta pessoas:', e.message); }
 
@@ -217,6 +219,11 @@ async function matrizDe(t, ts, usuario, saida) {
     concluidas_recentes: pede ? tarefas.filter(tf => tf.feito).slice(-5).map(tf => tf.titulo) : undefined });
 }
 // ---------- CTA Supply: ferramentas e Estoque HVAC ----------
+// ---------- Thermal Twin: só previsões já gravadas (a resposta nunca inventa temperatura nem risco) ----------
+async function termicoDe(t, q, usuario, saida) {
+  if (!/termic|thermal|calor|esquent|quente|vermelh|risco termico|previsao termica|temperatura (do|no|na|dos|das)/.test(t)) return;
+  const r = await thermal.paraBot(usuario, q); if (r) saida.resultados.push(r);
+}
 async function supplyDe(t, ts, usuario, saida) {
   if (!auth.podeAbrir(usuario, 'supply')) return;
   const querFer = /ferrament|manifold|bomba de vacuo|alicate|megometro|detector|empresta|devolv/.test(t);

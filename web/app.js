@@ -74,12 +74,22 @@
       + lista('🛠️ Procedimentos do tipo de equipamento', (r.procedimentos || []).map(m => `<li>${esc(m.fonte)}${m.pagina ? ' · pág. ' + m.pagina : ''}</li>`))
       + lista('✅ Experiências de campo (casos aprovados)', r.experiencias.map(m => `<li>${esc(m.fonte)}</li>`))
       + lista('🧾 Últimas ocorrências do ativo', r.historico.map(o => `<li>#${o.numero} ${esc(o.titulo)} · ${esc(o.status)}</li>`));
+    // seção do Thermal Twin na ficha do equipamento (só aparece para quem pode abrir o módulo)
+    const fichaTermica = async c => {
+      try {
+        const f = await api('/api/hub/termico-ativo?cliente=' + encodeURIComponent(c.clienteId || '') + '&tag=' + encodeURIComponent(c.tag || ''));
+        if (!f || !f.disponivel) return '';
+        const t = f.tendencia, ico = { piorando: '📈', melhorando: '📉', estavel: '➖', 'sem-tendencia': '⚪' }[t.estado] || '';
+        return `<h4>🌡️ Thermal Twin</h4><p>${ico} ${esc(t.texto)}</p>${f.andar ? `<p><b>${esc(f.andar.nome)}:</b> risco ${esc(f.andar.nivel === 'cinza' ? 'sem dado ainda' : f.andar.nivel)}${f.andar.nivel === 'cinza' ? '' : ' · confiança ' + esc(f.andar.confianca)}. ${esc(f.andar.motivo)}</p>` : f.andarNaoIdentificado ? '<p class="mut">Andar deste equipamento não identificado no cadastro (localização/unidade).</p>' : ''}${f.ultimos.length ? `<ul>${f.ultimos.map(x => `<li>${esc(x.quando.replace('T', ' '))} · ${esc(x.tipo)}${x.obs ? ' · ' + esc(x.obs) : ''}</li>`).join('')}</ul>` : ''}`;
+      } catch { return ''; }
+    };
     const ativo = c => {
       const sit = c.pmoc ? `PMOC ${c.pmoc.ref}: ${c.pmoc.status.replace('_', ' ')}` : 'sem PMOC gerado ainda';
       corpo.innerHTML = `<h4>Encontrado no contrato ${esc(c.cliente)}</h4><div class="et-grade"><div class="et-c"><span>Unidade / área</span><b>${esc(c.unidade) || '—'}</b></div><div class="et-c"><span>Localização</span><b>${esc(c.local) || '—'}</b></div><div class="et-c"><span>Tag</span><b>${esc(c.tag)}</b></div><div class="et-c"><span>Status no PMOC</span><b>${esc(sit)}</b></div><div class="et-c"><span>Encontrado por</span><b>${esc(c.encontradoPor)}</b></div></div>
         ${c.completar.length ? `<p class="mut">Campos vazios no cadastro que a etiqueta preenche: ${c.completar.map(f => ET_ROT[f] || (f === 'eletrica' ? 'Elétrica' : f)).join(', ')}.</p>` : ''}
         ${c.conflitos.length ? `<p class="et-aviso">⚠️ A etiqueta difere do cadastro em: ${c.conflitos.map(f => ET_ROT[f] || 'Elétrica').join(', ')}. Nada é trocado sem a sua decisão.</p>` : ''}${comum()}
         <div class="et-acoes">${r.podeEditar && (c.completar.length || c.conflitos.length) ? '<button type="button" data-a="atualizar">Atualizar cadastro com a etiqueta</button>' : ''}${r.podeVerContratos ? '<button type="button" data-a="planilha">Ver planilha do contrato</button>' : ''}${r.podeOcorrencia ? '<button type="button" data-a="ocorrencia">Abrir ocorrência</button>' : ''}<button type="button" data-a="experiencia">Registrar experiência de campo</button></div>`;
+      fichaTermica(c).then(h => { if (h) corpo.querySelector('.et-acoes')?.insertAdjacentHTML('beforebegin', h); });
       corpo.onclick = async ev => {
         const a = ev.target.closest('[data-a]')?.dataset.a; if (!a) return;
         if (a === 'planilha') { await abrirPainel('contratos'); CT.sup = ''; await carregarContratosHub(); abrirPmocHub(c.clienteId); }
@@ -2405,7 +2415,7 @@
   // ---------- Central de avisos: reuniões, chamados e cursos pela Arpol ----------
   const AVISOS = { itens: [] };
   const ROTULO_AVISO = { verde: '🟢 Aviso', amarelo: '🟡 Aviso', vermelho: '🔴 Urgente', extremo: '🚨 EXTREMA URGÊNCIA' };
-  const ICONE_TIPO = { reuniao: '📅 Reunião', chamado: '🛠️ Ação / Providência', curso: '🎓 Curso pela Arpol' };
+  const ICONE_TIPO = { reuniao: '📅 Reunião', chamado: '🛠️ Ação / Providência', curso: '🎓 Curso pela Arpol', thermal: '🌡️ Alerta térmico' };
   const quandoTxt = iso => iso ? new Date(iso).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
   function htmlAviso(a) {
     return `<div class="av-item ${a.nivel}" data-av="${esc(a.id)}">

@@ -234,6 +234,7 @@ const servidor = http.createServer(async (req, res) => {
         if (sub === 'config' && post) return enviar(res, 200, await thermal.salvarConfig(quem, await lerJson(req, 3000)));
         if (sub === 'alerta' && post) return enviar(res, 200, await thermal.acaoAlerta(quem, await lerJson(req, 2000)));
         if (sub === 'recalcular' && post) { const b = await lerJson(req, 1000); const c = (await thermal.contratosVisiveis(quem)).find(x => x.id === String(b.contrato || '')); if (!c) return enviar(res, 404, { erro: 'Contrato não encontrado.' }); await thermal.calcularContrato(c); return enviar(res, 200, await thermal.detalhe(quem, c.id)); }
+        if (sub === 'acerto' && !post) return enviar(res, 200, await thermal.acerto(quem, { contrato: q.contrato ? String(q.contrato) : undefined }));
         if (sub === 'clima-teste' && !post) return enviar(res, 200, await thermal.testarClima(quem));
       } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
       return enviar(res, 404, { erro: 'Rota não encontrada' });
@@ -616,6 +617,12 @@ const servidor = http.createServer(async (req, res) => {
       if (rota === '/api/hub/contrato-foto' && req.method === 'POST') {
         if (!auth.podeAbaHub(usuario, 'contratos')) return enviar(res, 403, { erro: 'Sem acesso à aba Contratos.' });
         try { return enviar(res, 200, await team.fotoContrato(await lerJson(req, 700000), usuario)); } catch (e) { return enviar(res, 400, { erro: e.message }); }
+      }
+      // Ficha do equipamento: seção do Thermal Twin (só para quem pode abrir o módulo; sem acesso, devolve disponivel:false)
+      if (rota === '/api/hub/termico-ativo' && req.method === 'GET') {
+        if (!(await thermal.podeUsar(usuario))) return enviar(res, 200, { disponivel: false });
+        try { return enviar(res, 200, await thermal.fichaEquipamento(usuario, 'p:' + String(url.searchParams.get('cliente') || ''), String(url.searchParams.get('tag') || ''))); }
+        catch (e) { return enviar(res, 200, { disponivel: false, motivo: e.message }); }
       }
       if (rota === '/api/hub/abrir' && req.method === 'POST') {
         const { chave } = await lerJson(req, 1000);

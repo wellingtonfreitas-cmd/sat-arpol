@@ -5,6 +5,9 @@ const crypto = require('crypto');
 const perfis = require('./perfis');
 const team = require('./team');
 const pmoc = require('./pmoc');
+const auth = require('./auth');
+const avisos = require('./avisos');
+const projetos = require('./projetos');
 const { canonPav } = require('./implantacao');
 
 const cfgLoja = perfis.criarLoja('tt-config', () => ({ contratos: {} }));
@@ -18,7 +21,7 @@ const EDITORES = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor'];
 const MIN_CALOR = 3;                       // chamados de calor com temperatura externa para sair do cinza
 const TTL_CLIMA_MS = 3 * 3600 * 1000;
 const VERSAO_CALCULO = 1;
-const PADRAO = { cidade: 'São Paulo', lat: -23.5505, lon: -46.6333, ocupacao: '08:00', fim: '18:00', antecedenciaH: 1, limiteCalorC: 34, diasUteis: [1, 2, 3, 4, 5] };
+const PADRAO = { cidade: 'São Paulo', lat: -23.5505, lon: -46.6333, ocupacao: '08:00', fim: '18:00', antecedenciaH: 1, limiteCalorC: 34, diasUteis: [1, 2, 3, 4, 5], silencioDe: '20:00', silencioAte: '06:00', alertaMinimo: 'alto' };
 
 const erro = (m, status = 400) => Object.assign(new Error(m), { status });
 const txt = (v, n = 200) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -143,9 +146,11 @@ function calcularAndar({ chamados, horas, cfg, agora }) {
 let fonteContratos = null;                                  // só os testes trocam
 async function todosContratos() {
   if (fonteContratos) return fonteContratos();
+  const sistema = { usuario: 'cta-sistema', nivel: 'admin', papel: 'admin' }, supPm = new Map();
+  try { for (const c of (await pmoc.contratosHub(sistema)).contratos) supPm.set(c.id, c.supervisores && c.supervisores.length ? c.supervisores : [c.supervisor].filter(Boolean)); } catch {}
   const clientes = (await pmoc.listarClientes()).filter(c => !c.inativo), nomesPm = new Set(clientes.map(c => semAc(c.nome)));
-  const doPmoc = clientes.map(c => ({ id: 'p:' + c.id, nome: c.nome, origem: 'PMOC', textosAndar: [...(c.unidades || []), ...(c.ativos || []).flatMap(a => [a.unidade, a.local])].filter(Boolean) }));
-  const doTeam = ((await perfis.team.ler()).contratos || []).filter(c => !nomesPm.has(semAc(c.nome))).map(c => ({ id: 't:' + c.id, nome: c.nome, origem: 'Team', textosAndar: [] }));
+  const doPmoc = clientes.map(c => ({ id: 'p:' + c.id, nome: c.nome, origem: 'PMOC', supervisores: supPm.get(c.id) || [], ativos: (c.ativos || []).map(a => ({ tag: a.tag, tipo: a.tipo, local: a.local, unidade: a.unidade })), textosAndar: [...(c.unidades || []), ...(c.ativos || []).flatMap(a => [a.unidade, a.local])].filter(Boolean) }));
+  const doTeam = ((await perfis.team.ler()).contratos || []).filter(c => !nomesPm.has(semAc(c.nome))).map(c => ({ id: 't:' + c.id, nome: c.nome, origem: 'Team', supervisores: team.donosDe(c), ativos: [], textosAndar: [] }));
   return [...doPmoc, ...doTeam];
 }
 // quem vê o quê: o mesmo critério da aba Contratos do CTA HUB (hierarquia), aplicado no servidor
@@ -192,7 +197,7 @@ async function salvarConfig(u, dados, { fetchFn } = {}) {
     else { lat = antes.lat; lon = antes.lon; }
   }
   const dias = Array.isArray(dados.diasUteis) ? dados.diasUteis.map(Number).filter(n => n >= 0 && n <= 6) : antes.diasUteis;
-  const nova = { cidade, lat, lon, ocupacao, fim, antecedenciaH: ant !== null ? ant : antes.antecedenciaH, limiteCalorC: lim !== null ? lim : antes.limiteCalorC, diasUteis: dias.length ? dias : antes.diasUteis, confirmado: true, atualizadoPor: u.usuario, atualizadoEm: new Date().toISOString() };
+  const nova = { cidade, lat, lon, ocupacao, fim, antecedenciaH: ant !== null ? ant : antes.antecedenciaH, limiteCalorC: lim !== null ? lim : antes.limiteCalorC, diasUteis: dias.length ? dias : antes.diasUteis, silencioDe: hhmm(dados.silencioDe) || antes.silencioDe, silencioAte: hhmm(dados.silencioAte) || antes.silencioAte, alertaMinimo: 'alto', confirmado: true, atualizadoPor: u.usuario, atualizadoEm: new Date().toISOString() };
   await cfgLoja.alterar(d => { d.contratos[c.id] = nova; });
   return { config: { ...nova, aConfirmar: false }, aviso: lat === null ? 'Não encontrei as coordenadas da cidade: informe latitude e longitude para ter a previsão do tempo.' : '' };
 }
@@ -207,9 +212,11 @@ async function registrarChamado(u, dados, opc = {}) {
   if (quando > agora) throw erro('A data e a hora do chamado não podem estar no futuro.');
   const andarTexto = txt(dados.andar, 80); if (!andarTexto) throw erro('Informe o andar ou a área.');
   const an = normalizarAndar(andarTexto), cfg = await configDe(c.id);
+  const eq = txt(dados.equipamento, 100); let equipamento = '';
+  if (eq) { const at = (c.ativos || []).find(x => k(x.tag) === k(eq)); if (!at) throw erro('Este equipamento não está no cadastro do contrato.'); equipamento = at.tag; }
   const tempExt = tipo === 'calor' || tipo === 'frio' ? await temperaturaEm(cfg.lat, cfg.lon, quando, opc) : null;
   let item;
-  await chamLoja.alterar(d => { d.seq++; item = { id: 'tc-' + d.seq, contrato: c.id, andarTexto, andar: an ? an.chave : null, andarNome: an ? an.nome : '', tipo, quando, obs: txt(dados.obs, 500), tempExt, criadoPor: u.usuario, criadoEm: new Date().toISOString() }; d.itens.push(item); });
+  await chamLoja.alterar(d => { d.seq++; item = { id: 'tc-' + d.seq, contrato: c.id, andarTexto, andar: an ? an.chave : null, andarNome: an ? an.nome : '', equipamento, tipo, quando, obs: txt(dados.obs, 500), tempExt, criadoPor: u.usuario, criadoEm: new Date().toISOString() }; d.itens.push(item); });
   return { chamado: item, aviso: an ? '' : 'Não consegui identificar o andar com segurança; o registro ficou em "andar não identificado" para correção.', semTemperatura: (tipo === 'calor' || tipo === 'frio') && tempExt === null };
 }
 async function corrigirAndar(u, dados) {
@@ -247,7 +254,7 @@ function aplicarPrevisao(d, r) {
   const idx = new Map(d.historico.map(x => [x.id, x]));
   for (const a of r.andares) for (const j of a.janelas) {
     const id = `${r.contrato}|${a.chave}|${j.dia}`, h = idx.get(id);
-    if (h) { h.nivel = j.nivel; h.tempMax = j.tempMax; h.atualizadoEm = r.geradoEm; } else { const n = { id, contrato: r.contrato, andar: a.chave, dia: j.dia, nivel: j.nivel, tempMax: j.tempMax, confianca: a.confianca, geradoEm: r.geradoEm, versao: VERSAO_CALCULO }; d.historico.push(n); idx.set(id, n); }
+    if (h) { h.nivel = j.nivel; h.tempMax = j.tempMax; h.atualizadoEm = r.geradoEm; } else { const n = { id, contrato: r.contrato, andar: a.chave, andarNome: a.nome, dia: j.dia, nivel: j.nivel, tempMax: j.tempMax, confianca: a.confianca, geradoEm: r.geradoEm, versao: VERSAO_CALCULO }; d.historico.push(n); idx.set(id, n); }
   }
   if (d.historico.length > 3000) d.historico = d.historico.slice(-2500);
 }
@@ -270,8 +277,8 @@ async function calcularContrato(contrato, { fetchFn, agora = agoraLocal() } = {}
 }
 // Rotina: só contratos que já têm chamado ou configuração confirmada (os demais são calculados quando alguém os abre).
 // Faz UMA gravação de previsões e UMA de alertas no fim, não uma por contrato (no banco cada gravação é uma ida à rede).
-async function calcularTodos({ fetchFn, agora = agoraLocal() } = {}) {
-  await completarTemperaturas({ fetchFn });
+async function calcularTodos({ fetchFn, agora = agoraLocal(), enviar } = {}) {
+  await completarTemperaturas({ fetchFn }); await confrontar({ agora });
   const itens = (await chamLoja.ler()).itens, porContrato = new Map(); for (const c of itens) { const l = porContrato.get(c.contrato) || []; l.push(c); porContrato.set(c.contrato, l); }
   const cfgs = (await cfgLoja.ler()).contratos, feitos = [];
   for (const c of await todosContratos()) {
@@ -279,6 +286,7 @@ async function calcularTodos({ fetchFn, agora = agoraLocal() } = {}) {
     try { feitos.push([c, await montarContrato(c, { fetchFn, agora, chamados: porContrato.get(c.id) || [] })]); } catch (e) { console.warn('[thermal] contrato', c.id, e.message); }
   }
   if (feitos.length) { await prevLoja.alterar(d => { for (const [, r] of feitos) aplicarPrevisao(d, r); }); await alertLoja.alterar(d => { for (const [c, r] of feitos) aplicarAlertas(d, c, r, agora); }); }
+  await avisarProativos({ agora, enviar }).catch(e => console.warn('[thermal] avisos:', e.message));
   return feitos.length;
 }
 
@@ -295,7 +303,7 @@ async function detalhe(u, id, opc = {}) {
   if (!r || Date.now() - Date.parse(r.geradoEm) > 3600000) r = await calcularContrato(c, opc);
   const alertas = (await alertLoja.ler()).itens.filter(a => a.contrato === c.id && a.status !== 'vencido').sort((a, b) => a.dia.localeCompare(b.dia));
   const chamados = (await chamLoja.ler()).itens.filter(x => x.contrato === c.id).sort((a, b) => b.quando.localeCompare(a.quando)).slice(0, 60);
-  return { contrato: { id: c.id, nome: c.nome, origem: c.origem }, previsao: r, alertas, chamados, editor: ehEditor(u), tipos: TIPOS };
+  return { contrato: { id: c.id, nome: c.nome, origem: c.origem, ativos: (c.ativos || []).map(a => ({ tag: a.tag, tipo: a.tipo })) }, previsao: r, alertas, chamados, editor: ehEditor(u), tipos: TIPOS };
 }
 async function acaoAlerta(u, dados) {
   if (!ehEditor(u)) throw erro('Somente supervisão, coordenação, gerência ou administrador ignoram ou reabrem alertas.', 403);
@@ -318,4 +326,93 @@ async function testarClima(u, opc = {}) {
   return { ok: r.ok && !r.desatualizado, horas: r.horas.length, motivo: r.motivo || '' };
 }
 
-module.exports = { TIPOS, MIN_CALOR, PADRAO, normalizarAndar, calcularAndar, obterClima, temperaturaEm, configDe, salvarConfig, registrarChamado, corrigirAndar, completarTemperaturas, calcularContrato, calcularTodos, painel, detalhe, acaoAlerta, listarAlertas, testarClima, agoraLocal, contratosVisiveis, _fonte: f => { fonteContratos = f; } };
+
+// ---------- Etapa 2: confronto previsão × realidade ----------
+// Chamado ausente não prova que o andar estava bem (nem todo calor vira chamado). Por isso "alto/médio sem chamado" é NÃO CONFIRMADA, não erro.
+// O confronto espera 2 dias para dar tempo de registrar chamados atrasados.
+async function confrontar({ agora = agoraLocal() } = {}) {
+  const limite = somaDias(diaDe(agora), -2), cham = (await chamLoja.ler()).itens; let n = 0;
+  const pend = (await prevLoja.ler()).historico.some(h => !h.resultado && h.dia <= limite); if (!pend) return 0;
+  await prevLoja.alterar(d => {
+    for (const h of d.historico) {
+      if (h.resultado || h.dia > limite) continue;
+      if (!['alto', 'médio', 'baixo'].includes(h.nivel)) { h.resultado = 'sem-previsao'; h.confrontadoEm = new Date().toISOString(); continue; }   // cinza/sem-clima não é previsão baixa
+      const calor = cham.filter(c => c.contrato === h.contrato && c.andar === h.andar && c.tipo === 'calor' && diaDe(c.quando) === h.dia), prevista = h.nivel === 'alto' || h.nivel === 'médio';
+      h.resultado = prevista ? (calor.length ? 'confirmada' : 'nao-confirmada') : (calor.length ? 'errou' : 'sem-ocorrencia');
+      h.chamados = calor.map(c => c.id).slice(0, 5); h.confrontadoEm = new Date().toISOString(); n++;
+    }
+  });
+  return n;
+}
+async function acerto(u, { contrato } = {}) {
+  const vis = await contratosVisiveis(u), nomes = new Map(vis.map(c => [c.id, c.nome])), cham = new Map((await chamLoja.ler()).itens.map(c => [c.id, c]));
+  const itens = (await prevLoja.ler()).historico.filter(h => h.resultado && h.resultado !== 'sem-previsao' && nomes.has(h.contrato) && (!contrato || h.contrato === contrato));
+  const somar = lista => { const o = { avisos: 0, confirmadas: 0, naoConfirmadas: 0, perdidas: 0, semOcorrencia: 0 }; for (const h of lista) { if (h.resultado === 'confirmada') { o.avisos++; o.confirmadas++; } else if (h.resultado === 'nao-confirmada') { o.avisos++; o.naoConfirmadas++; } else if (h.resultado === 'errou') o.perdidas++; else o.semOcorrencia++; } o.taxaConfirmacao = o.avisos ? Math.round(100 * o.confirmadas / o.avisos) : null; o.amostraPequena = o.avisos < 10; return o; };
+  const agrupar = chave => [...itens.reduce((m, h) => { const g = m.get(chave(h)) || []; g.push(h); m.set(chave(h), g); return m; }, new Map())];
+  return {
+    geral: somar(itens),
+    porContrato: agrupar(h => h.contrato).map(([id, l]) => ({ contrato: id, nome: nomes.get(id), ...somar(l) })).sort((a, b) => b.avisos - a.avisos),
+    porAndar: agrupar(h => h.contrato + '|' + h.andar).map(([, l]) => ({ contrato: l[0].contrato, nome: nomes.get(l[0].contrato), andar: l[0].andarNome || l[0].andar, ...somar(l) })).sort((a, b) => b.avisos - a.avisos).slice(0, 40),
+    exemplos: itens.filter(h => h.resultado !== 'sem-ocorrencia').sort((a, b) => b.dia.localeCompare(a.dia)).slice(0, 12).map(h => ({ dia: h.dia, contrato: nomes.get(h.contrato), andar: h.andarNome || h.andar, previsto: h.nivel, tempMax: h.tempMax, confianca: h.confianca, resultado: h.resultado, chamados: (h.chamados || []).map(id => cham.get(id)).filter(Boolean).map(c => ({ id: c.id, quando: c.quando, obs: c.obs })) })),
+    explicacao: 'Um aviso alto/médio é "confirmado" quando houve chamado de calor no andar naquele dia. Sem chamado, fica "não confirmado" (pode ser calor que ninguém registrou), não "erro". "Perdida" = previsão baixa e houve chamado de calor.'
+  };
+}
+
+// ---------- Etapa 2: tendência por equipamento (Camada 2, a partir dos chamados; sem medição numérica no CTA ainda) ----------
+function tendenciaEquipamento(chamados, agora = agoraLocal()) {
+  const hoje = diaDe(agora), n = chamados.length, dias = c => diffDias(hoje, c.quando);
+  const rec = chamados.filter(c => dias(c) <= 30).length, ant = chamados.filter(c => dias(c) > 30 && dias(c) <= 120).length, base = +(ant / 3).toFixed(1);
+  const datas = chamados.map(c => diaDe(c.quando)).sort(), inter = datas.slice(1).map((d, i) => diffDias(d, datas[i])), medio = inter.length ? Math.round(inter.reduce((a, b) => a + b, 0) / inter.length) : null;
+  if (n < MIN_CALOR) return { estado: 'sem-tendencia', total: n, texto: `Sem tendência calculável ainda: ${n} chamado(s) para este equipamento (mínimo ${MIN_CALOR}).`, faltam: MIN_CALOR - n };
+  const estado = rec >= 2 && rec > base * 1.5 ? 'piorando' : (ant >= 3 && rec < base * 0.5 ? 'melhorando' : 'estavel');
+  const rot = { piorando: 'Piorando', melhorando: 'Melhorando', estavel: 'Estável' }[estado];
+  return { estado, total: n, ultimos30: rec, mediaMensalAnterior: base, intervaloMedioDias: medio, texto: `${rot}: ${rec} chamado(s) nos últimos 30 dias contra média de ${base} por mês nos 3 meses anteriores${medio !== null ? `; intervalo médio entre chamados de ${medio} dia(s)` : ''}.` };
+}
+async function fichaEquipamento(u, contratoId, tag) {
+  const c = await contratoDe(u, contratoId), at = (c.ativos || []).find(x => k(x.tag) === k(tag)); if (!at) throw erro('Equipamento não encontrado neste contrato.', 404);
+  const cham = (await chamLoja.ler()).itens.filter(x => x.contrato === c.id && k(x.equipamento) === k(at.tag)).sort((a, b) => b.quando.localeCompare(a.quando));
+  const an = normalizarAndar(at.local) || normalizarAndar(at.unidade), r = (await prevLoja.ler()).vigentes[c.id], andar = an && r ? r.andares.find(x => x.chave === an.chave) : null;
+  return { disponivel: true, contrato: { id: c.id, nome: c.nome }, tag: at.tag, tendencia: tendenciaEquipamento(cham), ultimos: cham.slice(0, 5).map(x => ({ quando: x.quando, tipo: TIPOS[x.tipo], obs: x.obs })), andar: andar ? { nome: andar.nome, nivel: andar.nivel, confianca: andar.confianca, motivo: andar.motivo } : null, andarNaoIdentificado: !an };
+}
+async function podeUsar(u) { return !!u && u.nivel !== 'cliente' && auth.podeAbrir(u, 'thermal') && await projetos.podeAbrirOculto(u, 'thermal'); }
+
+// ---------- Etapa 2: CyberBot (respostas só das previsões gravadas; nada de número inventado) ----------
+async function paraBot(u, pergunta) {
+  if (!(await podeUsar(u))) return null;
+  const vis = await contratosVisiveis(u), prev = (await prevLoja.ler()).vigentes, t = semAc(pergunta);
+  if (!TERMO_PREDIO.test(t) && !vis.some(c => t.includes(semAc(c.nome)))) return null;
+  const m = /(\d+)\s*(?:o|º|°)?\s*(?:andar|pav|pavimento)|\b(terreo|cobertura|mezanino|subsolo)\b/.exec(t), an = m ? normalizarAndar(m[0]) : null;
+  const citados = vis.filter(c => t.includes(semAc(c.nome))), itens = [];
+  const fmt = (c, r, a) => ({ contrato: c.nome, andar: a.nome, risco: ROTULO_RISCO[a.nivel] || a.nivel, confianca: a.nivel === 'cinza' ? undefined : a.confianca, motivo: a.motivo, proximos_dias: a.janelas.filter(j => j.nivel !== 'baixo').slice(0, 3).map(j => `${j.dia}: ${j.nivel}, ${j.de}–${j.ate}, pico ${j.pico}${j.tempMax == null ? '' : ` (${j.tempMax} °C)`}`), previsao_gerada_em: r.geradoEm });
+  if (citados.length) for (const c of citados.slice(0, 3)) { const r = prev[c.id]; if (!r) { itens.push({ contrato: c.nome, aviso: 'Ainda não há previsão calculada para este contrato.' }); continue; } const lista = r.andares.filter(a => !an || a.chave === an.chave); if (!lista.length) itens.push({ contrato: c.nome, aviso: an ? `Não há dado do ${an.nome} neste contrato.` : 'Sem andares conhecidos ainda.' }); for (const a of lista.slice(0, 12)) itens.push(fmt(c, r, a)); }
+  else {
+    const rank = vis.map(c => ({ c, r: prev[c.id] })).filter(x => x.r).map(x => { const r = x.r, max = r.andares.reduce((mm, a) => Math.max(mm, RISCO[a.nivel] || 0), 0), top = r.andares.filter(a => (RISCO[a.nivel] || 0) === max)[0]; return { max, c: x.c, r, top }; }).filter(x => x.max >= 2).sort((a, b) => b.max - a.max).slice(0, 8);
+    for (const x of rank) itens.push(fmt(x.c, x.r, x.top));
+    if (!itens.length) itens.push({ aviso: 'Nenhum contrato da sua equipe com risco médio ou alto nas próximas 72 h (ou ainda sem dado suficiente para prever).' });
+  }
+  return { fonte: 'CTA Thermal Twin · previsões gravadas', itens, como_abrir: 'CTA HUB › módulo CTA Thermal Twin (mapa térmico e linha do tempo)', regra: 'Responda só com estes dados. Cinza = sem dado ainda, nunca diga que está tudo bem nesses andares.' };
+}
+const TERMO_PREDIO = /(\d+\s*(o|º|°)?\s*(andar|pav)|andar|pavimento|terreo|cobertura|predio|edificio|contrato|ar condicionado|climatiz|fancolete|chiller|thermal|termico|desconforto|onda de calor)/
+const ROTULO_RISCO = { alto: 'alto', médio: 'médio', baixo: 'baixo', cinza: 'sem dado ainda', 'sem-clima': 'sem previsão do tempo' };
+
+// ---------- Etapa 2: alerta proativo (avisos internos do CTA; só risco ALTO; silêncio configurável; um aviso por fato) ----------
+const emSilencio = (h, de, ate) => (de > ate ? (h >= de || h < ate) : (h >= de && h < ate));
+async function avisarProativos({ agora = agoraLocal(), enviar = avisos.notificar, usuarioDe = auth.usuarioPorLogin, gente: gentePre } = {}) {
+  const contratos = new Map((await todosContratos()).map(c => [c.id, c])), gente = gentePre || (await auth.listarPublico()).filter(x => x.ativo), cfgs = (await cfgLoja.ler()).contratos, marcar = [];
+  let n = 0;
+  for (const a of (await alertLoja.ler()).itens) {
+    if (a.status !== 'aberto' || a.nivel !== 'alto' || a.avisadoEm || a.dia < diaDe(agora)) continue;
+    const c = contratos.get(a.contrato); if (!c) continue;
+    const cfg = { ...PADRAO, ...(cfgs[a.contrato] || {}) };
+    if (emSilencio(horaDe(agora), cfg.silencioDe, cfg.silencioAte)) continue;               // fica aberto e avisa fora do horário de silêncio
+    const co = team.coordenadorDe(gente, (c.supervisores || [])[0]), para = [];
+    for (const l of [...new Set([...(c.supervisores || []), co && co.usuario].filter(Boolean))]) { const pu = await usuarioDe(l); if (pu && await podeUsar(pu)) para.push(pu.usuario); }
+    if (!para.length) continue;
+    const ok = await enviar('thermal', { titulo: `Risco térmico ALTO: ${c.nome} · ${a.andarNome}`, texto: `${a.dia.split('-').reverse().join('/')} ${a.janela}, pico ${a.pico}${a.tempMax == null ? '' : ` (${a.tempMax} °C)`}. ${a.motivo} Confiança ${a.confianca}.`, para, de: { usuario: 'cta-thermal', nome: 'CTA Thermal Twin' } });
+    if (Number(ok) > 0) { marcar.push(a.id); n++; }   // notificar() devolve quantas pessoas receberam (0 = ninguém)
+  }
+  if (marcar.length) await alertLoja.alterar(d => { for (const x of d.itens) if (marcar.includes(x.id)) x.avisadoEm = new Date().toISOString(); });
+  return n;
+}
+
+module.exports = { confrontar, acerto, tendenciaEquipamento, fichaEquipamento, paraBot, avisarProativos, podeUsar, emSilencio, TIPOS, MIN_CALOR, PADRAO, normalizarAndar, calcularAndar, obterClima, temperaturaEm, configDe, salvarConfig, registrarChamado, corrigirAndar, completarTemperaturas, calcularContrato, calcularTodos, painel, detalhe, acaoAlerta, listarAlertas, testarClima, agoraLocal, contratosVisiveis, _fonte: f => { fonteContratos = f; } };

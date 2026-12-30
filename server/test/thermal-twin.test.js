@@ -7,17 +7,18 @@ const os = require('os');
 const path = require('path');
 
 process.env.SAT_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'cta-tt-'));
+process.env.CTA_MODERADOR = 'adm';
 process.env.SAT_SEGREDO = 'segredo-de-teste-com-mais-de-24-caracteres';
 delete process.env.SUPABASE_URL; delete process.env.SUPABASE_KEY;
 const tt = require('../lib/thermalTwin');
 
-const admin = { usuario: 'adm', nivel: 'admin', papel: 'admin' };
-const sup = { usuario: 'sup1', nivel: 'supervisor', papel: 'tecnico' };
-const tec = { usuario: 'tec1', nivel: 'tecnico', papel: 'tecnico' };
-const outro = { usuario: 'sup2', nivel: 'supervisor', papel: 'tecnico' };
+const admin = { usuario: 'adm', nivel: 'admin', papel: 'admin', modulos: ['*'] };
+const sup = { usuario: 'sup1', nivel: 'supervisor', papel: 'tecnico', modulos: ['*'] };
+const tec = { usuario: 'tec1', nivel: 'tecnico', papel: 'tecnico', modulos: ['*'] };
+const outro = { usuario: 'sup2', nivel: 'supervisor', papel: 'tecnico', modulos: ['*'] };
 const CONTRATOS = [
-  { id: 'p:cl-1', nome: 'Edifício Alfa', origem: 'PMOC', donos: ['sup1', 'tec1'], textosAndar: ['6º andar', 'Térreo', 'Sala técnica'] },
-  { id: 't:c9', nome: 'Prédio Beta', origem: 'Team', donos: ['sup2'], textosAndar: [] }];
+  { id: 'p:cl-1', nome: 'Edifício Alfa', origem: 'PMOC', donos: ['sup1', 'tec1'], textosAndar: ['6º andar', 'Térreo', 'Sala técnica'], supervisores: ['sup1'], ativos: [{ tag: 'FC-06-01', tipo: 'Fancolete', local: '6º andar' }, { tag: 'FC-T-01', tipo: 'Fancolete', local: 'Sala técnica' }] },
+  { id: 't:c9', nome: 'Prédio Beta', origem: 'Team', donos: ['sup2'], textosAndar: [], supervisores: ['sup2'], ativos: [] }];
 tt._fonte(async () => CONTRATOS);
 
 // clima sintético: 4 dias a partir de hoje, 34 °C às 14h, 25 °C no resto
@@ -186,4 +187,73 @@ test('rotina de 3 h: só contratos com chamado/config, 1 gravação de previsõe
   console.log(`# rotina: ${n} contratos calculados em ${ms} ms (300 cadastrados)`);
   const d = await tt.detalhe(admin, 'p:m150', opc); assert.ok(d.previsao.andares.length >= 3, 'contrato sem histórico é calculado ao abrir');
   tt._fonte(async () => antes);
+});
+
+// ---------------- Etapa 2 ----------------
+const diaRel = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+const CONF = { id: 'p:conf', nome: 'Edifício Confronto', origem: 'PMOC', donos: ['sup1'], supervisores: ['sup1'], textosAndar: ['6º andar'], ativos: [{ tag: 'FC-9', tipo: 'Fancolete', local: '6º andar' }] };
+
+test('confronto: alto com chamado = confirmada; alto sem chamado = não confirmada (nunca "erro"); espera 2 dias; é idempotente', async () => {
+  tt._fonte(async () => [...CONTRATOS, CONF]); const opc = { fetchFn: climaFalso() };
+  for (const n of [-10, -9, -8, -2]) await tt.registrarChamado(sup, { contrato: 'p:conf', andar: '6º andar', tipo: 'calor', quando: diaRel(n) + 'T14:00' }, opc);
+  await tt.salvarConfig(sup, { contrato: 'p:conf', cidade: 'São Paulo', lat: -23.55, lon: -46.63, ocupacao: '07:30', fim: '23:00', diasUteis: [0, 1, 2, 3, 4, 5, 6] });
+  await tt.calcularContrato(CONF, { ...opc, agora: diaRel(-3) + '08:00'.padStart(6, 'T') });    // previsão feita 3 dias atrás para os dias seguintes
+  assert.strictEqual(await tt.confrontar({ agora: diaRel(-3) + 'T10:00' }), 0, 'ainda não passaram 2 dias');
+  const n = await tt.confrontar(); assert.ok(n >= 2, 'confrontou ' + n);
+  const a = await tt.acerto(sup, { contrato: 'p:conf' });
+  assert.ok(a.geral.confirmadas >= 1 && a.geral.naoConfirmadas >= 1, JSON.stringify(a.geral));
+  assert.strictEqual(a.geral.perdidas, 0); assert.strictEqual(a.geral.amostraPequena, true);
+  assert.ok(a.exemplos.some(x => x.resultado === 'confirmada' && x.chamados.length === 1) && a.exemplos.some(x => x.resultado === 'nao-confirmada'));
+  assert.strictEqual(await tt.confrontar(), 0, 'segunda rodada não repete');
+  assert.match(a.explicacao, /não "erro"/);
+  assert.strictEqual((await tt.acerto(outro, { contrato: 'p:conf' })).geral.avisos, 0, 'outra equipe não vê o acerto');
+});
+
+test('tendência de equipamento: sem tendência com pouco dado; piorando, estável e melhorando com números', () => {
+  const agora = '2026-12-30T10:00', c = (dias) => ({ quando: new Date(Date.parse('2026-12-30T12:00:00Z') - dias * 86400000).toISOString().slice(0, 10) + 'T10:00' });
+  assert.strictEqual(tt.tendenciaEquipamento([c(1), c(5)], agora).estado, 'sem-tendencia');
+  const pior = tt.tendenciaEquipamento([c(2), c(8), c(15), c(60)], agora); assert.strictEqual(pior.estado, 'piorando'); assert.match(pior.texto, /3 chamado\(s\) nos últimos 30 dias/);
+  assert.strictEqual(tt.tendenciaEquipamento([c(40), c(50), c(70), c(90)], agora).estado, 'melhorando');
+  assert.strictEqual(tt.tendenciaEquipamento([c(10), c(40), c(70), c(100)], agora).estado, 'estavel');
+});
+
+test('ficha do equipamento: chamado com equipamento do cadastro, tendência e andar; equipamento fora do cadastro e outra equipe são barrados', async () => {
+  const opc = { fetchFn: climaFalso() };
+  await assert.rejects(tt.registrarChamado(sup, { contrato: 'p:cl-1', andar: '6º andar', equipamento: 'XX-99', tipo: 'parado', quando: diaRel(-1) + 'T10:00' }, opc), /não está no cadastro/);
+  for (const n of [-1, -3, -6]) await tt.registrarChamado(sup, { contrato: 'p:cl-1', andar: '6º andar', equipamento: 'fc-06-01', tipo: 'parado', quando: diaRel(n) + 'T10:00' }, opc);
+  const f = await tt.fichaEquipamento(sup, 'p:cl-1', 'FC-06-01'); assert.strictEqual(f.tendencia.estado, 'piorando'); assert.strictEqual(f.tag, 'FC-06-01'); assert.strictEqual(f.andarNaoIdentificado, false); assert.ok(f.andar);
+  const t2 = await tt.fichaEquipamento(sup, 'p:cl-1', 'FC-T-01'); assert.strictEqual(t2.tendencia.estado, 'sem-tendencia'); assert.strictEqual(t2.andarNaoIdentificado, true);
+  await assert.rejects(tt.fichaEquipamento(outro, 'p:cl-1', 'FC-06-01'), /fora da sua equipe/);
+  await assert.rejects(tt.fichaEquipamento(sup, 'p:cl-1', 'NAO-EXISTE'), /não encontrado/);
+});
+
+test('CyberBot: responde só das previsões gravadas, por contrato/andar ou ranking; módulo oculto fecha para quem não é o moderador', async () => {
+  const opc = { fetchFn: climaFalso() }; await tt.calcularContrato(CONTRATOS[0], opc);
+  const r = await tt.paraBot(admin, 'como vai estar o 6º andar do Edifício Alfa amanhã?');
+  assert.ok(r.itens.length === 1 && r.itens[0].andar === '6º andar', JSON.stringify(r.itens.map(i => i.andar))); assert.ok(r.itens[0].motivo.length > 10); assert.match(r.como_abrir, /Thermal Twin/);
+  const rk = await tt.paraBot(admin, 'qual contrato está em maior risco hoje?'); assert.ok(rk.itens.length >= 1 && rk.itens[0].contrato);
+  const cinza = await tt.paraBot(admin, 'e o térreo do Edifício Alfa?'); assert.match(JSON.stringify(cinza.itens), /sem dado ainda/);
+  assert.strictEqual(await tt.paraBot(sup, 'como está o 6º andar'), null, 'sup não abre o módulo enquanto estiver oculto');
+  assert.strictEqual(await tt.paraBot({ usuario: 'cli', nivel: 'cliente', modulos: ['*'] }, 'risco'), null);
+});
+
+test('alerta proativo: só ALTO, um aviso por fato, respeita o silêncio, vai para supervisor/coordenador com acesso', async () => {
+  tt._fonte(async () => [...CONTRATOS, CONF]);
+  const opc = { fetchFn: climaFalso() }, enviados = [], enviar = async (tipo, d) => { enviados.push({ tipo, ...d }); return d.para.length; }, usuarioDe = async l => (l === 'sup1' ? admin : null);
+  await tt.calcularContrato(CONF, opc);
+  const hoje = tt.agoraLocal().slice(0, 10);
+  const n1 = await tt.avisarProativos({ agora: hoje + 'T22:00', enviar, usuarioDe, gente: [] }); assert.strictEqual(n1, 0, 'silêncio 20h–6h');
+  const n2 = await tt.avisarProativos({ agora: hoje + 'T10:00', enviar, usuarioDe, gente: [] }); assert.ok(n2 >= 1);
+  assert.ok(enviados.every(e => e.tipo === 'thermal' && e.para[0] === 'adm' && /ALTO/.test(e.titulo)));
+  const n3 = await tt.avisarProativos({ agora: hoje + 'T10:00', enviar, usuarioDe, gente: [] }); assert.strictEqual(n3, 0, 'o mesmo fato não avisa de novo');
+  assert.strictEqual(await tt.avisarProativos({ agora: hoje + 'T10:00', enviar, usuarioDe: async () => ({ ...sup }), gente: [] }), 0);
+  tt._fonte(async () => CONTRATOS);
+});
+
+test('confronto ignora previsão cinza/sem-clima; bot não dispara em pergunta fora do assunto e não imprime "null °C"', async () => {
+  const hist = [{ id: 'x|a|2020-01-01', contrato: 'p:cl-1', andar: 'a', andarNome: 'A', dia: '2020-01-01', nivel: 'sem-clima', tempMax: null, confianca: 'baixa' }];
+  const perfis = require('../lib/perfis'); await perfis.criarLoja('tt-previsoes', () => ({ vigentes: {}, historico: [] })).alterar(d => { d.historico.push(...hist); });
+  await tt.confrontar(); const a = await tt.acerto(admin, {}); assert.strictEqual(a.geral.perdidas, 0);
+  assert.strictEqual(await tt.paraBot(admin, 'qual o risco de atrasar o projeto? e a temperatura do café?'), null);
+  assert.ok(!JSON.stringify(await tt.paraBot(admin, 'como está o 6º andar do Edifício Alfa?')).includes('null'));
 });
