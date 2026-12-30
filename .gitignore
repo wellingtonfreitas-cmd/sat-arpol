@@ -12,3 +12,11 @@ ANDROID_KEYSTORE_BASE64.txt
 server/data/usuarios.json.bak
 server/data/perfis.json
 server/data/team.json
+
+# Planilhas de contratos (dado pessoal): nunca versionar
+server/dados-origem/contratos-*/
+planilha-contratos*/
+**/divisao-por-supervisor.csv
+**/ferramentas-padrao.csv
+**/tempo-de-rotina-pmoc.csv
+**/painel.csv

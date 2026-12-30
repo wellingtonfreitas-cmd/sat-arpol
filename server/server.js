@@ -47,6 +47,7 @@ const modulos = require('./lib/modulos');
 const implantacao = require('./lib/implantacao');
 const arinspec = require('./lib/arinspec');
 const pmoc = require('./lib/pmoc');
+const contratosGestao = require('./lib/contratosGestao');
 const supply = require('./lib/supply');
 const team = require('./lib/team');
 const feedback = require('./lib/feedback');
@@ -551,6 +552,15 @@ const servidor = http.createServer(async (req, res) => {
       if (rota === '/api/hub/contratos' && req.method === 'GET') {
         if (!auth.podeAbaHub(usuario, 'contratos')) return enviar(res, 403, { erro: 'Você ainda não tem acesso à aba Contratos do CTA HUB. Peça a liberação ao administrador.' });
         return enviar(res, 200, await team.contratosHub(usuario));
+      }
+      // Prévia da carga de contratos (somente CTA Administrador): lê o estado real e NÃO grava nada
+      if (rota === '/api/admin/contratos-origem' && req.method === 'POST') {
+        if (usuario.nivel !== 'admin') return enviar(res, 403, { erro: 'Somente o CTA Administrador envia a planilha de contratos.' });
+        return enviar(res, 200, await contratosGestao.guardarOrigem(perfis, (await lerJson(req, 4_500_000)).arquivos));
+      }
+      if (rota === '/api/admin/contratos-previa' && req.method === 'GET') {
+        if (usuario.nivel !== 'admin') return enviar(res, 403, { erro: 'Somente o CTA Administrador vê a prévia da carga de contratos.' });
+        return enviar(res, 200, await contratosGestao.previaReal({ auth, pmoc, perfis }));
       }
       if (rota === '/api/hub/pmoc-contratos' && req.method === 'GET') {
         if (!auth.podeAbaHub(usuario, 'contratos')) return enviar(res, 403, { erro: 'Você ainda não tem acesso à aba Contratos do CTA HUB.' });

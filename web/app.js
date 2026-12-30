@@ -1584,7 +1584,7 @@
   const RANK_NIVEL = { admin: 0, diretor: 1, gerente: 2, coordenador: 3, supervisor: 4 };
   const rankNivel = n => RANK_NIVEL[n] ?? 5;
   const podeMexer = u => souAdmin || rankNivel(meuNivel) < rankNivel(u.nivel);
-  const RX_LOGIN = /^\p{Lu}\p{Ll}+_\p{Lu}$/u;
+  const RX_LOGIN = /^\p{Lu}\p{Ll}+_\p{Lu}{1,3}$/u;
   function opcoesNivel(atual) {
     return ORDEM_NIVEL.filter(n => souAdmin || rankNivel(meuNivel) < rankNivel(n)).map(n => `<option value="${n}" ${n === atual ? 'selected' : ''}>${esc(nomeNivel(n))}</option>`).join('');
   }
@@ -2155,7 +2155,7 @@
   $('#form-novo-usuario').addEventListener('submit', async e => {
     e.preventDefault();
     const novo = { usuario: $('#nu-usuario').value.trim(), nome: $('#nu-nome').value.trim() };
-    if (!RX_LOGIN.test(novo.usuario)) { msgMod('Login fora do padrão. Use Nome_L: nome com inicial maiúscula, sublinhado e a inicial do sobrenome (ex.: Wellington_A).', true); $('#nu-usuario').focus(); return; }
+    if (!RX_LOGIN.test(novo.usuario)) { msgMod('Login fora do padrão. Use Nome_L: nome com inicial maiúscula, sublinhado e a inicial do sobrenome (ex.: Wellington_A); em caso de repetição, até 3 letras (ex.: Nome_TS).', true); $('#nu-usuario').focus(); return; }
     const celular = $('#nu-celular').value.trim(), email = $('#nu-email').value.trim();
     if (celular && celularDigitos(celular).length < 12) { msgMod('Celular incompleto: use DDD + número, ex.: (11) 98765-4321.', true); $('#nu-celular').focus(); return; }
     const feito = await acaoUsuario({ acao: 'adicionar', ...novo, celular, email, nivel: $('#nu-papel').value, superior: $('#nu-superior').value, modulos: marcadosEm($('#nu-modulos')) }, `Usuário adicionado com a senha padrão ${SENHA_PADRAO}.`);
@@ -3087,6 +3087,15 @@
     $('#ct-sups').innerHTML = sups.map(s => `<button type="button" class="ct-sup-b ${s.usuario === CT.sup ? 'ativa' : ''}" data-sup="${esc(s.usuario)}"><span>${esc(s.nome)}</span><b>${s.qtd}</b></button>`).join('') || '<div class="pn-sub">Nenhum supervisor cadastrado.</div>';
     const sup = sups.find(s => s.usuario === CT.sup);
     $('#ct-dir-tit').textContent = sup ? `Contratos de ${sup.nome}` : 'Contratos';
+    if (souAdmin && !$('#ct-previa')) {
+      const env = document.createElement('button'), b = document.createElement('button'), inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = '.csv'; inp.hidden = true;
+      env.type = b.type = 'button'; env.id = 'ct-enviar'; b.id = 'ct-previa'; env.className = b.className = 'btn-sec'; env.textContent = '📤 Enviar planilha de contratos (4 CSV)'; b.textContent = '📋 Prévia da carga (sem gravar)';
+      $('#ct-dir-tit').after(env, b, inp);
+      env.onclick = () => inp.click();
+      inp.onchange = async () => { try { const ach = { divisao: 'divisao', painel: 'painel', ferramentas: 'ferramentas', tempos: 'tempo' }, arquivos = {};
+          for (const f of inp.files) for (const [k, parte] of Object.entries(ach)) if (f.name.toLowerCase().includes(parte)) arquivos[k] = await f.text();
+          const r = await api('/api/admin/contratos-origem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ arquivos }) }); alert(`Planilha guardada no servidor (fora do repositório): ${r.contratos} contratos, ${r.kits} kits de ferramentas, ${r.tempos} tempos. Agora use a prévia.`); } catch (e) { alert(e.message); } inp.value = ''; };
+      b.onclick = async () => { b.disabled = true; try { const r = await api('/api/admin/contratos-previa'); baixarArquivo('Previa-carga-contratos.md', r.md); } catch (e) { alert(e.message); } b.disabled = false; }; }
     const lista = sup ? d.contratos.filter(c => c.supervisor.toLowerCase() === sup.usuario.toLowerCase()) : [];
     const cartoesPm = sup ? dePm(sup.usuario).map(c => `<button type="button" class="ct-card" data-pm="${esc(c.id)}"><b>${esc(c.nome)}</b><span>${c.ativos.length} ativos</span><span class="m">${esc(c.unidades.length)} unidade${c.unidades.length === 1 ? '' : 's'}/área${c.unidades.length === 1 ? '' : 's'}</span></button>`) : [];
     setTimeout(() => preencherFotosContrato($('#ct-cards')), 0);

@@ -137,8 +137,8 @@ const GERENCIA = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor'];
 const RANK = { admin: 0, diretor: 1, gerente: 2, coordenador: 3, supervisor: 4 };
 const rank = n => RANK[n] ?? 5; // campo (técnico, mecânico…) e cliente
 const acimaDe = (meu, alvo) => meu === 'admin' || rank(meu) < rank(alvo);
-// Login no padrão "Nome_L": nome com inicial maiúscula + _ + inicial do sobrenome (ex.: Wellington_A)
-const RX_LOGIN = /^\p{Lu}\p{Ll}+_\p{Lu}$/u;
+// Login no padrão "Nome_L": nome com inicial maiúscula + _ + inicial do sobrenome (ex.: Wellington_A); em caso de repetição, até 3 letras (ex.: Nome_TS)
+const RX_LOGIN = /^\p{Lu}\p{Ll}+_\p{Lu}{1,3}$/u;
 
 // Confere o token, se a conta continua ativa e se a sessão não foi encerrada (troca/restauração de senha, bloqueio)
 async function usuarioPorLogin(login, sessao) {
@@ -278,7 +278,7 @@ async function gerenciar(dados, quem) {
   let u, mudarPerfil = null, encerrarSessao = false;
   switch (acao) {
     case 'adicionar': {
-      if (!usuario || !RX_LOGIN.test(String(usuario).trim())) throw new Error('Login fora do padrão. Use Nome_L: nome com inicial maiúscula, sublinhado e a inicial do sobrenome (ex.: Wellington_A).');
+      if (!usuario || !RX_LOGIN.test(String(usuario).trim())) throw new Error('Login fora do padrão. Use Nome_L: nome com inicial maiúscula, sublinhado e a inicial do sobrenome (ex.: Wellington_A); em caso de repetição, até 3 letras (ex.: Nome_TS).');
       if (alvo) {
         const pa = await perfis.perfil(alvo.usuario);
         if (!pa.excluido) throw new Error('Esse usuário já existe.');

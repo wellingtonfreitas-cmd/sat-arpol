@@ -15,7 +15,7 @@ const CONTRATOS = [
 ];
 
 // CSV com aspas e quebras de linha dentro do campo (ex.: unidade "1º andar\nconjunto 13")
-function lerCsv(texto) {
+function linhasCsv(texto) {
   const linhas = []; let cel = '', lin = [], q = false;
   texto = texto.replace(/^\uFEFF/, '');
   for (let i = 0; i < texto.length; i++) {
@@ -27,6 +27,10 @@ function lerCsv(texto) {
     else cel += ch;
   }
   if (cel !== '' || lin.length) { lin.push(cel); linhas.push(lin); }
+  return linhas;
+}
+function lerCsv(texto) {
+  const linhas = linhasCsv(texto);
   const cab = linhas.shift().map(h => h.trim());
   return linhas.map(l => Object.fromEntries(cab.map((h, i) => [h, (l[i] || '').replace(/\s+/g, ' ').trim()])));
 }
@@ -41,4 +45,4 @@ function conferir(rel) {
   return div;
 }
 
-module.exports = { CONTRATOS, CSV, lerCsv, carregar, conferir };
+module.exports = { CONTRATOS, CSV, linhasCsv, lerCsv, carregar, conferir };
