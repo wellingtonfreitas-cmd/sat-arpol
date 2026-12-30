@@ -1,3 +1,3 @@
-CTA V.309
+CTA V.310
 
-Seleção em lote nos cadastros; CTA HUB Contratos reorganizado com cartão da pessoa; layout aproveitando a largura da tela
+CTA Thermal Twin (Etapa 1): chamados de desconforto, previsão por andar com clima gratuito, mapa térmico, linha do tempo e alertas

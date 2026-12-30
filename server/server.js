@@ -47,6 +47,7 @@ const modulos = require('./lib/modulos');
 const implantacao = require('./lib/implantacao');
 const arinspec = require('./lib/arinspec');
 const pmoc = require('./lib/pmoc');
+const thermal = require('./lib/thermalTwin');
 const contratosGestao = require('./lib/contratosGestao');
 const supply = require('./lib/supply');
 const team = require('./lib/team');
@@ -216,6 +217,27 @@ const servidor = http.createServer(async (req, res) => {
       } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
       return enviar(res, 404, { erro: 'Rota não encontrada' });
     }
+    // CTA Thermal Twin: API do módulo (passe "tt"); acesso e hierarquia são conferidos aqui a cada chamada
+    if (rota.startsWith('/thermal/api/')) {
+      let p = null; try { p = auth.lerToken(req.headers['x-passe'] || url.searchParams.get('passe')); } catch {}
+      if (!p || p.t !== 'tt') return enviar(res, 401, { erro: 'Acesso expirado. Feche e abra o CTA Thermal Twin de novo.' });
+      const quem = await auth.usuarioPorLogin(p.u);
+      if (!quem || !auth.podeAbrir(quem, 'thermal') || !(await projetos.podeAbrirOculto(quem, 'thermal'))) return enviar(res, 403, { erro: 'O CTA Thermal Twin não está liberado para o seu acesso. Fale com o administrador.' });
+      vistos.set(quem.usuario.toLowerCase(), Date.now());
+      try {
+        const sub = rota.slice('/thermal/api/'.length), q = Object.fromEntries(url.searchParams), post = req.method === 'POST';
+        if (sub === 'painel' && !post) return enviar(res, 200, await thermal.painel(quem));
+        if (sub === 'contrato' && !post) return enviar(res, 200, await thermal.detalhe(quem, String(q.id || '')));
+        if (sub === 'alertas' && !post) return enviar(res, 200, await thermal.listarAlertas(quem));
+        if (sub === 'chamado' && post) return enviar(res, 200, await thermal.registrarChamado(quem, await lerJson(req, 5000)));
+        if (sub === 'chamado/andar' && post) return enviar(res, 200, await thermal.corrigirAndar(quem, await lerJson(req, 2000)));
+        if (sub === 'config' && post) return enviar(res, 200, await thermal.salvarConfig(quem, await lerJson(req, 3000)));
+        if (sub === 'alerta' && post) return enviar(res, 200, await thermal.acaoAlerta(quem, await lerJson(req, 2000)));
+        if (sub === 'recalcular' && post) { const b = await lerJson(req, 1000); const c = (await thermal.contratosVisiveis(quem)).find(x => x.id === String(b.contrato || '')); if (!c) return enviar(res, 404, { erro: 'Contrato não encontrado.' }); await thermal.calcularContrato(c); return enviar(res, 200, await thermal.detalhe(quem, c.id)); }
+        if (sub === 'clima-teste' && !post) return enviar(res, 200, await thermal.testarClima(quem));
+      } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
+      return enviar(res, 404, { erro: 'Rota não encontrada' });
+    }
     const mMod = rota.match(/^\/modulo\/([a-z0-9-]+)\/?$/);
     if (mMod) {
       let p = null; try { p = auth.lerToken(url.searchParams.get('passe')); } catch {}
@@ -228,6 +250,7 @@ const servidor = http.createServer(async (req, res) => {
         const passeAri = auth.criarToken({ t: 'ari', u: p.u }, 12 * 3600);
         return modulos.servir(req, res, 'arinspec', `<script>window.ARI_PASSE=${JSON.stringify(passeAri)};</script>`);
       }
+      if (mMod[1] === 'thermal') return modulos.servir(req, res, 'thermal', `<script>window.TT_PASSE=${JSON.stringify(auth.criarToken({ t: 'tt', u: p.u }, 12 * 3600))};</script>`);
       if (mMod[1] === 'pmoc') return modulos.servir(req, res, 'pmoc', `<script>window.PMOC_PASSE=${JSON.stringify(auth.criarToken({ t: 'pmoc', u: p.u }, 12 * 3600))};</script>`);
       return modulos.servir(req, res, mMod[1]);
     }
@@ -1075,6 +1098,9 @@ base.carregar().then(async () => {
     await require('./lib/curadoria').semear().catch(e => console.error('[CTA] notas curadas:', e.message));
     await require('./lib/curadoria').semearFontes().catch(e => console.error('[CTA] textos oficiais:', e.message));
     bd.completarVetores().catch(() => {});
+    // Thermal Twin: recalcula as previsões a cada 3 h (idempotente) e uma vez logo após a partida
+    setTimeout(() => thermal.calcularTodos().catch(e => console.warn('[thermal]', e.message)), 90e3).unref();
+    setInterval(() => thermal.calcularTodos().catch(e => console.warn('[thermal]', e.message)), 3 * 3600e3).unref();
     setInterval(() => bd.completarVetores().catch(() => {}), 15 * 60e3);
   }, 20000);
   servidor.listen(PORTA, () => {

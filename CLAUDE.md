@@ -43,6 +43,7 @@ Você é o desenvolvedor responsável pelo **CTA (Central Técnica Arpol)** do W
 | `server/lib/ia.js`, `consultaCta.js`, `baseDados.js`, `busca.js`, `embeddings.js` | Bot: prompt, busca híbrida (vetor + palavras), base de conhecimento |
 | `server/lib/curadoria.js` + `server/conhecimento/*.md` | Notas técnicas próprias e fontes oficiais (leis, NR, CDC) semeadas no início |
 | `server/lib/matriz.js`, `team.js` | Matriz de Eisenhower e CTA Team (abas `estrutura`, `reunioes`, `chamados`, `matriz`, `crachas`) |
+| `server/lib/thermalTwin.js`, `server/modulos/thermal/` | CTA Thermal Twin: chamados de desconforto, previsão por andar (Open-Meteo), alertas; API `/thermal/api/*`; módulo oculto (só o moderador abre até ser liberado) |
 | `server/lib/voz.js`, `google.js`, `tempoReal.js` | Ditado, transcrição e conversa por voz |
 | `server/test/*.test.js` | Testes do `npm test`. Se falharem, nada é publicado |
 
@@ -157,6 +158,14 @@ Onde cada informação vai (sem repetir):
 - **Permissões:** verifique sempre no servidor (`auth.js`), não só escondendo o botão.
 
 ---
+
+### 5.4 CTA Thermal Twin (decisões do dono, 30/12/2026)
+
+- Módulo oculto: só o moderador abre até ele liberar. Etapa 1 publicada na V.310; Etapas 2 (equipamento, CyberBot, acerto) e 2.5 (e-mails de alerta ao cliente, aprovados pelo supervisor) dependem de nova aprovação.
+- **Ocorrências do CTA Inspec ficam FORA do cálculo por decisão**, não por esquecimento: não têm contrato nem andar confiável. Só entram quando houver vínculo com contrato e andar.
+- Rondas e presença QR/NFC: fora da Etapa 1; o motor aceita depois sem retrabalho.
+- Andar que não dá para identificar com segurança vira "andar não identificado" (nunca chute) e é corrigido pelo supervisor.
+- Sugestões iniciais (São Paulo, ocupação 8h) sempre marcadas "a confirmar". Previsão sem dado = cinza, com o que falta; só calor gera previsão. `limiteCalorC` é só configuração para os e-mails da Etapa 2.5.
 
 ## 6. Armadilhas conhecidas
 
