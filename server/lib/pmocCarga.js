@@ -1,17 +1,17 @@
-// Carga dos contratos de PMOC (22/12/2026): lê o CSV versionado em server/dados-origem e aplica pelo cadastro do PMOC.
+// Carga dos contratos de PMOC (contato e e-mail do cliente NÃO ficam aqui: são dado pessoal e vivem só no cadastro do banco) (22/12/2026): lê o CSV versionado em server/dados-origem e aplica pelo cadastro do PMOC.
 // Idempotente: contrato = cliente; ativo = contrato + tag; ativo existente só recebe campos vazios. Nada é inventado ("não consta" = vazio).
 const fs = require('fs');
 const path = require('path');
 
 const CSV = path.join(__dirname, '..', 'dados-origem', 'pmoc-ativos-7-clientes-2026-12-22.csv');
 const CONTRATOS = [
-  { nome: 'SulAmérica', supervisor: 'Thiago Pereira', contato: 'Suellen Nery', email: 'suellen.nery@sulamerica.com.br', diaEnvio: 5, esperado: 72 },
-  { nome: 'Evolution', supervisor: 'Diego Sampaio', contato: 'Leonardo (coordenador)', email: 'evolutioncoordenador@hersil.com.br', diaEnvio: 5, esperado: 43 },
-  { nome: 'Edifício Passarelli', supervisor: 'Thiago Pereira', contato: 'Willian', email: 'passarelli@hersil.com.br', diaEnvio: 5, esperado: 179 },
-  { nome: 'Capital Plaza', supervisor: 'Thiago Pereira', contato: 'Maíra / Elisangela', email: 'capitalplaza@hersil.com.br', diaEnvio: 5, esperado: 50 },
-  { nome: 'Edifício Jatobá', supervisor: 'Diego Sampaio', contato: 'Nilza', email: 'jatoba@hersil.com.br', diaEnvio: 5, esperado: 60 },
-  { nome: 'River One', supervisor: 'Thiago Pereira', contato: 'Erika', email: 'riverone@hersil.com.br', diaEnvio: 5, esperado: 359 },
-  { nome: 'Icon Alphaville', supervisor: 'Thiago Pereira', contato: 'Flavio Adelis', email: 'gerencia@iconalphaville.com.br', diaEnvio: 5, esperado: 308 },
+  { nome: 'SulAmérica', supervisor: 'Thiago Pereira', diaEnvio: 5, esperado: 72 },
+  { nome: 'Evolution', supervisor: 'Diego Sampaio', diaEnvio: 5, esperado: 43 },
+  { nome: 'Edifício Passarelli', supervisor: 'Thiago Pereira', diaEnvio: 5, esperado: 179 },
+  { nome: 'Capital Plaza', supervisor: 'Thiago Pereira', diaEnvio: 5, esperado: 50 },
+  { nome: 'Edifício Jatobá', supervisor: 'Diego Sampaio', diaEnvio: 5, esperado: 60 },
+  { nome: 'River One', supervisor: 'Thiago Pereira', diaEnvio: 5, esperado: 359 },
+  { nome: 'Icon Alphaville', supervisor: 'Thiago Pereira', diaEnvio: 5, esperado: 308 },
 ];
 
 // CSV com aspas e quebras de linha dentro do campo (ex.: unidade "1º andar\nconjunto 13")

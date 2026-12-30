@@ -31,7 +31,7 @@ test('gravar cria 7 contratos; rodar de novo não duplica; "não consta" fica va
   await pmoc.cargaEmMassa('sistema', linhas, CONTRATOS, { gravar: true });
   const cs = await pmoc.listarClientes();
   assert.equal(cs.length, 7); assert.equal(cs.reduce((s, c) => s + c.ativos.length, 0), 1071);
-  assert.ok(cs.every(c => c.diaEnvio === 5 && c.email && !c.rt.nome && !c.inativo));
+  assert.ok(cs.every(c => c.diaEnvio === 5 && !c.rt.nome && !c.inativo));
   const evo = cs.find(c => c.nome === 'Evolution');
   assert.ok(evo.ativos.every(a => a.modelo === '' && a.serie === '' && a.capacidade === ''));
   assert.deepEqual(cs.find(c => c.nome === 'Edifício Jatobá').unidades.sort(), ['Azul', 'Geral', 'PWC']);
