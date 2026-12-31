@@ -4306,6 +4306,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       $('#dlg-titulo').innerHTML = op.titulo || '';
       $('#dlg-texto').innerHTML = op.texto || '';
       $('#dlg-extra').innerHTML = op.extra || '';
+      m.querySelector('.dlg-caixa').classList.toggle('cta-ui', !!op.ctaUi); // novo layout só nas janelas que pedirem
       campo.value = ''; campo.classList.toggle('oculto', !op.senha); msg.textContent = '';
       const box = $('#dlg-botoes'); box.innerHTML = '';
       const fechar = v => { m.classList.add('oculto'); document.removeEventListener('keydown', tecla); ok(v); };
@@ -5476,6 +5477,26 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     return `<div class="tm-arv"><div class="tm-arv-titulo">${plural} <span>· ${lista.length} · toque no nome para abrir a equipe</span></div>`
       + lista.map(p => no(p, 0, new Set())).join('') + '</div>';
   }
+  // Busca da equipe alocada (Editar contrato): só esconde/mostra as caixas; as marcações ficam sempre no formulário e vão no Salvar
+  function filtrarEquipeContrato() {
+    const raiz = $('#dlg-extra'); if (!raiz) return;
+    const campo = raiz.querySelector('#tc-busca'); if (!campo) return;
+    const q = semAcento(campo.value).trim();
+    const chips = [...raiz.querySelectorAll('.tm-tecs .chip-mod')];
+    let achou = 0;
+    for (const ch of chips) { const ok = !q || semAcento(ch.textContent).includes(q); ch.hidden = !ok; if (ok) achou++; }
+    const marcados = chips.filter(ch => ch.querySelector('input').checked).length;
+    raiz.querySelector('#tc-busca-x').hidden = !campo.value;
+    raiz.querySelector('#tc-busca-vazio').hidden = !(q && !achou);
+    raiz.querySelector('#tc-busca-info').textContent = `${marcados} alocado${marcados === 1 ? '' : 's'}` + (q ? ` · ${achou} pessoa${achou === 1 ? '' : 's'} encontrada${achou === 1 ? '' : 's'}` : '');
+  }
+  function ligarBuscaEquipeContrato() {
+    const campo = $('#dlg-extra #tc-busca'); if (!campo) return;
+    campo.addEventListener('input', filtrarEquipeContrato);
+    campo.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+    $('#dlg-extra #tc-busca-x').addEventListener('click', () => { campo.value = ''; filtrarEquipeContrato(); campo.focus(); });
+    filtrarEquipeContrato();
+  }
   async function editarContrato(id) {
     const d = TM.dados, c = id ? d.contratos.find(x => x.id === id) : { nome: '', cliente: '', local: '', supervisor: d.eu.nivel === 'supervisor' ? d.eu.usuario : '', tecnicos: [], obs: '' };
     if (!c) return;
@@ -5488,11 +5509,15 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       <input id="tc-ccont" placeholder="Contato do cliente (nome, para os e-mails do Thermal Twin)" maxlength="120" value="${esc(c.contatoCliente || '')}">
       <input id="tc-cmail" type="email" placeholder="E-mail do cliente" maxlength="120" value="${esc(c.emailCliente || '')}">
       ${d.eu.nivel === 'supervisor' ? '' : `<select id="tc-sup" class="campo-largo"><option value="">Supervisor responsável…</option>${sups.map(p => `<option value="${esc(p.usuario)}" ${tmK(p.usuario) === tmK(c.supervisor) ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select>`}
-      <div class="campo-largo rotulo-acessos">Equipe alocada (líderes, técnicos, mecânicos, 1/2 oficiais, assistentes, auxiliares)</div>
-      <div class="campo-largo tm-tecs">${tecs.length ? tecs.map(p => `<label class="chip-mod ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'marcado' : ''}"><input type="checkbox" value="${esc(p.usuario)}" ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('') : '<span class="tm-nada">Nenhum técnico na sua equipe ainda.</span>'}</div>
+      <div class="campo-largo tm-busca-bloco">
+        <div class="rotulo-acessos">Equipe alocada (líderes, técnicos, mecânicos, 1/2 oficiais, assistentes, auxiliares)</div>
+        ${tecs.length ? `<div class="tm-busca"><input id="tc-busca" type="search" class="tm-busca-campo" placeholder="Buscar pessoa pelo nome..." autocomplete="off" aria-label="Buscar pessoa pelo nome"><button type="button" id="tc-busca-x" class="tm-busca-x" aria-label="Limpar busca" hidden>✕</button></div>
+        <div id="tc-busca-info" class="tm-busca-info" aria-live="polite"></div>` : ''}
+      </div>
+      <div class="campo-largo tm-tecs">${tecs.length ? tecs.map(p => `<label class="chip-mod ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'marcado' : ''}"><input type="checkbox" value="${esc(p.usuario)}" ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('') : '<span class="tm-nada">Nenhum técnico na sua equipe ainda.</span>'}<div id="tc-busca-vazio" class="tm-nada" hidden>Nenhuma pessoa encontrada para essa busca.</div></div>
       <textarea id="tc-obs" class="campo-largo" rows="2" maxlength="400" placeholder="Observações (opcional)">${esc(c.obs || '')}</textarea></div>`;
-    await dialogo({ titulo: id ? '✏️ Editar contrato' : '📄 Novo contrato', extra, botoes: [['nao', 'Cancelar'], ['sim', 'Salvar', 'primario']],
-      aoAbrir: () => { $('#dlg-extra').querySelectorAll('.tm-tecs input').forEach(i => i.addEventListener('change', () => i.closest('.chip-mod').classList.toggle('marcado', i.checked))); setTimeout(() => $('#tc-nome').focus(), 80); },
+    await dialogo({ titulo: id ? '✏️ Editar contrato' : '📄 Novo contrato', extra, ctaUi: true, botoes: [['nao', 'Cancelar'], ['sim', 'Salvar', 'primario']],
+      aoAbrir: () => { $('#dlg-extra').querySelectorAll('.tm-tecs input').forEach(i => i.addEventListener('change', () => { i.closest('.chip-mod').classList.toggle('marcado', i.checked); filtrarEquipeContrato(); })); ligarBuscaEquipeContrato(); setTimeout(() => $('#tc-nome').focus(), 80); },
       aoConfirmar: async () => {
         const contrato = { id: c.id, nome: $('#tc-nome').value, cliente: $('#tc-cliente').value, local: $('#tc-local').value, contatoCliente: $('#tc-ccont').value, emailCliente: $('#tc-cmail').value, obs: $('#tc-obs').value,
           supervisor: $('#tc-sup') ? $('#tc-sup').value : d.eu.usuario, tecnicos: [...$('#dlg-extra').querySelectorAll('.tm-tecs input:checked')].map(i => i.value) };

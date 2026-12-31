@@ -163,3 +163,19 @@ body:has(#tela-team.cta-ui:not(.oculto)) .fab-bot:not([style*="left"]) { left: a
   .cta-ui .tm-barra { align-items: stretch; }
   .cta-ui .tm-barra .btn-primario { flex: 1 1 100%; }
 }
+
+/* ---------- Busca de pessoas (Editar contrato) e janela de formulário ---------- */
+.cta-ui .tm-busca { position: relative; display: flex; align-items: center; margin-top: var(--cta-e2); }
+.cta-ui .tm-busca-campo { width: 100%; padding: 0 48px 0 var(--cta-e3); box-sizing: border-box; }
+.cta-ui .tm-busca-campo::-webkit-search-cancel-button { display: none; }
+.cta-ui .tm-busca-x { position: absolute; right: 2px; width: 44px; height: 44px; border: 0; background: transparent; color: var(--cta-suave); font-size: 18px; cursor: pointer; border-radius: var(--cta-raio-p); }
+.cta-ui .tm-busca-x:hover { color: var(--cta-azul); background: var(--cta-azul-claro); }
+.cta-ui .tm-busca-info { font-size: var(--cta-t-legenda); font-weight: 600; color: var(--cta-azul); margin: var(--cta-e1) 0 var(--cta-e2); }
+.cta-ui .tm-tecs { gap: var(--cta-e2); }
+.cta-ui .tm-tecs .chip-mod { min-height: 44px; padding: 0 var(--cta-e3); font-size: var(--cta-t-corpo); cursor: pointer; }
+.cta-ui .tm-tecs .chip-mod[hidden] { display: none; }
+.cta-ui .tm-tecs .chip-mod.marcado { border-color: var(--cta-azul); background: var(--cta-azul-claro); color: var(--cta-azul); font-weight: 600; }
+.cta-ui .tm-tecs .chip-mod input[type="checkbox"] { width: 22px; height: 22px; }
+.cta-ui .tm-tecs .chip-mod input[type="checkbox"] { flex: none; min-width: 22px; min-height: 22px; }
+.cta-ui .dlg-botoes { gap: var(--cta-e2); }
+.cta-ui .titulo-mod { color: var(--cta-azul); font-size: var(--cta-t-secao); }
