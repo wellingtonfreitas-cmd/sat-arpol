@@ -378,22 +378,55 @@ async function fichaEquipamento(u, contratoId, tag) {
 async function podeUsar(u) { return !!u && u.nivel !== 'cliente' && auth.podeAbrir(u, 'thermal') && await projetos.podeAbrirOculto(u, 'thermal'); }
 
 // ---------- Etapa 2: CyberBot (respostas só das previsões gravadas; nada de número inventado) ----------
+const TERMO_PREDIO = /(\d+\s*(o|º|°)?\s*(andar|pav)|andar|pavimento|terreo|cobertura|predio|edificio|contrato|ar condicionado|climatiz|fancolete|chiller|thermal|termico|desconforto|onda de calor)/;
+const GENERICAS = new Set('edificio predio torre bloco empresarial centro condominio contrato como esta estar vai qual risco calor amanha hoje tem para sobre'.split(' '));
+const ROMANO = /^(ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii)$/;
+const semAndar = t => semAc(t).replace(/\d+\s*(o|º|°)?\s*(andar|pav\w*)/g, ' ');                 // "6º andar" não é número de torre
+// palavras que identificam o contrato: nomes (4+ letras), números e algarismos romanos (Atrium II ≠ Atrium III)
+const sig = t => [...new Set(semAc(t).split(/[^a-z0-9]+/).filter(w => (w.length >= 4 && !GENERICAS.has(w)) || /^\d+$/.test(w) || ROMANO.test(w)))];
+// o contrato é "citado" quando as palavras que o identificam aparecem na pergunta (ex.: "Marta Lindoia" para "Marta Lindoia - Torre Norte");
+// ordem: nome completo primeiro, depois pela força do casamento
+function contratosCitados(t, vis) {
+  const q = new Set(sig(semAndar(t))), tc = semAc(t);
+  return vis.map(c => { const nome = sig(c.nome), hits = nome.filter(w => q.has(w)).length, completo = tc.includes(semAc(c.nome));
+    const extras = nome.filter(w => (/^\d+$/.test(w) || ROMANO.test(w)) && !q.has(w)).length;                           // número/romano do contrato que a pergunta não citou
+    return { c, completo, hits, extras, forca: nome.length ? hits / nome.length : 0, ok: completo || (nome.length && hits >= Math.min(2, nome.length) && !extras) }; })
+    .filter(x => x.ok).sort((x, y) => (y.completo - x.completo) || (y.forca - x.forca) || (y.hits - x.hits)).map(x => x.c);
+}
+const COMO_REGISTRAR = 'No CTA Thermal Twin, abra o contrato › aba Chamados › "+ Registrar chamado" (tipo calor, andar e horário). Com 3 chamados de calor no andar, o mapa sai do cinza.';
 async function paraBot(u, pergunta) {
   if (!(await podeUsar(u))) return null;
-  const vis = await contratosVisiveis(u), prev = (await prevLoja.ler()).vigentes, t = semAc(pergunta);
-  if (!TERMO_PREDIO.test(t) && !vis.some(c => t.includes(semAc(c.nome)))) return null;
-  const m = /(\d+)\s*(?:o|º|°)?\s*(?:andar|pav|pavimento)|\b(terreo|cobertura|mezanino|subsolo)\b/.exec(t), an = m ? normalizarAndar(m[0]) : null;
-  const citados = vis.filter(c => t.includes(semAc(c.nome))), itens = [];
-  const fmt = (c, r, a) => ({ contrato: c.nome, andar: a.nome, risco: ROTULO_RISCO[a.nivel] || a.nivel, confianca: a.nivel === 'cinza' ? undefined : a.confianca, motivo: a.motivo, proximos_dias: a.janelas.filter(j => j.nivel !== 'baixo').slice(0, 3).map(j => `${j.dia}: ${j.nivel}, ${j.de}–${j.ate}, pico ${j.pico}${j.tempMax == null ? '' : ` (${j.tempMax} °C)`}`), previsao_gerada_em: r.geradoEm });
-  if (citados.length) for (const c of citados.slice(0, 3)) { const r = prev[c.id]; if (!r) { itens.push({ contrato: c.nome, aviso: 'Ainda não há previsão calculada para este contrato.' }); continue; } const lista = r.andares.filter(a => !an || a.chave === an.chave); if (!lista.length) itens.push({ contrato: c.nome, aviso: an ? `Não há dado do ${an.nome} neste contrato.` : 'Sem andares conhecidos ainda.' }); for (const a of lista.slice(0, 12)) itens.push(fmt(c, r, a)); }
-  else {
-    const rank = vis.map(c => ({ c, r: prev[c.id] })).filter(x => x.r).map(x => { const r = x.r, max = r.andares.reduce((mm, a) => Math.max(mm, RISCO[a.nivel] || 0), 0), top = r.andares.filter(a => (RISCO[a.nivel] || 0) === max)[0]; return { max, c: x.c, r, top }; }).filter(x => x.max >= 2).sort((a, b) => b.max - a.max).slice(0, 8);
+  const vis = await contratosVisiveis(u), prev = (await prevLoja.ler()).vigentes, t = semAc(pergunta), hoje = diaDe(agoraLocal()), amanha = somaDias(hoje, 1);
+  const citados = contratosCitados(t, vis);
+  if (!citados.length && !TERMO_PREDIO.test(t)) return null;
+  const m = /(\d+)\s*(?:o|º|°)?\s*(?:andar|pav|pavimento)|\b(terreo|cobertura|mezanino|subsolo)\b/.exec(t), an = m ? normalizarAndar(m[0]) : null, itens = [];
+  const fmt = (c, r, a) => {
+    const cinza = a.nivel === 'cinza' || a.nivel === 'sem-clima', jan = a.janelas.find(j => j.dia === amanha);
+    return { contrato: c.nome, andar: a.nome, risco: ROTULO_RISCO[a.nivel] || a.nivel, confianca: cinza ? undefined : a.confianca, motivo: a.motivo,
+      ...(a.nivel === 'cinza' ? { ainda_sem_dado: true, chamados_de_calor_que_faltam: a.faltam, como_registrar: COMO_REGISTRAR } : {}),
+      amanha: cinza ? 'sem dado suficiente para prever' : !jan ? 'sem previsão calculada para amanhã (fim de semana, fora do horário de funcionamento ou previsão desatualizada)' : jan.nivel === 'baixo' ? 'risco baixo' : `${jan.nivel}, ${jan.de}–${jan.ate}, pico ${jan.pico}${jan.tempMax == null ? '' : ` (${jan.tempMax} °C)`}`,
+      proximos_dias: a.janelas.filter(j => j.nivel !== 'baixo').slice(0, 3).map(j => `${j.dia}: ${j.nivel}, ${j.de}–${j.ate}, pico ${j.pico}${j.tempMax == null ? '' : ` (${j.tempMax} °C)`}`), previsao_gerada_em: r.geradoEm };
+  };
+  if (citados.length) {
+    for (const c of citados.slice(0, 3)) {
+      const r = prev[c.id];
+      if (!r) { itens.push({ contrato: c.nome, risco: 'sem dado ainda', ainda_sem_dado: true, aviso: 'O Thermal Twin ainda não calculou este contrato (sem chamados de calor registrados).', como_registrar: COMO_REGISTRAR }); continue; }
+      const lista = r.andares.filter(a => !an || a.chave === an.chave);
+      if (!lista.length) itens.push({ contrato: c.nome, risco: 'sem dado ainda', ainda_sem_dado: true, aviso: an ? `Não há dado do ${an.nome} neste contrato.` : 'Ainda não há andares conhecidos neste contrato.', como_registrar: COMO_REGISTRAR });
+      const ord = [...lista].sort((x, y) => (RISCO[y.nivel] || 0) - (RISCO[x.nivel] || 0));
+      for (const a of ord.slice(0, 12)) itens.push(fmt(c, r, a));
+    }
+  } else {
+    const calc = vis.filter(c => prev[c.id]);
+    const rank = calc.map(c => { const r = prev[c.id], max = r.andares.reduce((mm, a) => Math.max(mm, RISCO[a.nivel] || 0), 0); return { max, c, r, top: r.andares.find(a => (RISCO[a.nivel] || 0) === max) }; }).filter(x => x.max >= 2).sort((a, b) => b.max - a.max).slice(0, 8);
     for (const x of rank) itens.push(fmt(x.c, x.r, x.top));
-    if (!itens.length) itens.push({ aviso: 'Nenhum contrato da sua equipe com risco médio ou alto nas próximas 72 h (ou ainda sem dado suficiente para prever).' });
+    const semNada = !calc.some(c => prev[c.id].andares.some(a => a.nivel !== 'cinza' && a.nivel !== 'sem-clima'));   // há contrato calculado, mas todo andar está cinza/sem-clima
+    if (!itens.length) itens.push({ risco: semNada ? 'sem dado ainda' : 'nenhum contrato com risco médio ou alto', ainda_sem_dado: semNada, contratos_com_previsao_calculada: calc.length, contratos_sem_previsao_ainda: vis.length - calc.length,
+      aviso: semNada ? 'Ainda não há dado suficiente para prever: os andares calculados estão sem histórico de chamados de calor (cinza) ou sem previsão do tempo. Não é "tudo bem", é "sem dado ainda".' : 'Nenhum contrato da sua equipe tem risco médio ou alto nas próximas 72 h; alguns andares ainda estão sem dado suficiente (cinza), então "sem risco" não significa "tudo bem" onde não há histórico.', como_registrar: COMO_REGISTRAR });
   }
-  return { fonte: 'CTA Thermal Twin · previsões gravadas', itens, como_abrir: 'CTA HUB › módulo CTA Thermal Twin (mapa térmico e linha do tempo)', regra: 'Responda só com estes dados. Cinza = sem dado ainda, nunca diga que está tudo bem nesses andares.' };
+  return { fonte: 'CTA Thermal Twin · previsões gravadas', itens, como_abrir: 'CTA HUB › módulo CTA Thermal Twin (mapa térmico e linha do tempo)',
+    regra: 'PERGUNTA TÉRMICA: responda o risco SOMENTE a partir destes itens. Nunca mande consultar a previsão do tempo, nunca invente temperatura ou risco. Se estiver sem dado ainda, diga isso, quantos chamados de calor faltam e como registrar.' };
 }
-const TERMO_PREDIO = /(\d+\s*(o|º|°)?\s*(andar|pav)|andar|pavimento|terreo|cobertura|predio|edificio|contrato|ar condicionado|climatiz|fancolete|chiller|thermal|termico|desconforto|onda de calor)/
 const ROTULO_RISCO = { alto: 'alto', médio: 'médio', baixo: 'baixo', cinza: 'sem dado ainda', 'sem-clima': 'sem previsão do tempo' };
 
 // ---------- Etapa 2: alerta proativo (avisos internos do CTA; só risco ALTO; silêncio configurável; um aviso por fato) ----------

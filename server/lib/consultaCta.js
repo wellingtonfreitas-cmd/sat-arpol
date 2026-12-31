@@ -221,8 +221,8 @@ async function matrizDe(t, ts, usuario, saida) {
 // ---------- CTA Supply: ferramentas e Estoque HVAC ----------
 // ---------- Thermal Twin: só previsões já gravadas (a resposta nunca inventa temperatura nem risco) ----------
 async function termicoDe(t, q, usuario, saida) {
-  if (!/termic|thermal|calor|esquent|quente|vermelh|risco termico|previsao termica|temperatura (do|no|na|dos|das)/.test(t)) return;
-  const r = await thermal.paraBot(usuario, q); if (r) saida.resultados.push(r);
+  if (!/termic|thermal|calor|esquent|quente|vermelh|risco (de|do|da) (calor|temperatura|esquent)|previsao termica|temperatura (do|no|na|dos|das)/.test(t)) return;
+  const r = await thermal.paraBot(usuario, q); if (r) saida.resultados.unshift(r);   // primeiro: o corte de tamanho do prompt nunca pode cortar o item térmico
 }
 async function supplyDe(t, ts, usuario, saida) {
   if (!auth.podeAbrir(usuario, 'supply')) return;

@@ -257,3 +257,51 @@ test('confronto ignora previsão cinza/sem-clima; bot não dispara em pergunta f
   assert.strictEqual(await tt.paraBot(admin, 'qual o risco de atrasar o projeto? e a temperatura do café?'), null);
   assert.ok(!JSON.stringify(await tt.paraBot(admin, 'como está o 6º andar do Edifício Alfa?')).includes('null'));
 });
+
+// ---------------- Correção do CyberBot térmico ----------------
+test('CyberBot: as duas perguntas do teste em produção respondem pelo Thermal Twin, também quando está tudo cinza, e nunca mandam olhar a previsão do tempo', async () => {
+  const consulta = require('../lib/consultaCta');
+  tt._fonte(async () => [{ id: 'p:marta', nome: 'Marta Lindoia - Torre Norte', origem: 'PMOC', donos: ['adm'], supervisores: ['sup1'], textosAndar: ['3º andar'], ativos: [] }, { id: 'p:outro', nome: 'Edifício Zeta', origem: 'PMOC', donos: ['adm'], supervisores: ['sup1'], textosAndar: [], ativos: [] }]);
+  for (const pergunta of ['Qual contrato está em maior risco de calor amanhã?', 'Como vai estar o Marta Lindoia amanhã? Tem risco de calor?']) {
+    const r = (await consulta.consultar(pergunta, admin)).resultado, th = r.resultados[0];
+    assert.match(th.fonte, /Thermal Twin/, 'o item térmico vem primeiro: ' + pergunta);
+    assert.match(th.regra, /Nunca mande consultar a previsão do tempo/); assert.ok(th.itens.length >= 1);
+    const txt = JSON.stringify(th.itens); assert.ok(/sem dado ainda|ainda_sem_dado/.test(txt), 'cinza/sem cálculo vira "sem dado ainda": ' + txt.slice(0, 200)); assert.ok(/Registrar chamado/.test(txt));
+  }
+  // com andar cinza calculado: diz quantos chamados faltam
+  await tt.registrarChamado(admin, { contrato: 'p:marta', andar: '3º andar', tipo: 'calor', quando: '2026-12-01T14:00' }, { fetchFn: semRede });
+  await tt.calcularContrato({ id: 'p:marta', nome: 'Marta Lindoia - Torre Norte', textosAndar: ['3º andar'], ativos: [] }, { fetchFn: semRede });
+  const th = (await consulta.consultar('Como vai estar o Marta Lindoia amanhã? Tem risco de calor?', admin)).resultado.resultados[0];
+  const a = th.itens.find(i => i.andar === '3º andar'); assert.ok(a && a.ainda_sem_dado && a.chamados_de_calor_que_faltam === 3 && a.amanha === 'sem dado suficiente para prever', JSON.stringify(a));
+  // quem não pode abrir o módulo não recebe item térmico; pergunta fora do assunto não dispara
+  assert.ok(!(await consulta.consultar('Qual contrato está em maior risco de calor amanhã?', sup)).resultado.resultados?.some?.(x => /Thermal/.test(x.fonte)));
+  assert.strictEqual(await tt.paraBot(admin, 'qual o risco de atrasar o projeto?'), null);
+  tt._fonte(async () => CONTRATOS);
+});
+
+test('CyberBot: pergunta técnica com "quente" não recebe item térmico; ranking todo cinza diz "sem dado ainda"; Atrium II não cita III nem VIII; amanhã sem janela não vira "baixo"', async () => {
+  const consulta = require('../lib/consultaCta');
+  const base = n => ({ id: 'p:' + n.toLowerCase().replace(/\s+/g, '-'), nome: n, origem: 'PMOC', donos: ['adm'], supervisores: [], textosAndar: ['3º andar'], ativos: [] });
+  const lista = [base('Torre Fictícia'), base('Atrium Modelo III'), base('Atrium Modelo VIII'), base('Atrium Modelo II'), base('Bloco 6')];
+  tt._fonte(async () => lista);
+  // 1) pergunta técnica não ganha item térmico nem a regra
+  for (const q of ['O motor está quente, o que pode ser?', 'o compressor esquentando muito, é falta de gás?', 'por que o calor do evaporador subiu?'])
+    assert.ok(!(await consulta.consultar(q, admin)).resultado.resultados?.some?.(x => /Thermal/.test(x.fonte)), q);
+  assert.strictEqual(await tt.paraBot(admin, 'o motor está quente, o que pode ser?'), null);
+  // 2) contratos calculados, todos cinza: "sem dado ainda"
+  await tt.registrarChamado(admin, { contrato: lista[0].id, andar: '3º andar', tipo: 'calor', quando: '2026-12-01T14:00' }, { fetchFn: semRede });
+  await tt.calcularContrato(lista[0], { fetchFn: semRede });
+  const rk = await tt.paraBot(admin, 'Qual contrato está em maior risco de calor amanhã?');
+  assert.strictEqual(rk.itens[0].ainda_sem_dado, true); assert.strictEqual(rk.itens[0].risco, 'sem dado ainda');
+  // 3) contratos parecidos: só o citado (e nunca "6º andar" casando com "Bloco 6")
+  const so = async q => (await tt.paraBot(admin, q)).itens.map(i => i.contrato);
+  assert.deepStrictEqual(await so('Como está o Atrium Modelo II? tem calor?'), ['Atrium Modelo II']);
+  assert.deepStrictEqual(await so('Como está o Atrium Modelo VIII? tem calor?'), ['Atrium Modelo VIII']);
+  assert.ok(!(await so('calor no 6º andar do Torre Fictícia?')).includes('Bloco 6'));
+  // 4) amanhã sem janela
+  const p = (await tt.paraBot(admin, 'Torre Fictícia, tem calor amanhã?')).itens[0]; assert.ok(!/baixo/.test(p.amanha || ''), p.amanha);
+  const r = { contrato: 'x', andares: [{ chave: 'a', nome: 'A', nivel: 'baixo', confianca: 'média', motivo: 'm', janelas: [], faltam: 0, maturidade: 'x' }], geradoEm: 'agora' };
+  await tt.interno.prevLoja.alterar(d => { d.vigentes[lista[3].id] = r; });
+  const sem = (await tt.paraBot(admin, 'Atrium Modelo II amanhã tem calor?')).itens[0]; assert.match(sem.amanha, /sem previsão calculada para amanhã/);
+  tt._fonte(async () => CONTRATOS);
+});
