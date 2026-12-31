@@ -1,3 +1,3 @@
-CTA V.314
+CTA V.315
 
-CyberBot chama o usuário só pelo nome do cadastro, sem chute, com correção na conversa (texto e voz)
+Novo layout CTA (piloto): Estrutura Operacional do CTA Team

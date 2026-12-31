@@ -1,0 +1,165 @@
+/* ============================================================================
+   CTA UI · sistema de design único (tema claro). Só apresentação: nenhuma regra, permissão ou dado.
+   Como usar: um contêiner recebe a classe .cta-ui e tudo dentro dele passa a usar estes tokens e componentes.
+   Hoje (piloto): CTA Team › Estrutura Operacional. Os demais módulos migram um por vez.
+   Sem fonte baixada, sem biblioteca: fonte do sistema, CSS puro.
+   Tema escuro depois: basta um segundo conjunto de valores para as variáveis --cta-* (os componentes não mudam).
+   ============================================================================ */
+.cta-ui {
+  /* identidade */
+  --cta-azul: #0B2E6B;        /* cor principal */
+  --cta-azul-hover: #0A2559;
+  --cta-azul-claro: #E8EEF9;  /* fundo de seleção e realce */
+  --cta-laranja: #F26A21;     /* acento: ação principal, foco e destaque pequeno */
+  --cta-laranja-claro: #FFF0E6;
+  --cta-laranja-botao: #C2410C; /* laranja escuro só para fundo de botão/selo com texto branco (contraste 5,2:1; o #F26A21 daria 3,1:1) */
+  --cta-laranja-botao-hover: #9A3412;
+  --cta-fundo: #F4F6FA;
+  --cta-cartao: #FFFFFF;
+  --cta-borda: #DDE3EE;
+  --cta-texto: #0F1B2D;
+  --cta-suave: #55637A;       /* contraste 5,9:1 sobre o fundo */
+  /* status (sempre com texto/ícone, nunca só cor) */
+  --cta-ok: #157F4B; --cta-ok-bg: #E6F4EC;
+  --cta-alerta: #8F5700; --cta-alerta-bg: #FFF3DC;
+  --cta-perigo: #B3261E; --cta-perigo-bg: #FCE8E6;
+  --cta-info: #0B5CAD; --cta-info-bg: #E5F0FB;
+  /* escala de espaço e forma */
+  --cta-e1: 4px; --cta-e2: 8px; --cta-e3: 12px; --cta-e4: 16px; --cta-e5: 24px;
+  --cta-raio: 12px; --cta-raio-p: 8px;
+  --cta-sombra: 0 1px 2px rgba(15,27,45,.06), 0 2px 8px rgba(15,27,45,.05);
+  /* tipografia (fonte do sistema: nada para baixar) */
+  --cta-fonte: "Segoe UI", Roboto, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --cta-t-tela: 22px; --cta-t-secao: 17px; --cta-t-corpo: 15px; --cta-t-legenda: 13px;
+
+  /* as variáveis antigas passam a apontar para os tokens novos: todo o conteúdo já existente herda a paleta */
+  --fundo: var(--cta-fundo); --painel: var(--cta-cartao); --borda: var(--cta-borda);
+  --azul: var(--cta-azul); --azul-esc: var(--cta-azul); --laranja: var(--cta-laranja);
+  --texto: var(--cta-texto); --suave: var(--cta-suave);
+  font-family: var(--cta-fonte); font-size: var(--cta-t-corpo); line-height: 1.4; color: var(--cta-texto);
+}
+.cta-ui.tela-supply, html.tema-claro .cta-ui.tela-supply { background: var(--cta-fundo); }
+.cta-ui *:focus-visible { outline: 2px solid var(--cta-laranja); outline-offset: 2px; border-radius: 6px; }
+
+/* ---------- Cabeçalho do módulo: voltar · logo · nome · usuário e papel (sempre no mesmo lugar) ---------- */
+.cta-ui .painel-topo { background: var(--cta-cartao); border-bottom: 1px solid var(--cta-borda); border-top: 3px solid var(--cta-azul); padding: var(--cta-e2) clamp(12px, 2vw, 28px); gap: var(--cta-e3); min-height: 60px; box-shadow: var(--cta-sombra); }
+.cta-ui .btn-hub.btn-seta { width: 44px; height: 44px; border-radius: var(--cta-raio); background: var(--cta-cartao); border: 1px solid var(--cta-borda); color: var(--cta-azul); }
+.cta-ui .btn-hub.btn-seta:hover { background: var(--cta-azul-claro); }
+.cta-ui .hub-mini { width: 40px; height: 40px; border-radius: var(--cta-raio-p); box-shadow: none; border: 1px solid var(--cta-borda); object-fit: cover; }
+.cta-ui .marca { min-width: 0; }
+.cta-ui .marca .nome { font-size: var(--cta-t-tela); font-weight: 800; letter-spacing: .5px; line-height: 1.15; }
+.cta-ui .marca .nome .lj { color: var(--cta-laranja); -webkit-text-stroke: 0; paint-order: normal; }
+.cta-ui .marca .nome .az { color: var(--cta-azul); -webkit-text-stroke: 0; paint-order: normal; }
+.cta-ui .marca .sub { font-size: var(--cta-t-legenda); letter-spacing: 0; text-transform: none; color: var(--cta-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* ---------- Abas do módulo (com contador de pendências) ---------- */
+.cta-ui .painel-abas { background: var(--cta-cartao); border-bottom: 1px solid var(--cta-borda); padding: 0 clamp(12px, 2vw, 28px); gap: var(--cta-e1); scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.cta-ui .painel-aba { min-height: 48px; padding: 0 var(--cta-e4); font-size: var(--cta-t-corpo); font-weight: 600; color: var(--cta-suave); border: 0; border-bottom: 3px solid transparent; border-radius: 0; display: inline-flex; align-items: center; gap: 6px; }
+.cta-ui .painel-aba:hover { color: var(--cta-azul); background: var(--cta-azul-claro); }
+.cta-ui .painel-aba.ativa, html.tema-claro .cta-ui .painel-aba.ativa { color: var(--cta-azul); background: transparent; border-bottom-color: var(--cta-laranja); }
+.cta-ui .tm-aba-n { background: var(--cta-laranja-botao); color: #fff; font-size: var(--cta-t-legenda); min-width: 22px; height: 22px; margin-left: 0; }
+
+/* ---------- Corpo: usa a largura toda, sem faixas vazias ---------- */
+.cta-ui .painel-corpo, .cta-ui.tela-team .tm-corpo { max-width: none; padding: var(--cta-e4) clamp(12px, 2vw, 28px) var(--cta-e5); }
+.cta-ui .tm-sub-abas { gap: var(--cta-e3); margin-bottom: var(--cta-e3); }
+
+/* ---------- Cards de nível/resumo: compactos, ícone + nome + contagem, seleção clara ---------- */
+.cta-ui .tm-niveis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--cta-e2); margin-bottom: var(--cta-e2); }
+.cta-ui .tm-nivel { min-height: 56px; padding: var(--cta-e2) var(--cta-e3); gap: var(--cta-e3); border-radius: var(--cta-raio); border: 1px solid var(--cta-borda); background: var(--cta-cartao); box-shadow: var(--cta-sombra); transform: none; }
+.cta-ui .tm-nivel:hover { border-color: var(--cta-azul); transform: none; background: var(--cta-azul-claro); }
+.cta-ui .tm-nivel.ativa { border: 2px solid var(--cta-azul); background: var(--cta-azul-claro); box-shadow: none; padding: calc(var(--cta-e2) - 1px) calc(var(--cta-e3) - 1px); }
+.cta-ui .tm-nivel-ic { width: 36px; height: 36px; border-radius: 10px; font-size: 18px; background: var(--cta-azul-claro); }
+.cta-ui .tm-nivel.ativa .tm-nivel-ic { background: var(--cta-azul); color: #fff; }
+.cta-ui .tm-nivel-tx b { font-size: var(--cta-t-corpo); font-weight: 700; color: var(--cta-texto); }
+.cta-ui .tm-nivel-tx small { font-size: var(--cta-t-legenda); color: var(--cta-suave); }
+
+/* sub-abas do nível (pílulas) */
+.cta-ui .tm-subs { gap: var(--cta-e2); margin-bottom: 0; }
+.cta-ui .tm-sub { min-height: 44px; padding: 0 var(--cta-e4); border-radius: 999px; border: 1px solid var(--cta-borda); background: var(--cta-cartao); color: var(--cta-suave); font-size: var(--cta-t-corpo); font-weight: 600; }
+.cta-ui .tm-sub:hover { color: var(--cta-azul); border-color: var(--cta-azul); }
+.cta-ui .tm-sub.ativa { background: var(--cta-azul); border-color: var(--cta-azul); color: #fff; }
+
+/* ---------- Botões: primário, secundário, perigo (sempre os mesmos) ---------- */
+.cta-ui .btn-primario, .cta-ui .btn-sec, .cta-ui .btn-mini { min-height: 44px; border-radius: var(--cta-raio-p); font-size: var(--cta-t-corpo); font-weight: 600; padding: 0 var(--cta-e4); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-family: inherit; }
+.cta-ui .btn-primario { background: var(--cta-azul); color: #fff; border: 1px solid var(--cta-azul); }
+.cta-ui .btn-primario:hover:not(:disabled) { background: var(--cta-azul-hover); }
+.cta-ui .btn-primario.laranja, .cta-ui .tm-barra .btn-primario { background: var(--cta-laranja-botao); border-color: var(--cta-laranja-botao); color: #fff; }
+.cta-ui .btn-primario.laranja:hover:not(:disabled), .cta-ui .tm-barra .btn-primario:hover:not(:disabled) { background: var(--cta-laranja-botao-hover); border-color: var(--cta-laranja-botao-hover); }
+.cta-ui .btn-primario.perigo { background: var(--cta-perigo); border-color: var(--cta-perigo); }
+.cta-ui .btn-sec { background: var(--cta-cartao); color: var(--cta-azul); border: 1px solid var(--cta-azul); width: auto; }
+.cta-ui .btn-sec:hover { background: var(--cta-azul-claro); }
+.cta-ui .btn-sec.perigo { color: var(--cta-perigo); border-color: var(--cta-perigo); }
+.cta-ui .btn-sec.perigo:hover { background: var(--cta-perigo-bg); }
+.cta-ui .btn-mini { background: var(--cta-azul-claro); color: var(--cta-azul); border: 0; min-height: 44px; }
+.cta-ui .tm-barra { margin-bottom: var(--cta-e3); }
+.cta-ui .tm-barra .btn-primario { width: auto; padding: 0 var(--cta-e4); }
+.cta-ui .tm-cont { font-size: var(--cta-t-corpo); color: var(--cta-suave); font-weight: 600; }
+
+/* ---------- Card de pessoa: avatar com inicial · nome em uma linha · selo "N na equipe" · seta ---------- */
+.cta-ui .tm-arv { grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: var(--cta-e3); align-items: start; }
+.cta-ui .tm-arv-titulo { font-size: var(--cta-t-secao); font-weight: 700; color: var(--cta-texto); margin: 0 0 var(--cta-e1); }
+.cta-ui .tm-arv-titulo span { font-size: var(--cta-t-legenda); font-weight: 500; color: var(--cta-suave); }
+.cta-ui .tm-arv > .tm-arv-no { border: 1px solid var(--cta-borda); border-radius: var(--cta-raio); background: var(--cta-cartao); box-shadow: var(--cta-sombra); padding: 0; overflow: hidden; }
+.cta-ui .tm-arv > .tm-arv-no:hover { border-color: #B8C4DB; }
+.cta-ui .tm-arv > .tm-arv-no.aberto { border-color: var(--cta-azul); }
+.cta-ui .tm-arv-linha { min-height: 64px; padding: var(--cta-e2) var(--cta-e3); gap: var(--cta-e3); border-radius: 0; }
+.cta-ui .tm-arv-linha.tem:hover { background: var(--cta-azul-claro); }
+.cta-ui .tm-av { width: 40px; height: 40px; font-size: 17px; font-weight: 700; flex: none; }
+.cta-ui .tm-arv > .tm-arv-no > .tm-arv-linha .tm-arv-nome, .cta-ui .tm-arv-nome { flex: 1 1 auto; min-width: 0; font-size: var(--cta-t-corpo); font-weight: 700; color: var(--cta-texto); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+.cta-ui .tm-arv-qtd { flex: none; font-size: var(--cta-t-legenda); font-weight: 600; color: var(--cta-azul); background: var(--cta-azul-claro); padding: 3px 10px; border-radius: 999px; white-space: nowrap; line-height: 1.3; }
+.cta-ui .tm-arv-linha .tm-hier-seta { flex: none; margin-left: 0; width: 20px; height: 20px; color: var(--cta-suave); }
+.cta-ui .tm-arv-no.aberto > .tm-arv-linha { background: var(--cta-azul-claro); border-bottom: 1px solid var(--cta-borda); }
+.cta-ui .tm-arv-no.aberto > .tm-arv-linha .tm-hier-seta { color: var(--cta-azul); }
+.cta-ui .tm-arv-nv { font-size: var(--cta-t-legenda); font-style: normal; color: var(--cta-suave); }
+.cta-ui .tm-arv-filhos { margin: 0; padding: var(--cta-e2) var(--cta-e3) var(--cta-e3); border-left: 0; background: var(--cta-cartao); }
+.cta-ui .tm-arv-filhos .tm-arv-no { padding: 0; border: 0; border-bottom: 1px solid var(--cta-borda); border-radius: 0; background: transparent; box-shadow: none; }
+.cta-ui .tm-arv-filhos .tm-arv-no:last-child { border-bottom: 0; }
+.cta-ui .tm-arv-filhos .tm-arv-linha { min-height: 52px; padding: var(--cta-e1) var(--cta-e2); border-radius: var(--cta-raio-p); }
+.cta-ui .tm-arv-filhos .tm-av { width: 32px; height: 32px; font-size: 14px; }
+.cta-ui .tm-arv-filhos .tm-arv-filhos { margin-left: var(--cta-e4); padding: 0 0 0 var(--cta-e3); border-left: 2px solid var(--cta-borda); }
+.cta-ui .tm-arv-grupo { font-size: var(--cta-t-legenda); font-weight: 700; letter-spacing: .04em; color: var(--cta-azul); margin: var(--cta-e2) 0 var(--cta-e1) var(--cta-e2); text-transform: uppercase; }
+
+/* ---------- Selos de status (cor + texto) ---------- */
+.cta-ui .tm-nv, .cta-ui .tm-elo i { font-size: var(--cta-t-legenda); font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--cta-info-bg); color: var(--cta-info); }
+.cta-ui .tm-nv.nv-gerente { background: #EFE8FB; color: #5B2DA8; }
+.cta-ui .tm-nv.nv-coordenador { background: var(--cta-ok-bg); color: var(--cta-ok); }
+.cta-ui .tm-nv.nv-supervisor { background: var(--cta-alerta-bg); color: var(--cta-alerta); }
+
+/* ---------- Cartões de conteúdo (contratos, equipe) em grade responsiva ---------- */
+.cta-ui .tm-grade { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--cta-e3); }
+.cta-ui .tm-card { background: var(--cta-cartao); border: 1px solid var(--cta-borda); border-radius: var(--cta-raio); box-shadow: var(--cta-sombra); padding: var(--cta-e3) var(--cta-e4); gap: var(--cta-e2); }
+.cta-ui .tm-t { font-size: var(--cta-t-corpo); font-weight: 700; color: var(--cta-texto); }
+.cta-ui .tm-l { font-size: var(--cta-t-legenda); color: var(--cta-suave); } .cta-ui .tm-l b { color: var(--cta-texto); }
+.cta-ui .tm-chip { font-size: var(--cta-t-legenda); background: var(--cta-azul-claro); color: var(--cta-azul); padding: 3px 10px; }
+.cta-ui .tm-obs { font-size: var(--cta-t-legenda); }
+.cta-ui .tm-grupo { font-size: var(--cta-t-secao); font-weight: 700; color: var(--cta-azul); margin: var(--cta-e3) 0 var(--cta-e2); }
+.cta-ui .tm-acoes { gap: var(--cta-e2); }
+
+/* ---------- Estado vazio: mensagem clara e próximo passo ---------- */
+.cta-ui .tm-vazio { padding: var(--cta-e5) var(--cta-e4); border: 1px dashed #B8C4DB; border-radius: var(--cta-raio); background: var(--cta-cartao); color: var(--cta-suave); font-size: var(--cta-t-corpo); text-align: center; line-height: 1.5; }
+.cta-ui .tm-vazio b { color: var(--cta-azul); }
+.cta-ui .tm-nada { font-size: var(--cta-t-legenda); }
+
+/* ---------- Avisos e confirmações no mesmo padrão ---------- */
+.cta-ui .mod-msg { font-size: var(--cta-t-legenda); }
+.cta-ui .mod-msg:not(:empty) { padding: var(--cta-e2) var(--cta-e3); border-radius: var(--cta-raio-p); background: var(--cta-info-bg); color: var(--cta-info); border-left: 4px solid var(--cta-info); }
+
+/* ---------- Campos de formulário ---------- */
+.cta-ui input, .cta-ui select, .cta-ui textarea { font-family: inherit; font-size: var(--cta-t-corpo); min-height: 44px; border-radius: var(--cta-raio-p); border: 1px solid var(--cta-borda); background: var(--cta-cartao); color: var(--cta-texto); }
+
+/* ---------- Botão flutuante do CyberBot: sai de cima da navegação (só na posição padrão; se a pessoa o arrastou, vale a posição dela) ---------- */
+body:has(#tela-team.cta-ui:not(.oculto)) .fab-bot:not([style*="left"]) { left: auto; top: auto; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); }
+.cta-ui .tm-corpo { padding-bottom: 88px; }
+
+/* ---------- Celular: uma coluna, toque confortável ---------- */
+@media (max-width: 640px) {
+  .cta-ui .painel-topo { gap: var(--cta-e2); }
+  .cta-ui .marca .nome { font-size: 19px; }
+  .cta-ui .tm-niveis { grid-template-columns: repeat(2, 1fr); }
+  .cta-ui .tm-nivel { padding: var(--cta-e2); gap: var(--cta-e2); }
+  .cta-ui .tm-arv, .cta-ui .tm-grade { grid-template-columns: 1fr; }
+  .cta-ui .tm-arv-qtd { font-size: 13px; padding: 2px 8px; }
+  body:has(#tela-team.cta-ui:not(.oculto)) .fab-bot:not([style*="left"]) { right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .cta-ui .tm-barra { align-items: stretch; }
+  .cta-ui .tm-barra .btn-primario { flex: 1 1 100%; }
+}

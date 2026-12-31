@@ -4762,6 +4762,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     document.querySelectorAll('#tm-abas .tm-aba').forEach(b => b.classList.toggle('ativa', b.dataset.tm === TM.aba));
     const box = $('#tm-conteudo');
     $('#tela-team').dataset.aba = TM.aba;
+    $('#tela-team').classList.toggle('cta-ui', TM.aba === 'estrutura'); // piloto do novo layout (web/cta-ui.css)
     if (TM.aba === 'dashboard') { $('#tm-sub-abas').innerHTML = ''; box.innerHTML = htmlDashboardTeam(); return; }
     if (TM.aba === 'crachas') { $('#tm-sub-abas').innerHTML = ''; return desenharCrachas(box); }
     if (TM.aba === 'matriz') { $('#tm-sub-abas').innerHTML = ''; return desenharMatrizTeam(box); }
@@ -5413,7 +5414,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
         <div class="tm-l"><b>Supervisor:</b> ${esc(tmNome(c.supervisor))}</div>
         <div class="tm-l"><b>Equipe (${c.tecnicos.length}):</b></div><div class="tm-chips">${chipsNomes(c.tecnicos.map(tmNome), 'nenhum técnico alocado')}</div>
         ${c.obs ? `<div class="tm-obs">${esc(c.obs)}</div>` : ''}
-        ${pode ? `<div class="tm-acoes"><button type="button" class="btn-sec" data-tm-editar="${esc(c.id)}">✏️ Editar</button><button type="button" class="btn-sec" data-tm-apagar="${esc(c.id)}">🗑️</button></div>` : ''}</div>`).join('') + '</div>'
+        ${pode ? `<div class="tm-acoes"><button type="button" class="btn-sec" data-tm-editar="${esc(c.id)}">✏️ Editar</button><button type="button" class="btn-sec perigo" data-tm-apagar="${esc(c.id)}">🗑️</button></div>` : ''}</div>`).join('') + '</div>'
         : '<div class="tm-vazio">Nenhum contrato cadastrado ainda. Toque em <b>+ Novo contrato</b>.</div>');
   }
   function htmlEquipe() {
