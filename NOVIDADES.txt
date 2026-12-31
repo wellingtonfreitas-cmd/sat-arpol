@@ -1,3 +1,3 @@
-CTA V.316
+CTA V.317
 
-Editar contrato: busca de pessoas na equipe alocada
+Auditoria de contratos e pessoas (só leitura, para o administrador)

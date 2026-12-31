@@ -50,6 +50,8 @@ const pmoc = require('./lib/pmoc');
 const thermal = require('./lib/thermalTwin');
 const thermalEmail = require('./lib/thermalEmail');
 const contratosGestao = require('./lib/contratosGestao');
+const auditoriaContratos = require('./lib/auditoriaContratos');
+const fotosLib = require('./lib/fotos');
 const supply = require('./lib/supply');
 const team = require('./lib/team');
 const feedback = require('./lib/feedback');
@@ -600,6 +602,12 @@ const servidor = http.createServer(async (req, res) => {
         const r = await contratosGestao.carga({ auth, pmoc, perfis, quem: usuario, origem, decisoes });
         console.log(`[CTA] carga de contratos gravada por ${usuario.usuario}: ${r.res.criados.contratos} contratos novos, ${r.res.criados.usuarios.length} usuários`);
         return enviar(res, 200, { res: r.res, md: r.md });
+      }
+      // Auditoria de duplicidades de contratos e pessoas (somente CTA Administrador): SÓ LEITURA, o relatório não fica guardado em lugar nenhum
+      if (rota === '/api/admin/auditoria-contratos' && req.method === 'POST') {
+        if (usuario.nivel !== 'admin') return enviar(res, 403, { erro: 'Somente o CTA Administrador vê a auditoria de contratos.' });
+        const b = await lerJson(req, 200000);
+        return enviar(res, 200, await auditoriaContratos.gerar({ auth, pmoc, perfis, tt: thermal, fotos: fotosLib, team }, String(b.decisoes || '')));
       }
       if (rota === '/api/admin/contratos-previa' && req.method === 'GET') {
         if (usuario.nivel !== 'admin') return enviar(res, 403, { erro: 'Somente o CTA Administrador vê a prévia da carga de contratos.' });

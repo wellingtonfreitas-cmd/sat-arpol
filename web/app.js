@@ -3153,7 +3153,12 @@
       const env = document.createElement('button'), b = document.createElement('button'), inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = '.csv'; inp.hidden = true;
       env.type = b.type = 'button'; env.id = 'ct-enviar'; b.id = 'ct-previa'; env.className = b.className = 'btn-hub'; env.textContent = '📤 Enviar planilha de contratos (4 CSV)'; b.textContent = '📋 Prévia da carga (sem gravar)';
       const gr = document.createElement('button'); gr.type = 'button'; gr.id = 'ct-gravar'; gr.className = 'btn-hub'; gr.textContent = '✅ Gravar carga aprovada';
-      barra.querySelector('.ct-admin-bt').append(env, b, gr, inp);
+      const au = document.createElement('button'), auArq = document.createElement('input'); au.type = 'button'; au.id = 'ct-auditoria'; au.className = 'btn-hub'; au.textContent = '🔎 Auditoria de duplicidades (só leitura)'; auArq.type = 'file'; auArq.accept = '.txt'; auArq.hidden = true;
+      barra.querySelector('.ct-admin-bt').append(env, b, gr, au, inp, auArq);
+      // escolha o .txt com as suas decisões (iguais / separados / conferir); sem arquivo, a auditoria roda sem decisões. Nada é gravado e o relatório não fica no servidor.
+      au.onclick = () => { if (confirm('Rodar a auditoria SEM gravar nada?\n\nOK = escolher o arquivo .txt com as suas decisões.\nCancelar = rodar sem decisões.')) auArq.click(); else rodarAuditoria(''); };
+      auArq.onchange = async () => rodarAuditoria(auArq.files[0] ? await auArq.files[0].text() : '');
+      async function rodarAuditoria(decisoes) { au.disabled = true; try { const r = await api('/api/admin/auditoria-contratos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ decisoes }) }); baixarArquivo('Auditoria-contratos.md', r.md); alert(`Auditoria pronta (nada foi gravado): A ${r.resumo.A} · B ${r.resumo.B} · C ${r.resumo.C} · D ${r.resumo.D}. O arquivo foi baixado: não coloque no GitHub.`); } catch (e) { alert(e.message); } au.disabled = false; }
       gr.onclick = async () => { if (!confirm('Gravar agora a carga de contratos aprovada na prévia? Cria usuários e contratos. Usuários existentes não são alterados.')) return; gr.disabled = true;
         try { const r = await api('/api/admin/contratos-carga', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirmo: 'GRAVAR' }) }); baixarArquivo('Relatorio-final-carga-contratos.md', r.md); alert('Carga gravada. O relatório final foi baixado.'); await carregarContratosHub(); } catch (e) { alert(e.message); } gr.disabled = false; };
       env.onclick = () => inp.click();
