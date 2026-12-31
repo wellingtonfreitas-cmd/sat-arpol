@@ -1,5 +1,6 @@
 // Conversa com o modelo Claude (API da Anthropic) usando os trechos encontrados nos manuais.
 const { antesDaApi } = require('./pausa');
+const { blocoNome } = require('./nomeUsuario');
 const MODELO = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
 
 const PERSONA = `Você é o assistente técnico do aplicativo CTA CYBER BOT, da Arpol, para climatização,
@@ -214,7 +215,7 @@ async function responderUmaVezCom({ historico, pergunta, trechos, videos, voz, n
   // Google (Gemini) ativo: responde por ele, com a busca do Google quando precisar
   if (provedor === 'gemini') {
     let g, ultimo;
-    const sistemaG = PERSONA + '\n\n' + CALC_AJUDA + GENERO(voz) + (nome ? `\n\nO técnico se chama ${nome}.` : '');
+    const sistemaG = PERSONA + '\n\n' + CALC_AJUDA + GENERO(voz) + blocoNome(nome, { pergunta, historico });
     // 1ª tentativa com pesquisa na internet; se o Google falhar por qualquer motivo, 2ª sem a pesquisa (só base do CTA), que é mais estável
     for (const buscaWeb of process.env.BUSCA_INTERNET === 'nao' ? [false] : [true, false]) {
       try { g = await google.conversar({ sistema: sistemaG, mensagens, maxTokens: 3000, buscaWeb }); break; }
@@ -243,7 +244,7 @@ async function responderUmaVezCom({ historico, pergunta, trechos, videos, voz, n
   const chamar = (ferramentas, msgs) => fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com') + '/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': chave, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: MODELO, max_tokens: 1600, system: PERSONA + '\n\n' + CALC_AJUDA + GENERO(voz) + (nome ? `\n\nO técnico se chama ${nome}.` : ''),
+    body: JSON.stringify({ model: MODELO, max_tokens: 1600, system: PERSONA + '\n\n' + CALC_AJUDA + GENERO(voz) + blocoNome(nome, { pergunta, historico }),
       messages: msgs, ...(ferramentas.length ? { tools: ferramentas } : {}) }),
   });
   let r = await chamar(BUSCA_WEB, mensagens);

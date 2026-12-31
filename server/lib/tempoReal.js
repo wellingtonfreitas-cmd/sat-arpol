@@ -7,6 +7,7 @@ const { pesquisarInternet } = require('./ia');
 const yt = require('./youtube');
 const supply = require('./supply');
 const auth = require('./auth');
+const { blocoNome } = require('./nomeUsuario');
 
 const MODELO = process.env.REALTIME_MODEL || 'gpt-realtime-2.1-mini';
 const MODELO_RESERVA = 'gpt-realtime-mini';
@@ -256,7 +257,7 @@ async function criarSessao(usuario, { ambiente, voz } = {}) {
   const sessaoCompleta = (modelo, comRaciocinio = true) => ({
     type: 'realtime',
     model: modelo,
-    instructions: `${INSTRUCOES}\n\n${identidade}\nO usuário desta conversa se chama ${usuario.nome || usuario.usuario}; trate pelo primeiro nome.${nomesCta}`,
+    instructions: `${INSTRUCOES}\n\n${identidade}\n${blocoNome(usuario.nome).trim()}${nomesCta}`,
     audio: {
       input: {
         // near_field = celular perto da boca; far_field = notebook/microfone distante
