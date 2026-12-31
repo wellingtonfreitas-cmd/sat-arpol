@@ -1,0 +1,38 @@
+{
+ "1": {
+  "nome": "Calor extremo previsto (ligar a climatização 1h antes)",
+  "quando": "previsão de temperatura máxima acima do limite configurado do contrato (padrão entre 34 °C e 36 °C) para o dia seguinte ou para hoje. É o modelo principal do Thermal Twin.",
+  "assunto": "Alerta de calor para [data] — recomendação para o [prédio]",
+  "corpo": "Prezado(a) [nome do cliente],\n\nA previsão do tempo indica temperatura máxima de [temperatura prevista] para [data], bem acima do normal para o período. Em dias assim, o sistema de climatização precisa de mais tempo para vencer a carga térmica do prédio, e ligar no horário habitual pode deixar os ambientes quentes nas primeiras horas de ocupação.\n\nPara garantir conforto desde o início do expediente, recomendamos ligar o sistema de climatização do [prédio] às [horário sugerido], uma hora antes do horário normal de ocupação ([horário de ocupação]). Assim o ambiente já estará climatizado quando as pessoas chegarem, sem forçar os equipamentos no pico do calor.\n\nNossa equipe estará atenta ao funcionamento do sistema ao longo do dia. Se notar qualquer ambiente fora do padrão, é só nos acionar pelos contatos abaixo.\n\nAtenciosamente,\n\n[supervisor]\nSupervisor de Manutenção — Arpol Conforto Térmico\n[telefone] · [e-mail do supervisor]"
+ },
+ "2": {
+  "nome": "Onda de calor por vários dias",
+  "quando": "previsão de 3 ou mais dias seguidos acima do limite do contrato. Reforça preventivas, filtros e atenção a salas críticas, além da recomendação de ligar mais cedo em todos os dias do episódio.",
+  "assunto": "Onda de calor nos próximos dias — plano de atenção para o [prédio]",
+  "corpo": "Prezado(a) [nome do cliente],\n\nA previsão indica uma sequência de dias muito quentes [data], com máximas chegando a [temperatura prevista]. Em ondas de calor, os equipamentos trabalham no limite por vários dias seguidos, e o risco de desconforto e de falha aumenta a cada dia.\n\nPara atravessar esse período com segurança, já reforçamos nossa atenção ao [prédio]:\n\n• Preventivas e verificações dos equipamentos principais antecipadas e reforçadas;\n• Filtros inspecionados e trocados onde necessário, para não perder vazão de ar;\n• Atenção redobrada às salas críticas (CPD, salas de reunião e áreas de maior ocupação);\n• Equipe de prontidão para atendimento rápido em caso de ocorrência.\n\nDo lado da operação do prédio, recomendamos ligar a climatização às [horário sugerido] em todos os dias do episódio, uma hora antes da ocupação normal ([horário de ocupação]), e manter portas e janelas fechadas nos horários de pico para não perder o ar já resfriado.\n\nSeguimos acompanhando a previsão e avisamos se houver qualquer mudança relevante.\n\nAtenciosamente,\n\n[supervisor]\nSupervisor de Manutenção — Arpol Conforto Térmico\n[telefone] · [e-mail do supervisor]"
+ },
+ "3": {
+  "nome": "Frente fria / queda brusca de temperatura",
+  "quando": "queda brusca prevista (limite configurável, ex.: mínima abaixo do limite do contrato ou queda de 8 °C ou mais em 24h). Cuidados com aquecimento, condensação e partida dos equipamentos.",
+  "assunto": "Queda brusca de temperatura em [data] — cuidados no [prédio]",
+  "corpo": "Prezado(a) [nome do cliente],\n\nA previsão indica queda brusca de temperatura em [data], com mínima de [temperatura prevista]. Mudanças rápidas assim afetam o conforto nos ambientes e podem gerar condensação em dutos e equipamentos, além de exigir mais do sistema de aquecimento/climatização na partida da manhã.\n\nPara o [prédio], recomendamos:\n\n• Ligar o sistema às [horário sugerido], uma hora antes da ocupação normal ([horário de ocupação]), para os ambientes chegarem à temperatura de conforto sem esforço excessivo dos equipamentos;\n• Evitar abrir janelas nas primeiras horas, para não perder o ar já aquecido;\n• Avisar nossa equipe se perceber umidade, gotejamento ou ruído diferente nos equipamentos — em frentes frias, a condensação aparece primeiro nesses sinais.\n\nNossa equipe fará a verificação dos equipamentos no início do dia e seguirá atenta ao longo do episódio.\n\nAtenciosamente,\n\n[supervisor]\nSupervisor de Manutenção — Arpol Conforto Térmico\n[telefone] · [e-mail do supervisor]"
+ },
+ "4": {
+  "nome": "Risco de desconforto em andar/área específica",
+  "quando": "o Thermal Twin prevê risco médio ou alto de desconforto num andar ou área específica do prédio (histórico daquele andar + clima previsto), mesmo sem calor extremo na cidade inteira.",
+  "assunto": "Atenção ao [andar/área] do [prédio] em [data]",
+  "corpo": "Prezado(a) [nome do cliente],\n\nNosso monitoramento do [prédio] indica que [data], com máxima prevista de [temperatura prevista], o [andar/área] tem maior chance de desconforto térmico, principalmente [janela de risco]. Esse andar costuma esquentar mais em dias assim, pelo histórico que acompanhamos no prédio.\n\nPara reduzir o impacto, nossa equipe fará uma ronda de verificação no [andar/área] antes do horário crítico e deixará os equipamentos da área ajustados para o período. Se for possível, ajuda manter as portas do andar fechadas e evitar lotação acima do normal nos horários de pico.\n\nSe mesmo assim algum ambiente ficar fora do padrão, nos acione pelos contatos abaixo que priorizamos o atendimento.\n\nAtenciosamente,\n\n[supervisor]\nSupervisor de Manutenção — Arpol Conforto Térmico\n[telefone] · [e-mail do supervisor]"
+ },
+ "5": {
+  "nome": "Equipamento com perda de rendimento detectada",
+  "quando": "a tendência do Thermal Twin detecta perda de rendimento num equipamento (medições piorando, chamados repetidos). Aviso preventivo ao cliente, sem alarmismo: a Arpol detectou antes de quebrar e já tem plano.",
+  "assunto": "Verificação preventiva programada — [equipamento] do [prédio]",
+  "corpo": "Prezado(a) [nome do cliente],\n\nNo acompanhamento contínuo dos equipamentos do [prédio], identificamos que o [equipamento], que atende [andar/área], vem apresentando perda gradual de rendimento nas últimas verificações. O equipamento segue operando, mas esse sinal costuma anteceder falhas em dias de maior demanda, e preferimos agir antes.\n\nProgramamos uma verificação detalhada do equipamento para [data], com inspeção completa e as correções necessárias para recuperar o desempenho. Se houver qualquer impacto momentâneo na climatização da área durante o serviço, avisaremos com antecedência e faremos no horário de menor ocupação.\n\nEsse acompanhamento faz parte da manutenção preventiva do contrato, sem custo adicional para essa verificação. Qualquer dúvida, estou à disposição.\n\nAtenciosamente,\n\n[supervisor]\nSupervisor de Manutenção — Arpol Conforto Térmico\n[telefone] · [e-mail do supervisor]"
+ },
+ "6": {
+  "nome": "Retorno à normalidade após alerta",
+  "quando": "o episódio de calor/frio que motivou um alerta anterior terminou e a previsão voltou ao normal. Encerra o assunto com o cliente e reforça a confiança.",
+  "assunto": "Temperaturas normalizadas — operação normal no [prédio]",
+  "corpo": "Prezado(a) [nome do cliente],\n\nA previsão para [data] já indica temperaturas dentro do normal, com máxima de [temperatura prevista]. Com isso, encerramos o período de atenção reforçada no [prédio] e o sistema de climatização pode voltar a ser ligado no horário habitual de ocupação ([horário de ocupação]), sem a antecedência que recomendamos nos últimos dias.\n\nDurante o episódio, nossa equipe acompanhou o funcionamento dos equipamentos e não houve ocorrência relevante. Seguimos monitorando o prédio e avisaremos sempre que uma nova situação merecer atenção antecipada.\n\nAgradecemos a parceria.\n\nAtenciosamente,\n\n[supervisor]\nSupervisor de Manutenção — Arpol Conforto Térmico\n[telefone] · [e-mail do supervisor]"
+ }
+}

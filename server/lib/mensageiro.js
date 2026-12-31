@@ -67,4 +67,16 @@ async function boasVindas(dados) {
   return res;
 }
 
-module.exports = { normalizarCelular, normalizarEmail, formatarCelular, boasVindas, textoBoasVindas };
+// E-mail ao cliente (CTA Thermal Twin): só sai com remetente configurado (RESEND_API_KEY + EMAIL_REMETENTE).
+// Sem isso devolve { modo: 'copiar' } e NADA é enviado: o supervisor copia o texto. Falha de envio lança erro.
+const emailConfigurado = () => !!(process.env.RESEND_API_KEY && process.env.EMAIL_REMETENTE);
+async function enviarEmailCliente({ para, assunto, texto, responderPara, fetchFn = globalThis.fetch }) {
+  if (!emailConfigurado()) return { modo: 'copiar' };
+  const corpo = { from: process.env.EMAIL_REMETENTE, to: [normalizarEmail(para)], subject: String(assunto).slice(0, 200), text: String(texto) };
+  if (responderPara) corpo.reply_to = normalizarEmail(responderPara);
+  const r = await fetchFn('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`O serviço de e-mail recusou o envio (${r.status}). Confira o remetente verificado no Render.`);
+  return { modo: 'enviado' };
+}
+
+module.exports = { emailConfigurado, enviarEmailCliente, normalizarCelular, normalizarEmail, formatarCelular, boasVindas, textoBoasVindas };

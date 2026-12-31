@@ -5484,6 +5484,8 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       <input id="tc-nome" class="campo-largo" placeholder="Nome do contrato (ex.: Campus Melicidade)" maxlength="80" value="${esc(c.nome)}">
       <input id="tc-cliente" placeholder="Cliente" maxlength="80" value="${esc(c.cliente || '')}">
       <input id="tc-local" placeholder="Local / cidade" maxlength="120" value="${esc(c.local || '')}">
+      <input id="tc-ccont" placeholder="Contato do cliente (nome, para os e-mails do Thermal Twin)" maxlength="120" value="${esc(c.contatoCliente || '')}">
+      <input id="tc-cmail" type="email" placeholder="E-mail do cliente" maxlength="120" value="${esc(c.emailCliente || '')}">
       ${d.eu.nivel === 'supervisor' ? '' : `<select id="tc-sup" class="campo-largo"><option value="">Supervisor responsável…</option>${sups.map(p => `<option value="${esc(p.usuario)}" ${tmK(p.usuario) === tmK(c.supervisor) ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select>`}
       <div class="campo-largo rotulo-acessos">Equipe alocada (líderes, técnicos, mecânicos, 1/2 oficiais, assistentes, auxiliares)</div>
       <div class="campo-largo tm-tecs">${tecs.length ? tecs.map(p => `<label class="chip-mod ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'marcado' : ''}"><input type="checkbox" value="${esc(p.usuario)}" ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('') : '<span class="tm-nada">Nenhum técnico na sua equipe ainda.</span>'}</div>
@@ -5491,7 +5493,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     await dialogo({ titulo: id ? '✏️ Editar contrato' : '📄 Novo contrato', extra, botoes: [['nao', 'Cancelar'], ['sim', 'Salvar', 'primario']],
       aoAbrir: () => { $('#dlg-extra').querySelectorAll('.tm-tecs input').forEach(i => i.addEventListener('change', () => i.closest('.chip-mod').classList.toggle('marcado', i.checked))); setTimeout(() => $('#tc-nome').focus(), 80); },
       aoConfirmar: async () => {
-        const contrato = { id: c.id, nome: $('#tc-nome').value, cliente: $('#tc-cliente').value, local: $('#tc-local').value, obs: $('#tc-obs').value,
+        const contrato = { id: c.id, nome: $('#tc-nome').value, cliente: $('#tc-cliente').value, local: $('#tc-local').value, contatoCliente: $('#tc-ccont').value, emailCliente: $('#tc-cmail').value, obs: $('#tc-obs').value,
           supervisor: $('#tc-sup') ? $('#tc-sup').value : d.eu.usuario, tecnicos: [...$('#dlg-extra').querySelectorAll('.tm-tecs input:checked')].map(i => i.value) };
         TM.dados = await api('/api/team/contrato', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'salvar', contrato }) });
         desenharTeam(); $('#tm-msg').textContent = 'Contrato salvo.';

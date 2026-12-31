@@ -21,7 +21,7 @@ const EDITORES = ['admin', 'diretor', 'gerente', 'coordenador', 'supervisor'];
 const MIN_CALOR = 3;                       // chamados de calor com temperatura externa para sair do cinza
 const TTL_CLIMA_MS = 3 * 3600 * 1000;
 const VERSAO_CALCULO = 1;
-const PADRAO = { cidade: 'São Paulo', lat: -23.5505, lon: -46.6333, ocupacao: '08:00', fim: '18:00', antecedenciaH: 1, limiteCalorC: 34, diasUteis: [1, 2, 3, 4, 5], silencioDe: '20:00', silencioAte: '06:00', alertaMinimo: 'alto' };
+const PADRAO = { cidade: 'São Paulo', lat: -23.5505, lon: -46.6333, ocupacao: '08:00', fim: '18:00', antecedenciaH: 1, limiteCalorC: 34, diasUteis: [1, 2, 3, 4, 5], silencioDe: '20:00', silencioAte: '06:00', alertaMinimo: 'alto', limiteFrioC: 12, quedaFrioC: 8, gatilhos: { calor: true, onda: true, frio: true, andar: true, perda: true, normal: true } };
 
 const erro = (m, status = 400) => Object.assign(new Error(m), { status });
 const txt = (v, n = 200) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -149,8 +149,8 @@ async function todosContratos() {
   const sistema = { usuario: 'cta-sistema', nivel: 'admin', papel: 'admin' }, supPm = new Map();
   try { for (const c of (await pmoc.contratosHub(sistema)).contratos) supPm.set(c.id, c.supervisores && c.supervisores.length ? c.supervisores : [c.supervisor].filter(Boolean)); } catch {}
   const clientes = (await pmoc.listarClientes()).filter(c => !c.inativo), nomesPm = new Set(clientes.map(c => semAc(c.nome)));
-  const doPmoc = clientes.map(c => ({ id: 'p:' + c.id, nome: c.nome, origem: 'PMOC', supervisores: supPm.get(c.id) || [], ativos: (c.ativos || []).map(a => ({ tag: a.tag, tipo: a.tipo, local: a.local, unidade: a.unidade })), textosAndar: [...(c.unidades || []), ...(c.ativos || []).flatMap(a => [a.unidade, a.local])].filter(Boolean) }));
-  const doTeam = ((await perfis.team.ler()).contratos || []).filter(c => !nomesPm.has(semAc(c.nome))).map(c => ({ id: 't:' + c.id, nome: c.nome, origem: 'Team', supervisores: team.donosDe(c), ativos: [], textosAndar: [] }));
+  const doPmoc = clientes.map(c => ({ id: 'p:' + c.id, nome: c.nome, origem: 'PMOC', supervisores: supPm.get(c.id) || [], contato: c.contato || '', email: c.email || '', ativos: (c.ativos || []).map(a => ({ tag: a.tag, tipo: a.tipo, local: a.local, unidade: a.unidade })), textosAndar: [...(c.unidades || []), ...(c.ativos || []).flatMap(a => [a.unidade, a.local])].filter(Boolean) }));
+  const doTeam = ((await perfis.team.ler()).contratos || []).filter(c => !nomesPm.has(semAc(c.nome))).map(c => ({ id: 't:' + c.id, nome: c.nome, origem: 'Team', supervisores: team.donosDe(c), contato: c.contatoCliente || c.cliente || '', email: c.emailCliente || '', ativos: [], textosAndar: [] }));
   return [...doPmoc, ...doTeam];
 }
 // quem vê o quê: o mesmo critério da aba Contratos do CTA HUB (hierarquia), aplicado no servidor
@@ -183,6 +183,7 @@ async function geocodificar(cidade, fetchFn = globalThis.fetch) {
     const r = j.results && j.results[0]; return r ? { lat: r.latitude, lon: r.longitude } : null;
   } catch { return null; }
 }
+const gatilhosDe = (novo, antes) => Object.fromEntries(Object.keys(PADRAO.gatilhos).map(g => [g, novo && typeof novo === 'object' && g in novo ? !!novo[g] : (antes && g in antes ? !!antes[g] : true)]));
 async function salvarConfig(u, dados, { fetchFn } = {}) {
   if (!ehEditor(u)) throw erro('Somente supervisão, coordenação, gerência ou administrador configuram o contrato.', 403);
   const c = await contratoDe(u, dados.contrato), antes = await configDe(c.id);
@@ -197,7 +198,7 @@ async function salvarConfig(u, dados, { fetchFn } = {}) {
     else { lat = antes.lat; lon = antes.lon; }
   }
   const dias = Array.isArray(dados.diasUteis) ? dados.diasUteis.map(Number).filter(n => n >= 0 && n <= 6) : antes.diasUteis;
-  const nova = { cidade, lat, lon, ocupacao, fim, antecedenciaH: ant !== null ? ant : antes.antecedenciaH, limiteCalorC: lim !== null ? lim : antes.limiteCalorC, diasUteis: dias.length ? dias : antes.diasUteis, silencioDe: hhmm(dados.silencioDe) || antes.silencioDe, silencioAte: hhmm(dados.silencioAte) || antes.silencioAte, alertaMinimo: 'alto', confirmado: true, atualizadoPor: u.usuario, atualizadoEm: new Date().toISOString() };
+  const nova = { cidade, lat, lon, ocupacao, fim, antecedenciaH: ant !== null ? ant : antes.antecedenciaH, limiteCalorC: lim !== null ? lim : antes.limiteCalorC, diasUteis: dias.length ? dias : antes.diasUteis, silencioDe: hhmm(dados.silencioDe) || antes.silencioDe, silencioAte: hhmm(dados.silencioAte) || antes.silencioAte, alertaMinimo: 'alto', limiteFrioC: num(dados.limiteFrioC) !== null ? num(dados.limiteFrioC) : antes.limiteFrioC, quedaFrioC: num(dados.quedaFrioC) !== null ? num(dados.quedaFrioC) : antes.quedaFrioC, gatilhos: gatilhosDe(dados.gatilhos, antes.gatilhos), confirmado: true, atualizadoPor: u.usuario, atualizadoEm: new Date().toISOString() };
   await cfgLoja.alterar(d => { d.contratos[c.id] = nova; });
   return { config: { ...nova, aConfirmar: false }, aviso: lat === null ? 'Não encontrei as coordenadas da cidade: informe latitude e longitude para ter a previsão do tempo.' : '' };
 }
@@ -415,4 +416,4 @@ async function avisarProativos({ agora = agoraLocal(), enviar = avisos.notificar
   return n;
 }
 
-module.exports = { confrontar, acerto, tendenciaEquipamento, fichaEquipamento, paraBot, avisarProativos, podeUsar, emSilencio, TIPOS, MIN_CALOR, PADRAO, normalizarAndar, calcularAndar, obterClima, temperaturaEm, configDe, salvarConfig, registrarChamado, corrigirAndar, completarTemperaturas, calcularContrato, calcularTodos, painel, detalhe, acaoAlerta, listarAlertas, testarClima, agoraLocal, contratosVisiveis, _fonte: f => { fonteContratos = f; } };
+module.exports = { interno: { get cfgLoja() { return cfgLoja; }, get prevLoja() { return prevLoja; }, get chamLoja() { return chamLoja; }, configDe, todosContratos, contratosVisiveis, contratoDe, ehEditor, erro, txt, diaDe, horaDe, somaDias, diaSemana, agoraLocal, semAc }, confrontar, acerto, tendenciaEquipamento, fichaEquipamento, paraBot, avisarProativos, podeUsar, emSilencio, TIPOS, MIN_CALOR, PADRAO, normalizarAndar, calcularAndar, obterClima, temperaturaEm, configDe, salvarConfig, registrarChamado, corrigirAndar, completarTemperaturas, calcularContrato, calcularTodos, painel, detalhe, acaoAlerta, listarAlertas, testarClima, agoraLocal, contratosVisiveis, _fonte: f => { fonteContratos = f; } };

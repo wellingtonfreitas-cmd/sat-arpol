@@ -52,6 +52,7 @@ async function visao(usuario) {
   };
 }
 
+const emailCli = e => { e = limpo(e, 120).toLowerCase(); if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) throw new Error('E-mail do cliente inválido.'); return e; };
 const limpo = (v, n) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);
 async function contrato(dados, usuario) {
   const lista = await pessoas();
@@ -72,7 +73,7 @@ async function contrato(dados, usuario) {
     if (!podeSup(sup.usuario)) throw new Error('Você só pode atribuir contratos à sua própria equipe.');
     const tecnicos = [...new Set((Array.isArray(c.tecnicos) ? c.tecnicos : []).map(t => (lista.find(p => k(p.usuario) === k(t)) || {}).usuario).filter(Boolean))];
     const novo = { ...(i >= 0 ? d.contratos[i] : {}), id: i >= 0 ? d.contratos[i].id : 'c' + Date.now().toString(36), nome, cliente: limpo(c.cliente, 80), local: limpo(c.local, 120),
-      supervisor: sup.usuario, tecnicos, obs: limpo(c.obs, 400), atualizadoPor: usuario.usuario, atualizadoEm: new Date().toISOString() };
+      supervisor: sup.usuario, tecnicos, obs: limpo(c.obs, 400), contatoCliente: 'contatoCliente' in c ? limpo(c.contatoCliente, 120) : ((d.contratos[i] || {}).contatoCliente || ''), emailCliente: 'emailCliente' in c ? emailCli(c.emailCliente) : ((d.contratos[i] || {}).emailCliente || ''), atualizadoPor: usuario.usuario, atualizadoEm: new Date().toISOString() };
     if (i >= 0) d.contratos[i] = novo; else d.contratos.push(novo);
   });
   return visao(usuario);

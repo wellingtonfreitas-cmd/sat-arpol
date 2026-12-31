@@ -190,7 +190,7 @@ test('rotina de 3 h: só contratos com chamado/config, 1 gravação de previsõe
 });
 
 // ---------------- Etapa 2 ----------------
-const diaRel = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+const diaRel = n => new Date(Date.parse(tt.agoraLocal().slice(0, 10) + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);   // dia de Brasília (UTC já virou depois das 21h)
 const CONF = { id: 'p:conf', nome: 'Edifício Confronto', origem: 'PMOC', donos: ['sup1'], supervisores: ['sup1'], textosAndar: ['6º andar'], ativos: [{ tag: 'FC-9', tipo: 'Fancolete', local: '6º andar' }] };
 
 test('confronto: alto com chamado = confirmada; alto sem chamado = não confirmada (nunca "erro"); espera 2 dias; é idempotente', async () => {

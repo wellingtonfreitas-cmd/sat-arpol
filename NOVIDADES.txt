@@ -1,3 +1,3 @@
-CTA V.311
+CTA V.312
 
-CTA Thermal Twin Etapa 2: acerto da previsão, tendência por equipamento, CyberBot e alerta proativo (módulo ainda oculto)
+CTA Thermal Twin Etapa 2.5: rascunhos de e-mail ao cliente aprovados pelo supervisor, com trava de envio e modo copiar texto (módulo ainda oculto)

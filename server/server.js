@@ -48,6 +48,7 @@ const implantacao = require('./lib/implantacao');
 const arinspec = require('./lib/arinspec');
 const pmoc = require('./lib/pmoc');
 const thermal = require('./lib/thermalTwin');
+const thermalEmail = require('./lib/thermalEmail');
 const contratosGestao = require('./lib/contratosGestao');
 const supply = require('./lib/supply');
 const team = require('./lib/team');
@@ -235,6 +236,14 @@ const servidor = http.createServer(async (req, res) => {
         if (sub === 'alerta' && post) return enviar(res, 200, await thermal.acaoAlerta(quem, await lerJson(req, 2000)));
         if (sub === 'recalcular' && post) { const b = await lerJson(req, 1000); const c = (await thermal.contratosVisiveis(quem)).find(x => x.id === String(b.contrato || '')); if (!c) return enviar(res, 404, { erro: 'Contrato não encontrado.' }); await thermal.calcularContrato(c); return enviar(res, 200, await thermal.detalhe(quem, c.id)); }
         if (sub === 'acerto' && !post) return enviar(res, 200, await thermal.acerto(quem, { contrato: q.contrato ? String(q.contrato) : undefined }));
+        if (sub === 'emails' && !post) return enviar(res, 200, await thermalEmail.listar(quem, { contrato: q.contrato ? String(q.contrato) : undefined }));
+        if (sub === 'emails/editar' && post) return enviar(res, 200, await thermalEmail.editar(quem, await lerJson(req, 20000)));
+        if (sub === 'emails/descartar' && post) return enviar(res, 200, await thermalEmail.descartar(quem, await lerJson(req, 2000)));
+        if (sub === 'emails/enviar' && post) return enviar(res, 200, await thermalEmail.enviar(quem, await lerJson(req, 2000)));
+        if (sub === 'emails/lote' && post) return enviar(res, 200, await thermalEmail.lote(quem, await lerJson(req, 5000)));
+        if (sub === 'emails/gerar' && post) return enviar(res, 200, await thermalEmail.gerarManual(quem));
+        if (sub === 'emails/modelo' && post) return enviar(res, 200, await thermalEmail.salvarModelo(quem, await lerJson(req, 20000)));
+        if (sub === 'emails/limites' && post) return enviar(res, 200, await thermalEmail.salvarLimites(quem, await lerJson(req, 1000)));
         if (sub === 'clima-teste' && !post) return enviar(res, 200, await thermal.testarClima(quem));
       } catch (e) { return enviar(res, e.status || 400, { erro: e.message }); }
       return enviar(res, 404, { erro: 'Rota não encontrada' });
@@ -1107,7 +1116,7 @@ base.carregar().then(async () => {
     bd.completarVetores().catch(() => {});
     // Thermal Twin: recalcula as previsões a cada 3 h (idempotente) e uma vez logo após a partida
     setTimeout(() => thermal.calcularTodos().catch(e => console.warn('[thermal]', e.message)), 90e3).unref();
-    setInterval(() => thermal.calcularTodos().catch(e => console.warn('[thermal]', e.message)), 3 * 3600e3).unref();
+    setInterval(() => thermal.calcularTodos().then(() => thermalEmail.gerarTodos()).catch(e => console.warn('[thermal]', e.message)), 3 * 3600e3).unref();
     setInterval(() => bd.completarVetores().catch(() => {}), 15 * 60e3);
   }, 20000);
   servidor.listen(PORTA, () => {
