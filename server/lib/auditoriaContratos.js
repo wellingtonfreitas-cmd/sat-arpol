@@ -40,14 +40,16 @@ const inter = (a, b) => [...a].filter(x => b.has(x));
 //   conferir-pessoa: Pessoa                                      (Etapa 2: mostra antes e depois)
 //   esperado: Contrato | supervisor 1, supervisor 2 | coordenador   (confere o que está cadastrado; campo vazio não confere)
 function lerDecisoes(texto) {
-  const d = { iguais: [], separados: [], separadosTodos: [], separadosId: [], conferir: [], supervisorDoContrato: [], coordenadorDoContrato: [], superiores: [], pessoaDestino: [], superiorVazio: [], conferirPessoa: [], contagemEsperada: [], pessoasIguais: [], esperados: [], ignoradas: [] };
+  const d = { iguais: [], separados: [], separadosTodos: [], separadosId: [], conferir: [], supervisorDoContrato: [], coordenadorDoContrato: [], superiores: [], pessoaDestino: [], superiorVazio: [], conferirPessoa: [], criarContratos: [], totalOficial: 0, contagemEsperada: [], pessoasIguais: [], esperados: [], ignoradas: [] };
   for (const bruta of String(texto || '').split(/\r?\n/)) {
     const l = limpo(bruta); if (!l || l.startsWith('#')) continue;
-    const m = /^(igual|separado-todos|separado-id|separado|conferir|pessoa-igual|esperado|supervisor-do-contrato|coordenador-do-contrato|superior|pessoa-destino|superior-vazio|conferir-pessoa|contagem-esperada)\s*:\s*(.+)$/i.exec(l);
+    const m = /^(igual|separado-todos|separado-id|separado|conferir|pessoa-igual|esperado|supervisor-do-contrato|coordenador-do-contrato|superior|pessoa-destino|superior-vazio|conferir-pessoa|contagem-esperada|criar-contrato-planilha|total-contratos-oficiais)\s*:\s*(.+)$/i.exec(l);
     if (!m) { d.ignoradas.push(l); continue; }
     const tipo = m[1].toLowerCase(), r = m[2];
     if (tipo === 'igual') d.iguais.push(r.split('=').map(limpo).filter(Boolean));
     else if (tipo === 'supervisor-do-contrato' || tipo === 'coordenador-do-contrato') { const [a, b] = r.split('='); (tipo === 'supervisor-do-contrato' ? d.supervisorDoContrato : d.coordenadorDoContrato).push({ contratos: (a || '').split('|').map(limpo).filter(Boolean), pessoa: limpo(b) }); }
+    else if (tipo === 'criar-contrato-planilha') { const [a, b] = r.split('='); d.criarContratos.push({ nome: limpo(a), pessoa: limpo(b) }); }
+    else if (tipo === 'total-contratos-oficiais') d.totalOficial = Number(limpo(r)) || 0;
     else if (tipo === 'superior') { const [a, b] = r.split('='); d.superiores.push({ pessoa: limpo(a), superior: limpo(b) }); }
     else if (tipo === 'pessoa-destino') { const [a, b] = r.split('->'); d.pessoaDestino.push({ de: limpo(a), para: limpo(b) }); }
     else if (tipo === 'contagem-esperada') { const [a, b] = r.split('='); d.contagemEsperada.push({ pessoa: limpo(a), n: Number(limpo(b)) }); }
@@ -86,7 +88,7 @@ async function coletar({ auth, pmoc, perfis, tt, fotos, team }) {
       supervisores: sups, coordenador: c.coordenador || coordDe(sups[0]), coordenadorGravado: c.coordenador || '', coordenadorPelaHierarquia: sups[0] ? coordDe(sups[0]) : '',
       equipe: [...new Set([...(c.tecnicos || []), ...(c.pessoas || []).map(p => p.usuario).filter(Boolean)])],
       alocacoes: [...(c.tecnicos || []).map(u => ({ usuario: u, papel: 'tecnico' })), ...(c.pessoas || []).map(p => ({ usuario: p.usuario || '', nome: p.nome, papel: p.papel || 'colaborador' }))], supervisoresAdicionais: c.supervisores || [], qtdAtivos: 0, unidades: 0, documentos: 0, etiquetas: 0, foto: !!idxFotos['ct-' + c.id],
-      inativo: !!c.inativo, ...vinc('t:' + c.id), obs: c.obs || '' });
+      inativo: !!c.inativo || !!c.absorvidoPor, ...vinc('t:' + c.id), obs: c.obs || '' });
   }
   for (const c of clientes) {
     const g = c.gestao || {}, sups = [...new Set([g.supervisor, ...(g.supervisores || [])].filter(Boolean))];

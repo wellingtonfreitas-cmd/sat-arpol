@@ -27,6 +27,7 @@ function montar(col, dec, hoje = {}, planilha = []) { // planilha === null: orig
   const aud = au.analisar(col, dec);
   const { contratos, gente, nomeDe } = col, porId = new Map(contratos.map(c => [c.id, c]));
   const avisos = [], pendencias = [], aliasesOpcionais = [];
+  const nomeChaveX = n => au.chave(n) || cheia(n);
   const gNome = txt => { const r = acharPessoa(gente, txt); if (!r.p) avisos.push(`Pessoa "${txt}" ${r.duvida ? 'é ambígua (' + r.duvida.map(x => x.usuario).join(', ') + ')' : 'não foi achada'}: nada foi aplicado para ela.`); return r.p || null; };
   // 1) pessoas: redirecionar logins duplicados (decisão) e corrigir superior (decisão)
   const destino = new Map(); // login antigo (minúsculo) → login oficial
@@ -57,6 +58,18 @@ function montar(col, dec, hoje = {}, planilha = []) { // planilha === null: orig
     oficiais.push({ id: c.id, nome: c.nome, apelidos: membros.filter(m => m.id !== c.id).map(m => m.nome).filter(n => n !== c.nome), membros: membros.map(m => m.id), cliente: membros.map(m => m.cliente).find(Boolean) || '', local: membros.map(m => m.local).find(Boolean) || '',
       supervisores: sups, coordenadorGravado: [...new Set(membros.map(m => m.coordenadorGravado).filter(Boolean).map(oficial))], aloc: [...aloc.values()], origemSup: sups.length ? 'cadastro' : '' });
   }
+  // 2b) contrato que só existe na planilha Gestão de Contratos (decisão "criar-contrato-planilha"): nasce no Team com o supervisor da decisão
+  const criados = [];
+  for (const d of dec.criarContratos || []) {
+    const s = gNome(d.pessoa); if (!s) continue;
+    if (oficiais.some(c => [c.nome, ...c.apelidos].some(x => nomeChaveX(x) === nomeChaveX(d.nome)) && c.supervisores.map(K).includes(K(s.usuario)))) continue;   // já existe: idempotente
+    const linha = (planilha || []).find(x => nomeChaveX(x.contrato) === nomeChaveX(d.nome) && cheia(x.supervisao).includes(cheia(s.nome || s.usuario)))
+      || (planilha || []).find(x => nomeChaveX(x.contrato) === nomeChaveX(d.nome));
+    if (!linha) { avisos.push(`criar-contrato-planilha "${d.nome}": não achei a linha na planilha Gestão de Contratos${planilha === null ? ' (planilha não está no servidor)' : ''}.`); pendencias.push({ tipo: 'contrato a criar sem linha na planilha', c: { nome: d.nome, id: '—', supervisores: [s.usuario] }, nota: 'enviar a planilha e rodar de novo' }); continue; }
+    const id = 't:bu-' + (nomeChaveX(linha.contrato).replace(/ /g, '-').slice(0, 40) || 'novo');
+    const c = { id, nome: linha.contrato, apelidos: [], membros: [id], cliente: '', local: '', supervisores: [s.usuario], coordenadorGravado: [], aloc: [{ usuario: s.usuario, nome: s.nome, papel: 'supervisor', origem: 'decisão do dono' }], origemSup: 'decisão do dono', criadoDaPlanilha: true };
+    oficiais.push(c); criados.push(c);
+  }
   // 3) supervisor por decisão (contratos hoje sem supervisor)
   const nomeChave = n => au.chave(n) || cheia(n), porNome = nm => oficiais.filter(c => [c.nome, ...c.apelidos].some(x => nomeChave(x) === nomeChave(nm)));
   for (const d of dec.supervisorDoContrato) { const s = gNome(d.pessoa); if (!s) continue; const algum = d.contratos.some(nm => porNome(nm).length); for (const nm of d.contratos) { const cs = porNome(nm); if (!cs.length) { if (algum) aliasesOpcionais.push(nm); else avisos.push(`supervisor-do-contrato: não achei o contrato "${nm}".`); }
@@ -86,7 +99,7 @@ function montar(col, dec, hoje = {}, planilha = []) { // planilha === null: orig
     if (!pl) { const l = [...planPor].filter(([k]) => k.startsWith(nomeChave(c.nome) + '|')).flatMap(([, v]) => v); if (l.length === 1) pl = l[0]; }
     if (!pl) { pendencias.push({ tipo: planilha === null ? 'sem equipe (planilha Gestão de Contratos NÃO está no servidor)' : 'sem equipe e sem linha na planilha', c, nota: planilha === null ? 'enviar a planilha e rodar de novo' : 'o supervisor preenche no CTA' }); continue; }
     const achados = [];
-    for (const [k, papel] of [['colaboradores', 'tecnico'], ['cobertura', 'cobertura'], ['apoio', 'apoio']]) for (const nome of pl[k] || []) { const r = acharPessoa(gente.filter(p => p.ativo), limparNome(nome)); achados.push({ nome, papel, login: r.p ? oficial(r.p.usuario) : '', duvida: !r.p }); }
+    for (const [k, papel] of [['colaboradores', 'tecnico'], ['cobertura', 'cobertura'], ['apoio', 'apoio']]) for (const nome of (pl[k] || []).filter(x => /[a-z0-9]/i.test(semAcento(x)))) { const r = acharPessoa(gente.filter(p => p.ativo), limparNome(nome)); achados.push({ nome, papel, login: r.p ? oficial(r.p.usuario) : '', duvida: !r.p }); }
     daPlanilha.push({ c, achados }); for (const a of achados) c.aloc.push(a.login ? { usuario: a.login, nome: nomeDe(a.login), papel: a.papel, origem: 'planilha Gestão de Contratos' } : { usuario: '', nome: limparNome(a.nome) || a.nome, papel: a.papel, origem: 'planilha Gestão de Contratos (sem login único: preservada até o supervisor vincular)', nomeOriginal: a.nome });
     if (achados.some(a => a.duvida)) pendencias.push({ tipo: 'pessoa da planilha sem cadastro/sem login único', c, nota: achados.filter(a => a.duvida).map(a => a.nome).join(', ') });
     if (!achados.length) pendencias.push({ tipo: 'sem equipe na planilha', c, nota: 'o supervisor preenche no CTA' });
@@ -99,7 +112,7 @@ function montar(col, dec, hoje = {}, planilha = []) { // planilha === null: orig
     for (const a of c.aloc) if (a.usuario && (!pessoas.get(K(a.usuario)) || !pessoas.get(K(a.usuario)).ativo)) pendencias.push({ tipo: 'alocação para pessoa inexistente ou desativada', c, nota: nomeDe(a.usuario) || a.usuario });
     for (const a of c.aloc) if (!a.usuario && a.nome) pendencias.push({ tipo: 'pessoa alocada sem login', c, nota: a.nome });
   }
-  for (const x of pendencias) x.classe = /sem supervisor|sem coordenador|inexistente ou desativada/.test(x.tipo) ? 'bloqueia a gravação' : 'pode ficar como pendência visível';
+  for (const x of pendencias) x.classe = /sem supervisor|sem coordenador|inexistente ou desativada|contrato a criar sem linha|PMOC absorvido/.test(x.tipo) ? 'bloqueia a gravação' : 'pode ficar como pendência visível';
   const semSuperior = [...pessoas.values()].filter(p => p.ativo && NIVEL_EXIGE_SUPERIOR.includes(p.nivel) && !p.superiorNovo);
   // 8) contadores da base única (o mesmo número para Hub e Team)
   const porSup = new Map();
@@ -122,7 +135,7 @@ function montar(col, dec, hoje = {}, planilha = []) { // planilha === null: orig
   }
   const filhos = l => [...pessoas.values()].filter(p => p.ativo && K(p.superiorNovo) === K(l));
   const redirecionados = [...destino].map(([de, para]) => ({ de, para, cadastrado: gente.some(p => K(p.usuario) === de), vezes: contratos.filter(c => !c.inativo).reduce((t, c) => t + [...c.supervisores, c.coordenadorGravado, ...c.equipe].filter(x => K(x) === de).length, 0), contratos: contratos.filter(c => !c.inativo && [...c.supervisores, c.coordenadorGravado, ...c.equipe].some(x => K(x) === de)).map(c => c.nome) }));
-  return { aliasesOpcionais, vinculosPorNome, propostasGerais, conciliacao, redirecionados, planilhaCarregada: planilha !== null, oficiais, pessoas, absorvido, avisos, pendencias, propostasSup, daPlanilha, porSup, semSuperior, coordDe, filhos, aud, destino, hoje };
+  return { criados, aliasesOpcionais, vinculosPorNome, propostasGerais, conciliacao, redirecionados, planilhaCarregada: planilha !== null, oficiais, pessoas, absorvido, avisos, pendencias, propostasSup, daPlanilha, porSup, semSuperior, coordDe, filhos, aud, destino, hoje };
 }
 
 // ---------- o que Hub e Team mostram HOJE ----------
@@ -185,7 +198,7 @@ function relatorio(col, m, hoje, dec, info = {}, agora = new Date()) {
   return r;
 }
 
-async function gerar(deps, textoDecisoes = '') {
+async function preparar(deps, textoDecisoes = '') {
   const dec = au.lerDecisoes(textoDecisoes), col = await au.coletar(deps);
   const sistema = { usuario: 'cta-sistema', nivel: 'admin', papel: 'admin' };
   let hub = { team: [], pmoc: [] };
@@ -195,6 +208,10 @@ async function gerar(deps, textoDecisoes = '') {
     if (origem && origem.divisao) { planilha = cg.carregar(origem).contratos; info = { planilha: { carregada: true, linhas: planilha.length } }; } }
   catch (e) { info = { planilha: { carregada: false, linhas: 0, erro: String(e.message).slice(0, 80) } }; planilha = null; }
   const hoje = contarHoje(col, hub), m = montar(col, dec, hoje, planilha);
+  return { dec, col, hoje, m, info };
+}
+async function gerar(deps, textoDecisoes = '') {
+  const { dec, col, hoje, m, info } = await preparar(deps, textoDecisoes);
   return { md: relatorio(col, m, hoje, dec, info), resumo: { contratosOficiais: m.oficiais.length, fusoes: m.absorvido.size, pendencias: m.pendencias.length, semSuperior: m.semSuperior.length, avisos: m.avisos.length } };
 }
-module.exports = { gerar, montar, contarHoje, relatorio, acharPessoa };
+module.exports = { gerar, preparar, montar, contarHoje, relatorio, acharPessoa };

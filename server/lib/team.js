@@ -40,7 +40,7 @@ async function visao(usuario) {
   const abaixo = abaixoDe(lista, usuario.usuario);
   const visiveis = admin ? lista : lista.filter(p => k(p.usuario) === k(usuario.usuario) || abaixo.has(k(p.usuario)));
   const vis = new Set(visiveis.map(p => k(p.usuario)));
-  const { contratos = [] } = await perfis.team.ler();
+  const contratos = ((await perfis.team.ler()).contratos || []).filter(c => !c.absorvidoPor);   // contrato absorvido pela base única não aparece (fica guardado, com o vínculo para o oficial)
   return {
     eu: { usuario: usuario.usuario, nome: usuario.nome, nivel: usuario.nivel },
     abas: ABAS[usuario.nivel] || [],

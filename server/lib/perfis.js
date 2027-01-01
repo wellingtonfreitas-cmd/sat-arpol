@@ -15,7 +15,7 @@ const ROTULO = { admin: 'CTA Administrador', diretor: 'Diretor', gerente: 'Geren
 
 // Onde guardar: 1) tabela "conexoes"; 2) se ela não existir, uma linha da tabela "implantacoes" (sempre existe);
 // 3) sem banco, arquivo local. O arquivo do servidor do Render é apagado a cada publicação, então só serve sem banco.
-const estadoLojas = {};
+const estadoLojas = {}, instancias = [];
 function criarLoja(chave, vazio) {
   const arq = path.join(DATA, `${chave}.json`);
   const idLinha = `__cta-${chave}`;
@@ -67,8 +67,14 @@ function criarLoja(chave, vazio) {
     fila = prox;
     return prox;
   }
-  return { ler, alterar };
+  // leitura direto da fonte, ignorando o cache (usada na cópia de segurança e na conferência depois da gravação)
+  const existe = async () => !!(await lerFonte().catch(() => null));
+  async function lerFresco() { const d = await lerFonte(); return d || lerArquivo() || vazio(); }
+  const inst = { ler, alterar, lerFresco, existe, invalidar: () => { cache = null; quando = 0; } };
+  instancias.push(inst);
+  return inst;
 }
+const invalidarTudo = () => instancias.forEach(l => l.invalidar());
 
 const perfis = criarLoja('perfis', () => ({ u: {} }));
 const team = criarLoja('team', () => ({ contratos: [] }));
@@ -85,4 +91,4 @@ function apagarPerfil(login) { return perfis.alterar(d => { delete (d.u || {})[c
 const nivelDe = (u, p) => (u && u.papel === 'admin') ? 'admin' : (NIVEIS.includes(p && p.nivel) && p.nivel !== 'admin' ? p.nivel : 'tecnico');
 
 const feedback = criarLoja('feedback', () => ({ itens: [] }));
-module.exports = { criarLoja, feedback, estado: () => Object.fromEntries(Object.entries(estadoLojas).map(([k, f]) => [k, f()])), CAMPO, NIVEIS, ROTULO, perfil, todosPerfis, mudarPerfil, apagarPerfil, nivelDe, team, chaveU };
+module.exports = { criarLoja, invalidarTudo, feedback, estado: () => Object.fromEntries(Object.entries(estadoLojas).map(([k, f]) => [k, f()])), CAMPO, NIVEIS, ROTULO, perfil, todosPerfis, mudarPerfil, apagarPerfil, nivelDe, team, chaveU };

@@ -52,6 +52,7 @@ const thermalEmail = require('./lib/thermalEmail');
 const contratosGestao = require('./lib/contratosGestao');
 const auditoriaContratos = require('./lib/auditoriaContratos');
 const baseUnica = require('./lib/baseUnica');
+const baseUnicaGravar = require('./lib/baseUnicaGravar');
 const fotosLib = require('./lib/fotos');
 const supply = require('./lib/supply');
 const team = require('./lib/team');
@@ -603,6 +604,23 @@ const servidor = http.createServer(async (req, res) => {
         const r = await contratosGestao.carga({ auth, pmoc, perfis, quem: usuario, origem, decisoes });
         console.log(`[CTA] carga de contratos gravada por ${usuario.usuario}: ${r.res.criados.contratos} contratos novos, ${r.res.criados.usuarios.length} usuários`);
         return enviar(res, 200, { res: r.res, md: r.md });
+      }
+      // Gravação da base única (somente CTA Administrador, conferido aqui no servidor). "gravar" só vale com a frase de confirmação e depois de a conferência passar.
+      if (rota === '/api/admin/base-unica-gravar' && req.method === 'POST') {
+        if (usuario.nivel !== 'admin') return enviar(res, 403, { erro: 'Somente o CTA Administrador grava a base única.' });
+        const b = await lerJson(req, 200000);
+        try { const r = await baseUnicaGravar.executar({ auth, pmoc, perfis, tt: thermal, fotos: fotosLib, team }, String(b.decisoes || ''), { gravar: b.gravar === true, confirmacao: String(b.confirmacao || ''), por: usuario.usuario });
+          return enviar(res, 200, r); } catch (e) { return enviar(res, 400, { erro: e.message }); }
+      }
+      if (rota === '/api/admin/base-unica-copias' && req.method === 'GET') {
+        if (usuario.nivel !== 'admin') return enviar(res, 403, { erro: 'Somente o CTA Administrador vê as cópias da base única.' });
+        return enviar(res, 200, { copias: await baseUnicaGravar.listarCopias() });
+      }
+      if (rota === '/api/admin/base-unica-restaurar' && req.method === 'POST') {
+        if (usuario.nivel !== 'admin') return enviar(res, 403, { erro: 'Somente o CTA Administrador restaura a cópia da base única.' });
+        const b = await lerJson(req, 20000);
+        if (String(b.confirmacao || '') !== baseUnicaGravar.CONFIRMA_RESTAURAR) return enviar(res, 400, { erro: `Digite exatamente "${baseUnicaGravar.CONFIRMA_RESTAURAR}" para restaurar.` });
+        try { return enviar(res, 200, await baseUnicaGravar.restaurar(String(b.copia || ''), usuario.usuario)); } catch (e) { return enviar(res, 400, { erro: e.message }); }
       }
       // Prévia da base única (somente CTA Administrador): SÓ LEITURA; o relatório não fica guardado
       if (rota === '/api/admin/base-unica-previa' && req.method === 'POST') {

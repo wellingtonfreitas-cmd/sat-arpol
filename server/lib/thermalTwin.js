@@ -150,7 +150,7 @@ async function todosContratos() {
   try { for (const c of (await pmoc.contratosHub(sistema)).contratos) supPm.set(c.id, c.supervisores && c.supervisores.length ? c.supervisores : [c.supervisor].filter(Boolean)); } catch {}
   const clientes = (await pmoc.listarClientes()).filter(c => !c.inativo), nomesPm = new Set(clientes.map(c => semAc(c.nome)));
   const doPmoc = clientes.map(c => ({ id: 'p:' + c.id, nome: c.nome, origem: 'PMOC', supervisores: supPm.get(c.id) || [], contato: c.contato || '', email: c.email || '', ativos: (c.ativos || []).map(a => ({ tag: a.tag, tipo: a.tipo, local: a.local, unidade: a.unidade })), textosAndar: [...(c.unidades || []), ...(c.ativos || []).flatMap(a => [a.unidade, a.local])].filter(Boolean) }));
-  const doTeam = ((await perfis.team.ler()).contratos || []).filter(c => !nomesPm.has(semAc(c.nome))).map(c => ({ id: 't:' + c.id, nome: c.nome, origem: 'Team', supervisores: team.donosDe(c), contato: c.contatoCliente || c.cliente || '', email: c.emailCliente || '', ativos: [], textosAndar: [] }));
+  const doTeam = ((await perfis.team.ler()).contratos || []).filter(c => !c.absorvidoPor && !nomesPm.has(semAc(c.nome))).map(c => ({ id: 't:' + c.id, nome: c.nome, origem: 'Team', supervisores: team.donosDe(c), contato: c.contatoCliente || c.cliente || '', email: c.emailCliente || '', ativos: [], textosAndar: [] }));
   return [...doPmoc, ...doTeam];
 }
 // quem vê o quê: o mesmo critério da aba Contratos do CTA HUB (hierarquia), aplicado no servidor

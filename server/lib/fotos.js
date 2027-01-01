@@ -28,7 +28,8 @@ async function salvarIndice() {
 }
 
 async function obter(usuario) {
-  const u = k(usuario); if (!u) return null;
+  let u = k(usuario); if (!u) return null;
+  { const x = await lerIndice(); if (!x[u] && x.__alias && x.__alias[u]) u = x.__alias[u]; }   // foto de contrato absorvido pela base única: vale para o contrato oficial
   if (cache.has(u)) return cache.get(u);
   const idx = await lerIndice(); if (!idx[u]) return null;
   let img = null;
@@ -55,4 +56,14 @@ async function definir(usuario, img) {
   return { ok: true, versao: idx[u] || 0 };
 }
 
-module.exports = { obter, definir, indice: async () => ({ ...(await lerIndice()) }) };
+// índice "de leitura": quem tem foto; o contrato oficial herda a versão da foto do absorvido (alias), sem copiar a imagem
+async function indiceLeitura() {
+  const { __alias, __conflitos, ...x } = await lerIndice();
+  for (const [oficial, absorvido] of Object.entries(__alias || {})) if (!x[oficial] && x[absorvido]) x[oficial] = x[absorvido];
+  return x;
+}
+// uso da base única: índice completo (com alias e conflitos) para cópia de segurança, restauração e vínculo
+const indiceBruto = async () => JSON.parse(JSON.stringify(await lerIndice()));
+async function gravarIndiceBruto(novo) { await lerIndice(); for (const c of Object.keys(indice)) delete indice[c]; Object.assign(indice, JSON.parse(JSON.stringify(novo))); await salvarIndice(); }
+
+module.exports = { obter, definir, indice: indiceLeitura, indiceBruto, gravarIndiceBruto };
