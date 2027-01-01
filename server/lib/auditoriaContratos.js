@@ -105,11 +105,13 @@ async function coletar({ auth, pmoc, perfis, tt, fotos, team }) {
 function analisar(col, dec = lerDecisoes('')) {
   const { contratos, nomeDe, porLogin } = col, ativosC = contratos.filter(c => !c.inativo);
   const ck = new Map(contratos.map(c => [c.id, chaveNome(c.nome)]));
-  const idsPorNome = (nm, aprox) => { const k = chaveNome(nm), ex = ativosC.filter(c => ck.get(c.id) === k).map(c => c.id); if (ex.length || k.length < 6) return ex;
-    const fz = ativosC.filter(c => distancia(ck.get(c.id), k) <= 2).map(c => c.id); // grafia diferente (Passareli × Passarelli) só vale para achar o nome da SUA decisão
+  // cadastro composto ("Predio Um / Predio Dois"): o nome inteiro e cada parte separada por "/" valem como nome do contrato
+  const partes = new Map(contratos.map(c => [c.id, [chaveNome(c.nome), ...String(c.nome).split('/').map(chaveNome)].filter(Boolean)]));
+  const idsPorNome = (nm, aprox) => { const k = chaveNome(nm), ex = ativosC.filter(c => partes.get(c.id).includes(k)).map(c => c.id); if (ex.length || k.length < 6) return ex;
+    const fz = ativosC.filter(c => distancia(ck.get(c.id), k) <= 2).map(c => c.id); // grafia diferente (grafia com uma letra a mais ou a menos) só vale para achar o nome da SUA decisão
     return fz.length || !aprox ? fz : ativosC.filter(c => contido(ck.get(c.id), k) && k.includes(' ')).map(c => c.id); };
   const sem = { naoAchados: [] }, status = [];
-  const grupos = (lista, tipo) => lista.map(nomes => { const achados = nomes.map(n => ({ nome: n, ids: idsPorNome(n) })); achados.filter(a => !a.ids.length).forEach(a => sem.naoAchados.push(a.nome)); const ids = [...new Set(achados.flatMap(a => a.ids))]; status.push({ tipo, nomes, achados, ids }); return { nomes, ids }; });
+  const grupos = (lista, tipo) => lista.map(nomes => { const achados = nomes.map(n => ({ nome: n, ids: idsPorNome(n) })); const algum = achados.some(a => a.ids.length); achados.forEach(a => { a.opcional = !a.ids.length && algum && tipo === 'igual'; }); achados.filter(a => !a.ids.length && !a.opcional).forEach(a => sem.naoAchados.push(a.nome)); const ids = [...new Set(achados.flatMap(a => a.ids))]; status.push({ tipo, nomes, achados, ids }); return { nomes, ids }; });
   const gIguais = grupos(dec.iguais, 'igual'), gConf = grupos(dec.conferir, 'conferir');
   const gSep = grupos(dec.separados, 'separado');
   // separado-todos: cada contrato achado vira um grupo de 1 + todos separados entre si; separado-id: IDs informados

@@ -116,3 +116,52 @@ test('contagem esperada confere; Mahle e pares separados aparecem na conferênci
   const txt = bu.relatorio(c, m, { hubPorSup: new Map(), teamFilhos: new Map() }, dec, {});
   assert.ok(txt.includes('✔ confere') && txt.includes('✖ DIFERENTE') && txt.includes('separado-todos') && txt.includes('3 cadastro(s)') === false && txt.includes('Conferência das suas decisões'));
 });
+
+const linha = (txt, inicio) => (txt.split('\n').find(l => l.startsWith('| ' + inicio)) || '').split('|').map(x => x.trim()).filter((x, i) => i > 0);
+const rel = (c, m, dec, info = { planilha: { carregada: true, linhas: 3 } }) => bu.relatorio(c, m, { hubPorSup: new Map(), teamFilhos: new Map(), origem: new Map() }, dec, info);
+
+test('contadores: "Team hoje" e "Base única" não podem ficar invertidos (caso de inversão)', () => {
+  const { m, c, dec } = montar([C('t:1', 'Casa A', { supervisores: ['sA'], alocacoes: [T('t1'), T('t2')], equipe: ['t1', 't2'] })], 'superior-vazio: Supervisor Alfa');
+  const hoje = { hubPorSup: new Map([['sa', 1]]), teamFilhos: new Map(), origem: new Map() };          // hoje: ninguém tem o Alfa como superior
+  const txt = bu.relatorio(c, m, hoje, dec, { planilha: { carregada: true, linhas: 0 } });
+  const cab = txt.split('\n').find(l => l.includes('Team hoje: pessoas abaixo')).split('|').map(x => x.trim()).filter(Boolean);
+  const ln = linha(txt, 'Supervisor Alfa (sA)');
+  assert.strictEqual(ln[cab.indexOf('Team hoje: pessoas abaixo')], '0');
+  assert.strictEqual(ln[cab.indexOf('Base única: pessoas abaixo (superior)')], '2');
+  assert.strictEqual(ln[cab.indexOf('Hub hoje: contratos')], '1'); assert.strictEqual(ln[cab.indexOf('Base única: contratos')], '1');
+});
+test('antes/depois mostra pessoas alocadas sem login e limpa horário do nome para vincular ao usuário', () => {
+  const { m, c, dec } = montar([C('t:1', 'Casa A', { supervisores: ['sA'], alocacoes: [{ usuario: '', nome: 'Tecnico Quatro 07:00 às 16:00', papel: 'cobertura' }, { usuario: '', nome: 'Pessoa Sem Cadastro', papel: 'colaborador' }] }), C('t:2', 'Casa B', { supervisores: ['sA'] })], 'conferir-pessoa: Supervisor Alfa');
+  const o = m.oficiais.find(x => x.id === 't:1');
+  assert.ok(o.aloc.some(a => a.usuario === 't4' && a.papel === 'cobertura')); assert.strictEqual(m.vinculosPorNome.length, 1);
+  const sem = o.aloc.find(a => a.nome === 'Pessoa Sem Cadastro'); assert.ok(sem && sem.usuario === '');        // preservada com nome, papel e contrato
+  const txt = rel(c, m, dec); assert.ok(txt.includes('Pessoa Sem Cadastro (sem login)')); assert.ok(!/\(sem equipe: pendência\).*Casa A/.test(txt));
+  assert.ok(txt.includes('Pessoas alocadas sem login (preservadas na base única)'));
+});
+test('técnico sem superior: proposta só com um supervisor; dúvida com vários; nada é aplicado', () => {
+  const { m } = montar([C('t:1', 'Casa A', { supervisores: ['sA'], alocacoes: [T('t1'), T('t2')], equipe: ['t1', 't2'] }), C('t:2', 'Casa B', { supervisores: ['sB'], alocacoes: [T('t2')], equipe: ['t2'] })], '');
+  const p1 = m.propostasGerais.find(x => x.pessoa.usuario === 't1'), p2 = m.propostasGerais.find(x => x.pessoa.usuario === 't2');
+  assert.strictEqual(p1.proposta, 'sa'); assert.strictEqual(p2.proposta, ''); assert.strictEqual(m.pessoas.get('t1').superiorNovo, '');
+});
+test('pendências agrupadas por supervisor com classe: bloqueia × pode ficar visível', () => {
+  const { m, c, dec } = montar([C('t:1', 'Sem Dono'), C('t:2', 'Sem Equipe', { supervisores: ['sA'] })], '', [{ contrato: 'Sem Equipe', supervisao: 'Supervisor Alfa', colaboradores: [], cobertura: [], apoio: [] }]);
+  assert.ok(m.pendencias.some(p => p.tipo === 'contrato sem supervisor' && p.classe === 'bloqueia a gravação'));
+  assert.ok(m.pendencias.some(p => /sem equipe/.test(p.tipo) && p.classe === 'pode ficar como pendência visível'));
+  const txt = rel(c, m, dec); assert.ok(txt.includes('#### (sem supervisor)') && txt.includes('#### Supervisor Alfa') && txt.includes('Bloqueiam a gravação'));
+});
+test('conciliação com a planilha explica a diferença (contrato pendente na carga, nunca criado)', () => {
+  const plan = [1, 2, 3].map(i => ({ contrato: 'Predio ' + ['Alto', 'Baixo', 'Lateral'][i - 1], supervisao: 'Supervisora Beta', colaboradores: [], cobertura: [], apoio: [] }));
+  const cc = col([C('t:1', 'Predio Alto', { supervisores: ['sB'] }), C('t:2', 'Predio Baixo', { supervisores: ['sB'] })]); cc.pendentesGestao = ['Predio Lateral'];
+  const m = bu.montar(cc, au.lerDecisoes(''), {}, plan);
+  const falta = m.conciliacao.filter(x => !x.oficial); assert.strictEqual(falta.length, 1); assert.ok(/pendente de conferência na carga/.test(falta[0].motivo));
+  const txt = rel(cc, m, au.lerDecisoes('conferir-pessoa: Supervisora Beta')); assert.ok(txt.includes('| Supervisora Beta (sB) | ') || txt.includes('Supervisora Beta')); assert.ok(/\| Supervisora Beta \| 3 \| 2 \| 1 \|/.test(txt));
+});
+test('cadastro composto "A / B" é reconhecido pelas duas partes e o outro contrato continua separado', () => {
+  const r = au.analisar(col([C('t:1', 'Jorge Modelo / Berrini Modelo', { supervisores: ['sA'] }), C('t:2', 'Torre Sul Modelo', { supervisores: ['sA'] })]), au.lerDecisoes('separado: Jorge Modelo | Torre Sul Modelo\nseparado: Berrini Modelo | Torre Sul Modelo'));
+  assert.strictEqual(r.decisoesNaoEncontradas.length, 0); assert.ok(r.status.every(x => x.ids.length === 2)); assert.strictEqual(r.A.length + r.B.length, 0); assert.strictEqual(r.C.contratos.length, 1);
+});
+test('alias que não existe como cadastro é informativo, não erro', () => {
+  const { m, c, dec } = montar([C('p:1', 'Evo Modelo', { supervisores: [] })], 'igual: Evo Modelo = Ed Evo Corporate Modelo\nsupervisor-do-contrato: Evo Modelo | Ed Evo Corporate Modelo = Supervisor Alfa');
+  assert.strictEqual(m.aud.decisoesNaoEncontradas.length, 0); assert.strictEqual(m.avisos.length, 0); assert.deepStrictEqual(m.aliasesOpcionais, ['Ed Evo Corporate Modelo']);
+  const txt = rel(c, m, dec); assert.ok(txt.includes('alias opcional') && !txt.includes('Ed Evo Corporate Modelo: NÃO ACHEI'));
+});
