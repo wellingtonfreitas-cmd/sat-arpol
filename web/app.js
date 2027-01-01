@@ -3208,10 +3208,10 @@
           const r = await api('/api/admin/contratos-origem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ arquivos }) }); alert(`Planilha guardada no servidor (fora do repositório): ${r.contratos} contratos, ${r.kits} kits de ferramentas, ${r.tempos} tempos${r.decisoes ? ', decisões registradas' : ''}. Agora use a prévia.`); } catch (e) { alert(e.message); } inp.value = ''; };
       b.onclick = async () => { b.disabled = true; try { const r = await api('/api/admin/contratos-previa'); baixarArquivo('Previa-carga-contratos.md', r.md); } catch (e) { alert(e.message); } b.disabled = false; }; }
     const lista = sup ? d.contratos.filter(c => c.supervisor.toLowerCase() === sup.usuario.toLowerCase()) : [];
-    const cartoesPm = sup ? dePm(sup.usuario).map(c => `<button type="button" class="ct-card" data-pm="${esc(c.id)}"><b>${esc(c.nome)}</b><span>${c.ativos.length} ativos</span><span class="m">${esc(c.unidades.length)} unidade${c.unidades.length === 1 ? '' : 's'}/área${c.unidades.length === 1 ? '' : 's'}</span></button>`) : [];
+    const cartoesPm = sup ? dePm(sup.usuario).map(c => window.cartaoContrato(c, 'pmoc')) : [];
     setTimeout(() => preencherFotosContrato($('#ct-cards')), 0);
     $('#ct-cards').innerHTML = !sup ? '<div class="pn-sub">Escolha um supervisor ao lado.</div>'
-      : lista.map(c => `<button type="button" class="ct-card" data-ct="${esc(c.id)}"><span class="ct-foto" data-cf="${esc(c.id)}" data-v="${c.fotoV || 0}">${c.fotoV ? '' : '🖼️'}</span><b>${esc(c.nome)}</b><span>${esc(c.cliente || 'Cliente não informado')}</span><span class="m">${esc(c.local || '')}</span><span class="m">👷 ${c.tecnicos.length} técnico${c.tecnicos.length === 1 ? '' : 's'}</span></button>`).concat(cartoesPm).join('') || '<div class="pn-sub">Este supervisor ainda não tem contratos cadastrados.</div>';
+      : lista.map(c => window.cartaoContrato(c, 'team')).concat(cartoesPm).join('') || '<div class="pn-sub">Este supervisor ainda não tem contratos cadastrados.</div>';
   }
   // foto do contrato: busca com o login e guarda o endereço por versão (foto trocada = endereço novo)
   const ctFotos = new Map();

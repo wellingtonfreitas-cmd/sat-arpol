@@ -148,7 +148,9 @@ async function contratosHub(u) {
     if (visiveis && !todosDonos.some(d => visiveis.has(String(d.usuario).toLowerCase())) && !(coGravado && visiveis.has(String(coGravado.usuario).toLowerCase()))) continue;   // o coordenador gravado no contrato também enxerga
     const co = coGravado || (s ? team.coordenadorDe(gente, s.usuario) : null);
     out.push({ id: c.id, nome: c.nome, gestao: c.gestao || null, contato: c.contato, local: c.local, supervisor: s ? s.usuario : '', supervisorNome: s ? (s.nome || s.usuario) : '',
-      supervisores: todosDonos.map(d => d.usuario), coordenadorNome: co ? (co.nome || co.usuario) : '',
+      supervisores: todosDonos.map(d => d.usuario), supervisoresNomes: todosDonos.map(d => d.nome || d.usuario), coordenadorNome: co ? (co.nome || co.usuario) : '',
+      // para o cartão padrão do contrato (só leitura, vindo do cadastro): cliente e equipe alocada
+      cliente: c.cliente || '', tecnicos: (g.pessoas || []).map(p => ({ usuario: p.usuario || '', nome: p.nome || p.usuario || '' })), fotoV: 0,
       unidades: [...new Set([...(c.unidades || []), ...c.ativos.map(a => a.unidade).filter(Boolean)])], ativos: c.ativos });
   }
   await require('./pcs').anexar(u, out, c => 'p:' + c.id);   // PCs do contrato oficial (cadastro único de PCs)

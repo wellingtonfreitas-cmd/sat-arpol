@@ -2343,3 +2343,10 @@ html.tema-claro .tst-curso { background: #fff; }
 .tm-vazio-mini { color: var(--texto-2, #6b7280); font-size: .85rem; }
 .tm-pc-lin { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid rgba(128, 128, 128, .2); }
 .tm-pc-lin select { margin-left: auto; max-width: 190px; }
+
+/* Cartão padrão de contrato: mesma altura na fileira; PC e ativos/unidades discretos */
+.ct-cards { grid-auto-rows: 1fr; }
+.ct-card { align-content: start; min-height: 228px; }
+.ct-card .m, .ct-card > span:not(.ct-foto) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.25em; }
+.ct-card .ct-pc { font-size: 11.5px; opacity: .85; }
+.ct-card .ct-sec { font-size: 11.5px; border-top: 1px dashed #d5e1ef; padding-top: 4px; margin-top: 2px; }

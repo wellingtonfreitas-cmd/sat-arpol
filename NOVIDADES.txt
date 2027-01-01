@@ -1,3 +1,3 @@
-CTA V.325
+CTA V.326
 
-PCs ligadas ao contrato oficial (Supply, Team, CyberBot), carga de PCs e fusão de contratos repetidos
+Cartão de contrato padrão para todos (Team e PMOC): foto, cliente, endereço, supervisor, técnicos e PCs
