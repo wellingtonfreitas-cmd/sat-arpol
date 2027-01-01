@@ -3154,7 +3154,10 @@
       env.type = b.type = 'button'; env.id = 'ct-enviar'; b.id = 'ct-previa'; env.className = b.className = 'btn-hub'; env.textContent = '📤 Enviar planilha de contratos (4 CSV)'; b.textContent = '📋 Prévia da carga (sem gravar)';
       const gr = document.createElement('button'); gr.type = 'button'; gr.id = 'ct-gravar'; gr.className = 'btn-hub'; gr.textContent = '✅ Gravar carga aprovada';
       const au = document.createElement('button'), auArq = document.createElement('input'); au.type = 'button'; au.id = 'ct-auditoria'; au.className = 'btn-hub'; au.textContent = '🔎 Auditoria de duplicidades (só leitura)'; auArq.type = 'file'; auArq.accept = '.txt'; auArq.hidden = true;
-      barra.querySelector('.ct-admin-bt').append(env, b, gr, au, inp, auArq);
+      const bu = document.createElement('button'), buArq = document.createElement('input'); bu.type = 'button'; bu.id = 'ct-base-unica'; bu.className = 'btn-hub'; bu.textContent = '🧩 Prévia da base única (só leitura)'; buArq.type = 'file'; buArq.accept = '.txt'; buArq.hidden = true;
+      barra.querySelector('.ct-admin-bt').append(env, b, gr, au, bu, inp, auArq, buArq);
+      bu.onclick = () => buArq.click();
+      buArq.onchange = async () => { if (!buArq.files[0]) return; bu.disabled = true; try { const r = await api('/api/admin/base-unica-previa', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ decisoes: await buArq.files[0].text() }) }); baixarArquivo('Previa-base-unica.md', r.md); alert(`Prévia pronta (nada foi gravado): ${r.resumo.contratosOficiais} contratos oficiais, ${r.resumo.fusoes} fusões, ${r.resumo.pendencias} pendências, ${r.resumo.avisos} avisos. O arquivo foi baixado: não coloque no GitHub.`); } catch (e) { alert(e.message); } bu.disabled = false; buArq.value = ''; };
       // escolha o .txt com as suas decisões (iguais / separados / conferir); sem arquivo, a auditoria roda sem decisões. Nada é gravado e o relatório não fica no servidor.
       au.onclick = () => { if (confirm('Rodar a auditoria SEM gravar nada?\n\nOK = escolher o arquivo .txt com as suas decisões.\nCancelar = rodar sem decisões.')) auArq.click(); else rodarAuditoria(''); };
       auArq.onchange = async () => rodarAuditoria(auArq.files[0] ? await auArq.files[0].text() : '');

@@ -31,15 +31,28 @@ const inter = (a, b) => [...a].filter(x => b.has(x));
 //   separado-todos: Nome                     (TODOS os cadastros com esse nome, ou que contenham essas palavras, são contratos diferentes entre si, mesmo com nome e supervisor idênticos)
 //   separado-id: t:abc | p:cl-3              (separa por ID interno, para homônimos; os IDs aparecem no relatório)
 //   pessoa-igual: Nome ou login = Nome ou login
+//   supervisor-do-contrato: Contrato 1 | Contrato 2 = Supervisor   (Etapa 2: quem responde por contratos hoje sem supervisor)
+//   coordenador-do-contrato: Contrato = Coordenador              (exceção aprovada e visível; o normal é vir da hierarquia)
+//   superior: Pessoa = Superior imediato                         (Etapa 2: correção de hierarquia decidida)
+//   pessoa-destino: login antigo -> login oficial                (Etapa 2: redirecionar tudo para o login oficial; histórico fica)
+//   superior-vazio: Supervisor                                   (Etapa 2: técnicos alocados nos contratos dele e sem superior passam a tê-lo como superior, salvo cobertura)
+//   contagem-esperada: Supervisor = N                           (Etapa 2: a prévia confere quantos contratos ele terá na base única)
+//   conferir-pessoa: Pessoa                                      (Etapa 2: mostra antes e depois)
 //   esperado: Contrato | supervisor 1, supervisor 2 | coordenador   (confere o que está cadastrado; campo vazio não confere)
 function lerDecisoes(texto) {
-  const d = { iguais: [], separados: [], separadosTodos: [], separadosId: [], conferir: [], pessoasIguais: [], esperados: [], ignoradas: [] };
+  const d = { iguais: [], separados: [], separadosTodos: [], separadosId: [], conferir: [], supervisorDoContrato: [], coordenadorDoContrato: [], superiores: [], pessoaDestino: [], superiorVazio: [], conferirPessoa: [], contagemEsperada: [], pessoasIguais: [], esperados: [], ignoradas: [] };
   for (const bruta of String(texto || '').split(/\r?\n/)) {
     const l = limpo(bruta); if (!l || l.startsWith('#')) continue;
-    const m = /^(igual|separado-todos|separado-id|separado|conferir|pessoa-igual|esperado)\s*:\s*(.+)$/i.exec(l);
+    const m = /^(igual|separado-todos|separado-id|separado|conferir|pessoa-igual|esperado|supervisor-do-contrato|coordenador-do-contrato|superior|pessoa-destino|superior-vazio|conferir-pessoa|contagem-esperada)\s*:\s*(.+)$/i.exec(l);
     if (!m) { d.ignoradas.push(l); continue; }
     const tipo = m[1].toLowerCase(), r = m[2];
     if (tipo === 'igual') d.iguais.push(r.split('=').map(limpo).filter(Boolean));
+    else if (tipo === 'supervisor-do-contrato' || tipo === 'coordenador-do-contrato') { const [a, b] = r.split('='); (tipo === 'supervisor-do-contrato' ? d.supervisorDoContrato : d.coordenadorDoContrato).push({ contratos: (a || '').split('|').map(limpo).filter(Boolean), pessoa: limpo(b) }); }
+    else if (tipo === 'superior') { const [a, b] = r.split('='); d.superiores.push({ pessoa: limpo(a), superior: limpo(b) }); }
+    else if (tipo === 'pessoa-destino') { const [a, b] = r.split('->'); d.pessoaDestino.push({ de: limpo(a), para: limpo(b) }); }
+    else if (tipo === 'contagem-esperada') { const [a, b] = r.split('='); d.contagemEsperada.push({ pessoa: limpo(a), n: Number(limpo(b)) }); }
+    else if (tipo === 'superior-vazio') d.superiorVazio.push(limpo(r));
+    else if (tipo === 'conferir-pessoa') d.conferirPessoa.push(limpo(r));
     else if (tipo === 'separado-todos') d.separadosTodos.push(limpo(r));
     else if (tipo === 'separado-id') d.separadosId.push(r.split('|').map(limpo).filter(Boolean));
     else if (tipo === 'separado') d.separados.push(r.split('|').map(limpo).filter(Boolean));
@@ -71,14 +84,16 @@ async function coletar({ auth, pmoc, perfis, tt, fotos, team }) {
     const sups = team.donosDe(c);
     contratos.push({ id: 't:' + c.id, idInterno: c.id, modulo: 'CTA Team (Estrutura Operacional / CTA HUB › Contratos)', nome: c.nome, cliente: c.cliente || '', local: c.local || '',
       supervisores: sups, coordenador: c.coordenador || coordDe(sups[0]), coordenadorGravado: c.coordenador || '', coordenadorPelaHierarquia: sups[0] ? coordDe(sups[0]) : '',
-      equipe: [...new Set([...(c.tecnicos || []), ...(c.pessoas || []).map(p => p.usuario).filter(Boolean)])], qtdAtivos: 0, unidades: 0, documentos: 0, etiquetas: 0, foto: !!idxFotos['ct-' + c.id],
+      equipe: [...new Set([...(c.tecnicos || []), ...(c.pessoas || []).map(p => p.usuario).filter(Boolean)])],
+      alocacoes: [...(c.tecnicos || []).map(u => ({ usuario: u, papel: 'tecnico' })), ...(c.pessoas || []).map(p => ({ usuario: p.usuario || '', nome: p.nome, papel: p.papel || 'colaborador' }))], supervisoresAdicionais: c.supervisores || [], qtdAtivos: 0, unidades: 0, documentos: 0, etiquetas: 0, foto: !!idxFotos['ct-' + c.id],
       inativo: !!c.inativo, ...vinc('t:' + c.id), obs: c.obs || '' });
   }
   for (const c of clientes) {
     const g = c.gestao || {}, sups = [...new Set([g.supervisor, ...(g.supervisores || [])].filter(Boolean))];
     contratos.push({ id: 'p:' + c.id, idInterno: c.id, modulo: 'PMOC (cadastro com ativos)', nome: c.nome, cliente: '', local: c.local || '', supervisores: sups,
       coordenador: g.coordenador || (sups[0] ? coordDe(sups[0]) : ''), coordenadorGravado: g.coordenador || '', coordenadorPelaHierarquia: sups[0] ? coordDe(sups[0]) : '',
-      equipe: [...new Set([...(g.colaboradores || []), ...(g.equipe || [])].map(x => (typeof x === 'string' ? x : x && x.usuario)).filter(Boolean))],
+      equipe: [...new Set([...(g.colaboradores || []), ...(g.equipe || []), ...(g.pessoas || [])].map(x => (typeof x === 'string' ? x : x && x.usuario)).filter(Boolean))],
+      alocacoes: (g.pessoas || []).map(p => ({ usuario: p.usuario || '', nome: p.nome, papel: p.papel || 'colaborador' })), supervisoresAdicionais: [],
       qtdAtivos: (c.ativos || []).length, unidades: (c.unidades || []).length, documentos: docsPor.get(c.id) || 0, etiquetas: etqPor.get(c.id) || 0, foto: false,
       inativo: !!c.inativo, ...vinc('p:' + c.id), obs: '' });
   }
