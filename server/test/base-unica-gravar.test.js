@@ -7,6 +7,11 @@ const path = require('path');
 const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'cta-bug-'));
 process.env.SAT_DATA_DIR = DIR; process.env.SAT_SEGREDO = 'segredo-de-teste-com-mais-de-24-caracteres';
 delete process.env.SUPABASE_URL; delete process.env.SUPABASE_KEY;
+// O banco de produção (jsonb) devolve as chaves dos objetos em outra ordem (mais curtas primeiro, depois alfabética). Aqui os arquivos locais imitam isso,
+// porque foi exatamente essa diferença de ordem que fez a verificação final ver "mudanças" onde o conteúdo era igual.
+const ordemJsonb = v => Array.isArray(v) ? v.map(ordemJsonb) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0)).map(k => [k, ordemJsonb(v[k])])) : v;
+const escreve = fs.writeFileSync;
+fs.writeFileSync = (arq, dados, ...r) => { if (String(arq).startsWith(DIR) && String(arq).endsWith('.json')) { try { dados = JSON.stringify(ordemJsonb(JSON.parse(dados)), null, 1); } catch {} } return escreve(arq, dados, ...r); };
 const auth = require('../lib/auth'), pmoc = require('../lib/pmoc'), perfisLib = require('../lib/perfis'), thermal = require('../lib/thermalTwin'), fotosLib = require('../lib/fotos'), team = require('../lib/team');
 const cg = require('../lib/contratosGestao'), bug = require('../lib/baseUnicaGravar');
 const deps = { auth, pmoc, perfis: perfisLib, tt: thermal, fotos: fotosLib, team };
@@ -18,8 +23,8 @@ criar-contrato-planilha: Casa Planilha = Supervisor Alfa
 superior: Supervisor Xis = Coordenadora Aurora
 superior: Tecnico Solto = Supervisor Alfa
 contagem-esperada: Supervisor Alfa = 4
-contagem-esperada: Supervisora Beta = 1
-total-contratos-oficiais: 5
+contagem-esperada: Supervisora Beta = 2
+total-contratos-oficiais: 6
 `;
 const FOTO = 'data:image/png;base64,iVBORw0KGgo=';
 const PLANILHA = [{ contrato: 'Casa Planilha', supervisao: 'Supervisor Alfa', colaboradores: ['Tecnico Dois', '-'], cobertura: ['Pessoa Sem Login 07:00 às 16:00'], apoio: [] }];
@@ -34,7 +39,7 @@ test('preparo: usuários, Team, PMOC e Thermal fictícios', async () => {
   await perfisLib.team.alterar(d => { d.contratos = [
     { id: 'c1', nome: 'Casa Um Dup', supervisor: 'sA', tecnicos: ['t1'], pessoas: [] }, { id: 'c2', nome: 'Casa Sem Dono', supervisor: '', tecnicos: ['t2'], pessoas: [] },
     { id: 'c3', nome: 'Loja Gemea', supervisor: 'sA', tecnicos: [], pessoas: [{ nome: 'Fulano Sem Login', papel: 'cobertura', usuario: '' }, { nome: 'Nome Desatualizado Um', papel: 'colaborador', usuario: 't1' }] }, { id: 'c4', nome: 'Loja Gemea Anexo', supervisor: 'sA', tecnicos: [], pessoas: [] }]; });
-  await pmoc.alterarClientes(l => { l.push({ id: 'k1', nome: 'Casa Um Centro', ativos: [{ tag: 'A1' }], unidades: [], gestao: { supervisor: 'sA', pessoas: [{ nome: 'Nome Antigo Dois', papel: 'cobertura', usuario: 't2' }] } }); });
+  await pmoc.alterarClientes(l => { l.push({ id: 'k2', nome: 'Predio Dois', ativos: [], unidades: [], gestao: { supervisor: 'sB', pessoas: [{ nome: 'Nome Antigo Um', papel: 'colaborador', usuario: 't1' }, { nome: 'Pessoa Avulsa', papel: 'apoio', usuario: '' }] } }); l.push({ id: 'k1', nome: 'Casa Um Centro', ativos: [{ tag: 'A1' }], unidades: [], gestao: { supervisor: 'sA', pessoas: [{ nome: 'Nome Antigo Dois', papel: 'cobertura', usuario: 't2' }] } }); });
   await perfisLib.criarLoja('tt-chamados', () => ({ itens: [], seq: 0 })).alterar(d => { d.itens.push({ id: 'tc-1', contrato: 't:c1', tipo: 'calor' }); d.seq = 1; });
   await perfisLib.criarLoja('pmoc-docs', () => ({ docs: [], seq: 0 })).alterar(d => { d.docs.push({ id: 'd1', clienteId: 'k1' }); });
   await fotosLib.definir('ct-c1', FOTO);   // foto do contrato que será absorvido
@@ -52,7 +57,7 @@ test('conferência não grava nada e exige a linha do total', async () => {
 
 test('gravar exige a frase de confirmação e a conferência correta', async () => {
   await assert.rejects(bug.executar(deps, DEC, { gravar: true, confirmacao: 'sim', por: 'admin' }), /Confirmação ausente/);
-  await assert.rejects(bug.executar(deps, DEC.replace('total-contratos-oficiais: 5', 'total-contratos-oficiais: 9'), { gravar: true, confirmacao: bug.CONFIRMA_GRAVAR, por: 'admin' }), /conferência não passou/);
+  await assert.rejects(bug.executar(deps, DEC.replace('total-contratos-oficiais: 6', 'total-contratos-oficiais: 9'), { gravar: true, confirmacao: bug.CONFIRMA_GRAVAR, por: 'admin' }), /conferência não passou/);
 });
 
 let ANTES, PRIMEIRA;
@@ -63,7 +68,8 @@ test('gravação: base oficial, hierarquia, alocações, redirecionamento, hist�
   const t = await lerLoja('team', { contratos: [] }), pm = await lerLoja('pmoc-clientes', { clientes: [] }), pf = await lerLoja('perfis', { u: {} }), base = await lerLoja('base-unica', {});
   const c1 = t.contratos.find(c => c.id === 'c1'), c2 = t.contratos.find(c => c.id === 'c2'), nova = t.contratos.find(c => c.nome === 'Casa Planilha');
   assert.strictEqual(c1.absorvidoPor, 'p:k1'); assert.strictEqual(c1.inativo, true);                         // absorvido, nunca apagado
-  assert.strictEqual(pm.clientes[0].gestao.supervisor, 'sA'); assert.ok(pm.clientes[0].gestao.pessoas.some(p => p.usuario === 't1'));
+  const k1 = pm.clientes.find(c => c.id === 'k1'), k2 = pm.clientes.find(c => c.id === 'k2');
+  assert.strictEqual(k1.gestao.supervisor, 'sA'); assert.ok(k1.gestao.pessoas.some(p => p.usuario === 't1')); assert.ok(k2.gestao.pessoas.some(p => p.nome === 'Pessoa Avulsa' && p.usuario === ''));
   assert.strictEqual(c2.supervisor, 'sB'); assert.strictEqual(c2.coordenador, 'co1');
   assert.ok(nova && nova.supervisor === 'sA'); assert.deepStrictEqual(nova.tecnicos, ['t2']);
   assert.ok(nova.pessoas.some(p => p.nome === 'Pessoa Sem Login' && p.usuario === '' && p.papel === 'cobertura'));   // sem login: preservada; horário removido
@@ -71,7 +77,7 @@ test('gravação: base oficial, hierarquia, alocações, redirecionamento, hist�
   assert.ok(t.contratos.find(c => c.id === 'c3').pessoas.some(p => p.nome === 'Fulano Sem Login'));
   assert.strictEqual(pf.u.sx.superior, 'co1'); assert.strictEqual(pf.u.tsolto.superior, 'sA');
   assert.strictEqual((await lerLoja('tt-chamados', {})).itens[0].contrato, 'p:k1'); assert.strictEqual((await lerLoja('tt-chamados', {})).itens[0].contratoAnterior, 't:c1');
-  assert.strictEqual(base.redirecionamentos['t:c1'], 'p:k1'); assert.strictEqual(base.contratos.length, 5); assert.strictEqual(base.versao, 1);
+  assert.strictEqual(base.redirecionamentos['t:c1'], 'p:k1'); assert.strictEqual(base.contratos.length, 6); assert.strictEqual(base.versao, 1);
   assert.ok(base.historico.length > 5 && base.historico.every(h => h.quando && h.por === 'admin' && h.campo && 'antes' in h && 'depois' in h));
   assert.ok(base.copias.some(c => c.id === PRIMEIRA.copia));
   // caso do dado real: nome antigo digitado no contrato × nome do cadastro de usuários; a base guarda sempre o do cadastro, então a simulação depois de gravar volta zerada
@@ -140,4 +146,16 @@ test('foto: se o contrato oficial já tem foto própria, as duas ficam guardadas
 test('erro da verificação final lista a mudança pendente (entidade, ID, campo, antes → depois)', () => {
   const txt = bug.descreverPendentes([{ entidade: 'base-unica', id: 't:x', campo: 'equipe', antes: 'a:tecnico', depois: 'b:tecnico' }, ...Array.from({ length: 6 }, (_, i) => ({ entidade: 'contrato', id: 't:' + i, campo: 'supervisor', antes: '', depois: 'sA' }))]);
   assert.ok(txt.includes('base-unica t:x [equipe]: "a:tecnico" → "b:tecnico"')); assert.ok(txt.includes('+2'));
+});
+
+test('verificação mostra a diferença real: ordem dos logins, campo nome ou papel (sem despejar nomes)', () => {
+  const o = (equipe) => ({ id: 't:z', nome: 'Z', apelidos: [], membros: ['t:z'], supervisores: ['sA'], coordenador: 'co1', aloc: equipe.map(([usuario, nome, papel]) => ({ usuario, nome, papel })).concat([{ usuario: 'sA', nome: 'Supervisor Alfa', papel: 'supervisor' }]) });
+  const prep = eq => ({ m: { absorvido: new Map(), pessoas: new Map(), oficiais: [o(eq)] }, col: { nomeDe: l => ({ a: 'Nome Certo A', b: 'Nome Certo B' })[l] || l } });
+  const roda = (guardada, eq) => { const h = []; bug.montarMudancas(prep(eq), 'agora', 'admin', 'e').porLoja['base-unica']({ contratos: [{ id: 't:z', nome: 'Z', apelidos: [], membros: ['t:z'], supervisores: ['sA'], coordenador: 'co1', equipe: guardada }], redirecionamentos: {} }, h); return h; };
+  const G = [{ papel: 'tecnico', nome: 'Nome Certo A', usuario: 'a' }, { papel: 'tecnico', nome: 'Nome Certo B', usuario: 'b' }];   // chaves em outra ordem (jsonb): NÃO é diferença
+  assert.deepStrictEqual(roda(G, [['a', 'x', 'tecnico'], ['b', 'x', 'tecnico']]), []);
+  const nome = roda([{ ...G[0], nome: 'Nome Velho' }, G[1]], [['a', 'x', 'tecnico'], ['b', 'x', 'tecnico']]); assert.ok(/campo nome difere em 1 de 2/.test(nome[0].depois) && !nome[0].depois.includes('Nome Velho'));
+  const papel = roda([{ ...G[0], papel: 'apoio' }, G[1]], [['a', 'x', 'tecnico'], ['b', 'x', 'tecnico']]); assert.ok(/campo papel difere/.test(papel[0].depois));
+  const pessoas = roda([G[0]], [['a', 'x', 'tecnico'], ['b', 'x', 'tecnico']]); assert.ok(/pessoas: a,b/.test(pessoas[0].depois));
+  const ordem = roda([G[1], G[0]], [['a', 'x', 'tecnico'], ['b', 'x', 'tecnico']]); assert.ok(/ordem dos logins: b,a/.test(ordem[0].antes) && /ordem dos logins: a,b/.test(ordem[0].depois));
 });

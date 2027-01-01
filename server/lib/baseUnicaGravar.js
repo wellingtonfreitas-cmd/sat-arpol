@@ -10,7 +10,10 @@ const au = require('./auditoriaContratos');
 
 const K = s => String(s || '').toLowerCase();
 const clone = x => JSON.parse(JSON.stringify(x));
-const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// forma canônica: chaves dos objetos em ordem fixa (o banco jsonb devolve outra ordem que o arquivo local), para comparar CONTEÚDO e nunca a ordem das chaves
+const canon = v => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canon(v[k])])) : v;
+const txtCanon = v => JSON.stringify(canon(v));
+const igual = (a, b) => txtCanon(a) === txtCanon(b);
 const CONFIRMA_GRAVAR = 'GRAVAR BASE UNICA', CONFIRMA_RESTAURAR = 'RESTAURAR COPIA';
 
 // lojas que a gravação pode tocar (as mesmas que a cópia de segurança guarda)
@@ -52,7 +55,7 @@ function montarMudancas(prep, agora, por, execucao) {
   const redir = {}; for (const [de, para] of m.absorvido) redir[de] = para;
   const reg = (h, entidade, id, campo, antes, depois) => h.push({ quando: agora, por, execucao, entidade, id, campo, antes: antes ?? null, depois: depois ?? null });
   const troca = (h, entidade, id, obj, campo, novo) => { if (!igual(obj[campo] ?? (Array.isArray(novo) ? [] : ''), novo)) { reg(h, entidade, id, campo, obj[campo], novo); obj[campo] = novo; } };
-  const ord = l => [...l].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  const ord = l => [...l].map(canon).sort((a, b) => txtCanon(a).localeCompare(txtCanon(b)));
   const desejado = o => { const sups = o.supervisores, tec = [], pes = [], vis = new Set();
     for (const a of o.aloc) { if (a.papel === 'supervisor') continue; const k = (a.usuario ? K(a.usuario) : 'sem:' + K(a.nome)) + '|' + a.papel; if (vis.has(k)) continue; vis.add(k);
       if (a.papel === 'tecnico' && a.usuario) tec.push(a.usuario); else pes.push({ nome: a.nome || n(a.usuario), papel: a.papel === 'tecnico' ? 'colaborador' : a.papel, usuario: a.usuario || '' }); }
@@ -95,13 +98,21 @@ function montarMudancas(prep, agora, por, execucao) {
     const novos = m.oficiais.map(o => ({ id: o.id, nome: o.nome, apelidos: o.apelidos, membros: o.membros, supervisores: o.supervisores, coordenador: o.coordenador || '',
       equipe: ord(o.aloc.filter(a => a.papel !== 'supervisor').map(a => ({ usuario: a.usuario, nome: a.usuario ? n(a.usuario) : a.nome, papel: a.papel }))) })).sort((x, y) => x.id.localeCompare(y.id));
     const uniao = (x, y) => [...new Set([...(x || []), ...(y || [])])];   // apelidos e cadastros absorvidos nunca se perdem entre gravações
+    // diz o que de fato difere na equipe: ordem dos logins, nome, papel ou quantidade (sem despejar nomes)
+    const loginsDe = v => (v || []).map(e => e.usuario || '(sem login)');
+    const descEquipe = (a, b) => { const la = loginsDe(a), lb = loginsDe(b);
+      if (la.length !== lb.length || !igual([...la].sort(), [...lb].sort())) return ['pessoas: ' + la.join(',').slice(0, 150), 'pessoas: ' + lb.join(',').slice(0, 150)];
+      if (!igual(la, lb)) return ['ordem dos logins: ' + la.join(',').slice(0, 150), 'ordem dos logins: ' + lb.join(',').slice(0, 150)];
+      const por = (l, k) => (l || []).map(e => e[k]), dif = k => por(a, k).filter((v, i) => v !== por(b, k)[i]).length;
+      const partes = ['nome', 'papel', 'usuario'].filter(k => dif(k)).map(k => `campo ${k} difere em ${dif(k)} de ${la.length}`);
+      return partes.length ? ['(login e ordem iguais)', partes.join('; ')] : ['(iguais)', '(iguais)']; };
     const resumo = (campo, v) => campo === 'equipe' ? (v || []).map(e => `${e.usuario || '(sem login)'}:${e.papel}`).join(',').slice(0, 160) : Array.isArray(v) ? v.join(',').slice(0, 160) : String(v ?? '').slice(0, 160);
     const antes = new Map((d.contratos || []).map(y => [y.id, y]));
     for (const x of novos) { const ant = antes.get(x.id); if (ant) { x.apelidos = uniao(ant.apelidos, x.apelidos); x.membros = uniao(ant.membros, x.membros); } }
     const lista = [];
     for (const x of novos) { const ant = antes.get(x.id);
       if (!ant) { reg(h, 'base-unica', x.id, 'contrato oficial', null, `${x.supervisores.join(',')} / ${x.equipe.length} na equipe`); lista.push(x); continue; }
-      for (const campo of ['nome', 'apelidos', 'membros', 'supervisores', 'coordenador', 'equipe']) if (!igual(ant[campo], x[campo])) reg(h, 'base-unica', x.id, campo, resumo(campo, ant[campo]), resumo(campo, x[campo]));
+      for (const campo of ['nome', 'apelidos', 'membros', 'supervisores', 'coordenador', 'equipe']) if (!igual(ant[campo], x[campo])) { if (campo === 'equipe') { const [e1, e2] = descEquipe(ant.equipe, x.equipe); reg(h, 'base-unica', x.id, campo, e1, e2); } else reg(h, 'base-unica', x.id, campo, resumo(campo, ant[campo]), resumo(campo, x[campo])); }
       lista.push(x); }
     for (const [id, ant] of antes) if (!novos.some(x => x.id === id)) lista.push(ant);      // contrato que saiu da conferência não é apagado da base
     if (!igual(d.contratos || [], lista)) d.contratos = lista;
