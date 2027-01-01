@@ -714,11 +714,17 @@ const servidor = http.createServer(async (req, res) => {
               // novo cadastro com celular/e-mail: envia (ou prepara o link para enviar) os dados do primeiro acesso
               let envio = null;
               if (dados._boasVindas) { try { envio = await auth.mensageiro.boasVindas(dados._boasVindas); } catch (e) { console.warn('[CTA] boas-vindas:', e.message); } }
-              return enviar(res, 200, { usuarios: comOnline(lista), envio });
+              return enviar(res, 200, { usuarios: comOnline(lista), envio, login: dados._loginCriado || '' });
             } catch (e) { return enviar(res, 400, { erro: e.message }); }
           }
         }
+        // login sugerido (nome.sobrenome) para o cadastro novo; o administrador pode ajustar antes de salvar
+        if (rota === '/api/moderador/sugerir-login' && req.method === 'POST' && usuario.gerencia) {
+          const b = await lerJson(req, 2000), todos = await auth.todosLogins();
+          return enviar(res, 200, { login: auth.gerarLogin(String(b.nome || ''), todos) });
+        }
         if (usuario.papel !== 'admin') return enviar(res, 403, { erro: 'Somente o administrador pode fazer isso.' });
+        if (rota === '/api/moderador/usuarios-historico' && req.method === 'GET') return enviar(res, 200, { itens: (await auth.historicoCriacao()).slice(-500).reverse() });
         if (rota === '/api/moderador/projetos' && req.method === 'POST') {
           try { return enviar(res, 200, { ok: true, projeto: await projetos.salvar(await lerJson(req, 5000), usuario.usuario), persistente: projetos.persistente() }); }
           catch (e) { return enviar(res, 400, { erro: e.message }); }

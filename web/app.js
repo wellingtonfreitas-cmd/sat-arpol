@@ -1594,7 +1594,7 @@
   const RANK_NIVEL = { admin: 0, diretor: 1, gerente: 2, coordenador: 3, supervisor: 4 };
   const rankNivel = n => RANK_NIVEL[n] ?? 5;
   const podeMexer = u => souAdmin || rankNivel(meuNivel) < rankNivel(u.nivel);
-  const RX_LOGIN = /^\p{Lu}\p{Ll}+_\p{Lu}{1,3}$/u;
+  const RX_LOGIN = /^[a-z0-9]+(\.[a-z0-9]+)*$/;   // login novo: nome.sobrenome (minúsculas, números e ponto); quem já tem outro login continua entrando normalmente
   function opcoesNivel(atual) {
     return ORDEM_NIVEL.filter(n => souAdmin || rankNivel(meuNivel) < rankNivel(n)).map(n => `<option value="${n}" ${n === atual ? 'selected' : ''}>${esc(nomeNivel(n))}</option>`).join('');
   }
@@ -2205,14 +2205,21 @@
       $('#resumo-negativas').innerHTML = (r.negativas || []).map(l => `<div>${esc(l.texto.slice(0, 160))}…${l.comentario ? '<br><i>' + esc(l.comentario) + '</i>' : ''}</div>`).join('') || '<div>Nenhuma ainda.</div>';
     } catch (e) { msgMod(e.message, true); }
   }
+  // login sugerido (nome.sobrenome) enquanto digita o nome; se o administrador ajustar o login à mão, o sistema para de sobrescrever
+  { let tempo = 0; const nomeEl = $('#nu-nome'), loginEl = $('#nu-usuario'), dica = $('#nu-login-dica');
+    loginEl.addEventListener('input', () => { loginEl.dataset.manual = loginEl.value ? '1' : ''; });
+    nomeEl.addEventListener('input', () => { clearTimeout(tempo); tempo = setTimeout(async () => { if (loginEl.dataset.manual === '1') return; try { const r = await api('/api/moderador/sugerir-login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nome: nomeEl.value }) }); if (loginEl.dataset.manual !== '1') { loginEl.value = r.login || ''; dica.textContent = r.login ? `Login gerado: ${r.login}. Você pode ajustar antes de salvar.` : 'O login é gerado pelo nome completo (nome.sobrenome).'; } } catch {} }, 300); });
+    $('#form-novo-usuario').addEventListener('reset', () => { loginEl.dataset.manual = ''; dica.textContent = 'O login é gerado pelo nome completo (nome.sobrenome) e você pode ajustar antes de salvar.'; }); }
   $('#form-novo-usuario').addEventListener('submit', async e => {
     e.preventDefault();
     const novo = { usuario: $('#nu-usuario').value.trim(), nome: $('#nu-nome').value.trim() };
-    if (!RX_LOGIN.test(novo.usuario)) { msgMod('Login fora do padrão. Use Nome_L: nome com inicial maiúscula, sublinhado e a inicial do sobrenome (ex.: Wellington_A); em caso de repetição, até 3 letras (ex.: Nome_TS).', true); $('#nu-usuario').focus(); return; }
+    if (!novo.usuario && !novo.nome) { msgMod('Informe o nome completo: o login é gerado a partir dele.', true); $('#nu-nome').focus(); return; }
+    if (novo.usuario && (!RX_LOGIN.test(novo.usuario) || novo.usuario.length < 3)) { msgMod('Login inválido: use só letras minúsculas, números e ponto, sem espaço nem acento, sem ponto no começo, no fim ou repetido (ex.: maria.souza).', true); $('#nu-usuario').focus(); return; }
     const celular = $('#nu-celular').value.trim(), email = $('#nu-email').value.trim();
     if (celular && celularDigitos(celular).length < 12) { msgMod('Celular incompleto: use DDD + número, ex.: (11) 98765-4321.', true); $('#nu-celular').focus(); return; }
     const feito = await acaoUsuario({ acao: 'adicionar', ...novo, celular, email, nivel: $('#nu-papel').value, superior: $('#nu-superior').value, modulos: marcadosEm($('#nu-modulos')) }, `Usuário adicionado com a senha padrão ${SENHA_PADRAO}.`);
     if (feito) {
+      novo.usuario = feito.login || novo.usuario;   // login que o servidor realmente criou (gerado ou ajustado)
       if (novaFoto) { try { await salvarFoto(novo.usuario, novaFoto); desenharUsuarios(); } catch (er) { msgMod('Usuário criado, mas a foto não foi salva: ' + er.message, true); } }
       novaFoto = ''; mostrarNovaFoto();
       e.target.reset(); desenharChipsNovo(); preencherNovo();
@@ -5506,7 +5513,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     const q = semAcento(campo.value).trim();
     const chips = [...raiz.querySelectorAll('.tm-tecs .chip-mod')];
     let achou = 0;
-    for (const ch of chips) { const ok = !q || semAcento(ch.textContent).includes(q); ch.hidden = !ok; if (ok) achou++; }
+    for (const ch of chips) { const ok = !q || semAcento(ch.dataset.busca || ch.textContent).includes(q); ch.hidden = !ok; if (ok) achou++; }
     const marcados = chips.filter(ch => ch.querySelector('input').checked).length;
     raiz.querySelector('#tc-busca-x').hidden = !campo.value;
     raiz.querySelector('#tc-busca-vazio').hidden = !(q && !achou);
@@ -5535,14 +5542,14 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       <div class="campo-largo tm-busca-bloco" id="tc-sups">
         <div class="rotulo-acessos">Supervisor(es) do contrato (pode marcar mais de um)</div>
         <div class="tm-busca"><input id="tc-sup-busca" type="search" class="tm-busca-campo" placeholder="Buscar supervisor pelo nome..." autocomplete="off" aria-label="Buscar supervisor pelo nome"></div>
-        <div class="tm-sups-lista">${supsLista.map(p => `<label class="chip-mod ${donosAtuais.some(x => tmK(x) === tmK(p.usuario)) ? 'marcado' : ''}" data-busca="${esc(semAcento(p.nome))}"><input type="checkbox" value="${esc(p.usuario)}" ${donosAtuais.some(x => tmK(x) === tmK(p.usuario)) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('')}</div>
+        <div class="tm-sups-lista">${supsLista.map(p => `<label class="chip-mod ${donosAtuais.some(x => tmK(x) === tmK(p.usuario)) ? 'marcado' : ''}" data-busca="${esc(semAcento(p.nome + ' ' + p.usuario))}"><input type="checkbox" value="${esc(p.usuario)}" ${donosAtuais.some(x => tmK(x) === tmK(p.usuario)) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('')}</div>
       </div>
       <div class="campo-largo tm-busca-bloco">
         <div class="rotulo-acessos">Equipe alocada (líderes, técnicos, mecânicos, 1/2 oficiais, assistentes, auxiliares)</div>
         ${tecs.length ? `<div class="tm-busca"><input id="tc-busca" type="search" class="tm-busca-campo" placeholder="Buscar pessoa pelo nome..." autocomplete="off" aria-label="Buscar pessoa pelo nome"><button type="button" id="tc-busca-x" class="tm-busca-x" aria-label="Limpar busca" hidden>✕</button></div>
         <div id="tc-busca-info" class="tm-busca-info" aria-live="polite"></div>` : ''}
       </div>
-      <div class="campo-largo tm-tecs">${tecs.length ? tecs.map(p => `<label class="chip-mod ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'marcado' : ''}"><input type="checkbox" value="${esc(p.usuario)}" ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('') : '<span class="tm-nada">Nenhum técnico na sua equipe ainda.</span>'}<div id="tc-busca-vazio" class="tm-nada" hidden>Nenhuma pessoa encontrada para essa busca.</div></div>
+      <div class="campo-largo tm-tecs">${tecs.length ? tecs.map(p => `<label class="chip-mod ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'marcado' : ''}" data-busca="${esc(semAcento(p.nome + ' ' + p.usuario))}"><input type="checkbox" value="${esc(p.usuario)}" ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('') : '<span class="tm-nada">Nenhum técnico na sua equipe ainda.</span>'}<div id="tc-busca-vazio" class="tm-nada" hidden>Nenhuma pessoa encontrada para essa busca.</div></div>
       <textarea id="tc-obs" class="campo-largo" rows="2" maxlength="400" placeholder="Observações (opcional)">${esc(c.obs || '')}</textarea></div>`;
     await dialogo({ titulo: id ? '✏️ Editar contrato' : '📄 Novo contrato', extra, ctaUi: true, botoes: [['nao', 'Cancelar'], ['sim', 'Salvar', 'primario']],
       aoAbrir: () => { const bs = $('#dlg-extra #tc-sup-busca'); bs.addEventListener('input', () => { const t = semAcento(bs.value).trim(); $('#dlg-extra').querySelectorAll('.tm-sups-lista .chip-mod').forEach(l => { l.hidden = !!t && !l.dataset.busca.includes(t); }); }); bs.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });

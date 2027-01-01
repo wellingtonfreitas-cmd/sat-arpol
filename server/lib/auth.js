@@ -47,6 +47,7 @@ function lerToken(token) {
 // ---------------- usuários: banco (Supabase) ou arquivo local ----------------
 const db = require('./db');
 const perfis = require('./perfis');
+const historicoUsuarios = perfis.criarLoja('usuarios-historico', () => ({ itens: [] }));
 const mensageiro = require('./mensageiro');
 let cache = { quando: 0, lista: null };
 
@@ -138,7 +139,34 @@ const RANK = { admin: 0, diretor: 1, gerente: 2, coordenador: 3, supervisor: 4 }
 const rank = n => RANK[n] ?? 5; // campo (técnico, mecânico…) e cliente
 const acimaDe = (meu, alvo) => meu === 'admin' || rank(meu) < rank(alvo);
 // Login no padrão "Nome_L": nome com inicial maiúscula + _ + inicial do sobrenome (ex.: Wellington_A); em caso de repetição, até 3 letras (ex.: Nome_TS)
-const RX_LOGIN = /^\p{Lu}\p{Ll}+_\p{Lu}{1,3}$/u;
+const RX_LOGIN = /^\p{Lu}\p{Ll}+_\p{Lu}{1,3}$/u;   // padrão ANTIGO: continua valendo para quem já está cadastrado (nunca se renomeia ninguém)
+// Padrão NOVO (usuários novos): nome.sobrenome, minúsculas, sem acento e sem espaço. Login é só para entrar e aparecer na tela; o vínculo interno é o ID fixo da pessoa.
+const RX_LOGIN_NOVO = /^[a-z0-9]+(\.[a-z0-9]+)*$/;
+const PARTICULAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
+const semAcentoLogin = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function erroLoginNovo(l) {
+  l = String(l || '');
+  if (!l) return 'Informe o login.';
+  if (l.length < 3 || l.length > 40) return 'O login precisa ter entre 3 e 40 caracteres.';
+  if (/\s/.test(l)) return 'O login não pode ter espaço.';
+  if (/[^\x00-\x7f]/.test(l)) return 'O login não pode ter acento.';
+  if (l !== l.toLowerCase()) return 'O login só pode ter letras minúsculas.';
+  if (/^\.|\.$/.test(l)) return 'O login não pode começar nem terminar com ponto.';
+  if (/\.\./.test(l)) return 'O login não pode ter dois pontos seguidos.';
+  if (!RX_LOGIN_NOVO.test(l)) return 'O login só pode ter letras minúsculas, números e ponto.';
+  return '';
+}
+// "Maria Clara de Souza" → maria.souza; "João Pedro Almeida Santos" → joao.santos. Colisão (sem diferenciar maiúsculas): maria.souza2, maria.souza3…
+// "existentes" deve trazer TODOS os logins já usados, inclusive de desativados e excluídos: login de quem saiu nunca é reaproveitado sozinho.
+function gerarLogin(nomeCompleto, existentes = []) {
+  const usados = new Set([...existentes].map(x => String(x).toLowerCase()));
+  const partes = semAcentoLogin(nomeCompleto).replace(/[^a-z\s-]/g, '').split(/[\s-]+/).filter(Boolean).filter(x => !PARTICULAS.has(x));
+  if (!partes.length) return '';
+  const base = partes.length > 1 ? `${partes[0]}.${partes[partes.length - 1]}` : partes[0];
+  if (!usados.has(base)) return base;
+  for (let n = 2; n < 1000; n++) if (!usados.has(base + n)) return base + n;
+  return '';
+}
 
 // Confere o token, se a conta continua ativa e se a sessão não foi encerrada (troca/restauração de senha, bloqueio)
 async function usuarioPorLogin(login, sessao) {
@@ -253,7 +281,7 @@ async function trocarPropriaSenha(usuario, nova, atual) {
 
 // Ações sobre as contas. Administrador: tudo. Gerente e coordenador: cadastros, exclusão, restauração de senha
 // e níveis abaixo de administrador; não mexem em contas de administrador.
-async function gerenciar(dados, quem) {
+async function gerenciar(dados, quem, opcoes = {}) {   // opcoes: só chamadas internas do servidor (nunca vem da tela)
   const { acao, usuario, senha, nome, modulos } = dados || {};
   const quemObj = typeof quem === 'string' ? { usuario: quem, nivel: 'admin' } : quem;
   const souAdmin = quemObj.nivel === 'admin';
@@ -278,21 +306,27 @@ async function gerenciar(dados, quem) {
   let u, mudarPerfil = null, encerrarSessao = false;
   switch (acao) {
     case 'adicionar': {
-      if (!usuario || !RX_LOGIN.test(String(usuario).trim())) throw new Error('Login fora do padrão. Use Nome_L: nome com inicial maiúscula, sublinhado e a inicial do sobrenome (ex.: Wellington_A); em caso de repetição, até 3 letras (ex.: Nome_TS).');
-      if (alvo) {
-        const pa = await perfis.perfil(alvo.usuario);
-        if (!pa.excluido) throw new Error('Esse usuário já existe.');
+      // sem login informado, o sistema gera nome.sobrenome a partir do nome completo; login manual segue a regra nova (só o sistema interno da carga antiga usa o padrão Nome_L)
+      const loginManual = String(usuario || '').trim(), loginFinal = loginManual || gerarLogin(nome, lista.map(x => x.usuario));
+      if (!loginFinal) throw new Error('Informe o nome completo para gerar o login.');
+      if (opcoes.loginLegado === true) { if (!RX_LOGIN.test(loginFinal)) throw new Error('Login fora do padrão antigo Nome_L.'); }
+      else { const e = erroLoginNovo(loginFinal); if (e) throw new Error(e); }
+      const alvoFinal = acharUsuario(lista, loginFinal);
+      if (alvoFinal) {
+        const pa = await perfis.perfil(alvoFinal.usuario);
+        if (!pa.excluido) throw new Error(alvoFinal.ativo ? 'Esse usuário já existe.' : 'Esse login pertence a um usuário desativado. Reative esse usuário ou escolha outro login.');
       }
+      dados._loginCriado = loginFinal;
       const senhaIni = senha ? String(senha) : SENHA_PADRAO; // sem senha informada: senha padrão (troca obrigatória no 1º acesso)
       validarSenha(senhaIni);
       const nivel = validarNivel(nivelPedido);
       // sem chefe informado, quem cadastrou (gerente, coordenador ou supervisor) vira o chefe imediato
       const sup = superiorOk(dados.superior) || (souAdmin ? '' : quemObj.usuario);
       const cel = mensageiro.normalizarCelular(dados.celular), mail = mensageiro.normalizarEmail(dados.email);
-      u = { usuario: usuario.trim(), nome: String(nome || usuario).trim().slice(0, 60), senha: hashSenha(senhaIni), papel: nivel === 'admin' ? 'admin' : 'tecnico', ativo: true, trocar_senha: true, modulos: manterIA(limparModulos(modulos), [], souAdmin) };
-      mudarPerfil = p => { for (const k of Object.keys(p)) delete p[k]; p.nivel = nivel; if (sup) p.superior = sup; p.criadoPor = quemObj.usuario; p.criadoEm = new Date().toISOString(); if (cel) p.celular = cel; if (mail) p.email = mail; };
+      u = { usuario: loginFinal, nome: String(nome || loginFinal).trim().slice(0, 60), senha: hashSenha(senhaIni), papel: nivel === 'admin' ? 'admin' : 'tecnico', ativo: true, trocar_senha: true, modulos: manterIA(limparModulos(modulos), [], souAdmin) };
+      mudarPerfil = p => { for (const k of Object.keys(p)) delete p[k]; p.id = crypto.randomUUID(); p.nivel = nivel; if (sup) p.superior = sup; p.criadoPor = quemObj.usuario; p.criadoEm = new Date().toISOString(); if (cel) p.celular = cel; if (mail) p.email = mail; };
       // dados do primeiro acesso, para enviar por WhatsApp / e-mail depois de salvar
-      dados._boasVindas = (cel || mail) ? { usuario: u.usuario, nome: u.nome, celular: cel, email: mail, senha: senhaIni, senhaPadrao: SENHA_PADRAO } : null;
+      dados._boasVindas = (cel || mail) ? { usuario: loginFinal, nome: u.nome, celular: cel, email: mail, senha: senhaIni, senhaPadrao: SENHA_PADRAO } : null;
       // login reaproveitado de um cadastro excluído: a foto antiga não volta no cadastro novo
       try { const fotos = require('./fotos'); if ((await fotos.indice())[u.usuario.toLowerCase().replace(/[^a-z0-9_.-]/g, '')]) await fotos.definir(u.usuario, ''); } catch (e) { console.warn('[CTA] foto antiga do login não foi limpa:', e.message); }
       break;
@@ -393,6 +427,7 @@ async function gerenciar(dados, quem) {
   }
   await salvarUsuario(u);
   if (mudarPerfil || encerrarSessao) await perfis.mudarPerfil(u.usuario, p => { if (mudarPerfil) mudarPerfil(p); if (encerrarSessao) p.sessao = (p.sessao || 0) + 1; });
+  if (acao === 'adicionar') await historicoUsuarios.alterar(h => { h.itens.push({ quando: new Date().toISOString(), por: quemObj.usuario, nome: u.nome, login: u.usuario, nivel: nivelPedido, loginGerado: !String(usuario || '').trim() }); });   // nunca guarda senha
   return listarPublico();
 }
 // Acrescenta módulos à conta (nunca tira). Usado quando o moderador libera um curso para a pessoa.
@@ -407,11 +442,17 @@ async function acrescentarModulos(login, chaves) {
   await salvarUsuario(u);
   return true;
 }
+// ID interno fixo por pessoa: usuários novos já nascem com ele; esta função dá um ID (uma vez, sem mudar depois) a quem ainda não tem. Login nunca é renomeado.
+async function garantirIds() {
+  let n = 0;
+  for (const u of await usuarios()) { const p = await perfis.perfil(u.usuario); if (!p.id) { await perfis.mudarPerfil(u.usuario, q => { if (!q.id) q.id = crypto.randomUUID(); }); n++; } }
+  return n;
+}
 async function listarPublico() {
   const pf = await perfis.todosPerfis();
   return (await usuarios()).map(({ senha, ...u }) => {
     const p = pf[u.usuario.toLowerCase()] || {};
-    return { ...u, papel: u.papel || 'tecnico', nivel: perfis.nivelDe(u, p), superior: p.superior || '', celular: p.celular || '', email: p.email || '', bloqueado: !!p.bloqueado, bloqueadoEm: p.bloqueadoEm || null, bloqueadoPor: p.bloqueadoPor || '',
+    return { ...u, id: p.id || '', papel: u.papel || 'tecnico', nivel: perfis.nivelDe(u, p), superior: p.superior || '', celular: p.celular || '', email: p.email || '', bloqueado: !!p.bloqueado, bloqueadoEm: p.bloqueadoEm || null, bloqueadoPor: p.bloqueadoPor || '',
       desativadoPor: p.desativadoPor || '', desativadoEm: p.desativadoEm || null, justificativa: p.justificativa || '',
       tentativas: p.tentativas || 0, pedido: p.pedido || null, excluido: !!p.excluido, modulos: modulosDe(u),
       // já fez o primeiro acesso: registrado no login (V.80) ou, para contas antigas, já trocou a senha inicial
@@ -427,4 +468,4 @@ function leituraHub(u) {
   if (['admin', 'diretor', 'gerente', 'coordenador', 'supervisor'].includes(u.nivel)) return false;
   return !(Array.isArray(u.modulos) && u.modulos.includes('hub-editar'));
 }
-module.exports = { acrescentarModulos, podeIA, PARTES_IA, abasTeam, ABAS_TEAM, mensageiro, leituraHub, registrarAcesso, SENHA_PADRAO, GERENCIA, RX_LOGIN, rank, usuarioPorLogin, pedirRestauracao, senhaDeAdmin, podeHub, podeAbaHub, todosProjetosImpl, podeProjetoImpl, podeAbrir, definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };
+module.exports = { todosLogins: async () => (await usuarios()).map(x => x.usuario), gerarLogin, erroLoginNovo, RX_LOGIN_NOVO, historicoCriacao: async () => (await historicoUsuarios.ler()).itens, garantirIds, acrescentarModulos, podeIA, PARTES_IA, abasTeam, ABAS_TEAM, mensageiro, leituraHub, registrarAcesso, SENHA_PADRAO, GERENCIA, RX_LOGIN, rank, usuarioPorLogin, pedirRestauracao, senhaDeAdmin, podeHub, podeAbaHub, todosProjetosImpl, podeProjetoImpl, podeAbrir, definirNome, trocarPropriaSenha, gerenciar, listarPublico, lerUsuarios, salvarUsuarios, hashSenha, criarToken, lerToken, login, usuarioDaRequisicao, migrarParaBanco };

@@ -7,8 +7,8 @@
   <title>CTA</title>
   <link rel="icon" href="assets/cta-icone.png">
   <link rel="apple-touch-icon" href="assets/cta-icone.png">
-  <link rel="stylesheet" href="style.css?v=323">
-  <link rel="stylesheet" href="cta-ui.css?v=323">
+  <link rel="stylesheet" href="style.css?v=324">
+  <link rel="stylesheet" href="cta-ui.css?v=324">
   <script>try{if(localStorage.getItem('cta_tema')!=='escuro')document.documentElement.classList.add('tema-claro')}catch(e){document.documentElement.classList.add('tema-claro')}</script>
 </head>
 <body class="iniciando">
@@ -786,8 +786,9 @@
             </div>
             <div class="nu-campos">
               <fieldset class="nu-sec"><legend><span>1</span> Identificação</legend>
-                <label>Login <input id="nu-usuario" placeholder="Nome_L (ex.: Wellington_A)" title="Nome com inicial maiúscula, sublinhado e a inicial do sobrenome. Ex.: Wellington_A" autocapitalize="off" required></label>
-                <label>Nome completo <input id="nu-nome" placeholder="Ex.: Wellington Alves"></label>
+                <label>Nome completo <input id="nu-nome" placeholder="Ex.: Maria Clara de Souza" autocomplete="off"></label>
+                <label>Login <input id="nu-usuario" placeholder="nome.sobrenome (gerado pelo nome)" title="Só letras minúsculas, números e ponto. Ex.: maria.souza" autocapitalize="off" autocomplete="off"></label>
+                <small id="nu-login-dica" class="nu-foto-dica">O login é gerado pelo nome completo (nome.sobrenome) e você pode ajustar antes de salvar.</small>
               </fieldset>
               <fieldset class="nu-sec"><legend><span>2</span> Função na hierarquia</legend>
                 <label>Nível de acesso <select id="nu-papel" title="Nível de acesso"><option value="tecnico">Técnico</option><option value="supervisor">Supervisor</option><option value="coordenador">Coordenador</option><option value="gerente">Gerente</option><option value="diretor">Diretor</option><option value="admin">CTA Administrador (acesso especial)</option></select></label>
@@ -894,10 +895,10 @@
     </div>
   </div>
 
-  <script src="versao.js?v=323"></script>
+  <script src="versao.js?v=324"></script>
   <script src="loja.js"></script>
   <script src="config.js"></script>
   <script src="qr.js"></script>
-  <script src="app.js?v=323"></script>
+  <script src="app.js?v=324"></script>
 </body>
 </html>

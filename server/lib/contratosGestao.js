@@ -303,7 +303,7 @@ async function carga({ auth, pmoc, perfis, quem, origem, decisoes = {} }) {
   const existentes = new Set(usuarios.map(x => String(x.usuario).toLowerCase()));
   for (const nivel of ['coordenador', 'supervisor', 'tecnico']) for (const u of prev.usuarios.criar.filter(x => x.nivel === nivel)) {
     if (existentes.has(u.login.toLowerCase())) { res.jaExistiam.push(u.login); continue; }   // nunca sobrescreve
-    try { await auth.gerenciar({ acao: 'adicionar', usuario: u.login, nome: u.nome, nivel, superior: nivel === 'coordenador' ? '' : chefeDe(u, nivel) }, quem); existentes.add(u.login.toLowerCase()); res.criados.usuarios.push(u.login); }
+    try { await auth.gerenciar({ acao: 'adicionar', usuario: u.login, nome: u.nome, nivel, superior: nivel === 'coordenador' ? '' : chefeDe(u, nivel) }, quem, { loginLegado: true }); existentes.add(u.login.toLowerCase()); res.criados.usuarios.push(u.login); }
     catch (e) { res.falhas.push({ usuario: u.login, nome: u.nome, erro: e.message }); }
   }
   const okLogin = nome => { const l = loginDe(nome); return l && existentes.has(l.toLowerCase()) ? l : ''; };
