@@ -1007,9 +1007,33 @@ const servidor = http.createServer(async (req, res) => {
         if (!auth.podeAbrir(usuario, 'supply')) return enviar(res, 403, { erro: 'O CTA Supply não está liberado no seu cadastro.' });
         const est = require('./lib/estoque');
         try {
-          if (req.method === 'GET') return enviar(res, 200, await est.ler(url.searchParams.get('desde')));
-          if (req.method === 'POST') { const d = await lerJson(req, 8 * 1024 * 1024); return enviar(res, 200, rota === '/api/estoque' ? await est.gravar(d) : await est.apagar(d)); }
-        } catch (e) { return enviar(res, 400, { erro: e.message }); }
+          if (req.method === 'GET') return enviar(res, 200, await est.ler(url.searchParams.get('desde'), usuario));
+          if (req.method === 'POST') { const d = await lerJson(req, 8 * 1024 * 1024); return enviar(res, 200, rota === '/api/estoque' ? await est.gravar(d, usuario) : await est.apagar(d, usuario)); }
+        } catch (e) { return enviar(res, e.codigo || 400, { erro: e.message }); }
+      }
+      // PCs ligadas ao contrato oficial (base única). Leitura: quem tem o CTA Supply, o CTA Team ou é administrador. Escrita: conferida no servidor (supervisor/coordenador do contrato ou administrador).
+      if (rota.startsWith('/api/pcs')) {
+        const pcsLib = require('./lib/pcs');
+        if (!(auth.podeAbrir(usuario, 'supply') || usuario.nivel === 'admin' || (auth.abasTeam(usuario) || []).length)) return enviar(res, 403, { erro: 'Você não tem acesso às PCs.' });
+        try {
+          if (rota === '/api/pcs' && req.method === 'GET') return enviar(res, 200, await pcsLib.listar(usuario));
+          if (req.method === 'POST') {
+            const b = await lerJson(req, 20000);
+            if (rota === '/api/pcs/criar') return enviar(res, 200, await pcsLib.criar(b, usuario, { origem: 'manual' }));
+            if (rota === '/api/pcs/vincular') return enviar(res, 200, await pcsLib.vincular(b.pc, String(b.contrato || ''), usuario));
+            if (rota === '/api/pcs/desvincular') return enviar(res, 200, await pcsLib.desvincular(b.pc, String(b.contrato || ''), usuario));
+            if (rota === '/api/pcs/editar') return enviar(res, 200, await pcsLib.editar(b.pc, { status: b.status, descricao: b.descricao }, usuario));
+            if (rota === '/api/pcs/numero') return enviar(res, 200, await pcsLib.alterarNumero(b.pc, b.numero, b.motivo, usuario));
+            if (rota === '/api/pcs/dupla') return enviar(res, 200, await pcsLib.confirmarDupla(b.pc, b.contratos, b.motivo, usuario));
+          }
+        } catch (e) { return enviar(res, e.codigo || 400, { erro: e.message }); }
+      }
+      // Carga das PCs + fusão de contratos duplicados (somente CTA Administrador). "gravar" só vale com a frase de confirmação e depois de a conferência passar; a prévia não grava nada.
+      if (rota === '/api/admin/pcs-carga' && req.method === 'POST') {
+        if (usuario.nivel !== 'admin') return enviar(res, 403, { erro: 'Somente o CTA Administrador carrega PCs e funde contratos.' });
+        const b = await lerJson(req, 400000), cargaLib = require('./lib/pcsCarga');
+        try { return enviar(res, 200, await cargaLib.executar({ auth, pmoc, perfis, tt: thermal, fotos: fotosLib, team }, { planilha: String(b.planilha || ''), equivalencias: String(b.equivalencias || ''), fusao: b.fusao && typeof b.fusao === 'object' ? { termo: String(b.fusao.termo || ''), ids: Array.isArray(b.fusao.ids) ? b.fusao.ids.map(String) : [], destino: String(b.fusao.destino || ''), coordenador: String(b.fusao.coordenador || '') } : null, totalEsperado: Number(b.totalEsperado) || 0 },
+          { gravar: b.gravar === true, confirmacao: String(b.confirmacao || ''), por: usuario.usuario })); } catch (e) { return enviar(res, 400, { erro: e.message }); }
       }
       // Estoque HVAC: leitura de nota fiscal / print / texto. Mesmo contrato da função do Netlify do app original:
       // GET = diagnóstico; POST = repassa o pedido montado pelo app à API da Anthropic e devolve em streaming.

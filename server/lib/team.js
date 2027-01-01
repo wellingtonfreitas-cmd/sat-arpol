@@ -3,6 +3,7 @@
 const auth = require('./auth');
 const perfis = require('./perfis');
 const fotos = require('./fotos');
+const pcsLib = require('./pcs');
 
 const ABAS = { admin: ['diretoria', 'gerencia', 'coordenacao', 'supervisao'], diretor: ['diretoria', 'gerencia', 'coordenacao', 'supervisao'], gerente: ['gerencia'], coordenador: ['coordenacao'], supervisor: ['supervisao'] };
 const k = s => String(s || '').toLowerCase();
@@ -41,6 +42,8 @@ async function visao(usuario) {
   const visiveis = admin ? lista : lista.filter(p => k(p.usuario) === k(usuario.usuario) || abaixo.has(k(p.usuario)));
   const vis = new Set(visiveis.map(p => k(p.usuario)));
   const contratos = ((await perfis.team.ler()).contratos || []).filter(c => !c.absorvidoPor);   // contrato absorvido pela base única não aparece (fica guardado, com o vínculo para o oficial)
+  const doUsuario = contratos.filter(c => admin || donosDe(c).some(x => vis.has(k(x))) || k(c.coordenador) === k(usuario.usuario) || (c.tecnicos || []).some(t => k(t) === k(usuario.usuario)));
+  const comPcs = (await pcsLib.anexar(usuario, doUsuario.map(c => ({ ...c })), c => 't:' + c.id));   // PCs vêm do cadastro de PCs (nunca copiadas para o contrato)
   return {
     eu: { usuario: usuario.usuario, nome: usuario.nome, nivel: usuario.nivel },
     abas: ABAS[usuario.nivel] || [],
@@ -48,7 +51,7 @@ async function visao(usuario) {
     campo: perfis.CAMPO,
     niveis: perfis.ROTULO,
     pessoas: visiveis,
-    contratos: contratos.filter(c => admin || donosDe(c).some(x => vis.has(k(x))) || k(c.coordenador) === k(usuario.usuario) || (c.tecnicos || []).some(t => k(t) === k(usuario.usuario))),
+    contratos: comPcs,
   };
 }
 
@@ -96,6 +99,7 @@ async function contratosHub(usuario) {
     pessoas: (c.pessoas || []).map(p => pessoaDoCadastro(todos, p)),
     supervisoresNomes: donosDe(c).map(u => nome.get(k(u)) || u),
     tecnicos: (c.tecnicos || []).map(t => ({ usuario: t, nome: nome.get(k(t)) || t })), atualizadoPor: nome.get(k(c.atualizadoPor)) || c.atualizadoPor || '', atualizadoEm: c.atualizadoEm || '', fotoV: idx['ct-' + c.id] || 0, podeEditar: podeEd(c) }));
+  await pcsLib.anexar(usuario, contratos, c => 't:' + c.id);
   const supervisores = sups.map(p => ({ usuario: p.usuario, nome: p.nome, celular: p.celular, qtd: contratos.filter(c => k(c.supervisor) === k(p.usuario)).length }))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   return { supervisores, contratos };

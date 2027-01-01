@@ -2338,3 +2338,8 @@ html.tema-claro .tst-curso { background: #fff; }
 .tm-grade { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
 
 .ct-quadro { grid-template-columns: minmax(0, 460px); } .ct-foto.grande { height: min(32vh, 280px); }
+
+/* PCs no cartão e na edição do contrato */
+.tm-vazio-mini { color: var(--texto-2, #6b7280); font-size: .85rem; }
+.tm-pc-lin { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid rgba(128, 128, 128, .2); }
+.tm-pc-lin select { margin-left: auto; max-width: 190px; }

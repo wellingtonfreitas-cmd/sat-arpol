@@ -160,7 +160,7 @@
 
     var pcs = {};
     L.forEach(function (m) { if (m.tipo === 'consumo' && m.origem && m.origem.indexOf('P:') === 0) pcs[m.origem] = (pcs[m.origem] || 0) + valor(m); });
-    var listaPC = Object.keys(pcs).map(function (k) { var p = S.pcs[k.slice(2)]; return { rotulo: nomeLocal(k), valor: pcs[k], sub: p ? (p.cliente || p.descricao || '') : '' }; }).sort(porValor).slice(0, 10);
+    var listaPC = Object.keys(pcs).map(function (k) { var p = S.pcs[k.slice(2)]; return { rotulo: nomeLocal(k), valor: pcs[k], sub: p ? (contratoTxt(p) || p.cliente || p.descricao || '') : '' }; }).sort(porValor).slice(0, 10);
 
     var it = {};
     L.forEach(function (m) { if (m.tipo !== 'consumo') return; var x = it[m.item_id] || (it[m.item_id] = { v: 0, q: 0 }); x.v += valor(m); x.q += num(m.quantidade); });

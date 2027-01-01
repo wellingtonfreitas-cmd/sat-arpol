@@ -151,6 +151,7 @@ async function contratosHub(u) {
       supervisores: todosDonos.map(d => d.usuario), coordenadorNome: co ? (co.nome || co.usuario) : '',
       unidades: [...new Set([...(c.unidades || []), ...c.ativos.map(a => a.unidade).filter(Boolean)])], ativos: c.ativos });
   }
+  await require('./pcs').anexar(u, out, c => 'p:' + c.id);   // PCs do contrato oficial (cadastro único de PCs)
   return { pode: { editar: podeEditar(u) }, contratos: out.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) };
 }
 async function atualizarAtivo(u, clienteId, ativoId, campos = {}) {

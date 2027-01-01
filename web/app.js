@@ -3164,7 +3164,27 @@
       const bu = document.createElement('button'), buArq = document.createElement('input'); bu.type = 'button'; bu.id = 'ct-base-unica'; bu.className = 'btn-hub'; bu.textContent = '🧩 Prévia da base única (só leitura)'; buArq.type = 'file'; buArq.accept = '.txt'; buArq.hidden = true;
       const bc = document.createElement('button'), bcArq = document.createElement('input'), bg = document.createElement('button'), br = document.createElement('button'); let buUlt = null;
       bc.type = bg.type = br.type = 'button'; bc.id = 'ct-bu-conferir'; bg.id = 'ct-bu-gravar'; br.id = 'ct-bu-restaurar'; bc.className = bg.className = br.className = 'btn-hub'; bc.textContent = '✅ Conferir base única antes de gravar'; bg.textContent = '💾 Gravar base única'; br.textContent = '↩ Restaurar cópia de segurança'; bcArq.type = 'file'; bcArq.accept = '.txt'; bcArq.hidden = true;
-      barra.querySelector('.ct-admin-bt').append(env, b, gr, au, bu, bc, bg, br, inp, auArq, buArq, bcArq);
+      // PCs × contratos + fusão de contratos duplicados: a prévia não grava nada; gravar pede a frase de confirmação (cópia de segurança antes, desfaz tudo se falhar)
+      const pp = document.createElement('button'), pg = document.createElement('button'); let pcUlt = null;
+      pp.type = pg.type = 'button'; pp.id = 'ct-pc-previa'; pg.id = 'ct-pc-gravar'; pp.className = pg.className = 'btn-hub'; pp.textContent = '🧾 PCs × contratos e fusão (prévia, só leitura)'; pg.textContent = '💾 Gravar PCs e fusão aprovadas';
+      pp.onclick = async () => {
+        const extra = `<div class="form-mod tm-form"><div class="rotulo-acessos">Planilha de PCs (escolha o arquivo CSV/TXT ou cole as linhas copiadas do Excel; colunas: PC, contrato, observação)</div>
+          <input type="file" id="pc-arq" accept=".csv,.txt,.tsv"><textarea id="pc-plan" class="campo-largo" rows="5" placeholder="PC&#9;Nome&#9;Contrato no CTA&#9;…"></textarea>
+          <div class="rotulo-acessos">Correspondências aprovadas (opcional, uma por linha: nome na planilha = nome do contrato na base única)</div><textarea id="pc-eq" class="campo-largo" rows="3"></textarea>
+          <div class="rotulo-acessos">Fusão de cadastros repetidos (opcional): palavra do nome do contrato</div><input id="pc-termo" class="campo-largo" maxlength="60" placeholder="Nome (ou parte) do contrato que está repetido">
+          <input id="pc-total" type="number" min="0" placeholder="Total de PCs esperado na planilha (opcional)"></div>`;
+        let f = null; const r0 = await dialogo({ titulo: '🧾 PCs × contratos', extra, ctaUi: true, botoes: [['nao', 'Cancelar'], ['sim', 'Gerar prévia', 'primario']], aoAbrir: () => { $('#dlg-extra #pc-arq').onchange = async e => { if (e.target.files[0]) $('#dlg-extra #pc-plan').value = await e.target.files[0].text(); }; },
+          aoConfirmar: async () => { f = { planilha: $('#dlg-extra #pc-plan').value, equivalencias: $('#dlg-extra #pc-eq').value, termo: $('#dlg-extra #pc-termo').value.trim(), totalEsperado: Number($('#dlg-extra #pc-total').value) || 0 }; } });
+        if (r0 !== 'sim' || !f || !f.planilha.trim()) return;
+        pp.disabled = true;
+        try { const r = await api('/api/admin/pcs-carga', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ planilha: f.planilha, equivalencias: f.equivalencias, totalEsperado: f.totalEsperado, fusao: f.termo ? { termo: f.termo } : null, gravar: false }) });
+          baixarArquivo('Previa-PCs-e-fusao.md', r.md); pcUlt = r.ok ? { ...f, ids: r.plano && !r.plano.erro ? r.plano.antes.map(a => a.id) : [], destino: r.plano && r.plano.depois ? r.plano.depois.id : '' } : null;
+          alert(`${r.ok ? '✔ Conferido' : '✖ NÃO pode gravar ainda'} (nada foi gravado): ${r.resumo.lidas} PCs lidas, ${r.resumo.aGravar} prontas para ligar, ${r.resumo.pendencias} pendências de conferência, ${r.resumo.conflitos} conflitos.\n\n` + r.checks.filter(i => !i.ok).map(i => '✖ ' + i.nome + ': ' + i.detalhe).join('\n') + '\n\nO arquivo foi baixado: não coloque no GitHub.'); } catch (e) { alert(e.message); } pp.disabled = false; };
+      pg.onclick = async () => { if (!pcUlt) return alert('Primeiro gere a prévia e só grave se tudo conferir.');
+        if (prompt('Isto grava as PCs e a fusão (faz cópia de segurança antes e desfaz tudo se algo falhar).\n\nDigite GRAVAR PCS para confirmar:') !== 'GRAVAR PCS') return; pg.disabled = true;
+        try { const r = await api('/api/admin/pcs-carga', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ planilha: pcUlt.planilha, equivalencias: pcUlt.equivalencias, totalEsperado: pcUlt.totalEsperado, fusao: pcUlt.termo ? { termo: pcUlt.termo, ids: pcUlt.ids, destino: pcUlt.destino } : null, gravar: true, confirmacao: 'GRAVAR PCS' }) });
+          baixarArquivo('Gravacao-PCs-e-fusao.md', r.md); alert(r.jaAplicada ? 'Já estava aplicado: nada mudou.' : `Gravado. Cópia de segurança: ${r.copia}. PCs ligadas: ${r.ligadas}. Atualize a página.`); pcUlt = null; } catch (e) { alert(e.message); } pg.disabled = false; };
+      barra.querySelector('.ct-admin-bt').append(env, b, gr, au, bu, bc, bg, br, pp, pg, inp, auArq, buArq, bcArq);
       // conferência (não grava): o arquivo de decisões é lido só aqui, em tempo de execução
       bc.onclick = () => bcArq.click();
       bcArq.onchange = async () => { if (!bcArq.files[0]) return; bc.disabled = true; try { const txt = await bcArq.files[0].text(); const r = await api('/api/admin/base-unica-gravar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ decisoes: txt, gravar: false }) }); baixarArquivo('Conferencia-base-unica.md', r.md); buUlt = r.ok ? txt : null;
@@ -3253,6 +3273,7 @@
       ${(() => { const g = c.gestao || {}, bloco = (t, l) => `<h3 class="ct-sub-tit">${t}</h3><div class="ct-campos">${l.join('')}</div>`;
         return bloco('Contrato', [campo('Cliente', c.cliente), campo('Local / referência', c.local), campo('Região', g.regiao), campo('Função', [g.tipo, g.funcao].filter(Boolean).join(' · ')), campo('Equipe alocada (HC)', g.equipeTexto), campo('Horário', g.horario), campo('Visita fábrica', g.visitaFabrica), campo('Observações', c.obs)])
           + bloco('Gerente do contrato', [campo('Gerente', g.gerente), campo('E-mail', g.gerenteEmail), campo('Telefone', g.gerenteTelefone), campo('Aniversário', g.aniversario)])
+          + bloco('PCs do contrato', [`<div class="ct-campo"><span>PCs</span><b>${(c.pcs || []).length ? (c.pcs || []).map(p => esc(p.numero) + (p.status && p.status !== 'Aberta' ? ' (' + esc(p.status) + ')' : '') + (p.dupla ? ' · vale para 2 contratos' : '')).join(' · ') : '<i>nenhuma PC ligada</i>'}</b></div>`])
           + bloco('Supervisão', [campo('Coordenador', c.coordenadorNome || c.coordenador), campo(`Supervisor${(c.supervisoresNomes || []).length > 1 ? 'es' : ''}`, (() => { const l = c.supervisoresNomes || [sup ? sup.nome : c.supervisor]; return l.length < 2 ? (l[0] || '') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1]; })()), campo('Contato do supervisor', sup && sup.celular), campo('Última atualização', c.atualizadoEm ? `${new Date(c.atualizadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${c.atualizadoPor ? ' · ' + c.atualizadoPor : ''}` : '')]); })()}
       ${(() => { const P = (c.pessoas && c.pessoas.length) ? c.pessoas : c.tecnicos.map(t => ({ nome: t.nome, usuario: t.usuario, papel: 'colaborador' })), ROT = { colaborador: 'Colaboradores', cobertura: 'Cobertura', apoio: 'Apoio' };
         return Object.keys(ROT).map(k => { const l = P.filter(x => x.papel === k); return l.length ? `<h3 class="ct-sub-tit">${ROT[k]} (${l.length})</h3><div class="ct-equipe">${l.map(x => x.usuario ? `<button type="button" class="ct-pessoa" data-pessoa="${esc(x.usuario)}" title="Abrir cartão">👷 ${esc(x.nome)}</button>` : `<span class="ct-pessoa sem" title="Sem usuário no CTA">👷 ${esc(x.nome)}</span>`).join('')}</div>` : ''; }).join('') || '<h3 class="ct-sub-tit">Equipe do contrato</h3><span class="pn-sub">Nenhum colaborador vinculado.</span>'; })()}
@@ -5434,18 +5455,29 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       ${['q1', 'q2', 'q3', 'q4'].map(q => `<button type="button" class="eis-mini-q ${q}" data-eis-abrir="${q}" title="${EIS[q].dica}"><b>${n[q]}</b><span>${EIS[q].ic} ${EIS[q].t}</span><small>${EIS[q].s}</small></button>`).join('')}</div>
       <button type="button" class="btn-mini tmd-ch-ir" data-eis-abrir="q1">Abrir a Matriz de Eisenhower →</button>`;
   }
+  // PCs do contrato: vêm do cadastro de PCs (nada digitado no contrato); a busca de contratos também acha pelo número da PC
+  const tmPcsTxt = c => (c.pcs || []).length ? (c.pcs || []).map(p => `<span class="chip-mod marcado" title="${esc(p.status || '')}${p.dupla ? ' · vale para 2 contratos' : ''}">${esc(p.numero)}${p.status && p.status !== 'Aberta' ? ' · ' + esc(p.status) : ''}${p.dupla ? ' ⇄' : ''}</span>`).join('') : '<span class="tm-vazio-mini">nenhuma PC ligada</span>';
+  function tmCartoesContratos(lista, pode) {
+    const q = semAcento(TM.bc || '').trim(), dig = (TM.bc || '').replace(/\D/g, '').replace(/^0+/, '');
+    const ok = c => !q || semAcento([c.nome, c.cliente, c.local].join(' ')).includes(q) || (dig.length >= 3 && (c.pcs || []).some(p => String(p.numero).replace(/\D/g, '').replace(/^0+/, '').includes(dig))) || (c.pcs || []).some(p => semAcento(p.numero).includes(q));
+    const v = lista.filter(ok);
+    return v.length ? '<div class="tm-grade">' + v.map(c => `<div class="tm-card"><div class="tm-t">📄 ${esc(c.nome)}</div>
+        <div class="tm-l">${c.cliente ? '<b>Cliente:</b> ' + esc(c.cliente) : ''}${c.local ? `<br><b>Local:</b> ${esc(c.local)}` : ''}</div>
+        <div class="tm-l"><b>Supervisor${tmDonos(c).length > 1 ? 'es' : ''}:</b> ${esc(juntarNomes(tmDonos(c).map(tmNome)))}</div>
+        <div class="tm-l"><b>PCs (${(c.pcs || []).length}):</b></div><div class="tm-chips">${tmPcsTxt(c)}</div>
+        <div class="tm-l"><b>Equipe (${c.tecnicos.length}):</b></div><div class="tm-chips">${chipsNomes(c.tecnicos.map(tmNome), 'nenhum técnico alocado')}</div>
+        ${c.obs ? `<div class="tm-obs">${esc(c.obs)}</div>` : ''}
+        ${pode ? `<div class="tm-acoes"><button type="button" class="btn-sec" data-tm-editar="${esc(c.id)}">✏️ Editar</button><button type="button" class="btn-sec perigo" data-tm-apagar="${esc(c.id)}">🗑️</button></div>` : ''}</div>`).join('') + '</div>'
+      : `<div class="tm-vazio">${q ? 'Nenhum contrato encontrado para essa busca (nome, cliente, local ou número de PC).' : 'Nenhum contrato cadastrado ainda. Toque em <b>+ Novo contrato</b>.'}</div>`;
+  }
   function htmlContratos() {
     const d = TM.dados, eu = d.eu.usuario;
     const lista = tmAdmin() ? d.contratos : d.contratos.filter(c => tmDonos(c).some(x => tmK(x) === tmK(eu)));
     const pode = ['admin', 'supervisor', 'coordenador', 'gerente', 'diretor'].includes(d.eu.nivel);
-    return `<div class="tm-barra"><span class="tm-cont">${tmAdmin() ? 'Todos os contratos' : 'Contratos sob sua supervisão'}</span>${pode ? '<button type="button" class="btn-primario" data-tm-novo>+ Novo contrato</button>' : ''}</div>` +
-      (lista.length ? '<div class="tm-grade">' + lista.map(c => `<div class="tm-card"><div class="tm-t">📄 ${esc(c.nome)}</div>
-        <div class="tm-l">${c.cliente ? '<b>Cliente:</b> ' + esc(c.cliente) : ''}${c.local ? `<br><b>Local:</b> ${esc(c.local)}` : ''}</div>
-        <div class="tm-l"><b>Supervisor${tmDonos(c).length > 1 ? 'es' : ''}:</b> ${esc(juntarNomes(tmDonos(c).map(tmNome)))}</div>
-        <div class="tm-l"><b>Equipe (${c.tecnicos.length}):</b></div><div class="tm-chips">${chipsNomes(c.tecnicos.map(tmNome), 'nenhum técnico alocado')}</div>
-        ${c.obs ? `<div class="tm-obs">${esc(c.obs)}</div>` : ''}
-        ${pode ? `<div class="tm-acoes"><button type="button" class="btn-sec" data-tm-editar="${esc(c.id)}">✏️ Editar</button><button type="button" class="btn-sec perigo" data-tm-apagar="${esc(c.id)}">🗑️</button></div>` : ''}</div>`).join('') + '</div>'
-        : '<div class="tm-vazio">Nenhum contrato cadastrado ainda. Toque em <b>+ Novo contrato</b>.</div>');
+    TM.listaCt = lista; TM.podeCt = pode;
+    return `<div class="tm-barra"><span class="tm-cont">${tmAdmin() ? 'Todos os contratos' : 'Contratos sob sua supervisão'}</span>${pode ? '<button type="button" class="btn-primario" data-tm-novo>+ Novo contrato</button>' : ''}</div>
+      <div class="tm-busca"><input id="tm-bc" type="search" class="tm-busca-campo" placeholder="Buscar contrato por nome, cliente, local ou número da PC..." autocomplete="off" aria-label="Buscar contrato" value="${esc(TM.bc || '')}"></div>
+      <div id="tm-lista-ct">${tmCartoesContratos(lista, pode)}</div>`;
   }
   function htmlEquipe() {
     const d = TM.dados;
@@ -5526,6 +5558,20 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     $('#dlg-extra #tc-busca-x').addEventListener('click', () => { campo.value = ''; filtrarEquipeContrato(); campo.focus(); });
     filtrarEquipeContrato();
   }
+  // PCs do contrato no diálogo de edição: cada ação grava na hora no cadastro de PCs (o servidor confere quem pode); nada é copiado para o contrato
+  function ligarPcsContrato(c) {
+    const box = $('#dlg-extra #tc-pcs-lista'), msg = $('#dlg-extra #tc-pc-msg'); if (!box) return;
+    const oid = 't:' + c.id, ST = ['Aberta', 'Em execução', 'Aguardando material', 'Concluída', 'Cancelada'], pode = !!c.podePcs;
+    const desenhar = () => { box.innerHTML = (c.pcs || []).length ? c.pcs.map(p => `<div class="tm-pc-lin" data-pc="${esc(p.id)}"><b>${esc(p.numero)}</b>${p.dupla ? ' <span class="sutil">(vale para 2 contratos)</span>' : ''}
+        ${pode ? `<select data-pc-st>${ST.map(x => `<option${x === p.status ? ' selected' : ''}>${x}</option>`).join('')}</select><button type="button" class="btn-sec perigo" data-pc-rem title="Remover o vínculo desta PC com o contrato">🗑️</button>` : `<span class="sutil">${esc(p.status)}</span>`}</div>`).join('') : '<div class="tm-vazio-mini">nenhuma PC ligada</div>'; };
+    const atualizar = async () => { const r = await api('/api/pcs'); c.pcs = r.pcs.filter(p => p.contratos.some(x => x.id === oid)); desenhar(); };
+    const post = async (rota, corpo) => { msg.textContent = ''; try { await api(rota, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) }); await atualizar(); } catch (e) { msg.textContent = e.message; await atualizar().catch(() => {}); } };
+    desenhar();
+    $('#dlg-extra #tc-pc-add')?.addEventListener('click', async () => { const i = $('#dlg-extra #tc-pc-num'); if (!i.value.trim()) return; await post('/api/pcs/criar', { numero: i.value, contratos: [oid] }); i.value = ''; });
+    box.addEventListener('change', ev => { const s = ev.target.closest('[data-pc-st]'); if (s) post('/api/pcs/editar', { pc: s.closest('[data-pc]').dataset.pc, status: s.value }); });
+    box.addEventListener('click', async ev => { const b = ev.target.closest('[data-pc-rem]'); if (!b) return; const n = b.closest('[data-pc]').querySelector('b').textContent;
+      if (confirm(`Remover o vínculo da PC ${n} com este contrato? A PC continua cadastrada e fica como pendência.`)) post('/api/pcs/desvincular', { pc: b.closest('[data-pc]').dataset.pc, contrato: oid }); });
+  }
   async function editarContrato(id) {
     const d = TM.dados, c = id ? d.contratos.find(x => x.id === id) : { nome: '', cliente: '', local: '', supervisor: d.eu.nivel === 'supervisor' ? d.eu.usuario : '', tecnicos: [], obs: '' };
     if (!c) return;
@@ -5544,6 +5590,8 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
         <div class="tm-busca"><input id="tc-sup-busca" type="search" class="tm-busca-campo" placeholder="Buscar supervisor pelo nome..." autocomplete="off" aria-label="Buscar supervisor pelo nome"></div>
         <div class="tm-sups-lista">${supsLista.map(p => `<label class="chip-mod ${donosAtuais.some(x => tmK(x) === tmK(p.usuario)) ? 'marcado' : ''}" data-busca="${esc(semAcento(p.nome + ' ' + p.usuario))}"><input type="checkbox" value="${esc(p.usuario)}" ${donosAtuais.some(x => tmK(x) === tmK(p.usuario)) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('')}</div>
       </div>
+      ${id ? `<div class="campo-largo tm-busca-bloco" id="tc-pcs"><div class="rotulo-acessos">PCs do contrato (pedidos de compra; número fixo, só o administrador altera)</div><div id="tc-pcs-lista"></div>
+        ${c.podePcs ? '<div class="tm-busca"><input id="tc-pc-num" class="tm-busca-campo" placeholder="Número da PC (ex.: 900000/25)" autocomplete="off" maxlength="30"><button type="button" id="tc-pc-add" class="btn-sec">+ Adicionar PC</button></div>' : '<div class="sutil peq">Só o supervisor, o coordenador do contrato ou o administrador mexem nas PCs.</div>'}<div id="tc-pc-msg" class="tm-busca-info" aria-live="polite"></div></div>` : ''}
       <div class="campo-largo tm-busca-bloco">
         <div class="rotulo-acessos">Equipe alocada (líderes, técnicos, mecânicos, 1/2 oficiais, assistentes, auxiliares)</div>
         ${tecs.length ? `<div class="tm-busca"><input id="tc-busca" type="search" class="tm-busca-campo" placeholder="Buscar pessoa pelo nome..." autocomplete="off" aria-label="Buscar pessoa pelo nome"><button type="button" id="tc-busca-x" class="tm-busca-x" aria-label="Limpar busca" hidden>✕</button></div>
@@ -5552,7 +5600,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       <div class="campo-largo tm-tecs">${tecs.length ? tecs.map(p => `<label class="chip-mod ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'marcado' : ''}" data-busca="${esc(semAcento(p.nome + ' ' + p.usuario))}"><input type="checkbox" value="${esc(p.usuario)}" ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('') : '<span class="tm-nada">Nenhum técnico na sua equipe ainda.</span>'}<div id="tc-busca-vazio" class="tm-nada" hidden>Nenhuma pessoa encontrada para essa busca.</div></div>
       <textarea id="tc-obs" class="campo-largo" rows="2" maxlength="400" placeholder="Observações (opcional)">${esc(c.obs || '')}</textarea></div>`;
     await dialogo({ titulo: id ? '✏️ Editar contrato' : '📄 Novo contrato', extra, ctaUi: true, botoes: [['nao', 'Cancelar'], ['sim', 'Salvar', 'primario']],
-      aoAbrir: () => { const bs = $('#dlg-extra #tc-sup-busca'); bs.addEventListener('input', () => { const t = semAcento(bs.value).trim(); $('#dlg-extra').querySelectorAll('.tm-sups-lista .chip-mod').forEach(l => { l.hidden = !!t && !l.dataset.busca.includes(t); }); }); bs.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+      aoAbrir: () => { ligarPcsContrato(c); const bs = $('#dlg-extra #tc-sup-busca'); bs.addEventListener('input', () => { const t = semAcento(bs.value).trim(); $('#dlg-extra').querySelectorAll('.tm-sups-lista .chip-mod').forEach(l => { l.hidden = !!t && !l.dataset.busca.includes(t); }); }); bs.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
         $('#dlg-extra').querySelectorAll('.tm-sups-lista input').forEach(i => i.addEventListener('change', () => i.closest('.chip-mod').classList.toggle('marcado', i.checked)));
         $('#dlg-extra').querySelectorAll('.tm-tecs input').forEach(i => i.addEventListener('change', () => { i.closest('.chip-mod').classList.toggle('marcado', i.checked); filtrarEquipeContrato(); })); ligarBuscaEquipeContrato(); setTimeout(() => $('#tc-nome').focus(), 80); },
       aoConfirmar: async () => {
@@ -5568,6 +5616,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     try { TM.dados = await api('/api/team/contrato', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'apagar', contrato: { id } }) }); desenharTeam(); $('#tm-msg').textContent = 'Contrato excluído.'; }
     catch (e) { $('#tm-msg').textContent = e.message; }
   }
+  $('#tela-team').addEventListener('input', ev => { if (ev.target.id !== 'tm-bc') return; TM.bc = ev.target.value; const box = $('#tm-lista-ct'); if (box) box.innerHTML = tmCartoesContratos(TM.listaCt || [], TM.podeCt); });
   $('#tela-team').addEventListener('change', async ev => {
     const cb = ev.target.closest('[data-mz-visivel]'); if (!cb) return;
     cb.disabled = true;

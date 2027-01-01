@@ -17,8 +17,8 @@ const igual = (a, b) => txtCanon(a) === txtCanon(b);
 const CONFIRMA_GRAVAR = 'GRAVAR BASE UNICA', CONFIRMA_RESTAURAR = 'RESTAURAR COPIA';
 
 // lojas que a gravação pode tocar (as mesmas que a cópia de segurança guarda)
-const LISTA = ['perfis', 'team', 'pmoc-clientes', 'pmoc-docs', 'tt-config', 'tt-chamados', 'tt-previsoes', 'tt-alertas', 'tt-emails', 'etiquetas', 'fotos-indice'];
-const VAZIOS = { perfis: () => ({ u: {} }), team: () => ({ contratos: [] }), 'pmoc-clientes': () => ({ clientes: [], seq: 0 }), 'pmoc-docs': () => ({ docs: [], seq: 0 }), 'tt-config': () => ({ contratos: {} }),
+const LISTA = ['perfis', 'team', 'pmoc-clientes', 'pmoc-docs', 'tt-config', 'tt-chamados', 'tt-previsoes', 'tt-alertas', 'tt-emails', 'etiquetas', 'fotos-indice', 'pcs-contratos'];
+const VAZIOS = { 'pcs-contratos': () => ({ versao: 0, pcs: {}, conflitos: [], historico: [] }), perfis: () => ({ u: {} }), team: () => ({ contratos: [] }), 'pmoc-clientes': () => ({ clientes: [], seq: 0 }), 'pmoc-docs': () => ({ docs: [], seq: 0 }), 'tt-config': () => ({ contratos: {} }),
   'tt-chamados': () => ({ itens: [], seq: 0 }), 'tt-previsoes': () => ({ vigentes: {}, historico: [], geradoEm: null }), 'tt-alertas': () => ({ itens: [] }), 'tt-emails': () => ({ itens: [], seq: 0 }), etiquetas: () => ({ registros: [], seq: 0 }) };
 // as fotos ficam em linhas/arquivos próprios e nunca são alteradas nem apagadas: a cópia guarda o ÍNDICE (quem tem foto, alias e conflitos)
 const lojaFotos = () => ({ existe: async () => true, lerFresco: () => fotosLib.indiceBruto(), alterar: async fn => { const d = await fotosLib.indiceBruto(), r = await fn(d); await fotosLib.gravarIndiceBruto(d); return r; } });
@@ -32,7 +32,9 @@ function conferir(prep) {
   const nChave = n => au.chave(n) || String(n).toLowerCase();
   const acha = txt => bu.acharPessoa(col.gente, txt).p || null;
   ok('Arquivo de decisões tem a linha "total-contratos-oficiais"', dec.totalOficial > 0, dec.totalOficial ? String(dec.totalOficial) : 'faltando: acrescente "total-contratos-oficiais: N"');
-  if (dec.totalOficial) ok('Total de contratos oficiais', m.oficiais.length === dec.totalOficial, `esperado ${dec.totalOficial}, base única ${m.oficiais.length}`);
+  // fusões feitas depois da decisão (CTA › PCs e fusão) reduzem o total automaticamente: o arquivo de decisões antigo continua valendo
+  const aj = prep.ajusteTotal || 0, esperadoTotal = dec.totalOficial - aj;
+  if (dec.totalOficial) ok('Total de contratos oficiais', m.oficiais.length === esperadoTotal, `esperado ${esperadoTotal}${aj ? ` (${dec.totalOficial} da decisão − ${aj} de fusão posterior)` : ''}, base única ${m.oficiais.length}`);
   const bloq = m.pendencias.filter(p => p.classe.startsWith('bloqueia'));
   ok('Pendências que bloqueiam a gravação', bloq.length === 0, bloq.length ? bloq.slice(0, 8).map(p => `${p.tipo}: ${p.c.nome}`).join('; ') : '0');
   for (const e of dec.contagemEsperada) { const a = acha(e.pessoa), got = a ? (m.porSup.get(K(a.usuario)) || { contratos: [] }).contratos.length : null; ok(`Contagem de ${e.pessoa}`, got === e.n, `esperado ${e.n}, base única ${got === null ? 'pessoa não achada' : got}`); }
@@ -165,12 +167,14 @@ function divergenciasHub(prep) {
 const descreverPendentes = l => l.slice(0, 5).map(x => `${x.entidade} ${x.id} [${x.campo}]: ${String(JSON.stringify(x.antes)).slice(0, 80)} → ${String(JSON.stringify(x.depois)).slice(0, 80)}`).join(' | ') + (l.length > 5 ? ` | … +${l.length - 5}` : '');
 
 // ---------- fluxo completo ----------
+// contratos absorvidos por fusões posteriores à decisão (guardadas na base única): reduzem o total esperado
+async function ajusteTotal() { const f = (await lojaBase().lerFresco()).fusoesDeContratos || []; return new Set(f.flatMap(x => x.absorvidos || [])).size; }
 async function executar(deps, textoDecisoes, { gravar = false, confirmacao = '', por = 'admin' } = {}) {
   if (ocupado) throw new Error('Já existe uma gravação em andamento. Aguarde.');
   ocupado = true;
   try {
     perfisLib.invalidarTudo();
-    const prep = await bu.preparar(deps, textoDecisoes), chk = conferir(prep), mudancas = await simular(prep, por);
+    const prep = await bu.preparar(deps, textoDecisoes); prep.ajusteTotal = await ajusteTotal(); const chk = conferir(prep), mudancas = await simular(prep, por);
     const md = bu.relatorio(prep.col, prep.m, prep.hoje, prep.dec, prep.info) + '\n' + mdChecks(chk) + `\n**Mudanças que a gravação faria agora: ${mudancas.length}.**\n`;
     const base = { ok: chk.ok, checks: chk.itens, mudancas: mudancas.length, md, contratosOficiais: prep.m.oficiais.length };
     if (!gravar) return { ...base, gravado: false };
@@ -183,7 +187,7 @@ async function executar(deps, textoDecisoes, { gravar = false, confirmacao = '',
       for (const chave of LISTA) { if (!porLoja[chave] || !(await lojaDe(chave).existe())) continue; await lojaDe(chave).alterar(d => { porLoja[chave](d, hist); }); }
       await lojaBase().alterar(d => { porLoja['base-unica'](d, hist); d.versao = (d.versao || 0) + 1; d.historico = (d.historico || []).concat(hist); d.aplicacoes = (d.aplicacoes || []).concat([{ execucao, quando: agora, por, copia: copia.id, mudancas: hist.length }]); });
       perfisLib.invalidarTudo();
-      const depois = await bu.preparar(deps, textoDecisoes), chk2 = conferir(depois), resto = await simular(depois, por), hub = divergenciasHub(depois);
+      const depois = await bu.preparar(deps, textoDecisoes); depois.ajusteTotal = await ajusteTotal(); const chk2 = conferir(depois), resto = await simular(depois, por), hub = divergenciasHub(depois);
       if (!chk2.ok || resto.length > 0 || hub.length) throw new Error(`Verificação depois de gravar falhou (${!chk2.ok ? 'conferência: ' + chk2.itens.filter(i => !i.ok).map(i => i.nome).slice(0, 3).join('; ') : resto.length ? resto.length + ' mudanças ainda pendentes: ' + descreverPendentes(resto) : 'Hub × base: ' + hub.slice(0, 3).join('; ')}).`);
     } catch (e) {
       let volta = ''; try { await restaurar(copia.id, por + ' (automático)'); volta = 'Tudo foi desfeito e os dados voltaram como estavam.'; } catch (e2) { volta = 'ATENÇÃO: a restauração automática falhou (' + e2.message + '). Restaure a cópia ' + copia.id + ' pelo botão de restauração.'; }
@@ -193,4 +197,4 @@ async function executar(deps, textoDecisoes, { gravar = false, confirmacao = '',
   } finally { ocupado = false; }
 }
 
-module.exports = { descreverPendentes, executar, conferir, montarMudancas, simular, copiar, restaurar, listarCopias, divergenciasHub, CONFIRMA_GRAVAR, CONFIRMA_RESTAURAR };
+module.exports = { lojaDe, lojaBase, descreverPendentes, executar, conferir, montarMudancas, simular, copiar, restaurar, listarCopias, divergenciasHub, CONFIRMA_GRAVAR, CONFIRMA_RESTAURAR };

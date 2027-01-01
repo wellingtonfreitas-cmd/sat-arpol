@@ -419,7 +419,8 @@ const CORES_LOCAL = ['var(--duct)', '#5C7A90', '#8BA1B1'];
 
 /* ---------- dados ---------- */
 const TAB = { itens: 'estoque_itens', pcs: 'estoque_pcs', locais: 'estoque_locais', movimentos: 'estoque_movimentos' };
-const S = { itens: {}, pcs: {}, locais: {}, movimentos: {} };
+const S = { itens: {}, pcs: {}, locais: {}, movimentos: {}, ref: {} };
+let PCSAPI = { contratos: [], status: [] };   // contratos oficiais (base única) e situações vindos do cadastro de PCs do CTA
 let sb = null, modo = 'local', pendente = false, _saldos = null, _custos = null;
 
 function mudou() { _saldos = null; _custos = null; }
@@ -436,7 +437,8 @@ async function carregar() {
   if (modo === 'cta') {
     const d = await ctaApi('/api/estoque');
     for (const col of Object.keys(TAB)) S[col] = d[col] || {};
-    ctaVersao = d.versao;
+    S.ref = d.contratos || {}; ctaVersao = d.versao;
+    try { PCSAPI = await ctaApi('/api/pcs'); } catch {}
   } else if (modo === 'supabase') {
     for (const col of Object.keys(TAB)) {
       const linhas = []; let de = 0; const passo = 1000;
@@ -463,8 +465,8 @@ async function gravar(col, objs) {
   objs.forEach(o => { o.atualizado = agora; S[col][o.id] = o; });
   mudou();
   if (modo === 'cta') {
-    try { const r = await ctaApi('/api/estoque', { col, objs }); ctaVersao = r.versao; }
-    catch (e) { aviso('Não foi possível gravar no CTA: ' + e.message, true); throw e; }
+    try { const r = await ctaApi('/api/estoque', { col, objs }); ctaVersao = r.versao; if (col === 'pcs') await carregar(); }
+    catch (e) { aviso('Não foi possível gravar no CTA: ' + e.message, true); if (col === 'pcs' || col === 'movimentos') await carregar().catch(() => {}); throw e; }
   } else if (modo === 'supabase') {
     const { error } = await sb.from(TAB[col]).upsert(objs.map(o => ({ id: o.id, data: o, updated_at: agora })));
     if (error) { aviso('Não foi possível gravar no Supabase: ' + error.message, true); throw error; }
@@ -536,6 +538,12 @@ const almoxarifados = () => Object.values(S.locais).sort((a, b) => (a.ordem ?? 9
 const almoxPadrao = () => { const a = almoxarifados()[0]; return a ? locKey('local', a.id) : ''; };
 const pcsOrdenadas = () => Object.values(S.pcs).sort((a, b) => String(b.numero).localeCompare(String(a.numero), 'pt-BR', { numeric: true }));
 const rotuloPC = p => 'PC ' + p.numero;
+// contrato(s) da PC vêm do cadastro de PCs do CTA (ligado à base única); aqui nada é digitado nem copiado
+const contratoTxt = p => ((p && p.contratos) || []).map(c => c.nome).join(' + ');
+const nomeContratoId = id => { if (!id) return ''; if (S.ref[id] && S.ref[id].nome) return S.ref[id].nome; for (const p of Object.values(S.pcs)) { const c = (p.contratos || []).find(x => x.id === id); if (c) return c.nome; } return (PCSAPI.contratos.find(c => c.id === id) || {}).nome || ''; };
+const pcDaMov = m => { const k = [m.destino, m.origem].find(x => x && x.startsWith('P:')); return k ? S.pcs[k.slice(2)] : null; };
+const contratoDaMov = m => m.contrato_id ? nomeContratoId(m.contrato_id) : contratoTxt(pcDaMov(m));
+const pcBusca = p => 'PC ' + p.numero + ' ' + contratoTxt(p) + ' ' + (p.cliente || '') + ' ' + (p.descricao || '');
 function nomeLocal(k) {
   if (!k) return 'Externo';
   const [t, id] = k.split(':');
@@ -943,6 +951,8 @@ function montDaLeitura(r) {
   return {
     tipo, origem, destino, documento: r.numero_documento || '', fornecedor: r.fornecedor || '', data: /^\d{4}-\d{2}-\d{2}$/.test(r.data || '') ? r.data : hoje(),
     obs: '', fonte: 'leitura',
+    // PC lida no documento: conhecida = sugestão que pede confirmação; desconhecida = mostra o número lido e pede o contrato (nunca inventa)
+    ...(pc && !leitura.pc ? { confirmarPc: true, pcLida: String(r.pc_numero || ''), contrato_id: (pc.contratos || []).length === 1 ? pc.contratos[0].id : '' } : {}), ...(!pc && r.pc_numero ? { pcNovo: String(r.pc_numero), pcLida: String(r.pc_numero) } : {}),
     linhas: (r.itens || []).map(i => {
       const it = i.item_id && S.itens[i.item_id];
       return novaLinha({ texto: it ? rotuloItem(it) : (i.descricao || ''), item_id: it ? it.id : '', lido: i.descricao || '', codigoLido: i.codigo || '',
@@ -955,6 +965,38 @@ function montDaLeitura(r) {
 const novaLinha = (o = {}) => ({ k: uid(), texto: '', item_id: '', quantidade: '', unidade: 'un', valor: '', lido: '', codigoLido: '', confianca: '', ...o });
 function novoMont(o = {}) { return { tipo: 'entrada', origem: '', destino: almoxPadrao(), documento: '', fornecedor: '', data: hoje(), obs: '', fonte: 'manual', linhas: [novaLinha()], ...o }; }
 
+/* PC no lançamento: busca por número, contrato ou cliente; PC conhecida preenche o contrato; PC com dois contratos pede a escolha; PC desconhecida: cadastrar agora ou deixar pendência */
+function campoPcHTML(m) {
+  const T = TIPOS[m.tipo]; if (!T.origem && !T.destino) return '';
+  const pc = pcDaMov(m), lista = pcsOrdenadas();
+  const opcoes = lista.flatMap(p => (p.contratos || []).length > 1 ? p.contratos.map(c => `${rotuloPC(p)} | ${c.nome}`) : [`${rotuloPC(p)}${contratoTxt(p) ? ' | ' + contratoTxt(p) : p.cliente ? ' | ' + p.cliente : ''}`]);
+  let info = '';
+  if (pc) {
+    const cs = pc.contratos || [];
+    info = cs.length > 1 ? `<label class="campo">Esta PC vale para dois contratos: escolha o contrato deste lançamento<select data-f="contrato_id"><option value="">Escolha…</option>${cs.map(c => `<option value="${esc(c.id)}"${m.contrato_id === c.id ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>`
+      : cs.length ? `<p class="peq sutil">Contrato: <b>${esc(cs[0].nome)}</b> (vem do cadastro de PCs do CTA).</p>`
+      : `<p class="peq" style="color:var(--warn,#b45309)">Esta PC ainda não tem contrato: o lançamento vale, e o supervisor verá a pendência para ligar.</p>`;
+  } else if (m.pcNovo) {
+    info = `<div class="grade g2"><p class="peq">A PC <b>${esc(m.pcNovo)}</b> não está cadastrada.</p><label class="campo">Contrato da PC<select data-pcnovo-contrato><option value="">Sem contrato: pendência para o supervisor</option>${(PCSAPI.contratos || []).filter(c => c.pode).map(c => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('')}</select></label></div>
+      <button type="button" class="btn pequeno" data-acao="pc-cadastrar">Cadastrar a PC ${esc(m.pcNovo)} agora</button>`;
+  }
+  if (pc && m.confirmarPc) info += `<label class="campo" style="grid-template-columns:auto 1fr;align-items:center"><input type="checkbox" data-pcok${m.pcok ? ' checked' : ''}><span>PC lida no documento (${esc(m.pcLida)}): confirmo que a PC e o contrato estão corretos.</span></label>`;
+  return `<div class="campo-pc" style="margin-top:12px"><label class="campo">PC (busque por número, contrato ou cliente)<input data-pcbusca list="dl-pcs" autocomplete="off" placeholder="Ex.: 900000/25" value="${esc(pc ? rotuloPC(pc) : m.pcTexto || '')}"></label><datalist id="dl-pcs">${opcoes.map(o => `<option value="${esc(o)}">`).join('')}</datalist>${info}</div>`;
+}
+// aplica a PC escolhida no lugar certo do lançamento (entrada/transferência: vai para a PC; consumo/devolução/baixa: sai da PC)
+function aplicarPC(m, p, contratoId) {
+  const T = TIPOS[m.tipo], k = locKey('pc', p.id);
+  if (T.origem && (m.tipo !== 'transferencia')) m.origem = k; else if (T.destino) m.destino = k; else if (T.origem) m.origem = k;
+  m.contrato_id = contratoId || ((p.contratos || []).length === 1 ? p.contratos[0].id : ''); m.pcTexto = ''; m.pcNovo = '';
+}
+function achaPcDigitada(txt) {
+  const t = String(txt || '').trim(); if (!t) return { p: null };
+  const [parte, nomeContrato] = t.split('|').map(x => x.trim()), num = parte.replace(/^pc\s*/i, '');
+  const p = acharPC(num) || pcsOrdenadas().find(x => normal(rotuloPC(x)) === normal(parte));
+  if (!p) return { p: null, numero: num };
+  const c = nomeContrato ? (p.contratos || []).find(x => normal(x.nome) === normal(nomeContrato)) : null;
+  return { p, contratoId: c ? c.id : '' };
+}
 function montador(box, m, { aoConcluir } = {}) {
   const desenhar = () => {
     const T = TIPOS[m.tipo];
@@ -970,6 +1012,7 @@ function montador(box, m, { aoConcluir } = {}) {
         ${comValor ? `<label class="campo">Fornecedor<input data-f="fornecedor" value="${esc(m.fornecedor)}"></label>` : ''}
         <label class="campo">Data<input type="date" data-f="data" value="${esc(m.data)}"></label>
       </div>
+      ${campoPcHTML(m)}
       <div class="linhas">${m.linhas.map(l => linhaMontHTML(m, l, comValor)).join('')}</div>
       <button type="button" class="btn pequeno" data-acao="pick">Selecionar vários itens…</button> <button type="button" class="btn pequeno" data-acao="add">Adicionar linha</button>
       <label class="campo" style="margin-top:16px">Observação<textarea data-f="obs" rows="2">${esc(m.obs)}</textarea></label>
@@ -979,6 +1022,11 @@ function montador(box, m, { aoConcluir } = {}) {
   desenhar();
   box.oninput = e => {
     const t = e.target;
+    if (t.hasAttribute('data-pcbusca')) {
+      m.pcTexto = t.value; const r = achaPcDigitada(t.value);
+      if (r.p && (normal(t.value) === normal(rotuloPC(r.p)) || t.value.includes('|') || /^[\d\s\/.\-]+$/.test(t.value.trim()))) { aplicarPC(m, r.p, r.contratoId); desenhar(); box.querySelector('[data-pcbusca]')?.focus(); }
+      return;
+    }
     if (t.dataset.f) m[t.dataset.f] = t.value;
     const lin = t.closest('[data-k]');
     if (lin && t.dataset.l) {
@@ -993,7 +1041,10 @@ function montador(box, m, { aoConcluir } = {}) {
       if (['quantidade', 'texto'].includes(t.dataset.l)) { const info = lin.querySelector('.item-info'); if (info) info.innerHTML = infoLinha(m, l); }
     }
   };
-  box.onchange = e => { if (e.target.tagName === 'SELECT' && e.target.dataset.f) { m[e.target.dataset.f] = e.target.value; desenhar(); } };
+  box.onchange = e => {
+    if (e.target.hasAttribute && e.target.hasAttribute('data-pcok')) { m.pcok = e.target.checked; return; }
+    if (e.target.hasAttribute && e.target.hasAttribute('data-pcbusca')) { const r = achaPcDigitada(e.target.value); if (r.p) { aplicarPC(m, r.p, r.contratoId); m.pcNovo = ''; } else if (r.numero && /\d{3,}/.test(r.numero)) { m.pcNovo = r.numero; m.pcTexto = e.target.value; } desenhar(); return; }
+    if (e.target.tagName === 'SELECT' && e.target.dataset.f) { m[e.target.dataset.f] = e.target.value; desenhar(); } };
   box.onclick = async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.tipo) {
@@ -1004,6 +1055,12 @@ function montador(box, m, { aoConcluir } = {}) {
       if (m.tipo === 'transferencia' && !m.origem) m.origem = A;
       if (m.tipo === 'devolucao') { if (!m.origem && m.destino?.startsWith('P:')) m.origem = m.destino; m.destino = A; }
       if (m.tipo === 'consumo' && !m.origem && ant !== 'consumo') m.origem = m.destino?.startsWith('P:') ? m.destino : A;
+      desenhar();
+    } else if (b.dataset.acao === 'pc-cadastrar') {
+      const numero = m.pcNovo, sel = box.querySelector('[data-pcnovo-contrato]'), contratoId = sel ? sel.value : '';
+      b.disabled = true;
+      try { const novo = { id: uid(), numero, status: 'Aberta', abertura: hoje(), criado: new Date().toISOString(), ...(contratoId ? { contratoIds: [contratoId] } : {}) }; await gravar('pcs', novo);
+        const p = acharPC(numero) || S.pcs[novo.id]; if (p) aplicarPC(m, p, contratoId); aviso(contratoId ? `PC ${numero} cadastrada e ligada ao contrato.` : `PC ${numero} cadastrada sem contrato: ficou como pendência para o supervisor.`); } catch {}
       desenhar();
     } else if (b.dataset.acao === 'pick') { abrirSeletorItens(m, () => { desenhar(); box.querySelector('.lin [data-l="quantidade"]:not([value])')?.focus(); }); }
     else if (b.dataset.acao === 'add') { m.linhas.push(novaLinha()); desenhar(); box.querySelector('.lin:last-child [data-l="texto"]')?.focus(); }
@@ -1090,6 +1147,10 @@ async function concluirMont(m) {
   if (T.origem && !m.origem) { aviso('Escolha de onde o material sai.', true); return null; }
   if (T.destino && !m.destino) { aviso('Escolha para onde o material vai.', true); return null; }
   if (T.origem && T.destino && m.origem === m.destino) { aviso('Origem e destino precisam ser diferentes.', true); return null; }
+  const pcMov = pcDaMov(m);
+  if (m.confirmarPc && pcMov && !m.pcok) { aviso(`Confirme a PC lida no documento (${m.pcLida}) e o contrato antes de gravar.`, true); return null; }
+  if (m.pcNovo && !pcMov) { aviso(`A PC ${m.pcNovo} não está cadastrada: cadastre-a agora (com o contrato ou como pendência) ou escolha outra PC.`, true); return null; }
+  if (pcMov && (pcMov.contratos || []).length > 1 && !(m.contrato_id && pcMov.contratos.some(c => c.id === m.contrato_id))) { aviso(`A PC ${pcMov.numero} vale para dois contratos: escolha o contrato deste lançamento.`, true); return null; }
   for (const l of linhas) if (!l.item_id) { const it = itemPorRotulo(l.texto); if (it) l.item_id = it.id; }
 
   if (T.origem) {
@@ -1118,7 +1179,8 @@ async function concluirMont(m) {
     valor_unitario: m.tipo === 'entrada' && String(l.valor).trim() !== '' ? num(l.valor) : null,
     origem: T.origem ? m.origem : null, destino: T.destino ? m.destino : null,
     documento: m.documento.trim(), fornecedor: m.tipo === 'entrada' ? m.fornecedor.trim() : '', data: m.data || hoje(), obs: m.obs.trim(),
-    fonte: m.fonte, usuario, criado: agora
+    fonte: m.fonte, usuario, criado: agora,
+    ...(pcMov && (pcMov.contratos || []).length ? { contrato_id: (pcMov.contratos.length === 1 ? pcMov.contratos[0].id : m.contrato_id) } : {})
   }));
   try {
     if (novos.length) await gravar('itens', novos);
@@ -1279,6 +1341,10 @@ function formItem(item) {
       fecharModal();
       try { await gravar('itens', novo); aviso(item ? 'Item salvo.' : 'Item cadastrado.'); if (!item) location.hash = '#item/' + novo.id; } catch {}
     };
+    const numBtn = document.createElement('button'); numBtn.type = 'button'; numBtn.className = 'btn'; numBtn.textContent = 'Alterar número (administrador)';
+    if (pc && PCSAPI.admin) { c.querySelector('.modal-rodape').prepend(numBtn);
+      numBtn.onclick = async () => { const novoN = prompt('Novo número da PC:', pc.numero); if (!novoN) return; const motivo = prompt('Motivo da alteração (fica no histórico):'); if (!motivo) return;
+        try { await ctaApi('/api/pcs/numero', { pc: pc.regId || pc.id, numero: novoN, motivo }); fecharModal(); await carregar(); aviso('Número alterado e registrado no histórico.'); render(); } catch (e) { aviso(e.message, true); } }; }
     const ex = c.querySelector('[data-acao="excluir"]');
     if (ex) ex.onclick = async () => {
       if (Object.values(S.movimentos).some(m => m.item_id === i.id)) { aviso('Este item tem movimentações. Estorne-as antes de excluir, ou mantenha o cadastro.', true); return; }
@@ -1343,14 +1409,14 @@ function vPcs(el) {
   el.querySelector('#f-st').value = filtroPCs.st;
   const desenhar = () => {
     const q = normal(filtroPCs.q);
-    const l = pcsOrdenadas().filter(p => (!q || normal([p.numero, p.cliente, p.local, p.descricao, p.responsavel].join(' ')).includes(q)) &&
+    const l = pcsOrdenadas().filter(p => (!q || normal([pcBusca(p), p.local, p.responsavel].join(' ')).includes(q)) &&
       (filtroPCs.st === 'todas' || (filtroPCs.st === 'ativas' ? pcAtiva(p) : p.status === filtroPCs.st)));
     const box = el.querySelector('#lista-pcs');
     if (!Object.keys(S.pcs).length) { box.innerHTML = '<div class="vazio">Nenhuma PC cadastrada. Cadastre a primeira para enviar material direto para o serviço.<br><button class="btn primario" data-acao="nova-pc">Nova PC</button></div>'; ligarComum(box); return; }
     if (!l.length) { box.innerHTML = '<div class="vazio">Nenhuma PC com esses filtros.</div>'; return; }
     box.innerHTML = l.map(p => { const r = resumoPC(p); return `<a class="linha-lista li-pc" href="#pc/${p.id}">
       <span class="pc-num">${esc(rotuloPC(p))}</span>
-      <span><span class="titulo-linha">${esc(p.cliente || 'Cliente não informado')}</span><br><span class="cod">${esc([p.local, p.descricao].filter(Boolean).join(' | '))}</span></span>
+      <span><span class="titulo-linha">${esc(contratoTxt(p) || p.cliente || 'Sem contrato')}</span>${p.pendente && !p.cliente ? ' <span class="selo" title="O supervisor do contrato precisa ligar esta PC">pendência</span>' : ''}${p.dupla ? ' <span class="selo frio">vale para 2 contratos</span>' : ''}<br><span class="cod">${esc([p.local, p.descricao].filter(Boolean).join(' | '))}</span></span>
       <span>${seloStatus(p.status)}</span>
       <span class="direita peq"><span class="num">${fmtR(r.valorAlocado)}</span><br><span class="sutil">${r.itens} ${r.itens === 1 ? 'item na PC' : 'itens na PC'}</span></span></a>`; }).join('');
   };
@@ -1369,7 +1435,7 @@ function vPc(el, id) {
   const ativa = pcAtiva(p);
   el.innerHTML = `
   <a class="voltar" href="#pcs">‹ PCs</a>
-  <div class="cab"><div><h1>${esc(rotuloPC(p))}${p.cliente ? ' – ' + esc(p.cliente) : ''}</h1><p class="sutil">${esc([p.local, p.descricao].filter(Boolean).join(' | '))}</p></div>
+  <div class="cab"><div><h1>${esc(rotuloPC(p))}${contratoTxt(p) || p.cliente ? ' – ' + esc(contratoTxt(p) || p.cliente) : ''}</h1><p class="sutil">${esc([p.local, p.descricao].filter(Boolean).join(' | '))}</p></div>
     <div class="acoes"><button class="btn" data-acao="editar">Editar</button><a class="btn" href="#ler/${id}">${svg('ler').replace('<svg', '<svg class="ico"')}Ler documento</a></div></div>
   <section class="bloco">
     <div class="grade g4">
@@ -1393,6 +1459,7 @@ function vPc(el, id) {
   <div class="colunas">
     <section class="bloco"><h2>Histórico</h2>${movs.length ? `<div class="lista">${movs.map(linhaMov).join('')}</div>` : '<div class="vazio">Sem movimentações.</div>'}</section>
     <section class="bloco"><h2>Dados da PC</h2><dl class="ficha">
+      <div><dt>Contrato${(p.contratos || []).length > 1 ? 's' : ''}</dt><dd>${esc(contratoTxt(p)) || '<span class="sutil">sem contrato (pendência para o supervisor)</span>'}</dd></div>
       <div><dt>Responsável</dt><dd>${esc(p.responsavel) || '–'}</dd></div>
       <div><dt>Abertura</dt><dd>${fmtD(p.abertura) || '–'}</dd></div>
       <div><dt>Previsão de término</dt><dd>${fmtD(p.previsao) || '–'}</dd></div>
@@ -1419,9 +1486,9 @@ function formPC(pc) {
   const p = pc || { status: 'Aberta', abertura: hoje() };
   abrirModal(pc ? 'Editar ' + rotuloPC(pc) : 'Nova PC', `
   <form id="f-pc" class="grade g2">
-    <label class="campo">Número da PC<input name="numero" required value="${esc(p.numero)}" placeholder="Ex.: 1520"></label>
+    <label class="campo">Número da PC<input name="numero" required value="${esc(p.numero)}" placeholder="Ex.: 900000/25"${pc ? ' readonly title="O número é controle interno: só o administrador altera"' : ''}></label>
     <label class="campo">Situação<select name="status">${STATUS_PC.map(s => `<option${s === p.status ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
-    <label class="campo">Cliente<input name="cliente" value="${esc(p.cliente)}"></label>
+    ${pc && (pc.contratos || []).length ? `<div class="campo"><span>Contrato</span><b>${esc(contratoTxt(pc))}</b></div>` : `<label class="campo">Contrato${pc ? ' (a PC está sem contrato)' : ''}<select name="contratoId"><option value="">Sem contrato: pendência para o supervisor</option>${(PCSAPI.contratos || []).filter(c => c.pode).map(c => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('')}</select></label>`}
     <label class="campo">Local / obra<input name="local" value="${esc(p.local)}"></label>
     <label class="campo inteira">Serviço<input name="descricao" value="${esc(p.descricao)}" placeholder="Ex.: Troca de compressor do chiller 2"></label>
     <label class="campo">Responsável<input name="responsavel" value="${esc(p.responsavel)}"></label>
@@ -1439,6 +1506,7 @@ function formPC(pc) {
       if (!d.numero) { aviso('Informe o número da PC.', true); return; }
       const dup = acharPC(d.numero); if (dup && dup.id !== p.id) { aviso(`A ${rotuloPC(dup)} já está cadastrada.`, true); return; }
       const novo = { ...p, ...d, id: p.id || uid(), criado: p.criado || new Date().toISOString() };
+      if (d.contratoId) novo.contratoIds = [d.contratoId]; delete novo.contratoId;
       fecharModal();
       try { await gravar('pcs', novo); aviso(pc ? 'PC salva.' : rotuloPC(novo) + ' cadastrada.'); if (!pc) location.hash = '#pc/' + novo.id; } catch {}
     };
@@ -1462,7 +1530,7 @@ function linhaMov(m) {
     <span class="m-tipo">${seloTipo(m)}</span>
     <span class="m-item"><a href="#item/${m.item_id}" class="titulo-linha" style="color:inherit;text-decoration:none">${esc(it?.descricao || 'Item excluído')}</a>${m.documento || m.fornecedor ? `<br><span class="cod">${esc([m.documento, m.fornecedor].filter(Boolean).join(' | '))}</span>` : ''}</span>
     <span class="m-q num direita">${fmtQ(m.quantidade)} <span class="sutil peq">${esc(it?.unidade || '')}</span></span>
-    <span class="m-rota peq sutil">${rotaTxt}${m.fonte === 'leitura' ? ' <span class="selo frio">lido</span>' : ''}${m.usuario ? ` <span class="peq">por ${esc(m.usuario)}</span>` : ''}</span>
+    <span class="m-rota peq sutil">${rotaTxt}${contratoDaMov(m) ? ` <span class="selo frio" title="Contrato">${esc(contratoDaMov(m))}</span>` : (pcDaMov(m) && !pcDaMov(m).contratos?.length ? ' <span class="selo" title="PC sem contrato: pendência para o supervisor">PC sem contrato</span>' : '')}${m.fonte === 'leitura' ? ' <span class="selo frio">lido</span>' : ''}${m.usuario ? ` <span class="peq">por ${esc(m.usuario)}</span>` : ''}</span>
     <span class="m-acao direita">${!m.estornado && !m.estorno_de ? `<button class="icone" data-estornar="${m.id}" title="Estornar" aria-label="Estornar lançamento">↶</button>` : ''}</span>
   </div>`;
 }
@@ -1478,7 +1546,7 @@ function vMovs(el) {
   const filtrar = () => {
     const q = normal(filtroMovs.q);
     return Object.values(S.movimentos).filter(m => (!filtroMovs.tipo || m.tipo === filtroMovs.tipo) &&
-      (!q || normal([S.itens[m.item_id]?.descricao, S.itens[m.item_id]?.codigo, m.documento, m.fornecedor, nomeLocal(m.origem), nomeLocal(m.destino), m.usuario, m.obs].join(' ')).includes(q)))
+      (!q || normal([S.itens[m.item_id]?.descricao, S.itens[m.item_id]?.codigo, m.documento, m.fornecedor, nomeLocal(m.origem), nomeLocal(m.destino), contratoDaMov(m), m.usuario, m.obs].join(' ')).includes(q)))
       .sort((a, b) => (b.data || '').localeCompare(a.data || '') || (b.criado || '').localeCompare(a.criado || ''));
   };
   const desenhar = () => {
@@ -1505,8 +1573,8 @@ const csvCel = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' +
 const csv = linhas => '\ufeff' + linhas.map(l => l.map(csvCel).join(';')).join('\r\n');
 const decBR = n => String(Math.round(n * 1000) / 1000).replace('.', ',');
 function exportarMovs(lista) {
-  baixar(`movimentacoes-${hoje()}.csv`, csv([['Data', 'Tipo', 'Código', 'Item', 'Quantidade', 'Unidade', 'Valor unitário', 'Origem', 'Destino', 'Documento', 'Fornecedor', 'Usuário', 'Observação', 'Estornado'],
-    ...lista.map(m => { const it = S.itens[m.item_id] || {}; return [m.data, TIPOS[m.tipo]?.nome || m.tipo, it.codigo, it.descricao, decBR(num(m.quantidade)), it.unidade, m.valor_unitario != null ? decBR(m.valor_unitario) : '', m.origem ? nomeLocal(m.origem) : '', m.destino ? nomeLocal(m.destino) : '', m.documento, m.fornecedor, m.usuario, m.obs, m.estornado ? 'sim' : '']; })]), 'text/csv;charset=utf-8');
+  baixar(`movimentacoes-${hoje()}.csv`, csv([['Data', 'Tipo', 'Código', 'Item', 'Quantidade', 'Unidade', 'Valor unitário', 'Origem', 'Destino', 'Contrato', 'Documento', 'Fornecedor', 'Usuário', 'Observação', 'Estornado'],
+    ...lista.map(m => { const it = S.itens[m.item_id] || {}; return [m.data, TIPOS[m.tipo]?.nome || m.tipo, it.codigo, it.descricao, decBR(num(m.quantidade)), it.unidade, m.valor_unitario != null ? decBR(m.valor_unitario) : '', m.origem ? nomeLocal(m.origem) : '', m.destino ? nomeLocal(m.destino) : '', contratoDaMov(m), m.documento, m.fornecedor, m.usuario, m.obs, m.estornado ? 'sim' : '']; })]), 'text/csv;charset=utf-8');
 }
 function exportarSaldos() {
   const linhas = [['Código', 'Item', 'Categoria', 'Unidade', 'Local', 'Saldo', 'Custo médio', 'Valor']];
@@ -1606,5 +1674,5 @@ async function iniciar() {
 }
 iniciar();
 </script>
-<script src="dashboard.js"></script></body>
+<script src="dashboard.js?v=325"></script></body>
 </html>

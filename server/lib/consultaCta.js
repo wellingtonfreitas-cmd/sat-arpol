@@ -183,6 +183,7 @@ async function consultar(pergunta, usuario) {
   // ---- Matriz de Eisenhower, CTA Supply (ferramentas e Estoque HVAC) e pessoas ----
   try { await matrizDe(t, ts, usuario, saida); } catch (e) { console.warn('[CTA] consulta matriz:', e.message); }
   try { await termicoDe(t, q, usuario, saida); } catch (e) { console.warn('[CTA] consulta thermal:', e.message); }
+  try { await pcDe(t, usuario, saida); } catch (e) { console.warn('[CTA] consulta PC:', e.message); }
   try { await supplyDe(t, ts, usuario, saida); } catch (e) { console.warn('[CTA] consulta supply:', e.message); }
   try { await pessoasDe(t, ts, usuario, saida); } catch (e) { console.warn('[CTA] consulta pessoas:', e.message); }
 
@@ -224,6 +225,28 @@ async function termicoDe(t, q, usuario, saida) {
   if (!/termic|thermal|calor|esquent|quente|vermelh|risco (de|do|da) (calor|temperatura|esquent)|previsao termica|temperatura (do|no|na|dos|das)/.test(t)) return;
   const r = await thermal.paraBot(usuario, q); if (r) saida.resultados.unshift(r);   // primeiro: o corte de tamanho do prompt nunca pode cortar o item térmico
 }
+// PC: número (ex.: 900000/25) ou a palavra "pc" com o nome do contrato. Contrato(s), supervisor, coordenador, situação e materiais lançados;
+// só mostra PC de contrato que a pessoa coordena, supervisiona ou em que está alocada (administrador vê todas); os materiais exigem o CTA Supply
+async function pcDe(t, usuario, saida) {
+  const num = (t.match(/\b0?\d{5,7}\s*\/\s*\d{2}\b/) || t.match(/\b\d{6,8}\b/) || [])[0];
+  if (!num && !/\bpcs?\b/.test(t)) return;
+  const pcsLib = require('./pcs'), alvo = num || t.replace(/\b(pcs?|qual|quais|contrato|de|da|do|a|o|e|tem|esta|est[aá]|materiais?|lancad[oa]s?)\b/g, ' ').trim();
+  if (!num && alvo.length < 3) return;
+  const achadas = await pcsLib.consultar(alvo, usuario);
+  if (!achadas.length) return;
+  const nomes = Object.fromEntries((await auth.listarPublico()).map(u => [String(u.usuario).toLowerCase(), u.nome || u.usuario]));
+  const nm = l => nomes[String(l || '').toLowerCase()] || l;
+  const podeSupply = auth.podeAbrir(usuario, 'supply'); let est = null;
+  if (podeSupply) est = await require('./estoque').ler(undefined, usuario);
+  saida.resultados.push({ fonte: 'CTA · PCs ligadas ao contrato', total: achadas.length, itens: achadas.slice(0, 8).map(a => {
+    const p = est && Object.values(est.pcs || {}).find(x => require('./pcs').chavePC(x.numero) === require('./pcs').chavePC(a.pc));
+    const movs = p ? Object.values(est.movimentos || {}).filter(m => m.origem === 'P:' + p.id || m.destino === 'P:' + p.id) : [];
+    const mats = {}; for (const m of movs) { const i = (est.itens || {})[m.item_id]; if (!i) continue; const q = Number(m.quantidade) || 0, sinal = m.destino === 'P:' + p.id ? 1 : -1; mats[i.descricao] = (mats[i.descricao] || 0) + sinal * q; }
+    return { pc: a.pc, situacao: a.situacao, descricao: a.descricao, pendente_sem_contrato: a.pendente,
+      contratos: a.contratos.map(c => ({ contrato: c.nome, supervisores: c.supervisores.map(nm), coordenador: nm(c.coordenador) || undefined })),
+      materiais_lancados: podeSupply ? (Object.entries(mats).map(([item, saldo]) => ({ item, saldo_na_pc: +saldo.toFixed(2) })).slice(0, 20)) : 'materiais exigem o CTA Supply liberado no seu cadastro', lancamentos: podeSupply ? movs.length : undefined };
+  }) });
+}
 async function supplyDe(t, ts, usuario, saida) {
   if (!auth.podeAbrir(usuario, 'supply')) return;
   const querFer = /ferrament|manifold|bomba de vacuo|alicate|megometro|detector|empresta|devolv/.test(t);
@@ -236,7 +259,7 @@ async function supplyDe(t, ts, usuario, saida) {
       itens: hit.slice(0, 25).map(f => { const { foto, ...r } = f; return r; }) });
   }
   if (querEst || ts.length) {
-    const d = await require('./estoque').ler();
+    const d = await require('./estoque').ler(undefined, usuario);
     const itens = Object.values(d.itens || {}), movs = Object.values(d.movimentos || {});
     const saldo = {};
     for (const m of movs) { const q = Number(m.quantidade) || 0; if (m.origem) saldo[m.item_id] = (saldo[m.item_id] || 0) - q; if (m.destino) saldo[m.item_id] = (saldo[m.item_id] || 0) + q; }
@@ -245,7 +268,7 @@ async function supplyDe(t, ts, usuario, saida) {
     if (sel.length) saida.resultados.push({ fonte: 'CTA Supply · Estoque HVAC', total_itens: itens.length,
       itens: sel.slice(0, 30).map(i => ({ item: i.descricao, codigo: i.codigo || undefined, categoria: i.categoria || undefined, saldo: +(saldo[i.id] || 0).toFixed(2), unidade: i.unidade,
         minimo: Number(i.minimo) || undefined, abaixo_do_minimo: (Number(i.minimo) > 0 && (saldo[i.id] || 0) < Number(i.minimo)) || undefined })) });
-    const pcs = Object.values(d.pcs || {}).filter(p => /\bpcs?\b|pedido/.test(t) || pontua(`${p.numero} ${p.cliente} ${p.descricao || ''}`, ts) > 0);
+    const pcs = Object.values(d.pcs || {}).filter(p => /\bpcs?\b|pedido/.test(t) || pontua(`${p.numero} ${p.cliente || ''} ${(p.contratos || []).map(c => c.nome).join(' ')} ${p.descricao || ''}`, ts) > 0);
     if (pcs.length) saida.resultados.push({ fonte: 'CTA Supply · Estoque HVAC · PCs', itens: pcs.slice(0, 15).map(p => { const { id, ...r } = p; return r; }) });
     if (/movimenta|ultim|entrada|consumo|recebid|chegou/.test(t) && movs.length) {
       const nome = Object.fromEntries(itens.map(i => [i.id, i.descricao]));
