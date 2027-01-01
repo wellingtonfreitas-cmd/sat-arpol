@@ -1,3 +1,3 @@
-CTA V.320
+CTA V.321
 
-Base única: mecanismo de gravação com conferência, cópia de segurança, restauração e histórico (ainda sem gravar em produção)
+Base única: gravação estável (nome do cadastro de usuários na base) e erro da verificação final mais claro

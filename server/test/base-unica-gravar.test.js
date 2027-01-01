@@ -33,8 +33,8 @@ test('preparo: usuários, Team, PMOC e Thermal fictícios', async () => {
     await perfisLib.mudarPerfil(u, p => { p.nivel = nivel; if (sup) p.superior = sup; });
   await perfisLib.team.alterar(d => { d.contratos = [
     { id: 'c1', nome: 'Casa Um Dup', supervisor: 'sA', tecnicos: ['t1'], pessoas: [] }, { id: 'c2', nome: 'Casa Sem Dono', supervisor: '', tecnicos: ['t2'], pessoas: [] },
-    { id: 'c3', nome: 'Loja Gemea', supervisor: 'sA', tecnicos: [], pessoas: [{ nome: 'Fulano Sem Login', papel: 'cobertura', usuario: '' }] }, { id: 'c4', nome: 'Loja Gemea Anexo', supervisor: 'sA', tecnicos: [], pessoas: [] }]; });
-  await pmoc.alterarClientes(l => { l.push({ id: 'k1', nome: 'Casa Um Centro', ativos: [{ tag: 'A1' }], unidades: [], gestao: { supervisor: 'sA' } }); });
+    { id: 'c3', nome: 'Loja Gemea', supervisor: 'sA', tecnicos: [], pessoas: [{ nome: 'Fulano Sem Login', papel: 'cobertura', usuario: '' }, { nome: 'Nome Desatualizado Um', papel: 'colaborador', usuario: 't1' }] }, { id: 'c4', nome: 'Loja Gemea Anexo', supervisor: 'sA', tecnicos: [], pessoas: [] }]; });
+  await pmoc.alterarClientes(l => { l.push({ id: 'k1', nome: 'Casa Um Centro', ativos: [{ tag: 'A1' }], unidades: [], gestao: { supervisor: 'sA', pessoas: [{ nome: 'Nome Antigo Dois', papel: 'cobertura', usuario: 't2' }] } }); });
   await perfisLib.criarLoja('tt-chamados', () => ({ itens: [], seq: 0 })).alterar(d => { d.itens.push({ id: 'tc-1', contrato: 't:c1', tipo: 'calor' }); d.seq = 1; });
   await perfisLib.criarLoja('pmoc-docs', () => ({ docs: [], seq: 0 })).alterar(d => { d.docs.push({ id: 'd1', clienteId: 'k1' }); });
   await fotosLib.definir('ct-c1', FOTO);   // foto do contrato que será absorvido
@@ -74,6 +74,10 @@ test('gravação: base oficial, hierarquia, alocações, redirecionamento, hist�
   assert.strictEqual(base.redirecionamentos['t:c1'], 'p:k1'); assert.strictEqual(base.contratos.length, 5); assert.strictEqual(base.versao, 1);
   assert.ok(base.historico.length > 5 && base.historico.every(h => h.quando && h.por === 'admin' && h.campo && 'antes' in h && 'depois' in h));
   assert.ok(base.copias.some(c => c.id === PRIMEIRA.copia));
+  // caso do dado real: nome antigo digitado no contrato × nome do cadastro de usuários; a base guarda sempre o do cadastro, então a simulação depois de gravar volta zerada
+  assert.ok(!JSON.stringify(base.contratos).includes('Desatualizado') && !JSON.stringify(base.contratos).includes('Nome Antigo'));
+  assert.ok(base.contratos.find(c => c.id === 't:c3').equipe.some(e => e.usuario === 't1' && e.nome === 'Tecnico Um'));
+  const depois = await require('../lib/baseUnica').preparar(deps, DEC); assert.deepStrictEqual(await bug.simular(depois, 'admin'), []);
   // foto do contrato absorvido: o oficial passa a mostrá-la, a imagem original continua no lugar e o histórico registra
   assert.strictEqual(await fotosLib.obter('ct-k1'), FOTO); assert.strictEqual(await fotosLib.obter('ct-c1'), FOTO);
   const idx = await fotosLib.indice(); assert.ok(idx['ct-k1'] && idx['ct-k1'] === idx['ct-c1']); assert.ok(!('__alias' in idx));
@@ -131,4 +135,9 @@ test('foto: se o contrato oficial já tem foto própria, as duas ficam guardadas
   assert.strictEqual(d['ct-x'], 111); assert.strictEqual(d['ct-y'], 222); assert.deepStrictEqual(d.__conflitos, { 'ct-y': 'ct-x' }); assert.ok(!d.__alias);
   assert.strictEqual(h.length, 1); assert.ok(/conflito/.test(h[0].campo));
   const h2 = []; bug.montarMudancas(prep, 'agora', 'admin', 'e2').porLoja['fotos-indice'](d, h2); assert.strictEqual(h2.length, 0);      // repetir não duplica
+});
+
+test('erro da verificação final lista a mudança pendente (entidade, ID, campo, antes → depois)', () => {
+  const txt = bug.descreverPendentes([{ entidade: 'base-unica', id: 't:x', campo: 'equipe', antes: 'a:tecnico', depois: 'b:tecnico' }, ...Array.from({ length: 6 }, (_, i) => ({ entidade: 'contrato', id: 't:' + i, campo: 'supervisor', antes: '', depois: 'sA' }))]);
+  assert.ok(txt.includes('base-unica t:x [equipe]: "a:tecnico" → "b:tecnico"')); assert.ok(txt.includes('+2'));
 });

@@ -90,10 +90,21 @@ function montarMudancas(prep, agora, por, execucao) {
       if (d[of]) { if (d.__conflitos[of] !== abs) { reg(h, 'foto', para, 'conflito (as duas fotos foram mantidas; o supervisor escolhe)', of, abs); d.__conflitos[of] = abs; } }
       else if (d.__alias[of] !== abs) { reg(h, 'foto', para, 'aponta para a foto de', d.__alias[of] || null, abs); d.__alias[of] = abs; } }
     if (!Object.keys(d.__alias).length) delete d.__alias; if (!Object.keys(d.__conflitos).length) delete d.__conflitos; };
-  porLoja['base-unica'] = (d, h) => { const novos = m.oficiais.map(o => ({ id: o.id, nome: o.nome, apelidos: o.apelidos, membros: o.membros, supervisores: o.supervisores, coordenador: o.coordenador || '', equipe: ord(o.aloc.filter(a => a.papel !== 'supervisor').map(a => ({ usuario: a.usuario, nome: a.nome, papel: a.papel }))) })).sort((a, b) => a.id.localeCompare(b.id));
-    const uniao = (a, b) => [...new Set([...(a || []), ...(b || [])])];   // apelidos e cadastros absorvidos nunca se perdem entre gravações
-    for (const x of novos) { const ant = (d.contratos || []).find(y => y.id === x.id); if (ant) { x.apelidos = uniao(ant.apelidos, x.apelidos); x.membros = uniao(ant.membros, x.membros); } }
-    if (!igual(d.contratos || [], novos)) { reg(h, 'base-unica', 'contratos', 'lista', (d.contratos || []).length, novos.length); d.contratos = novos; }
+  // base oficial: nome de quem tem login vem SEMPRE do cadastro de usuários (nunca de um nome antigo digitado no contrato), para a gravação ser estável
+  porLoja['base-unica'] = (d, h) => {
+    const novos = m.oficiais.map(o => ({ id: o.id, nome: o.nome, apelidos: o.apelidos, membros: o.membros, supervisores: o.supervisores, coordenador: o.coordenador || '',
+      equipe: ord(o.aloc.filter(a => a.papel !== 'supervisor').map(a => ({ usuario: a.usuario, nome: a.usuario ? n(a.usuario) : a.nome, papel: a.papel }))) })).sort((x, y) => x.id.localeCompare(y.id));
+    const uniao = (x, y) => [...new Set([...(x || []), ...(y || [])])];   // apelidos e cadastros absorvidos nunca se perdem entre gravações
+    const resumo = (campo, v) => campo === 'equipe' ? (v || []).map(e => `${e.usuario || '(sem login)'}:${e.papel}`).join(',').slice(0, 160) : Array.isArray(v) ? v.join(',').slice(0, 160) : String(v ?? '').slice(0, 160);
+    const antes = new Map((d.contratos || []).map(y => [y.id, y]));
+    for (const x of novos) { const ant = antes.get(x.id); if (ant) { x.apelidos = uniao(ant.apelidos, x.apelidos); x.membros = uniao(ant.membros, x.membros); } }
+    const lista = [];
+    for (const x of novos) { const ant = antes.get(x.id);
+      if (!ant) { reg(h, 'base-unica', x.id, 'contrato oficial', null, `${x.supervisores.join(',')} / ${x.equipe.length} na equipe`); lista.push(x); continue; }
+      for (const campo of ['nome', 'apelidos', 'membros', 'supervisores', 'coordenador', 'equipe']) if (!igual(ant[campo], x[campo])) reg(h, 'base-unica', x.id, campo, resumo(campo, ant[campo]), resumo(campo, x[campo]));
+      lista.push(x); }
+    for (const [id, ant] of antes) if (!novos.some(x => x.id === id)) lista.push(ant);      // contrato que saiu da conferência não é apagado da base
+    if (!igual(d.contratos || [], lista)) d.contratos = lista;
     d.redirecionamentos = d.redirecionamentos || {}; for (const [de, para] of Object.entries(redir)) if (d.redirecionamentos[de] !== para) { reg(h, 'base-unica', de, 'redirecionamento', d.redirecionamentos[de] || null, para); d.redirecionamentos[de] = para; } };
   return { porLoja, redir };
 }
@@ -139,6 +150,9 @@ function divergenciasHub(prep) {
   return fora;
 }
 
+// lista curta das mudanças que sobraram (entidade, ID, campo, antes → depois), sem dado pessoal além de logins e IDs
+const descreverPendentes = l => l.slice(0, 5).map(x => `${x.entidade} ${x.id} [${x.campo}]: ${String(JSON.stringify(x.antes)).slice(0, 80)} → ${String(JSON.stringify(x.depois)).slice(0, 80)}`).join(' | ') + (l.length > 5 ? ` | … +${l.length - 5}` : '');
+
 // ---------- fluxo completo ----------
 async function executar(deps, textoDecisoes, { gravar = false, confirmacao = '', por = 'admin' } = {}) {
   if (ocupado) throw new Error('Já existe uma gravação em andamento. Aguarde.');
@@ -159,7 +173,7 @@ async function executar(deps, textoDecisoes, { gravar = false, confirmacao = '',
       await lojaBase().alterar(d => { porLoja['base-unica'](d, hist); d.versao = (d.versao || 0) + 1; d.historico = (d.historico || []).concat(hist); d.aplicacoes = (d.aplicacoes || []).concat([{ execucao, quando: agora, por, copia: copia.id, mudancas: hist.length }]); });
       perfisLib.invalidarTudo();
       const depois = await bu.preparar(deps, textoDecisoes), chk2 = conferir(depois), resto = await simular(depois, por), hub = divergenciasHub(depois);
-      if (!chk2.ok || resto.length > 0 || hub.length) throw new Error(`Verificação depois de gravar falhou (${!chk2.ok ? 'conferência' : resto.length ? resto.length + ' mudanças ainda pendentes' : 'Hub × base: ' + hub.slice(0, 3).join('; ')}).`);
+      if (!chk2.ok || resto.length > 0 || hub.length) throw new Error(`Verificação depois de gravar falhou (${!chk2.ok ? 'conferência: ' + chk2.itens.filter(i => !i.ok).map(i => i.nome).slice(0, 3).join('; ') : resto.length ? resto.length + ' mudanças ainda pendentes: ' + descreverPendentes(resto) : 'Hub × base: ' + hub.slice(0, 3).join('; ')}).`);
     } catch (e) {
       let volta = ''; try { await restaurar(copia.id, por + ' (automático)'); volta = 'Tudo foi desfeito e os dados voltaram como estavam.'; } catch (e2) { volta = 'ATENÇÃO: a restauração automática falhou (' + e2.message + '). Restaure a cópia ' + copia.id + ' pelo botão de restauração.'; }
       throw new Error(`A gravação não foi concluída: ${e.message} ${volta}`);
@@ -168,4 +182,4 @@ async function executar(deps, textoDecisoes, { gravar = false, confirmacao = '',
   } finally { ocupado = false; }
 }
 
-module.exports = { executar, conferir, montarMudancas, simular, copiar, restaurar, listarCopias, divergenciasHub, CONFIRMA_GRAVAR, CONFIRMA_RESTAURAR };
+module.exports = { descreverPendentes, executar, conferir, montarMudancas, simular, copiar, restaurar, listarCopias, divergenciasHub, CONFIRMA_GRAVAR, CONFIRMA_RESTAURAR };
