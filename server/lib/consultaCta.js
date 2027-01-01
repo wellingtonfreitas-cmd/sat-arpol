@@ -168,7 +168,7 @@ async function consultar(pergunta, usuario) {
       const cs = contratos.filter(c => pontua(`${c.nome} ${c.cliente} ${c.local} ${c.obs}`, ts) > 0).slice(0, 6);
       if (cs.length) {
         const nomes = Object.fromEntries((await auth.listarPublico()).map(u => [sa(u.usuario), u.nome || u.usuario]));
-        saida.resultados.push({ fonte: 'CTA Team · Contratos', itens: cs.map(c => ({ contrato: c.nome, cliente: c.cliente, local: c.local, supervisor: nomes[sa(c.supervisor)] || c.supervisor, tecnicos: c.tecnicos.map(x => nomes[sa(x)] || x) })) });
+        saida.resultados.push({ fonte: 'CTA Team · Contratos', itens: cs.map(c => ({ contrato: c.nome, cliente: c.cliente, local: c.local, supervisor: [c.supervisor, ...(Array.isArray(c.supervisores) ? c.supervisores : [])].filter(Boolean).map(x => nomes[sa(x)] || x).join(' e '), tecnicos: c.tecnicos.map(x => nomes[sa(x)] || x) })) });
       }
     } catch {}
   }

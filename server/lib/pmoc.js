@@ -144,8 +144,9 @@ async function contratosHub(u) {
     // supervisores vêm do cadastro do contrato (gestao); o mapa fixo só vale enquanto o contrato não tem gestão
     const donos = [...new Set([g.supervisor, ...(g.supervisores || [])].filter(Boolean))].map(porLogin).filter(Boolean);
     const s = donos[0] || quem(supDe.get(semAcento(c.nome)) || ''), todosDonos = donos.length ? donos : (s ? [s] : []);
-    if (visiveis && !todosDonos.some(d => visiveis.has(String(d.usuario).toLowerCase()))) continue;
-    const co = s ? team.coordenadorDe(gente, s.usuario) : null;
+    const coGravado = g.coordenador ? porLogin(g.coordenador) : null;
+    if (visiveis && !todosDonos.some(d => visiveis.has(String(d.usuario).toLowerCase())) && !(coGravado && visiveis.has(String(coGravado.usuario).toLowerCase()))) continue;   // o coordenador gravado no contrato também enxerga
+    const co = coGravado || (s ? team.coordenadorDe(gente, s.usuario) : null);
     out.push({ id: c.id, nome: c.nome, gestao: c.gestao || null, contato: c.contato, local: c.local, supervisor: s ? s.usuario : '', supervisorNome: s ? (s.nome || s.usuario) : '',
       supervisores: todosDonos.map(d => d.usuario), coordenadorNome: co ? (co.nome || co.usuario) : '',
       unidades: [...new Set([...(c.unidades || []), ...c.ativos.map(a => a.unidade).filter(Boolean)])], ativos: c.ativos });

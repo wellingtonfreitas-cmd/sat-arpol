@@ -64,16 +64,20 @@ async function contrato(dados, usuario) {
   await perfis.team.alterar(d => {
     d.contratos = d.contratos || [];
     const i = d.contratos.findIndex(x => x.id === c.id);
-    if (i >= 0 && !podeSup(d.contratos[i].supervisor)) throw new Error('Este contrato é de outra equipe.');
+    if (i >= 0 && !donosDe(d.contratos[i]).some(podeSup)) throw new Error('Este contrato é de outra equipe.');   // qualquer um dos supervisores do contrato pode editar
     if (dados.acao === 'apagar') { if (i < 0) throw new Error('Contrato não encontrado.'); d.contratos.splice(i, 1); fotos.definir('ct-' + c.id, '').catch(() => {}); return; }
     const nome = limpo(c.nome, 80);
     if (nome.length < 2) throw new Error('Informe o nome do contrato.');
-    const sup = c.supervisor ? lista.find(p => k(p.usuario) === k(c.supervisor)) : (usuario.nivel === 'supervisor' ? lista.find(p => k(p.usuario) === k(usuario.usuario)) : null);
-    if (!sup) throw new Error('Escolha o supervisor responsável pelo contrato.');
-    if (!podeSup(sup.usuario)) throw new Error('Você só pode atribuir contratos à sua própria equipe.');
+    // um ou mais supervisores: a lista vem completa da edição; sem lista, o supervisor principal muda e os demais são PRESERVADOS (nunca se apaga o segundo ao salvar)
+    const atuais = i >= 0 ? donosDe(d.contratos[i]) : [];
+    const pedidos = Array.isArray(c.supervisores) ? c.supervisores : c.supervisor ? [c.supervisor, ...atuais.filter(x => k(x) !== k(c.supervisor))] : (usuario.nivel === 'supervisor' ? [usuario.usuario, ...atuais.filter(x => k(x) !== k(usuario.usuario))] : []);
+    const sups = [];
+    for (const l of pedidos) { const p = lista.find(x => k(x.usuario) === k(l)) || (atuais.some(a => k(a) === k(l)) ? { usuario: atuais.find(a => k(a) === k(l)) } : null); if (p && !sups.some(x => k(x) === k(p.usuario))) sups.push(p.usuario); }
+    if (!sups.length) throw new Error('Escolha o supervisor responsável pelo contrato.');
+    for (const l of sups) if (!atuais.some(a => k(a) === k(l)) && !podeSup(l)) throw new Error('Você só pode atribuir contratos à sua própria equipe.');
     const tecnicos = [...new Set((Array.isArray(c.tecnicos) ? c.tecnicos : []).map(t => (lista.find(p => k(p.usuario) === k(t)) || {}).usuario).filter(Boolean))];
     const novo = { ...(i >= 0 ? d.contratos[i] : {}), id: i >= 0 ? d.contratos[i].id : 'c' + Date.now().toString(36), nome, cliente: limpo(c.cliente, 80), local: limpo(c.local, 120),
-      supervisor: sup.usuario, tecnicos, obs: limpo(c.obs, 400), contatoCliente: 'contatoCliente' in c ? limpo(c.contatoCliente, 120) : ((d.contratos[i] || {}).contatoCliente || ''), emailCliente: 'emailCliente' in c ? emailCli(c.emailCliente) : ((d.contratos[i] || {}).emailCliente || ''), atualizadoPor: usuario.usuario, atualizadoEm: new Date().toISOString() };
+      supervisor: sups[0], supervisores: sups.slice(1), tecnicos, obs: limpo(c.obs, 400), contatoCliente: 'contatoCliente' in c ? limpo(c.contatoCliente, 120) : ((d.contratos[i] || {}).contatoCliente || ''), emailCliente: 'emailCliente' in c ? emailCli(c.emailCliente) : ((d.contratos[i] || {}).emailCliente || ''), atualizadoPor: usuario.usuario, atualizadoEm: new Date().toISOString() };
     if (i >= 0) d.contratos[i] = novo; else d.contratos.push(novo);
   });
   return visao(usuario);
@@ -84,10 +88,10 @@ async function contrato(dados, usuario) {
 async function contratosHub(usuario) {
   const v = await visao(usuario), todos = (await auth.listarPublico()).filter(u => u.ativo);
   const nome = new Map(todos.map(p => [k(p.usuario), p.nome || p.usuario])), idx = await fotos.indice(), admin = usuario.nivel === 'admin', abaixo = abaixoDe(await pessoas(), usuario.usuario);
-  const podeEd = c => (admin || ['supervisor', 'coordenador', 'gerente', 'diretor'].includes(usuario.nivel)) && (admin || k(c.supervisor) === k(usuario.usuario) || abaixo.has(k(c.supervisor)));
+  const podeEd = c => (admin || ['supervisor', 'coordenador', 'gerente', 'diretor'].includes(usuario.nivel)) && (admin || donosDe(c).some(s => k(s) === k(usuario.usuario) || abaixo.has(k(s))));
   const donos = new Set(v.contratos.map(c => k(c.supervisor)));
   const sups = v.pessoas.filter(p => p.nivel === 'supervisor' || donos.has(k(p.usuario)));
-  const coord = c => coordenadorDe(todos, donosDe(c)[0]) || todos.find(p => k(p.usuario) === k(c.coordenador)) || null;
+  const coord = c => todos.find(p => k(p.usuario) === k(c.coordenador)) || coordenadorDe(todos, donosDe(c)[0]) || null;   // coordenador gravado no contrato (base única / exceção aprovada) vale antes da hierarquia
   const contratos = v.contratos.flatMap(c => (donosDe(c).length ? donosDe(c) : [c.supervisor]).map(sup => ({ c, sup }))).map(({ c, sup }) => ({ id: c.id, nome: c.nome, cliente: c.cliente || '', local: c.local || '', supervisor: sup, obs: c.obs || '', coordenador: (coord(c) || {}).usuario || '', coordenadorNome: (coord(c) || {}).nome || '', gestao: c.gestao || null,
     pessoas: (c.pessoas || []).map(p => pessoaDoCadastro(todos, p)),
     supervisoresNomes: donosDe(c).map(u => nome.get(k(u)) || u),
@@ -103,7 +107,7 @@ async function fotoContrato(dados, usuario) {
   const c = await contratoVisivel(String(dados.id || ''), usuario);
   if (!c) throw new Error('Contrato não encontrado.');
   const lista = await pessoas(), admin = usuario.nivel === 'admin', abaixo = abaixoDe(lista, usuario.usuario);
-  const pode = (admin || ['supervisor', 'coordenador', 'gerente', 'diretor'].includes(usuario.nivel)) && (admin || k(c.supervisor) === k(usuario.usuario) || abaixo.has(k(c.supervisor)));
+  const pode = (admin || ['supervisor', 'coordenador', 'gerente', 'diretor'].includes(usuario.nivel)) && (admin || donosDe(c).some(s => k(s) === k(usuario.usuario) || abaixo.has(k(s))));
   if (!pode) throw new Error('Você não pode alterar a foto deste contrato.');
   return fotos.definir('ct-' + c.id, dados.img);
 }

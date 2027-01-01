@@ -75,6 +75,15 @@ function montar(col, dec, hoje = {}, planilha = []) { // planilha === null: orig
   for (const d of dec.supervisorDoContrato) { const s = gNome(d.pessoa); if (!s) continue; const algum = d.contratos.some(nm => porNome(nm).length); for (const nm of d.contratos) { const cs = porNome(nm); if (!cs.length) { if (algum) aliasesOpcionais.push(nm); else avisos.push(`supervisor-do-contrato: não achei o contrato "${nm}".`); }
     for (const c of cs) { if (c.supervisores.length && !c.supervisores.map(K).includes(K(s.usuario))) avisos.push(`"${c.nome}" já tinha ${c.supervisores.map(nomeDe).join(' + ')}; a decisão define ${s.nome}: conferir.`);
       if (!c.supervisores.map(K).includes(K(s.usuario))) { c.supervisores = c.supervisores.length ? c.supervisores : [s.usuario]; c.aloc.push({ usuario: s.usuario, nome: s.nome, papel: 'supervisor', origem: 'decisão do dono' }); c.origemSup = 'decisão do dono'; } } } }
+  // 3b) contrato com dois ou mais supervisores na decisão "esperado": os que faltam entram (nunca se tira ninguém, nunca se cria outro contrato)
+  for (const e of dec.esperados || []) {
+    if (!e.sups || !e.sups.length) continue;
+    const st = aud.status.find(x => x.tipo === 'esperado' && x.nomes[0] === e.nome), ids = st ? [...new Set(st.ids.map(i => absorvido.get(i) || i))] : [], cs = oficiais.filter(c => ids.includes(c.id));
+    if (cs.length !== 1) continue; const c = cs[0], faltam = [];
+    for (const nm of e.sups) { const r = acharPessoa(gente.filter(p => p.ativo), nm); if (!r.p) { avisos.push(`esperado "${e.nome}": supervisor "${nm}" ${r.duvida ? 'é ambíguo' : 'não foi achado'}: nada foi aplicado para ele.`); continue; }
+      const lg = oficial(r.p.usuario); if (!c.supervisores.map(K).includes(K(lg))) faltam.push(r.p); }
+    if (faltam.length && (e.sups.length > 1 || !c.supervisores.length)) for (const p of faltam) { c.supervisores.push(oficial(p.usuario)); c.aloc.push({ usuario: oficial(p.usuario), nome: p.nome, papel: 'supervisor', origem: 'decisão do dono (esperado)' }); }
+  }
   // 4) hierarquia: coordenador vem do superior imediato do supervisor (oficial); se não houver, pendência. Exceção só por decisão.
   const sup = l => pessoas.get(K(l)), coordDe = login => { let a = sup(login); const v = new Set(); while (a && !v.has(K(a.usuario))) { v.add(K(a.usuario)); const s = sup(a.superiorNovo); if (!s) return ''; if (s.nivel === 'coordenador') return s.usuario; a = s; } return ''; };
   const excecao = new Map(); for (const d of dec.coordenadorDoContrato) { const co = gNome(d.pessoa); if (!co) continue; for (const nm of d.contratos) { const cs = porNome(nm); if (!cs.length) avisos.push(`coordenador-do-contrato: não achei "${nm}".`); for (const c of cs) excecao.set(c.id, co.usuario); } }

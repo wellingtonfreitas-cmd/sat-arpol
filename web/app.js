@@ -3246,7 +3246,7 @@
       ${(() => { const g = c.gestao || {}, bloco = (t, l) => `<h3 class="ct-sub-tit">${t}</h3><div class="ct-campos">${l.join('')}</div>`;
         return bloco('Contrato', [campo('Cliente', c.cliente), campo('Local / referência', c.local), campo('Região', g.regiao), campo('Função', [g.tipo, g.funcao].filter(Boolean).join(' · ')), campo('Equipe alocada (HC)', g.equipeTexto), campo('Horário', g.horario), campo('Visita fábrica', g.visitaFabrica), campo('Observações', c.obs)])
           + bloco('Gerente do contrato', [campo('Gerente', g.gerente), campo('E-mail', g.gerenteEmail), campo('Telefone', g.gerenteTelefone), campo('Aniversário', g.aniversario)])
-          + bloco('Supervisão', [campo('Coordenador', c.coordenadorNome || c.coordenador), campo(`Supervisor${(c.supervisoresNomes || []).length > 1 ? 'es' : ''} responsável${(c.supervisoresNomes || []).length > 1 ? 'is' : ''}`, (c.supervisoresNomes || [sup ? sup.nome : c.supervisor]).join(' + ')), campo('Contato do supervisor', sup && sup.celular), campo('Última atualização', c.atualizadoEm ? `${new Date(c.atualizadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${c.atualizadoPor ? ' · ' + c.atualizadoPor : ''}` : '')]); })()}
+          + bloco('Supervisão', [campo('Coordenador', c.coordenadorNome || c.coordenador), campo(`Supervisor${(c.supervisoresNomes || []).length > 1 ? 'es' : ''}`, (() => { const l = c.supervisoresNomes || [sup ? sup.nome : c.supervisor]; return l.length < 2 ? (l[0] || '') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1]; })()), campo('Contato do supervisor', sup && sup.celular), campo('Última atualização', c.atualizadoEm ? `${new Date(c.atualizadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${c.atualizadoPor ? ' · ' + c.atualizadoPor : ''}` : '')]); })()}
       ${(() => { const P = (c.pessoas && c.pessoas.length) ? c.pessoas : c.tecnicos.map(t => ({ nome: t.nome, usuario: t.usuario, papel: 'colaborador' })), ROT = { colaborador: 'Colaboradores', cobertura: 'Cobertura', apoio: 'Apoio' };
         return Object.keys(ROT).map(k => { const l = P.filter(x => x.papel === k); return l.length ? `<h3 class="ct-sub-tit">${ROT[k]} (${l.length})</h3><div class="ct-equipe">${l.map(x => x.usuario ? `<button type="button" class="ct-pessoa" data-pessoa="${esc(x.usuario)}" title="Abrir cartão">👷 ${esc(x.nome)}</button>` : `<span class="ct-pessoa sem" title="Sem usuário no CTA">👷 ${esc(x.nome)}</span>`).join('')}</div>` : ''; }).join('') || '<h3 class="ct-sub-tit">Equipe do contrato</h3><span class="pn-sub">Nenhum colaborador vinculado.</span>'; })()}
       <p class="pn-sub" style="margin-top:14px">Para alterar este contrato, use CTA Team › Estrutura Operacional.</p>`;
@@ -4437,6 +4437,9 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   }
   const tmK = s => String(s || '').toLowerCase();
   const tmPessoa = login => (TM.dados.pessoas || []).find(p => tmK(p.usuario) === tmK(login));
+  // supervisores do contrato (principal + demais), sem repetir a mesma pessoa; "A e B" / "A, B e C"
+  const tmDonos = c => { const v = []; for (const x of [c.supervisor, ...(Array.isArray(c.supervisores) ? c.supervisores : [])]) if (x && !v.some(y => tmK(y) === tmK(x))) v.push(x); return v; };
+  const juntarNomes = l => l.length < 2 ? (l[0] || '') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1];
   const tmNome = login => { const p = tmPessoa(login); return p ? (p.nome || p.usuario) : (login || '—'); };
   const tmFilhos = (login, nivel) => (TM.dados.pessoas || []).filter(p => tmK(p.superior) === tmK(login) && (!nivel || p.nivel === nivel));
   const tmAdmin = () => TM.dados.eu.nivel === 'admin';
@@ -5376,7 +5379,7 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
           <div><span class="tmd-tag c">Cobertura de Férias (${x.cob.length})</span> ${x.cob.length ? nomes(x.cob) : '<span class="tm-nada">ninguém disponível</span>'}</div>
           <div class="tmd-sup-ct">${x.cts} contrato${x.cts === 1 ? '' : 's'}</div>
         </div></details>`).join('') + '</div><div class="tmd-dica">Toque no supervisor para ver os nomes.</div>' : '';
-    const porContrato = d.contratos.map(c => [c.nome, c.tecnicos.length, 'Supervisor: ' + tmNome(c.supervisor)]).sort((a, b) => b[1] - a[1]).slice(0, 12);
+    const porContrato = d.contratos.map(c => [c.nome, c.tecnicos.length, `Supervisor${tmDonos(c).length > 1 ? 'es' : ''}: ` + juntarNomes(tmDonos(c).map(tmNome))]).sort((a, b) => b[1] - a[1]).slice(0, 12);
     const topAcessos = [...outros].sort((a, b) => (b.acessos || 0) - (a.acessos || 0)).slice(0, 8).map(p => [p.nome || p.usuario, p.acessos || 0, tmNivel(p.nivel)]);
     const cartao = (tit, corpo, largo) => `<div class="tmd-card${largo ? ' largo' : ''}"><div class="tmd-card-t">${tit}</div>${corpo}</div>`;
     const alertas = [
@@ -5426,12 +5429,12 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
   }
   function htmlContratos() {
     const d = TM.dados, eu = d.eu.usuario;
-    const lista = tmAdmin() ? d.contratos : d.contratos.filter(c => tmK(c.supervisor) === tmK(eu));
+    const lista = tmAdmin() ? d.contratos : d.contratos.filter(c => tmDonos(c).some(x => tmK(x) === tmK(eu)));
     const pode = ['admin', 'supervisor', 'coordenador', 'gerente', 'diretor'].includes(d.eu.nivel);
     return `<div class="tm-barra"><span class="tm-cont">${tmAdmin() ? 'Todos os contratos' : 'Contratos sob sua supervisão'}</span>${pode ? '<button type="button" class="btn-primario" data-tm-novo>+ Novo contrato</button>' : ''}</div>` +
       (lista.length ? '<div class="tm-grade">' + lista.map(c => `<div class="tm-card"><div class="tm-t">📄 ${esc(c.nome)}</div>
         <div class="tm-l">${c.cliente ? '<b>Cliente:</b> ' + esc(c.cliente) : ''}${c.local ? `<br><b>Local:</b> ${esc(c.local)}` : ''}</div>
-        <div class="tm-l"><b>Supervisor:</b> ${esc(tmNome(c.supervisor))}</div>
+        <div class="tm-l"><b>Supervisor${tmDonos(c).length > 1 ? 'es' : ''}:</b> ${esc(juntarNomes(tmDonos(c).map(tmNome)))}</div>
         <div class="tm-l"><b>Equipe (${c.tecnicos.length}):</b></div><div class="tm-chips">${chipsNomes(c.tecnicos.map(tmNome), 'nenhum técnico alocado')}</div>
         ${c.obs ? `<div class="tm-obs">${esc(c.obs)}</div>` : ''}
         ${pode ? `<div class="tm-acoes"><button type="button" class="btn-sec" data-tm-editar="${esc(c.id)}">✏️ Editar</button><button type="button" class="btn-sec perigo" data-tm-apagar="${esc(c.id)}">🗑️</button></div>` : ''}</div>`).join('') + '</div>'
@@ -5520,6 +5523,8 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
     const d = TM.dados, c = id ? d.contratos.find(x => x.id === id) : { nome: '', cliente: '', local: '', supervisor: d.eu.nivel === 'supervisor' ? d.eu.usuario : '', tecnicos: [], obs: '' };
     if (!c) return;
     const sups = tmAdmin() ? d.pessoas.filter(p => p.nivel === 'supervisor') : d.pessoas.filter(p => p.nivel === 'supervisor');
+    const donosAtuais = tmDonos(c);
+    const supsLista = [...sups.map(p => ({ usuario: p.usuario, nome: p.nome || p.usuario })), ...donosAtuais.filter(x => !sups.some(p => tmK(p.usuario) === tmK(x))).map(x => ({ usuario: x, nome: tmNome(x) }))];   // quem já é supervisor do contrato aparece sempre (não some ao salvar)
     const tecs = d.pessoas.filter(p => tmCampo(p.nivel));
     const extra = `<div class="form-mod tm-form">
       <input id="tc-nome" class="campo-largo" placeholder="Nome do contrato (ex.: Campus Melicidade)" maxlength="80" value="${esc(c.nome)}">
@@ -5527,7 +5532,11 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       <input id="tc-local" placeholder="Local / cidade" maxlength="120" value="${esc(c.local || '')}">
       <input id="tc-ccont" placeholder="Contato do cliente (nome, para os e-mails do Thermal Twin)" maxlength="120" value="${esc(c.contatoCliente || '')}">
       <input id="tc-cmail" type="email" placeholder="E-mail do cliente" maxlength="120" value="${esc(c.emailCliente || '')}">
-      ${d.eu.nivel === 'supervisor' ? '' : `<select id="tc-sup" class="campo-largo"><option value="">Supervisor responsável…</option>${sups.map(p => `<option value="${esc(p.usuario)}" ${tmK(p.usuario) === tmK(c.supervisor) ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select>`}
+      <div class="campo-largo tm-busca-bloco" id="tc-sups">
+        <div class="rotulo-acessos">Supervisor(es) do contrato (pode marcar mais de um)</div>
+        <div class="tm-busca"><input id="tc-sup-busca" type="search" class="tm-busca-campo" placeholder="Buscar supervisor pelo nome..." autocomplete="off" aria-label="Buscar supervisor pelo nome"></div>
+        <div class="tm-sups-lista">${supsLista.map(p => `<label class="chip-mod ${donosAtuais.some(x => tmK(x) === tmK(p.usuario)) ? 'marcado' : ''}" data-busca="${esc(semAcento(p.nome))}"><input type="checkbox" value="${esc(p.usuario)}" ${donosAtuais.some(x => tmK(x) === tmK(p.usuario)) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('')}</div>
+      </div>
       <div class="campo-largo tm-busca-bloco">
         <div class="rotulo-acessos">Equipe alocada (líderes, técnicos, mecânicos, 1/2 oficiais, assistentes, auxiliares)</div>
         ${tecs.length ? `<div class="tm-busca"><input id="tc-busca" type="search" class="tm-busca-campo" placeholder="Buscar pessoa pelo nome..." autocomplete="off" aria-label="Buscar pessoa pelo nome"><button type="button" id="tc-busca-x" class="tm-busca-x" aria-label="Limpar busca" hidden>✕</button></div>
@@ -5536,10 +5545,12 @@ function csv(id){var l=[].map.call(document.querySelectorAll('#'+id+' tr'),funct
       <div class="campo-largo tm-tecs">${tecs.length ? tecs.map(p => `<label class="chip-mod ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'marcado' : ''}"><input type="checkbox" value="${esc(p.usuario)}" ${c.tecnicos.some(t => tmK(t) === tmK(p.usuario)) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('') : '<span class="tm-nada">Nenhum técnico na sua equipe ainda.</span>'}<div id="tc-busca-vazio" class="tm-nada" hidden>Nenhuma pessoa encontrada para essa busca.</div></div>
       <textarea id="tc-obs" class="campo-largo" rows="2" maxlength="400" placeholder="Observações (opcional)">${esc(c.obs || '')}</textarea></div>`;
     await dialogo({ titulo: id ? '✏️ Editar contrato' : '📄 Novo contrato', extra, ctaUi: true, botoes: [['nao', 'Cancelar'], ['sim', 'Salvar', 'primario']],
-      aoAbrir: () => { $('#dlg-extra').querySelectorAll('.tm-tecs input').forEach(i => i.addEventListener('change', () => { i.closest('.chip-mod').classList.toggle('marcado', i.checked); filtrarEquipeContrato(); })); ligarBuscaEquipeContrato(); setTimeout(() => $('#tc-nome').focus(), 80); },
+      aoAbrir: () => { const bs = $('#dlg-extra #tc-sup-busca'); bs.addEventListener('input', () => { const t = semAcento(bs.value).trim(); $('#dlg-extra').querySelectorAll('.tm-sups-lista .chip-mod').forEach(l => { l.hidden = !!t && !l.dataset.busca.includes(t); }); }); bs.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+        $('#dlg-extra').querySelectorAll('.tm-sups-lista input').forEach(i => i.addEventListener('change', () => i.closest('.chip-mod').classList.toggle('marcado', i.checked)));
+        $('#dlg-extra').querySelectorAll('.tm-tecs input').forEach(i => i.addEventListener('change', () => { i.closest('.chip-mod').classList.toggle('marcado', i.checked); filtrarEquipeContrato(); })); ligarBuscaEquipeContrato(); setTimeout(() => $('#tc-nome').focus(), 80); },
       aoConfirmar: async () => {
         const contrato = { id: c.id, nome: $('#tc-nome').value, cliente: $('#tc-cliente').value, local: $('#tc-local').value, contatoCliente: $('#tc-ccont').value, emailCliente: $('#tc-cmail').value, obs: $('#tc-obs').value,
-          supervisor: $('#tc-sup') ? $('#tc-sup').value : d.eu.usuario, tecnicos: [...$('#dlg-extra').querySelectorAll('.tm-tecs input:checked')].map(i => i.value) };
+          supervisores: [...$('#dlg-extra').querySelectorAll('.tm-sups-lista input:checked')].map(i => i.value), tecnicos: [...$('#dlg-extra').querySelectorAll('.tm-tecs input:checked')].map(i => i.value) };
         TM.dados = await api('/api/team/contrato', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ acao: 'salvar', contrato }) });
         desenharTeam(); $('#tm-msg').textContent = 'Contrato salvo.';
       } });
